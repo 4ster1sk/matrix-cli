@@ -1,0 +1,303 @@
+// 設定画面（アカウント・暗号化・音声・通知・ログアウト）。
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
+import '../../app/theme.dart';
+import '../../app/widgets/mv_avatar.dart';
+import '../../app/widgets/mv_card.dart';
+import '../../core/app_config.dart';
+import '../../core/client_manager.dart';
+import '../e2ee/bootstrap_wizard.dart';
+import '../e2ee/key_backup.dart';
+import '../e2ee/verification_dialog.dart';
+import '../voice/ui/voice_settings_page.dart';
+
+Future<void> openSettings(BuildContext context) => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const SettingsPage()),
+    );
+
+Future<void> confirmLogout(BuildContext context, Client client) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('ログアウトしますか？'),
+      content: const Text('リカバリーキーを保存していない場合、暗号化されたメッセージが読めなくなることがあります。'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: MvColors.danger, foregroundColor: Colors.white),
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('ログアウト'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+  await client.logout();
+}
+
+enum _Section { account, security, voice, about }
+
+class SettingsPage extends ConsumerStatefulWidget {
+  const SettingsPage({super.key});
+
+  @override
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  _Section _section = _Section.account;
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    final nav = _Nav(
+      selected: _section,
+      onSelect: (s) {
+        setState(() => _section = s);
+        if (!wide) {
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              appBar: AppBar(title: Text(_titleOf(s)), backgroundColor: MvColors.base),
+              body: _content(s),
+            ),
+          ));
+        }
+      },
+    );
+    return Scaffold(
+      backgroundColor: MvColors.base,
+      appBar: AppBar(
+        title: const Text('設定'),
+        backgroundColor: MvColors.base,
+        surfaceTintColor: Colors.transparent,
+      ),
+      body: wide
+          ? Padding(
+              padding: const EdgeInsets.all(MvSize.gap),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                SizedBox(width: 220, child: MvCard(shadow: false, child: nav)),
+                const SizedBox(width: MvSize.gap),
+                Expanded(child: MvCard(shadow: false, child: _content(_section))),
+              ]),
+            )
+          : nav,
+    );
+  }
+
+  Widget _content(_Section s) => switch (s) {
+        _Section.account => const _AccountSection(),
+        _Section.security => const _SecuritySection(),
+        _Section.voice => const VoiceSettingsPage(embedded: true),
+        _Section.about => const _AboutSection(),
+      };
+}
+
+String _titleOf(_Section s) => switch (s) {
+      _Section.account => 'アカウント',
+      _Section.security => '暗号化とデバイス',
+      _Section.voice => '音声',
+      _Section.about => 'このアプリについて',
+    };
+
+class _Nav extends StatelessWidget {
+  const _Nav({required this.selected, required this.onSelect});
+  final _Section selected;
+  final ValueChanged<_Section> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    const icons = {
+      _Section.account: Icons.person_outline,
+      _Section.security: Icons.lock_outline,
+      _Section.voice: Icons.mic_none,
+      _Section.about: Icons.info_outline,
+    };
+    return ListView(padding: const EdgeInsets.all(8), children: [
+      for (final s in _Section.values)
+        ListTile(
+          selected: s == selected,
+          selectedTileColor: MvColors.accentSurface,
+          selectedColor: MvColors.accentText,
+          shape: const RoundedRectangleBorder(borderRadius: MvRadius.brMd),
+          leading: Icon(icons[s], size: 20),
+          title: Text(_titleOf(s), style: const TextStyle(fontSize: 13.5)),
+          onTap: () => onSelect(s),
+        ),
+    ]);
+  }
+}
+
+class _AccountSection extends ConsumerStatefulWidget {
+  const _AccountSection();
+
+  @override
+  ConsumerState<_AccountSection> createState() => _AccountSectionState();
+}
+
+class _AccountSectionState extends ConsumerState<_AccountSection> {
+  final _name = TextEditingController();
+  bool _loaded = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final client = ref.watch(clientProvider);
+    return FutureBuilder<Profile>(
+      future: client.fetchOwnProfile(),
+      builder: (context, snap) {
+        if (snap.hasData && !_loaded) {
+          _loaded = true;
+          _name.text = snap.data!.displayName ?? '';
+        }
+        return ListView(padding: const EdgeInsets.all(24), children: [
+          Row(children: [
+            MvAvatar(
+              name: snap.data?.displayName ?? client.userID ?? '?',
+              seed: client.userID ?? '',
+              mxc: snap.data?.avatarUrl,
+              size: 64,
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(snap.data?.displayName ?? '', style: MvText.header.copyWith(fontSize: 18)),
+                Text(client.userID ?? '', style: MvText.handle.copyWith(fontSize: 12)),
+                Text('デバイス: ${client.deviceName ?? ''} (${client.deviceID ?? ''})', style: MvText.dim),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 24),
+          const Text('表示名', style: MvText.section),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: TextField(controller: _name)),
+            const SizedBox(width: 10),
+            FilledButton(
+              onPressed: () async {
+                await client.setProfileField(
+                  UserId(client.userID!),
+                  'displayname',
+                  {'displayname': _name.text.trim()},
+                );
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('変更しました')));
+                }
+              },
+              child: const Text('保存'),
+            ),
+          ]),
+          const SizedBox(height: 32),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+                foregroundColor: MvColors.danger, side: const BorderSide(color: MvColors.danger)),
+            onPressed: () => confirmLogout(context, client),
+            icon: const Icon(Icons.logout),
+            label: const Text('ログアウト'),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+class _SecuritySection extends ConsumerWidget {
+  const _SecuritySection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final client = ref.watch(clientProvider);
+    final status = ref.watch(cryptoSetupStatusProvider);
+    final s = status.value;
+    final label = switch (s) {
+      CryptoSetupStatus.ready => ('このデバイスは検証済みで、鍵のバックアップが有効です', MvColors.accentBright, Icons.verified_user),
+      CryptoSetupStatus.needsRestore => ('このデバイスは未検証です', MvColors.warning, Icons.gpp_maybe_outlined),
+      CryptoSetupStatus.notInitialized => ('暗号化の鍵がまだ設定されていません', MvColors.warning, Icons.gpp_maybe_outlined),
+      CryptoSetupStatus.unavailable => ('暗号化ライブラリを読み込めません', MvColors.danger, Icons.error_outline),
+      null => ('確認しています…', MvColors.textMuted, Icons.hourglass_empty),
+    };
+    final devices = client.userDeviceKeys[client.userID]?.deviceKeys.values.toList() ?? [];
+    return ListView(padding: const EdgeInsets.all(24), children: [
+      Row(children: [
+        Icon(label.$3, color: label.$2),
+        const SizedBox(width: 10),
+        Expanded(child: Text(label.$1, style: TextStyle(color: label.$2, fontWeight: FontWeight.w700))),
+      ]),
+      const SizedBox(height: 16),
+      Wrap(spacing: 10, runSpacing: 10, children: [
+        if (s != null && s != CryptoSetupStatus.ready && s != CryptoSetupStatus.unavailable)
+          FilledButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => Dialog(
+                backgroundColor: Colors.transparent,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: BootstrapWizard(status: s, asPage: false),
+                ),
+              ),
+            ),
+            child: const Text('設定する'),
+          ),
+        if (s == CryptoSetupStatus.ready)
+          OutlinedButton(
+            onPressed: () => startSelfVerification(context, client),
+            child: const Text('他のデバイスを検証'),
+          ),
+      ]),
+      const SizedBox(height: 28),
+      const Text('自分のデバイス', style: MvText.section),
+      const SizedBox(height: 8),
+      for (final d in devices)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            d.verified ? Icons.verified_user : Icons.devices_other,
+            color: d.verified ? MvColors.accentBright : MvColors.textMuted,
+          ),
+          title: Text(d.deviceDisplayName ?? d.deviceId ?? '', style: const TextStyle(fontSize: 13.5)),
+          subtitle: Text(
+              '${d.deviceId}${d.deviceId == client.deviceID ? '（このデバイス）' : ''}',
+              style: MvText.handle),
+          trailing: d.verified || d.deviceId == client.deviceID
+              ? null
+              : TextButton(
+                  onPressed: () async {
+                    final v = await d.startVerification();
+                    if (context.mounted) await showVerificationDialog(context, v);
+                  },
+                  child: const Text('検証'),
+                ),
+        ),
+    ]);
+  }
+}
+
+class _AboutSection extends StatelessWidget {
+  const _AboutSection();
+
+  @override
+  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.all(24), children: [
+        const Text(AppConfig.appName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        const Text('Discord 風の Matrix クライアント（チャット・音声通話）。', style: MvText.dim),
+        const SizedBox(height: 16),
+        const Text('ライセンス: AGPL-3.0-or-later', style: TextStyle(fontSize: 13)),
+        const SizedBox(height: 4),
+        const Text('matrix Dart SDK（AGPL-3.0）、livekit_client（Apache-2.0）ほかを使用しています。',
+            style: MvText.dim),
+        const SizedBox(height: 16),
+        OutlinedButton(
+          onPressed: () => showLicensePage(context: context, applicationName: AppConfig.appName),
+          child: const Text('オープンソースライセンス'),
+        ),
+      ]);
+}

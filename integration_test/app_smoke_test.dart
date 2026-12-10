@@ -1,0 +1,72 @@
+// スモークテスト: デモサーバーにログインした状態から、チャンネル表示・メッセージ送信まで。
+//   xvfb-run -a flutter test integration_test/app_smoke_test.dart -d linux
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix_voice/app/app.dart';
+import 'package:matrix_voice/app/navigation.dart';
+import 'package:matrix_voice/core/client_manager.dart';
+import 'package:matrix_voice/features/e2ee/bootstrap_wizard.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
+
+import 'support/demo_server.dart';
+
+Future<void> pumpUntil(WidgetTester t, Finder f, {Duration timeout = const Duration(seconds: 20)}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await t.pump(const Duration(milliseconds: 100));
+    if (f.evaluate().isNotEmpty) return;
+  }
+  throw TestFailure('見つかりません: $f');
+}
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('スペース・チャンネル・ボイス参加者を表示し、メッセージを送れる', (t) async {
+    ffi.sqfliteFfiInit();
+    sqflite.databaseFactory = ffi.databaseFactoryFfi;
+    await ClientManager.initVodozemac();
+    final (client, _) = await createDemoClient();
+
+    final container = ProviderContainer(overrides: [clientProvider.overrideWithValue(client)]);
+    addTearDown(container.dispose);
+    container.read(e2eeSetupSkippedProvider.notifier).skip();
+    container.read(navProvider.notifier).selectSpace(spaceId);
+
+    await t.binding.setSurfaceSize(const Size(1600, 1000));
+    await t.pumpWidget(UncontrolledProviderScope(container: container, child: const MatrixVoiceApp()));
+
+    // サイドバー: カテゴリ・チャンネル・未参加でも見えるボイス参加者
+    await pumpUntil(t, find.text('開発チーム'));
+    expect(find.text('▼ テキストチャンネル'), findsOneWidget);
+    expect(find.text('▼ ボイスチャンネル'), findsOneWidget);
+    expect(find.text('一般'), findsWidgets);
+    expect(find.text('作業通話'), findsOneWidget);
+    await pumpUntil(t, find.text('3人'));
+    expect(find.text('Dave'), findsWidgets);
+
+    // チャンネルを開く
+    await t.tap(find.text('一般').first);
+    await pumpUntil(t, find.textContaining('MatrixRTC の LiveKit 接続テスト完了'));
+    expect(find.text('4件の返信'), findsOneWidget);
+
+    // メッセージを送る（Markdown・空白・記号を含む）
+    await t.enterText(find.byKey(const Key('composer.input')), 'Hello **demo** :)');
+    await t.pump();
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await pumpUntil(t, find.textContaining('Hello demo :)', findRichText: true));
+    final sent = sentEvents.where((e) => e.roomId == generalId).toList();
+    expect(sent, isNotEmpty);
+    // 暗号化ルームなので m.room.encrypted で送られる
+    expect(sent.last.type, 'm.room.encrypted');
+
+    // スレッドを開く
+    await t.tap(find.text('4件の返信'));
+    await pumpUntil(t, find.textContaining('Phase 4b で実装します'));
+  });
+}

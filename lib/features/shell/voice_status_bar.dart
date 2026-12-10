@@ -1,0 +1,128 @@
+// チャンネルサイドバー下部の通話ステータスカード。
+// 自分の名前は出さず、接続状態・PTT・ミュート・設定・切断に専念する（自分のアイコンはサーバーレール）。
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+
+import '../../app/navigation.dart';
+import '../../app/theme.dart';
+import '../../app/widgets/mv_card.dart';
+import '../../core/client_manager.dart';
+import '../voice/audio_settings.dart';
+import '../voice/ptt_service.dart';
+import '../voice/ui/voice_settings_page.dart';
+import '../voice/voice_models.dart';
+import '../voice/voice_providers.dart';
+
+class VoiceStatusBar extends ConsumerWidget {
+  const VoiceStatusBar({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final call = ref.watch(voiceCallStateProvider).value ?? const VoiceCallState();
+    final settings = ref.watch(audioSettingsProvider).value ?? const AudioSettings();
+    final controller = ref.read(voiceControllerProvider);
+    final client = ref.watch(clientProvider);
+    final room = call.roomId == null ? null : client.getRoomById(RoomId(call.roomId!));
+
+    final (statusText, statusColor) = switch (call.status) {
+      VoiceConnectionStatus.connected => ('音声接続済み', MvColors.accentBright),
+      VoiceConnectionStatus.connecting => ('接続しています…', MvColors.warning),
+      VoiceConnectionStatus.reconnecting => ('再接続しています…', MvColors.warning),
+      VoiceConnectionStatus.failed => ('接続に失敗しました', MvColors.danger),
+      VoiceConnectionStatus.disconnected => ('未接続', MvColors.textMuted),
+    };
+    final latency = call.latencyMs == null ? '' : ' ${call.latencyMs}ms';
+
+    return MvCard(
+      shadow: false,
+      borderColor: MvColors.accent.withValues(alpha: 0.7),
+      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Expanded(
+            child: InkWell(
+              borderRadius: MvRadius.brSm,
+              onTap: room == null
+                  ? null
+                  : () => ref.read(navProvider.notifier).openRoom(room.id, view: MainView.voice),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(Icons.signal_cellular_alt, size: 15, color: statusColor),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(statusText,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: statusColor)),
+                  ),
+                  if (call.e2ee) ...[const SizedBox(width: 6), const MvTag('E2EE')],
+                ]),
+                const SizedBox(height: 2),
+                Text(
+                  call.error ?? '${room?.getLocalizedDisplayname() ?? ''} ・ LiveKit$latency',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MvText.dim,
+                ),
+              ]),
+            ),
+          ),
+          MvRoundButton(
+            icon: Icons.call_end,
+            tooltip: '切断',
+            background: MvColors.dangerSurface,
+            foreground: MvColors.danger,
+            onPressed: () => unawaited(controller.leave()),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: call.transmitting ? MvColors.accentSurface : MvColors.input,
+              borderRadius: MvRadius.brPill,
+              border: Border.all(color: call.transmitting ? MvColors.accentBright : MvColors.border),
+            ),
+            child: Text(
+              settings.inputMode == VoiceInputMode.pushToTalk
+                  ? 'PTT: ${PttKeys.label(settings.pttKey)}'
+                  : 'VAD',
+              style: MvText.handle.copyWith(
+                  color: call.transmitting ? MvColors.accentText : MvColors.textMuted, fontSize: 10.5),
+            ),
+          ),
+          const Spacer(),
+          MvRoundButton(
+            icon: call.selfMuted || call.selfDeafened ? Icons.mic_off : Icons.mic_none,
+            tooltip: call.selfMuted ? 'ミュート解除' : 'ミュート',
+            active: call.selfMuted || call.selfDeafened,
+            size: 30,
+            iconSize: 16,
+            onPressed: () => unawaited(controller.setMuted(!call.selfMuted)),
+          ),
+          const SizedBox(width: 6),
+          MvRoundButton(
+            icon: call.selfDeafened ? Icons.headset_off : Icons.headset_outlined,
+            tooltip: call.selfDeafened ? 'スピーカーミュート解除' : 'スピーカーミュート',
+            active: call.selfDeafened,
+            size: 30,
+            iconSize: 16,
+            onPressed: () => unawaited(controller.setDeafened(!call.selfDeafened)),
+          ),
+          const SizedBox(width: 6),
+          MvRoundButton(
+            icon: Icons.settings_outlined,
+            tooltip: '音声設定',
+            size: 30,
+            iconSize: 16,
+            onPressed: () => unawaited(openVoiceSettings(context)),
+          ),
+        ]),
+      ]),
+    );
+  }
+}
