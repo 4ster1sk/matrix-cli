@@ -11,16 +11,16 @@
 
 ## ビルド環境
 
-- Flutter: `~/sdk/flutter`（stable）
+- Flutter: FVM（`.fvmrc` でバージョン固定。未導入環境では `~/sdk/flutter`）
 - Rust: rustup（`flutter_vodozemac` のビルドに必要）
 - Android SDK: `~/sdk/android`
 
 ```bash
-export PATH="$HOME/sdk/flutter/bin:$HOME/.cargo/bin:$PATH"
-flutter analyze
-flutter test
-xvfb-run -a flutter test integration_test -d linux
-flutter build linux --release
+fvm install
+fvm flutter analyze
+fvm flutter test
+xvfb-run -a fvm flutter test integration_test -d linux
+fvm flutter build linux --release
 ```
 
 Linux のビルドが CMake のキャッシュ（`Permission denied: /usr/local/...` など）で失敗したら、`build/linux` を消してからビルドし直す。

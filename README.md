@@ -23,11 +23,12 @@ Flutter で書かれ、Linux・Windows・Android で動きます。
 
 ## ビルド
 
-必要なもの: Flutter 3.50 以降（stable）、Rust（vodozemac のビルドに使います）。
+必要なもの: Flutter（[`.fvmrc`](.fvmrc) でバージョン固定、[FVM](https://fvm.app/) 対応）、Rust（vodozemac のビルドに使います）。
 
 ```sh
-flutter pub get
-flutter run -d linux        # 開発用に起動
+fvm install                 # FVM を使う場合（Flutter 直接利用でも可）
+fvm flutter pub get
+fvm flutter run -d linux    # 開発用に起動
 ```
 
 ### Linux
