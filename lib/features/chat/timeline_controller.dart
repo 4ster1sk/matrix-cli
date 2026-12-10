@@ -7,6 +7,7 @@ import 'package:matrix/matrix.dart';
 
 import '../../core/client_manager.dart';
 import '../../core/logging.dart';
+import '../e2ee/key_backup.dart';
 import 'message_grouping.dart';
 
 /// メインタイムラインに表示するイベントの種類。
@@ -106,6 +107,13 @@ class TimelineNotifier extends AsyncNotifier<TimelineData> {
     });
     // 暗号化されていて復号できないイベントの鍵を要求しておく。
     timeline.requestKeys(onlineKeyBackupOnly: false);
+    // 検証や復元が完了したら、未復号イベントの鍵を改めて要求する。
+    ref.listen(cryptoSetupInfoProvider, (prev, next) {
+      if (prev?.value?.status != CryptoSetupStatus.ready &&
+          next.value?.status == CryptoSetupStatus.ready) {
+        timeline.requestKeys(onlineKeyBackupOnly: false);
+      }
+    });
     // 最初の表示に十分な件数がなければ過去を読み込む。
     if (timeline.events.where(isVisibleInMainTimeline).length < 30 &&
         timeline.canRequestHistory) {
@@ -140,6 +148,7 @@ class TimelineNotifier extends AsyncNotifier<TimelineData> {
     _emit();
     try {
       await t.requestHistory(historyCount: 50);
+      t.requestKeys(onlineKeyBackupOnly: false);
     } catch (e, s) {
       log('chat').warning('過去のメッセージを読み込めません', e, s);
     } finally {

@@ -11,8 +11,22 @@ import '../../app/theme.dart';
 
 /// 自分の他のデバイスに検証を要求する。
 Future<bool> startSelfVerification(BuildContext context, Client client) async {
-  final keys = client.userDeviceKeys[client.userID];
-  if (keys == null) return false;
+  final userId = client.userID;
+  if (userId == null) {
+    throw Exception('ログイン情報が取得できません');
+  }
+  var keys = client.userDeviceKeys[userId];
+  if (keys == null || keys.deviceKeys.length <= 1) {
+    await client.updateUserDeviceKeys(additionalUsers: {userId});
+    keys = client.userDeviceKeys[userId];
+  }
+  if (keys == null) {
+    throw Exception('デバイス鍵の取得に失敗しました。少し待ってからもう一度お試しください');
+  }
+  final hasOther = keys.deviceKeys.keys.any((id) => id != client.deviceID);
+  if (!hasOther) {
+    throw Exception('検証できる他のデバイスが見つかりません');
+  }
   final verification = await keys.startVerification();
   if (!context.mounted) return false;
   return showVerificationDialog(context, verification);
@@ -37,8 +51,10 @@ class VerificationDialog extends StatefulWidget {
 }
 
 class _VerificationDialogState extends State<VerificationDialog> {
+  final _ssssInput = TextEditingController();
   KeyVerification get v => widget.verification;
   bool _busy = false;
+  String? _error;
 
   @override
   void initState() {
@@ -51,13 +67,19 @@ class _VerificationDialogState extends State<VerificationDialog> {
   @override
   void dispose() {
     v.onUpdate = null;
+    _ssssInput.dispose();
     super.dispose();
   }
 
   Future<void> _act(Future<void> Function() f) async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     try {
       await f();
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -68,7 +90,21 @@ class _VerificationDialogState extends State<VerificationDialog> {
     final (title, body, actions) = _content(context);
     return AlertDialog(
       title: Text(title),
-      content: SizedBox(width: 420, child: body),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            body,
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Text(_error!,
+                  style: const TextStyle(color: MvColors.danger, fontSize: 12)),
+            ],
+          ],
+        ),
+      ),
       actions: actions,
     );
   }
@@ -122,6 +158,44 @@ class _VerificationDialogState extends State<VerificationDialog> {
                     ? null
                     : () => _act(() => v.continueVerification(EventTypes.Sas)),
                 child: const Text('絵文字で検証')),
+          ],
+        );
+      case KeyVerificationState.askSSSS:
+        return (
+          'リカバリーキーの確認',
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'クロス署名鍵をロック解除するにはリカバリーキーまたはパスフレーズを入力してください。入力せずにスキップして続行することもできます。',
+                style: MvText.dim,
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _ssssInput,
+                enabled: !_busy,
+                decoration: const InputDecoration(
+                  hintText: 'リカバリーキーまたはパスフレーズ',
+                  prefixIcon: Icon(Icons.key, size: 18),
+                ),
+              ),
+            ],
+          ),
+          [
+            cancel(),
+            TextButton(
+              onPressed: _busy ? null : () => _act(() => v.openSSSS(skip: true)),
+              child: const Text('スキップ'),
+            ),
+            FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () => _act(() => v.openSSSS(
+                        keyOrPassphrase: _ssssInput.text.trim(),
+                      )),
+              child: const Text('ロック解除'),
+            ),
           ],
         );
       case KeyVerificationState.askSas:
@@ -181,7 +255,6 @@ class _VerificationDialogState extends State<VerificationDialog> {
           const Text('もう一度やり直してください。'),
           [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('閉じる'))],
         );
-      case KeyVerificationState.askSSSS:
       case KeyVerificationState.waitingAccept:
       case KeyVerificationState.waitingSas:
       case KeyVerificationState.showQRSuccess:
