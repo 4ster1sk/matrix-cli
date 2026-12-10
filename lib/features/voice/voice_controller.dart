@@ -41,6 +41,7 @@
 //   メーターを使う。メーターが動かない環境では VAD は「常に開」になる。
 
 import 'dart:async';
+import 'dart:typed_data';
 
 // flutter_webrtc は livekit_client 経由の推移的依存（Helper.setVolume に使う）。
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
@@ -50,6 +51,7 @@ import 'package:matrix/matrix.dart';
 
 import 'audio_backend.dart';
 import 'audio_settings.dart';
+import 'mic_test_recorder.dart';
 import 'rtc/call_membership.dart';
 import 'rtc/key_transport.dart';
 import 'rtc/livekit_token.dart';
@@ -98,15 +100,18 @@ class VoiceController {
       LivekitTokenEndpoint.getToken,
     ],
     this.membershipConfig = const RtcMembershipConfig(),
+    MicTestAudioPlayer? micTestPlayer,
   }) : _settings = settings,
        _http = httpClient ?? http.Client(),
        _ownsHttp = httpClient == null,
        sessions = sessionManager ?? MatrixRtcSessionManager(client),
        _ownsSessions = sessionManager == null,
-       _gate = VadGate(thresholdDb: settings.vadThresholdDb) {
+       _gate = VadGate(thresholdDb: settings.vadThresholdDb),
+       _micTestRecorder = MicTestRecorder(player: micTestPlayer) {
     _state = VoiceCallState(inputMode: settings.inputMode);
     sessions.start();
     _sessionsSub = sessions.onRoomChanged.listen(_roomChanged.add);
+    _micTestSub = _micTestRecorder.stateStream.listen(_onMicTestStateChanged);
   }
 
   /// スピーカーミュートを共有する LiveKit の参加者属性のキー（このアプリ独自）。
@@ -168,8 +173,11 @@ class VoiceController {
   bool _pttPressed = false;
   final Map<String, double> _volumes = {};
 
-  // ---- 入力レベル・VAD ----
+  // ---- 入力レベル・VAD・マイクテスト ----
   final VadGate _gate;
+  final MicTestRecorder _micTestRecorder;
+  StreamSubscription<MicTestState>? _micTestSub;
+  bool _wasMicTestRecording = false;
   _MicLevelMeter? _meter;
   bool _micTest = false;
   bool _meterUnavailable = false;
@@ -177,6 +185,8 @@ class VoiceController {
   Timer? _meterWatchdog;
 
   bool get micTestRunning => _micTest;
+  MicTestState get micTestState => _micTestRecorder.state;
+  Stream<MicTestState> get micTestStateStream => _micTestRecorder.stateStream;
 
   void _emit(VoiceCallState s) {
     _state = s;
@@ -841,9 +851,11 @@ class VoiceController {
   /// ミュート・VAD・PTT を送信トラックに反映する。
   Future<void> _applyTransmit() async {
     final effectiveMuted = _selfMuted || _deafened;
-    final gateOpen = _settings.inputMode == VoiceInputMode.vad
-        ? (_gate.isOpen || _meterUnavailable)
-        : _pttPressed;
+    final gateOpen =
+        !_micTestRecorder.state.isRecording &&
+        (_settings.inputMode == VoiceInputMode.vad
+            ? (_gate.isOpen || _meterUnavailable)
+            : _pttPressed);
     final track = _micTrack;
     if (track != null) {
       try {
@@ -971,7 +983,48 @@ class VoiceController {
 
   Future<void> stopMicTest() async {
     _micTest = false;
+    await _micTestRecorder.reset();
+    await _applyTransmit();
     await _updateMeter();
+  }
+
+  /// 最大 10 秒間の録音テストを開始する（終了後に自動再生）。
+  Future<void> startMicTestRecording() async {
+    if (!audioBackendAvailable) return;
+    _micTest = true;
+    await _updateMeter();
+    await _micTestRecorder.startRecording();
+  }
+
+  /// 録音テストを途中で終了し、録音済みの音声を再生する。
+  Future<void> stopMicTestRecordingAndPlay() =>
+      _micTestRecorder.stopRecordingAndPlay();
+
+  /// 録音済みのテスト音声をもう一度再生する。
+  Future<void> replayMicTest() => _micTestRecorder.replay();
+
+  /// テスト音声の再生を停止する。
+  Future<void> stopMicTestPlayback() => _micTestRecorder.stopPlayback();
+
+  void _onMicTestStateChanged(MicTestState state) {
+    if (_wasMicTestRecording == state.isRecording) return;
+    _wasMicTestRecording = state.isRecording;
+    unawaited(_applyTransmit());
+  }
+
+  void _onMicRawFrame(
+    Uint8List data,
+    bool isFloat32,
+    int sampleRate,
+    int channels,
+  ) {
+    if (!_micTestRecorder.state.isRecording) return;
+    final pcm16 = isFloat32 ? float32ToPcm16(data) : data;
+    _micTestRecorder.addPcm16Frame(
+      pcm16,
+      sampleRate: sampleRate,
+      channels: channels,
+    );
   }
 
   bool get _meterNeeded {
@@ -998,7 +1051,11 @@ class VoiceController {
   }
 
   Future<void> _startMeter() async {
-    final meter = _MicLevelMeter(_captureOptions(), _onLevel);
+    final meter = _MicLevelMeter(
+      _captureOptions(),
+      _onLevel,
+      onRawFrame: _onMicRawFrame,
+    );
     _meter = meter;
     _meterWatchdog?.cancel();
     try {
@@ -1054,6 +1111,9 @@ class VoiceController {
     _generation++;
     await _teardown(sendLeave: true);
     _micTest = false;
+    await _micTestSub?.cancel();
+    _micTestSub = null;
+    await _micTestRecorder.dispose();
     await _stopMeter();
     await _sessionsSub?.cancel();
     if (_ownsSessions) await sessions.dispose();
@@ -1070,10 +1130,19 @@ class _JoinCancelled implements Exception {
 
 /// 送信には使わないメーター専用のマイクトラック。
 class _MicLevelMeter {
-  _MicLevelMeter(this.options, this.onLevel);
+  _MicLevelMeter(this.options, this.onLevel, {this.onRawFrame});
+
+  static const _sampleRate = 16000;
+  static const _channels = 1;
 
   final lk.AudioCaptureOptions options;
   final void Function(double db) onLevel;
+  final void Function(
+    Uint8List data,
+    bool isFloat32,
+    int sampleRate,
+    int channels,
+  )? onRawFrame;
   lk.LocalAudioTrack? _track;
   lk.CancelListenFunc? _cancel;
   bool receivedFrame = false;
@@ -1089,18 +1158,16 @@ class _MicLevelMeter {
     await track.start();
     _cancel = track.addAudioRenderer(
       options: const lk.AudioRendererOptions(
-        sampleRate: 16000,
-        channels: 1,
+        sampleRate: _sampleRate,
+        channels: _channels,
         format: lk.AudioFormat.Int16,
       ),
       onFrame: (frame) {
         if (_stopped) return;
         receivedFrame = true;
-        onLevel(
-          frame.format == lk.AudioFormat.Float32
-              ? float32RmsDb(frame.data)
-              : pcm16RmsDb(frame.data),
-        );
+        final isFloat32 = frame.format == lk.AudioFormat.Float32;
+        onRawFrame?.call(frame.data, isFloat32, _sampleRate, _channels);
+        onLevel(isFloat32 ? float32RmsDb(frame.data) : pcm16RmsDb(frame.data));
       },
     );
   }
