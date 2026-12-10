@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
+import '../audio_backend.dart';
 import '../audio_settings.dart';
 import '../ptt_service.dart';
 import '../voice_controller.dart';
@@ -102,6 +103,19 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
       const SizedBox(height: 2),
       const Text('入出力デバイス ・ VAD 入力感度 ・ Push-to-Talk ・ WebRTC 音声処理', style: MvText.dim),
       const SizedBox(height: 20),
+      if (!audioBackendAvailable) ...[
+        MvCard(
+          shadow: false,
+          color: MvColors.cardRaised,
+          padding: const EdgeInsets.all(12),
+          child: Row(children: [
+            const Icon(Icons.warning_amber_rounded, color: MvColors.warning, size: 18),
+            const SizedBox(width: 8),
+            Expanded(child: Text(const NoAudioBackendException().toString(), style: const TextStyle(fontSize: 12.5))),
+          ]),
+        ),
+        const SizedBox(height: 16),
+      ],
       if (wide)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: inDev),

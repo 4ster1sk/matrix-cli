@@ -73,10 +73,11 @@ class ChatHeader extends ConsumerWidget {
             IconButton(onPressed: onOpenDrawer, icon: const Icon(Icons.menu)),
           if (room.isDirectChat)
             const Icon(Icons.alternate_email, size: 20, color: MvColors.textDim)
+          else if (voice)
+            const Icon(Icons.volume_up, size: 20, color: MvColors.accentBright)
           else
-            Text(voice ? '🔊' : '#',
-                style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w800, color: MvColors.accentBright)),
+            const Text('#',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: MvColors.accentBright)),
           const SizedBox(width: 8),
           Flexible(
             child: Text(title,

@@ -169,9 +169,15 @@ class MemberList extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: on ? MvText.user : MvText.user.copyWith(color: MvColors.textDim, fontWeight: FontWeight.w500)),
               if (call != null)
-                Text('🔊 $callに参加中${muted.contains(u.id) ? '（消音）' : ''}',
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10.5, color: MvColors.accentText)),
+                Row(children: [
+                  const Icon(Icons.volume_up, size: 11, color: MvColors.accentText),
+                  const SizedBox(width: 3),
+                  Flexible(
+                    child: Text('$callに参加中${muted.contains(u.id) ? '（消音）' : ''}',
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10.5, color: MvColors.accentText)),
+                  ),
+                ]),
             ]),
           ),
         ]),

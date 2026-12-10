@@ -7,6 +7,7 @@ import 'package:matrix_voice/app/app.dart';
 import 'package:matrix_voice/app/navigation.dart';
 import 'package:matrix_voice/core/client_manager.dart';
 import 'package:matrix_voice/core/logging.dart';
+import 'package:matrix_voice/platform/platform_init.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
@@ -18,11 +19,17 @@ Future<void> main() async {
   ffi.sqfliteFfiInit();
   sqflite.databaseFactory = ffi.databaseFactoryFfi;
   await ClientManager.initVodozemac();
+  await initPlatformBeforeRun();
   final (client, _) = await createDemoClient();
   final container = ProviderContainer(overrides: [clientProvider.overrideWithValue(client)]);
   // 起動時の表示: スペース「開発チーム」の #一般
   container.read(navProvider.notifier)
     ..selectSpace(spaceId)
     ..openRoom(generalId);
-  runApp(UncontrolledProviderScope(container: container, child: const MatrixVoiceApp()));
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: const PlatformIntegration(child: MatrixVoiceApp()),
+    ),
+  );
 }

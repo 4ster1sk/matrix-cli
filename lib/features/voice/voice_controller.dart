@@ -48,6 +48,7 @@ import 'package:http/http.dart' as http;
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:matrix/matrix.dart';
 
+import 'audio_backend.dart';
 import 'audio_settings.dart';
 import 'rtc/call_membership.dart';
 import 'rtc/key_transport.dart';
@@ -231,6 +232,7 @@ class VoiceController {
   }
 
   Future<void> _connect(int gen, Room room) async {
+    if (!audioBackendAvailable) throw const NoAudioBackendException();
     final userId = client.userID;
     final deviceId = client.deviceID;
     final homeserver = client.homeserver;
@@ -926,6 +928,7 @@ class VoiceController {
   }
 
   Future<lk.MediaDevice?> _findDevice(String id, {required bool input}) async {
+    if (!audioBackendAvailable) return null;
     final list = input
         ? await lk.Hardware.instance.audioInputs()
         : await lk.Hardware.instance.audioOutputs();
@@ -937,6 +940,7 @@ class VoiceController {
 
   /// 入出力デバイスの一覧。
   Future<List<VoiceAudioDevice>> listAudioDevices() async {
+    if (!audioBackendAvailable) return const [];
     final all = await lk.Hardware.instance.enumerateDevices();
     return [
       for (final d in all)
@@ -950,8 +954,9 @@ class VoiceController {
   }
 
   /// デバイスの抜き差し。
-  Stream<void> get audioDevicesChanged =>
-      lk.Hardware.instance.onDeviceChange.stream.map((_) {});
+  Stream<void> get audioDevicesChanged => audioBackendAvailable
+      ? lk.Hardware.instance.onDeviceChange.stream.map((_) {})
+      : const Stream<void>.empty();
 
   // ===================================================================
   // 入力レベル（マイクテスト・VAD）
@@ -959,6 +964,7 @@ class VoiceController {
 
   /// 設定画面のマイクテストを始める（通話していなくても使える）。
   Future<void> startMicTest() async {
+    if (!audioBackendAvailable) return;
     _micTest = true;
     await _updateMeter();
   }

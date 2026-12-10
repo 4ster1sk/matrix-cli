@@ -12,11 +12,11 @@ void main() {
         '!b': room('!b', '作業通話', voice: true),
         '!c': room('!c', '雑談'),
       };
-      final space = SpaceRoomInfo(
+      final space = const SpaceRoomInfo(
         id: '!s',
         name: '開発チーム',
         isSpace: true,
-        children: const [SpaceChildRef('!a'), SpaceChildRef('!b'), SpaceChildRef('!c')],
+        children: [SpaceChildRef('!a'), SpaceChildRef('!b'), SpaceChildRef('!c')],
       );
       final tree = buildChannelTree(space, (id) => rooms[id]);
       expect(tree.map((c) => c.id), ['default:text', 'default:voice']);
@@ -29,7 +29,7 @@ void main() {
         for (final (id, name) in [('!1', 'zeta'), ('!2', 'alpha'), ('!3', 'Beta'), ('!4', 'gamma')])
           id: room(id, name),
       };
-      final space = SpaceRoomInfo(id: '!s', name: 's', isSpace: true, children: const [
+      final space = const SpaceRoomInfo(id: '!s', name: 's', isSpace: true, children: [
         SpaceChildRef('!1', order: 'b'),
         SpaceChildRef('!2'),
         SpaceChildRef('!3'),
