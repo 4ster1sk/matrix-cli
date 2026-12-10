@@ -26,9 +26,9 @@ class _SkipNotifier extends Notifier<bool> {
 }
 
 class BootstrapWizard extends ConsumerStatefulWidget {
-  const BootstrapWizard({super.key, required this.status, this.asPage = true});
+  const BootstrapWizard({super.key, required this.info, this.asPage = true});
 
-  final CryptoSetupStatus status;
+  final CryptoSetupInfo info;
 
   /// true: 全画面（ログイン直後）、false: ダイアログ内（設定から開いた場合）
   final bool asPage;
@@ -66,9 +66,25 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
   }
 
   void _finish() {
-    ref.invalidate(cryptoSetupStatusProvider);
+    ref.invalidate(cryptoSetupInfoProvider);
     if (!widget.asPage && mounted) Navigator.of(context).maybePop();
   }
+
+  Future<void> _verifyWithOtherDevice() => _run(() async {
+        final client = ref.read(clientProvider);
+        final ok = await startSelfVerification(context, client);
+        if (!ok) return;
+        final userId = client.userID;
+        if (userId != null) {
+          try {
+            await client.updateUserDeviceKeys(additionalUsers: {userId});
+          } catch (_) {}
+        }
+        try {
+          await client.encryption?.keyManager.loadAllKeys();
+        } catch (_) {}
+        _finish();
+      });
 
   @override
   Widget build(BuildContext context) {
@@ -155,7 +171,7 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
       ];
     }
 
-    switch (widget.status) {
+    switch (widget.info.status) {
       case CryptoSetupStatus.unavailable:
         return [
           const Text('暗号化ライブラリを読み込めなかったため、暗号化ルームは利用できません。'),
@@ -170,57 +186,83 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
         ];
       case CryptoSetupStatus.notInitialized:
         return [
-          const Text(
-              'このアカウントにはまだ暗号化の鍵がありません。鍵を作成し、バックアップ用のリカバリーキーを発行します。',
-              style: TextStyle(height: 1.5)),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _busy
-                ? null
-                : () => _run(() async {
-                      final key = await createCryptoIdentity(client);
-                      setState(() => _recoveryKey = key);
-                    }),
-            child: Text(_busy ? '作成しています…' : '暗号化を設定する'),
+          Text(
+            widget.info.hasOtherDevices
+                ? 'このアカウントにはまだ暗号化バックアップが見つかりませんでした。他のデバイスを使用中の場合は検証するか、新しく暗号化を設定してください。'
+                : 'このアカウントにはまだ暗号化の鍵がありません。鍵を作成し、バックアップ用のリカバリーキーを発行します。',
+            style: const TextStyle(height: 1.5),
           ),
+          const SizedBox(height: 20),
+          if (widget.info.hasOtherDevices) ...[
+            FilledButton.icon(
+              onPressed: _busy ? null : _verifyWithOtherDevice,
+              icon: const Icon(Icons.devices, size: 18),
+              label: const Text('他のデバイスで検証'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(() async {
+                        final key = await createCryptoIdentity(client);
+                        setState(() => _recoveryKey = key);
+                      }),
+              child: Text(_busy ? '作成しています…' : '新しく暗号化を設定する'),
+            ),
+          ] else
+            FilledButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(() async {
+                        final key = await createCryptoIdentity(client);
+                        setState(() => _recoveryKey = key);
+                      }),
+              child: Text(_busy ? '作成しています…' : '暗号化を設定する'),
+            ),
           const SizedBox(height: 8),
           TextButton(onPressed: _busy ? null : _skip, child: const Text('あとで')),
         ];
       case CryptoSetupStatus.needsRestore:
         return [
-          const Text(
-              'このデバイスで暗号化メッセージを読むには、他のデバイスで検証するか、リカバリーキーを入力してください。',
-              style: TextStyle(height: 1.5)),
+          Text(
+            widget.info.hasSsss
+                ? 'このデバイスで暗号化メッセージを読むには、他のデバイスで検証するか、リカバリーキーを入力してください。'
+                : 'このデバイスで暗号化メッセージを読むには、ログイン済みの他のデバイスで検証してください。',
+            style: const TextStyle(height: 1.5),
+          ),
           const SizedBox(height: 20),
           FilledButton.icon(
-            onPressed: _busy
-                ? null
-                : () => _run(() async {
-                      final ok = await startSelfVerification(context, client);
-                      if (ok) _finish();
-                    }),
+            onPressed: _busy ? null : _verifyWithOtherDevice,
             icon: const Icon(Icons.devices, size: 18),
             label: const Text('他のデバイスで検証'),
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _keyInput,
-            enabled: !_busy,
-            decoration: const InputDecoration(
-              hintText: 'リカバリーキー（EsT… の 48 文字）またはパスフレーズ',
-              prefixIcon: Icon(Icons.key, size: 18),
+          if (widget.info.hasSsss) ...[
+            const SizedBox(height: 16),
+            TextField(
+              controller: _keyInput,
+              enabled: !_busy,
+              decoration: const InputDecoration(
+                hintText: 'リカバリーキー（EsT… の 48 文字）またはパスフレーズ',
+                prefixIcon: Icon(Icons.key, size: 18),
+              ),
             ),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton(
-            onPressed: _busy
-                ? null
-                : () => _run(() async {
-                      await restoreWithRecoveryKey(client, _keyInput.text);
-                      _finish();
-                    }),
-            child: Text(_busy ? '復元しています…' : 'リカバリーキーで復元'),
-          ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(() async {
+                        await restoreWithRecoveryKey(client, _keyInput.text);
+                        _finish();
+                      }),
+              child: Text(_busy ? '復元しています…' : 'リカバリーキーで復元'),
+            ),
+          ] else ...[
+            const SizedBox(height: 12),
+            const Text(
+              'このアカウントにはリカバリーキーが設定されていません。',
+              style: MvText.dim,
+            ),
+          ],
           const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

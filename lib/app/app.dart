@@ -61,12 +61,13 @@ class _E2eeGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final skipped = ref.watch(e2eeSetupSkippedProvider);
     if (skipped) return const ResponsiveShell();
-    final status = ref.watch(cryptoSetupStatusProvider);
-    return switch (status) {
-      AsyncData(value: final s) when s == CryptoSetupStatus.ready ||
-              s == CryptoSetupStatus.unavailable =>
+    final info = ref.watch(cryptoSetupInfoProvider);
+    return switch (info) {
+      AsyncData(value: final s)
+          when s.status == CryptoSetupStatus.ready ||
+              s.status == CryptoSetupStatus.unavailable =>
         const ResponsiveShell(),
-      AsyncData(value: final s) => BootstrapWizard(status: s),
+      AsyncData(value: final s) => BootstrapWizard(info: s),
       // 状態の取得に失敗してもチャットは使えるようにする。
       AsyncError() => const ResponsiveShell(),
       _ => const _Splash(label: '同期しています…'),
@@ -85,6 +86,30 @@ class _ClientListeners extends ConsumerStatefulWidget {
 
 class _ClientListenersState extends ConsumerState<_ClientListeners> {
   final _subs = <StreamSubscription<Object?>>[];
+  Timer? _cryptoRefreshTimer;
+  bool _loadedBackupKeys = false;
+
+  Future<void> _maybeLoadBackupKeys(Client client) async {
+    if (_loadedBackupKeys) return;
+    final keyManager = client.encryption?.keyManager;
+    if (keyManager == null || !keyManager.enabled) return;
+    if (!await keyManager.isCached()) return;
+    _loadedBackupKeys = true;
+    try {
+      await keyManager.loadAllKeys();
+    } catch (_) {
+      _loadedBackupKeys = false;
+    }
+  }
+
+  void _scheduleCryptoRefresh() {
+    _cryptoRefreshTimer?.cancel();
+    _cryptoRefreshTimer = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+      ref.invalidate(cryptoSetupInfoProvider);
+      unawaited(_maybeLoadBackupKeys(ref.read(clientProvider)));
+    });
+  }
 
   @override
   void initState() {
@@ -98,13 +123,20 @@ class _ClientListenersState extends ConsumerState<_ClientListeners> {
       final ctx = rootNavigatorKey.currentContext;
       if (ctx == null || !ctx.mounted) return;
       unawaited(showVerificationDialog(ctx, request).then((ok) {
-        if (ok) ref.invalidate(cryptoSetupStatusProvider);
+        if (!ok) return;
+        ref.invalidate(cryptoSetupInfoProvider);
+        final keyManager = client.encryption?.keyManager;
+        if (keyManager != null) {
+          unawaited(keyManager.loadAllKeys().catchError((Object _) {}));
+        }
       }));
     }));
+    _subs.add(cryptoStateChanges(client).listen((_) => _scheduleCryptoRefresh()));
   }
 
   @override
   void dispose() {
+    _cryptoRefreshTimer?.cancel();
     for (final s in _subs) {
       unawaited(s.cancel());
     }

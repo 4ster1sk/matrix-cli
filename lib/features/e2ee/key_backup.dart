@@ -13,25 +13,154 @@ enum CryptoSetupStatus {
   /// アカウントにクロス署名・鍵バックアップがない（新規アカウントなど）。
   notInitialized,
 
-  /// アカウントには設定済みだが、このデバイスはまだ鍵を持っていない。
+  /// アカウントには既存の暗号化アイデンティティがあるが、このデバイスはまだ未検証・未復元。
   needsRestore,
 
-  /// このデバイスは鍵を持っていて、検証済み。
+  /// このデバイスは検証済みで利用可能。
   ready,
 }
 
-Future<CryptoSetupStatus> loadCryptoSetupStatus(Client client) async {
-  if (!client.encryptionEnabled) return CryptoSetupStatus.unavailable;
-  final s = await client.getCryptoIdentityState();
-  if (!s.initialized) return CryptoSetupStatus.notInitialized;
-  if (!s.connected) return CryptoSetupStatus.needsRestore;
-  return CryptoSetupStatus.ready;
+/// 状態判定に必要な暗号化アイデンティティのスナップショット。
+class CryptoIdentitySnapshot {
+  const CryptoIdentitySnapshot({
+    required this.encryptionEnabled,
+    required this.initialized,
+    required this.connected,
+    required this.crossSigningEnabled,
+    required this.keyBackupEnabled,
+    required this.hasServerCrossSigning,
+    required this.hasSsss,
+    required this.hasOtherDevices,
+    required this.isSelfSigned,
+    required this.crossSigningCached,
+    required this.keyBackupCached,
+  });
+
+  final bool encryptionEnabled;
+  final bool initialized;
+  final bool connected;
+  final bool crossSigningEnabled;
+  final bool keyBackupEnabled;
+  final bool hasServerCrossSigning;
+  final bool hasSsss;
+  final bool hasOtherDevices;
+  final bool isSelfSigned;
+  final bool crossSigningCached;
+  final bool keyBackupCached;
 }
 
-/// 現在の状態。操作のあとは ref.invalidate(cryptoSetupStatusProvider) する。
-final cryptoSetupStatusProvider = FutureProvider<CryptoSetupStatus>((ref) {
+/// UI 表示に必要な暗号化セットアップ情報。
+class CryptoSetupInfo {
+  const CryptoSetupInfo({
+    required this.status,
+    required this.hasSsss,
+    required this.hasKeyBackup,
+    required this.hasOtherDevices,
+  });
+
+  final CryptoSetupStatus status;
+  final bool hasSsss;
+  final bool hasKeyBackup;
+  final bool hasOtherDevices;
+}
+
+/// スナップショットからセットアップ状態を分類する純粋関数。
+///
+/// SDK の `getCryptoIdentityState().initialized` は「クロス署名と鍵バックアップの両方が
+/// SSSS にあること」を要求するため、クロス署名のみ有効（鍵バックアップ未設定や SSSS 未設定）
+/// の既存アカウントでも `false` になる。そのまま新規扱いすると既存鍵の上書きリセットを
+/// 引き起こすため、サーバー上のクロス署名公開鍵や部分的な SSSS も考慮して判定する。
+CryptoSetupStatus classifyCryptoSetupStatus(CryptoIdentitySnapshot s) {
+  if (!s.encryptionEnabled) return CryptoSetupStatus.unavailable;
+
+  final hasExistingIdentity = s.initialized ||
+      s.crossSigningEnabled ||
+      s.keyBackupEnabled ||
+      s.hasServerCrossSigning;
+
+  if (!hasExistingIdentity) return CryptoSetupStatus.notInitialized;
+
+  if (s.initialized && s.connected) return CryptoSetupStatus.ready;
+
+  final needsCrossSigning = s.crossSigningEnabled || s.hasServerCrossSigning;
+  final crossSigningReady =
+      !needsCrossSigning || s.isSelfSigned || s.crossSigningCached;
+  final keyBackupReady = !s.keyBackupEnabled || s.keyBackupCached;
+
+  if (crossSigningReady && keyBackupReady) {
+    return CryptoSetupStatus.ready;
+  }
+  return CryptoSetupStatus.needsRestore;
+}
+
+Future<CryptoSetupInfo> loadCryptoSetupInfo(Client client) async {
+  if (!client.encryptionEnabled) {
+    return const CryptoSetupInfo(
+      status: CryptoSetupStatus.unavailable,
+      hasSsss: false,
+      hasKeyBackup: false,
+      hasOtherDevices: false,
+    );
+  }
+
+  final s = await client.getCryptoIdentityState();
+  final userId = client.userID;
+  if (userId != null &&
+      (client.userDeviceKeys[userId] == null ||
+          client.userDeviceKeys[userId]?.masterKey == null)) {
+    try {
+      await client.updateUserDeviceKeys(additionalUsers: {userId});
+    } catch (_) {}
+  }
+
+  final userKeys = userId != null ? client.userDeviceKeys[userId] : null;
+  final hasServerCrossSigning = userKeys?.masterKey != null;
+  final hasOtherDevices =
+      userKeys?.deviceKeys.keys.any((id) => id != client.deviceID) ?? false;
+  final encryption = client.encryption;
+  final hasSsss = s.crossSigningEnabled ||
+      s.keyBackupEnabled ||
+      (encryption?.ssss.defaultKeyId != null);
+  final crossSigningCached =
+      await encryption?.crossSigning.isCached() ?? false;
+  final keyBackupCached = await encryption?.keyManager.isCached() ?? false;
+  final isSelfSigned = encryption?.crossSigning.isSelfSigned ?? false;
+
+  final snapshot = CryptoIdentitySnapshot(
+    encryptionEnabled: client.encryptionEnabled,
+    initialized: s.initialized,
+    connected: s.connected,
+    crossSigningEnabled: s.crossSigningEnabled,
+    keyBackupEnabled: s.keyBackupEnabled,
+    hasServerCrossSigning: hasServerCrossSigning,
+    hasSsss: hasSsss,
+    hasOtherDevices: hasOtherDevices,
+    isSelfSigned: isSelfSigned,
+    crossSigningCached: crossSigningCached,
+    keyBackupCached: keyBackupCached,
+  );
+
+  return CryptoSetupInfo(
+    status: classifyCryptoSetupStatus(snapshot),
+    hasSsss: hasSsss,
+    hasKeyBackup: s.keyBackupEnabled,
+    hasOtherDevices: hasOtherDevices,
+  );
+}
+
+Future<CryptoSetupStatus> loadCryptoSetupStatus(Client client) async =>
+    (await loadCryptoSetupInfo(client)).status;
+
+/// 現在の暗号化セットアップ情報。操作のあとは ref.invalidate(cryptoSetupInfoProvider) する。
+final cryptoSetupInfoProvider = FutureProvider<CryptoSetupInfo>((ref) {
   final client = ref.watch(clientProvider);
-  return loadCryptoSetupStatus(client);
+  return loadCryptoSetupInfo(client);
+});
+
+/// 現在の状態のみが必要な箇所向けのプロバイダ。
+final cryptoSetupStatusProvider = FutureProvider<CryptoSetupStatus>((ref) async {
+  final info = await ref.watch(cryptoSetupInfoProvider.future);
+  return info.status;
 });
 
 /// 新規に暗号化アイデンティティを作り、リカバリーキーを返す。
@@ -40,21 +169,52 @@ Future<String> createCryptoIdentity(Client client, {String? passphrase}) =>
     client.initCryptoIdentity(passphrase: passphrase);
 
 /// リカバリーキー（またはパスフレーズ）で鍵を復元し、このデバイスを自己署名する。
-/// 鍵バックアップの鍵も SSSS から取り出されるので、過去のメッセージも復号できる。
+/// クロス署名のみ・バックアップ未設定など部分構成の SSSS にも対応する。
 Future<void> restoreWithRecoveryKey(Client client, String keyOrPassphrase) async {
-  await client.restoreCryptoIdentity(keyOrPassphrase.trim());
+  final trimmed = keyOrPassphrase.trim();
+  if (trimmed.isEmpty) {
+    throw Exception('リカバリーキーまたはパスフレーズを入力してください');
+  }
+  final s = await client.getCryptoIdentityState();
+  if (s.initialized) {
+    await client.restoreCryptoIdentity(trimmed);
+  } else {
+    final encryption = client.encryption;
+    if (encryption == null) {
+      throw Exception('暗号化が利用できません');
+    }
+    final handle = encryption.ssss.open();
+    await handle.unlock(keyOrPassphrase: trimmed, postUnlock: true);
+    await handle.maybeCacheAll();
+    if (encryption.crossSigning.enabled && !encryption.crossSigning.isSelfSigned) {
+      await encryption.crossSigning.selfSign(
+        keyOrPassphrase: trimmed,
+        openSsss: handle,
+      );
+    }
+  }
   // バックアップ済みのルーム鍵をまとめて取得しておく（失敗しても個別に再要求される）。
   try {
     await client.encryption?.keyManager.loadAllKeys();
   } catch (_) {}
 }
 
-/// 他デバイスからの検証などで状態が変わったことを検知するためのストリーム。
+/// 他デバイスからの検証・シークレット共有・アカウントデータ更新などで
+/// 暗号化状態が変わったことを検知するためのストリーム。
 Stream<void> cryptoStateChanges(Client client) => client.onSync.stream
-    .where((s) =>
-        s.accountData?.any((e) =>
-            e.type.startsWith('m.cross_signing') ||
-            e.type.startsWith('m.secret_storage') ||
-            e.type == EventTypes.MegolmBackup) ??
-        false)
+    .where((s) {
+      final hasCryptoAccountData = s.accountData?.any((e) =>
+              e.type.startsWith('m.cross_signing') ||
+              e.type.startsWith('m.secret_storage') ||
+              e.type == EventTypes.MegolmBackup) ??
+          false;
+      final hasSecretToDevice = s.toDevice?.any((e) =>
+              e.type == EventTypes.SecretSend ||
+              e.type == EventTypes.Encrypted) ??
+          false;
+      final ownDeviceListChanged =
+          client.userID != null &&
+          (s.deviceLists?.changed?.contains(client.userID) ?? false);
+      return hasCryptoAccountData || hasSecretToDevice || ownDeviceListChanged;
+    })
     .map((_) {});

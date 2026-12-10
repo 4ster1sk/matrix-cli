@@ -235,10 +235,14 @@ class _SecuritySection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final client = ref.watch(clientProvider);
-    final status = ref.watch(cryptoSetupStatusProvider);
-    final s = status.value;
+    final infoAsync = ref.watch(cryptoSetupInfoProvider);
+    final info = infoAsync.value;
+    final s = info?.status;
     final label = switch (s) {
-      CryptoSetupStatus.ready => ('このデバイスは検証済みで、鍵のバックアップが有効です', MvColors.accentBright, Icons.verified_user),
+      CryptoSetupStatus.ready when info!.hasKeyBackup =>
+        ('このデバイスは検証済みで、鍵のバックアップが有効です', MvColors.accentBright, Icons.verified_user),
+      CryptoSetupStatus.ready =>
+        ('このデバイスは検証済みです（鍵のバックアップは未設定）', MvColors.accentBright, Icons.verified_user),
       CryptoSetupStatus.needsRestore => ('このデバイスは未検証です', MvColors.warning, Icons.gpp_maybe_outlined),
       CryptoSetupStatus.notInitialized => ('暗号化の鍵がまだ設定されていません', MvColors.warning, Icons.gpp_maybe_outlined),
       CryptoSetupStatus.unavailable => ('暗号化ライブラリを読み込めません', MvColors.danger, Icons.error_outline),
@@ -265,7 +269,7 @@ class _SecuritySection extends ConsumerWidget {
           spacing: 10,
           runSpacing: 10,
           children: [
-            if (s != null && s != CryptoSetupStatus.ready && s != CryptoSetupStatus.unavailable)
+            if (info != null && s != CryptoSetupStatus.ready && s != CryptoSetupStatus.unavailable)
               FilledButton(
                 onPressed: () => showDialog<void>(
                   context: context,
@@ -273,14 +277,28 @@ class _SecuritySection extends ConsumerWidget {
                     backgroundColor: Colors.transparent,
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 480),
-                      child: BootstrapWizard(status: s, asPage: false),
+                      child: BootstrapWizard(info: info, asPage: false),
                     ),
                   ),
                 ),
                 child: const Text('設定する'),
               ),
             if (s == CryptoSetupStatus.ready)
-              OutlinedButton(onPressed: () => startSelfVerification(context, client), child: const Text('他のデバイスを検証')),
+              OutlinedButton(
+                onPressed: () async {
+                  try {
+                    final ok = await startSelfVerification(context, client);
+                    if (ok) ref.invalidate(cryptoSetupInfoProvider);
+                  } catch (e) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text('$e')),
+                      );
+                    }
+                  }
+                },
+                child: const Text('他のデバイスを検証'),
+              ),
           ],
         ),
         const SizedBox(height: 28),
@@ -300,7 +318,10 @@ class _SecuritySection extends ConsumerWidget {
                 : TextButton(
                     onPressed: () async {
                       final v = await d.startVerification();
-                      if (context.mounted) await showVerificationDialog(context, v);
+                      if (context.mounted) {
+                        final ok = await showVerificationDialog(context, v);
+                        if (ok) ref.invalidate(cryptoSetupInfoProvider);
+                      }
                     },
                     child: const Text('検証'),
                   ),
