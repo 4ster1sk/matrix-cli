@@ -1,4 +1,4 @@
-# Matrix Voice
+# Matrix Voice（niboshi）
 
 Discord 風の操作感で使える [Matrix](https://matrix.org) クライアントです。チャットと常設のボイスチャンネルを備えています。
 Flutter で書かれ、Linux・Windows・Android で動きます。
