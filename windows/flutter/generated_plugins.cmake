@@ -4,10 +4,12 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   connectivity_plus
+  desktop_drop
   emoji_picker_flutter
   flutter_secure_storage_windows
   flutter_webrtc
   livekit_client
+  pasteboard
   url_launcher_windows
 )
 
