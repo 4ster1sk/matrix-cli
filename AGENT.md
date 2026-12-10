@@ -11,17 +11,20 @@
 
 ## ビルド環境
 
-- Flutter: FVM（`.fvmrc` でバージョン固定。未導入環境では `~/sdk/flutter`）
+- Flutter: `.fvmrc` で固定したバージョン（3.50.2）を使う。FVM があれば `fvm install`、なければ `~/sdk/flutter` に同じバージョンを置く
 - Rust: rustup（`flutter_vodozemac` のビルドに必要）
 - Android SDK: `~/sdk/android`
 
 ```bash
-fvm install
-fvm flutter analyze
-fvm flutter test
-xvfb-run -a fvm flutter test integration_test -d linux
-fvm flutter build linux --release
+# FVM を使わない環境（~/sdk/flutter）では先に PATH を通す
+export PATH="$HOME/sdk/flutter/bin:$HOME/.cargo/bin:$PATH"
+flutter analyze
+flutter test
+xvfb-run -a flutter test integration_test -d linux
+flutter build linux --release
 ```
+
+FVM を使う環境では、先に `fvm install` を実行し、`flutter` を `fvm flutter` に読み替える。
 
 Linux のビルドが CMake のキャッシュ（`Permission denied: /usr/local/...` など）で失敗したら、`build/linux` を消してからビルドし直す。
 
