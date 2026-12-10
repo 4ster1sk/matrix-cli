@@ -241,8 +241,9 @@ class _MicTestCard extends StatelessWidget {
   final AudioSettings settings;
   final ValueChanged<double> onThresholdChanged;
 
-  static String _fmtSec(int ms) {
-    final totalSec = (ms / 1000).floor().clamp(0, 599);
+  static String _fmtSec(int ms, {bool ceil = false}) {
+    final raw = ceil ? (ms / 1000).ceil() : (ms / 1000).floor();
+    final totalSec = raw.clamp(0, 599);
     final m = totalSec ~/ 60;
     final s = (totalSec % 60).toString().padLeft(2, '0');
     return '$m:$s';
@@ -297,14 +298,14 @@ class _MicTestCard extends StatelessWidget {
                           const Text('マイクテスト ・ 入力レベル', style: MvText.section),
                           if (test.isRecording)
                             MvTag(
-                              '録音中 ${_fmtSec(test.elapsedMs)} / ${_fmtSec(test.maxDurationMs)}',
+                              '録音中 ${_fmtSec(test.elapsedMs)} / ${_fmtSec(test.maxDurationMs, ceil: true)}',
                               icon: Icons.fiber_manual_record,
                               color: MvColors.danger,
                               mono: true,
                             )
                           else if (test.isPlaying)
                             MvTag(
-                              '再生中 ${_fmtSec(test.elapsedMs)} / ${_fmtSec(test.recordedMs)}',
+                              '再生中 ${_fmtSec(test.elapsedMs)} / ${_fmtSec(test.recordedMs, ceil: true)}',
                               icon: Icons.play_arrow,
                               color: MvColors.accentBright,
                               mono: true,
@@ -332,24 +333,28 @@ class _MicTestCard extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 14),
-                  Row(children: [
-                    Expanded(
-                      child: isVad
-                          ? const Text.rich(TextSpan(children: [
-                              TextSpan(text: '入力感度（', style: MvText.dim),
-                              TextSpan(text: 'VAD ゲートしきい値', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                              TextSpan(text: ' / ヒステリシス 300ms）', style: MvText.dim),
-                            ]))
-                          : const Text('リアルタイム入力レベル（PTT モードでもマイク反応を確認できます）', style: MvText.dim),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      isVad
-                          ? '現在 $currentDbLabel / しきい値 ${settings.vadThresholdDb.round()} dB'
-                          : '現在 $currentDbLabel',
-                      style: MvText.code,
-                    ),
-                  ]),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      if (isVad)
+                        const Text.rich(TextSpan(children: [
+                          TextSpan(text: '入力感度（', style: MvText.dim),
+                          TextSpan(text: 'VAD ゲートしきい値', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                          TextSpan(text: ' / ヒステリシス 300ms）', style: MvText.dim),
+                        ]))
+                      else
+                        const Text('リアルタイム入力レベル（PTT モードでもマイク反応を確認できます）', style: MvText.dim),
+                      Text(
+                        isVad
+                            ? '現在 $currentDbLabel / しきい値 ${settings.vadThresholdDb.round()} dB'
+                            : '現在 $currentDbLabel',
+                        style: MvText.code,
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   _VadMeter(
                     levelDb: db,
@@ -495,9 +500,11 @@ class _VadMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
+      if (w <= 0) return const SizedBox.shrink();
       void set(double dx) => onChanged((_minDb + (dx / w).clamp(0, 1) * (_maxDb - _minDb)).roundToDouble());
       final lv = _frac(levelDb ?? _minDb);
       final th = _frac(threshold);
+      final maxHandleLeft = w > 22 ? w - 22 : 0.0;
       final meter = SizedBox(
         height: showThreshold ? 26 : 16,
         child: Stack(alignment: Alignment.centerLeft, clipBehavior: Clip.none, children: [
@@ -531,7 +538,7 @@ class _VadMeter extends StatelessWidget {
               ),
             ),
             Positioned(
-              left: (w * th - 11).clamp(0, w - 22),
+              left: (w * th - 11).clamp(0.0, maxHandleLeft),
               child: Container(
                 width: 22,
                 height: 22,

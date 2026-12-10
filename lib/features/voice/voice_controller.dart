@@ -177,7 +177,8 @@ class VoiceController {
   final VadGate _gate;
   final MicTestRecorder _micTestRecorder;
   StreamSubscription<MicTestState>? _micTestSub;
-  bool _wasMicTestRecording = false;
+  bool _wasMicTestActive = false;
+  bool _disposed = false;
   _MicLevelMeter? _meter;
   bool _micTest = false;
   bool _meterUnavailable = false;
@@ -851,8 +852,10 @@ class VoiceController {
   /// ミュート・VAD・PTT を送信トラックに反映する。
   Future<void> _applyTransmit() async {
     final effectiveMuted = _selfMuted || _deafened;
+    final testingAudio =
+        _micTestRecorder.state.isRecording || _micTestRecorder.state.isPlaying;
     final gateOpen =
-        !_micTestRecorder.state.isRecording &&
+        !testingAudio &&
         (_settings.inputMode == VoiceInputMode.vad
             ? (_gate.isOpen || _meterUnavailable)
             : _pttPressed);
@@ -918,6 +921,9 @@ class VoiceController {
       } else if (track != null) {
         track.currentOptions = _captureOptions();
       }
+      if (_micTestRecorder.state.isRecording) {
+        await _micTestRecorder.reset();
+      }
       await _restartMeter();
     }
     if (prev.outputDeviceId != next.outputDeviceId) {
@@ -976,7 +982,7 @@ class VoiceController {
 
   /// 設定画面のマイクテストを始める（通話していなくても使える）。
   Future<void> startMicTest() async {
-    if (!audioBackendAvailable) return;
+    if (_disposed || !audioBackendAvailable) return;
     _micTest = true;
     await _updateMeter();
   }
@@ -990,9 +996,10 @@ class VoiceController {
 
   /// 最大 10 秒間の録音テストを開始する（終了後に自動再生）。
   Future<void> startMicTestRecording() async {
-    if (!audioBackendAvailable) return;
+    if (_disposed || !audioBackendAvailable) return;
     _micTest = true;
     await _updateMeter();
+    if (_disposed || !_micTest) return;
     await _micTestRecorder.startRecording();
   }
 
@@ -1007,9 +1014,14 @@ class VoiceController {
   Future<void> stopMicTestPlayback() => _micTestRecorder.stopPlayback();
 
   void _onMicTestStateChanged(MicTestState state) {
-    if (_wasMicTestRecording == state.isRecording) return;
-    _wasMicTestRecording = state.isRecording;
-    unawaited(_applyTransmit());
+    final active = state.isRecording || state.isPlaying;
+    if (_wasMicTestActive != active) {
+      _wasMicTestActive = active;
+      unawaited(_applyTransmit());
+    }
+    if (!state.isRecording && _meter != null) {
+      unawaited(_updateMeter());
+    }
   }
 
   void _onMicRawFrame(
@@ -1037,8 +1049,17 @@ class VoiceController {
   }
 
   Future<void> _updateMeter() async {
+    if (_disposed) return;
     if (_meterNeeded) {
-      if (_meter == null) await _startMeter();
+      final needsLoopback = _lkRoom == null;
+      if (_meter == null) {
+        await _startMeter();
+      } else if (_meter!.usesLoopback != needsLoopback) {
+        // VC 退出時は ADM が止まってフレームが途絶えるため、録音中でも即切り替え。
+        if (needsLoopback || !_micTestRecorder.state.isRecording) {
+          await _restartMeter();
+        }
+      }
     } else {
       await _stopMeter();
     }
@@ -1051,10 +1072,12 @@ class VoiceController {
   }
 
   Future<void> _startMeter() async {
+    if (_disposed) return;
     final meter = _MicLevelMeter(
       _captureOptions(),
       _onLevel,
       onRawFrame: _onMicRawFrame,
+      usesLoopback: _lkRoom == null,
     );
     _meter = meter;
     _meterWatchdog?.cancel();
@@ -1062,10 +1085,11 @@ class VoiceController {
       await meter.start();
     } on Object {
       if (identical(_meter, meter)) _meter = null;
+      await meter.stop();
       _setMeterUnavailable(true);
       return;
     }
-    if (!identical(_meter, meter)) {
+    if (_disposed || !identical(_meter, meter)) {
       await meter.stop();
       return;
     }
@@ -1108,6 +1132,7 @@ class VoiceController {
   }
 
   Future<void> dispose() async {
+    _disposed = true;
     _generation++;
     await _teardown(sendLeave: true);
     _micTest = false;
@@ -1130,10 +1155,15 @@ class _JoinCancelled implements Exception {
 
 /// 送信には使わないメーター専用のマイクトラック。
 class _MicLevelMeter {
-  _MicLevelMeter(this.options, this.onLevel, {this.onRawFrame});
+  _MicLevelMeter(
+    this.options,
+    this.onLevel, {
+    this.onRawFrame,
+    this.usesLoopback = false,
+  });
 
-  static const _sampleRate = 16000;
-  static const _channels = 1;
+  static const _requestSampleRate = 16000;
+  static const _requestChannels = 1;
 
   final lk.AudioCaptureOptions options;
   final void Function(double db) onLevel;
@@ -1143,8 +1173,15 @@ class _MicLevelMeter {
     int sampleRate,
     int channels,
   )? onRawFrame;
+
+  /// VC 未接続時（Linux 等）に libwebrtc の ADM 録音を開始するため、
+  /// ローカルのダミー PeerConnection ペアに接続するか。
+  final bool usesLoopback;
+
   lk.LocalAudioTrack? _track;
   lk.CancelListenFunc? _cancel;
+  rtc.RTCPeerConnection? _pcOut;
+  rtc.RTCPeerConnection? _pcIn;
   bool receivedFrame = false;
   bool _stopped = false;
 
@@ -1156,24 +1193,113 @@ class _MicLevelMeter {
     }
     _track = track;
     await track.start();
+    if (_stopped) {
+      await stop();
+      return;
+    }
     _cancel = track.addAudioRenderer(
       options: const lk.AudioRendererOptions(
-        sampleRate: _sampleRate,
-        channels: _channels,
+        sampleRate: _requestSampleRate,
+        channels: _requestChannels,
         format: lk.AudioFormat.Int16,
       ),
       onFrame: (frame) {
         if (_stopped) return;
         receivedFrame = true;
         final isFloat32 = frame.format == lk.AudioFormat.Float32;
-        onRawFrame?.call(frame.data, isFloat32, _sampleRate, _channels);
+        onRawFrame?.call(
+          frame.data,
+          isFloat32,
+          frame.sampleRate,
+          frame.channels,
+        );
         onLevel(isFloat32 ? float32RmsDb(frame.data) : pcm16RmsDb(frame.data));
       },
     );
+    if (usesLoopback) {
+      await _startDummyLoopback(track);
+    }
+  }
+
+  /// Linux の libwebrtc ではトラックが PeerConnection に繋がっていないと ADM が
+  /// 録音を開始せず AudioRenderer にフレームが流れないため、ローカルの無音ループバックで
+  /// キャプチャパイプラインを起動する。
+  Future<void> _startDummyLoopback(lk.LocalAudioTrack track) async {
+    rtc.RTCPeerConnection? pcOut;
+    rtc.RTCPeerConnection? pcIn;
+    try {
+      pcOut = await rtc.createPeerConnection(const <String, Object?>{});
+      pcIn = await rtc.createPeerConnection(const <String, Object?>{});
+      if (_stopped) {
+        await _closePc(pcOut);
+        await _closePc(pcIn);
+        return;
+      }
+      _pcOut = pcOut;
+      _pcIn = pcIn;
+
+      pcIn.onTrack = (event) {
+        // 受信側は即無効化＋音量 0 にしてスピーカー出力（ハウリング）を防ぐ。
+        event.track.enabled = false;
+        unawaited(
+          rtc.Helper.setVolume(0.0, event.track).catchError((Object _) {}),
+        );
+      };
+      pcOut.onIceCandidate = (c) {
+        if (_stopped || c.candidate == null) return;
+        unawaited(pcIn?.addCandidate(c).catchError((Object _) {}));
+      };
+      pcIn.onIceCandidate = (c) {
+        if (_stopped || c.candidate == null) return;
+        unawaited(pcOut?.addCandidate(c).catchError((Object _) {}));
+      };
+
+      await pcOut.addTrack(track.mediaStreamTrack, track.mediaStream);
+      if (_stopped) return;
+      final offer = await pcOut.createOffer();
+      if (_stopped) return;
+      await pcOut.setLocalDescription(offer);
+      if (_stopped) return;
+      await pcIn.setRemoteDescription(offer);
+      if (_stopped) return;
+      final answer = await pcIn.createAnswer();
+      if (_stopped) return;
+      await pcIn.setLocalDescription(answer);
+      if (_stopped) return;
+      await pcOut.setRemoteDescription(answer);
+    } on Object {
+      // テスト環境や非対応環境で PeerConnection を作れない場合は無視する。
+      await _closePc(pcOut);
+      await _closePc(pcIn);
+      if (identical(_pcOut, pcOut)) _pcOut = null;
+      if (identical(_pcIn, pcIn)) _pcIn = null;
+    }
+  }
+
+  Future<void> _closePc(rtc.RTCPeerConnection? pc) async {
+    if (pc == null) return;
+    pc.onIceCandidate = null;
+    pc.onTrack = null;
+    try {
+      await pc.close();
+    } on Object {
+      // 既に閉じている。
+    }
+    try {
+      await pc.dispose();
+    } on Object {
+      // 既に破棄されている。
+    }
   }
 
   Future<void> stop() async {
     _stopped = true;
+    final pcOut = _pcOut;
+    final pcIn = _pcIn;
+    _pcOut = null;
+    _pcIn = null;
+    await _closePc(pcOut);
+    await _closePc(pcIn);
     try {
       await _cancel?.call();
     } on Object {

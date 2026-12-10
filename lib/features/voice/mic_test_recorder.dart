@@ -99,7 +99,8 @@ Uint8List float32ToPcm16(Uint8List floatBytes) {
   final src = ByteData.sublistView(floatBytes);
   final dst = ByteData.sublistView(out);
   for (var i = 0; i < sampleCount; i++) {
-    final s = src.getFloat32(i * 4, Endian.little).clamp(-1.0, 1.0);
+    final raw = src.getFloat32(i * 4, Endian.little);
+    final s = raw.isNaN ? 0.0 : raw.clamp(-1.0, 1.0);
     final v = (s * 32767.0).round().clamp(-32768, 32767);
     dst.setInt16(i * 2, v, Endian.little);
   }
@@ -113,9 +114,11 @@ Uint8List encodeWavPcm16(
   required int channels,
 }) {
   const bitsPerSample = 16;
-  final byteRate = sampleRate * channels * (bitsPerSample ~/ 8);
   final blockAlign = channels * (bitsPerSample ~/ 8);
-  final dataSize = pcmBytes.lengthInBytes;
+  final byteRate = sampleRate * blockAlign;
+  final dataSize = blockAlign > 0
+      ? (pcmBytes.lengthInBytes ~/ blockAlign) * blockAlign
+      : pcmBytes.lengthInBytes;
   final out = Uint8List(44 + dataSize);
   final b = ByteData.sublistView(out);
 
@@ -136,7 +139,9 @@ Uint8List encodeWavPcm16(
   // "data"
   out.setRange(36, 40, const [0x64, 0x61, 0x74, 0x61]);
   b.setUint32(40, dataSize, Endian.little);
-  out.setRange(44, 44 + dataSize, pcmBytes);
+  if (dataSize > 0) {
+    out.setRange(44, 44 + dataSize, pcmBytes);
+  }
   return out;
 }
 
@@ -161,30 +166,37 @@ abstract class MicTestAudioPlayer {
 class ProcessMicTestAudioPlayer implements MicTestAudioPlayer {
   Process? _process;
   File? _tempFile;
-  bool _stopped = false;
+  int _sessionId = 0;
 
   @override
   Future<void> play(Uint8List wavBytes) async {
-    await stop();
-    _stopped = false;
+    final session = ++_sessionId;
+    await _stopCurrentProcess();
+    if (session != _sessionId) return;
 
     final file = File(
       '${Directory.systemTemp.path}${Platform.pathSeparator}'
-      'matrix_voice_mic_test_${DateTime.now().microsecondsSinceEpoch}.wav',
+      'matrix_voice_mic_test_${DateTime.now().microsecondsSinceEpoch}_$session.wav',
     );
     await file.writeAsBytes(wavBytes, flush: true);
+    if (session != _sessionId) {
+      await _deleteTempFile(file);
+      return;
+    }
     _tempFile = file;
 
     try {
       final process = await _startPlayerProcess(file.path);
-      if (_stopped) {
-        process.kill();
+      unawaited(process.stdout.drain<void>().catchError((Object _) {}));
+      unawaited(process.stderr.drain<void>().catchError((Object _) {}));
+      if (session != _sessionId) {
+        await _killAndWait(process);
         return;
       }
       _process = process;
       final code = await process.exitCode;
       if (identical(_process, process)) _process = null;
-      if (!_stopped && code != 0) {
+      if (session == _sessionId && code != 0) {
         throw StateError('音声再生コマンドが異常終了しました（終了コード: $code）');
       }
     } finally {
@@ -223,22 +235,30 @@ class ProcessMicTestAudioPlayer implements MicTestAudioPlayer {
     throw UnsupportedError('このプラットフォームでは録音再生テストに未対応です');
   }
 
-  @override
-  Future<void> stop() async {
-    _stopped = true;
+  Future<void> _killAndWait(Process process) async {
+    process.kill();
+    try {
+      await process.exitCode.timeout(const Duration(seconds: 1));
+    } on Object {
+      // 既に終了している。
+    }
+  }
+
+  Future<void> _stopCurrentProcess() async {
     final p = _process;
     _process = null;
     if (p != null) {
-      p.kill();
-      try {
-        await p.exitCode.timeout(const Duration(seconds: 1));
-      } on Object {
-        // 既に終了している。
-      }
+      await _killAndWait(p);
     }
     final f = _tempFile;
     _tempFile = null;
     if (f != null) await _deleteTempFile(f);
+  }
+
+  @override
+  Future<void> stop() async {
+    _sessionId++;
+    await _stopCurrentProcess();
   }
 
   Future<void> _deleteTempFile(File file) async {
@@ -273,7 +293,8 @@ class MicTestRecorder {
   MicTestState get state => _state;
   Stream<MicTestState> get stateStream => _controller.stream;
 
-  final BytesBuilder _pcmBuffer = BytesBuilder(copy: false);
+  // バックエンドが渡すフレームバッファを再利用しても壊れないようコピー保持する。
+  final BytesBuilder _pcmBuffer = BytesBuilder();
   int _sampleRate = 16000;
   int _channels = 1;
   Uint8List? _recordedWav;
@@ -281,7 +302,7 @@ class MicTestRecorder {
 
   int _phaseStartMs = 0;
   Timer? _tickTimer;
-  int _playGeneration = 0;
+  int _opGeneration = 0;
   bool _disposed = false;
 
   void _emit(MicTestState next) {
@@ -293,8 +314,11 @@ class MicTestRecorder {
   /// 録音を開始する（最大 [maxDurationMs] ミリ秒）。
   Future<void> startRecording() async {
     if (_disposed) return;
-    await _stopPlaybackInternal();
+    final gen = ++_opGeneration;
     _stopTick();
+    await _player.stop();
+    if (_disposed || gen != _opGeneration) return;
+
     _pcmBuffer.clear();
     _recordedWav = null;
     _recordedDurationMs = 0;
@@ -312,7 +336,7 @@ class MicTestRecorder {
     );
     _tickTimer = Timer.periodic(
       const Duration(milliseconds: 100),
-      (_) => _onRecordTick(),
+      (_) => _onRecordTick(gen),
     );
   }
 
@@ -323,27 +347,45 @@ class MicTestRecorder {
     required int channels,
   }) {
     if (_disposed || !_state.isRecording || pcm16Bytes.isEmpty) return;
+    final sr = sampleRate > 0 ? sampleRate : 16000;
+    final ch = channels > 0 ? channels : 1;
     if (_pcmBuffer.isEmpty) {
-      _sampleRate = sampleRate > 0 ? sampleRate : 16000;
-      _channels = channels > 0 ? channels : 1;
+      _sampleRate = sr;
+      _channels = ch;
+    } else if (sr != _sampleRate || ch != _channels) {
+      // 録音中にフォーマットが変わったフレームは波形破損を防ぐため無視する。
+      return;
     }
-    final bytesPerSecond = _sampleRate * _channels * 2;
-    final maxBytes = (bytesPerSecond * maxDurationMs) ~/ 1000;
+
+    final blockAlign = _channels * 2;
+    final alignedLen = (pcm16Bytes.length ~/ blockAlign) * blockAlign;
+    if (alignedLen <= 0) return;
+
+    final bytesPerSecond = _sampleRate * blockAlign;
+    final maxBytes =
+        (((bytesPerSecond * maxDurationMs) ~/ 1000) ~/ blockAlign) * blockAlign;
     final remaining = maxBytes - _pcmBuffer.length;
     if (remaining <= 0) {
       unawaited(stopRecordingAndPlay());
       return;
     }
-    if (pcm16Bytes.length <= remaining) {
-      _pcmBuffer.add(pcm16Bytes);
+    if (alignedLen <= remaining) {
+      _pcmBuffer.add(
+        alignedLen == pcm16Bytes.length
+            ? pcm16Bytes
+            : Uint8List.sublistView(pcm16Bytes, 0, alignedLen),
+      );
+      if (_pcmBuffer.length >= maxBytes) {
+        unawaited(stopRecordingAndPlay());
+      }
     } else {
       _pcmBuffer.add(Uint8List.sublistView(pcm16Bytes, 0, remaining));
       unawaited(stopRecordingAndPlay());
     }
   }
 
-  void _onRecordTick() {
-    if (_disposed || !_state.isRecording) return;
+  void _onRecordTick(int gen) {
+    if (_disposed || gen != _opGeneration || !_state.isRecording) return;
     final elapsed = (_nowMs() - _phaseStartMs).clamp(0, maxDurationMs);
     if (elapsed >= maxDurationMs) {
       unawaited(stopRecordingAndPlay());
@@ -355,6 +397,7 @@ class MicTestRecorder {
   /// 録音を終了し、録音した音声をそのまま再生する。
   Future<void> stopRecordingAndPlay() async {
     if (_disposed || !_state.isRecording) return;
+    final gen = ++_opGeneration;
     _stopTick();
     final pcm = _pcmBuffer.takeBytes();
     if (pcm.isEmpty) {
@@ -374,13 +417,15 @@ class MicTestRecorder {
     final durationMs = bytesPerSecond > 0
         ? ((pcm.length * 1000) / bytesPerSecond).round().clamp(1, maxDurationMs)
         : (_nowMs() - _phaseStartMs).clamp(1, maxDurationMs);
-    _recordedWav = encodeWavPcm16(
+    final wav = encodeWavPcm16(
       pcm,
       sampleRate: _sampleRate,
       channels: _channels,
     );
+    _recordedWav = wav;
     _recordedDurationMs = durationMs;
-    await replay();
+    // 同期的に recording から離脱させ、再入による空バッファ上書きを防ぐ。
+    await _playWav(wav, gen);
   }
 
   /// 録音済みの音声をもう一度再生する。
@@ -388,8 +433,12 @@ class MicTestRecorder {
     if (_disposed) return;
     final wav = _recordedWav;
     if (wav == null) return;
-    await _stopPlaybackInternal();
-    final gen = ++_playGeneration;
+    final gen = ++_opGeneration;
+    await _playWav(wav, gen);
+  }
+
+  Future<void> _playWav(Uint8List wav, int gen) async {
+    _stopTick();
     _phaseStartMs = _nowMs();
     _emit(
       MicTestState(
@@ -400,14 +449,18 @@ class MicTestRecorder {
         hasRecording: true,
       ),
     );
+    await _player.stop();
+    if (_disposed || gen != _opGeneration) return;
+
+    _phaseStartMs = _nowMs();
     _tickTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (_disposed || gen != _playGeneration || !_state.isPlaying) return;
+      if (_disposed || gen != _opGeneration || !_state.isPlaying) return;
       final elapsed = (_nowMs() - _phaseStartMs).clamp(0, _recordedDurationMs);
       _emit(_state.copyWith(elapsedMs: elapsed));
     });
     try {
       await _player.play(wav);
-      if (_disposed || gen != _playGeneration) return;
+      if (_disposed || gen != _opGeneration) return;
       _stopTick();
       _emit(
         MicTestState(
@@ -419,7 +472,7 @@ class MicTestRecorder {
         ),
       );
     } on Object catch (e) {
-      if (_disposed || gen != _playGeneration) return;
+      if (_disposed || gen != _opGeneration) return;
       _stopTick();
       _emit(
         MicTestState(
@@ -437,7 +490,10 @@ class MicTestRecorder {
   /// 再生を停止する（録音データは保持する）。
   Future<void> stopPlayback() async {
     if (_disposed || !_state.isPlaying) return;
-    await _stopPlaybackInternal();
+    final gen = ++_opGeneration;
+    _stopTick();
+    await _player.stop();
+    if (_disposed || gen != _opGeneration) return;
     _emit(
       MicTestState(
         phase: MicTestPhase.idle,
@@ -452,18 +508,14 @@ class MicTestRecorder {
   /// 録音・再生をすべて止め、録音データも破棄する（設定画面を閉じたとき）。
   Future<void> reset() async {
     if (_disposed) return;
-    await _stopPlaybackInternal();
+    final gen = ++_opGeneration;
     _stopTick();
     _pcmBuffer.clear();
     _recordedWav = null;
     _recordedDurationMs = 0;
-    _emit(MicTestState(maxDurationMs: maxDurationMs));
-  }
-
-  Future<void> _stopPlaybackInternal() async {
-    _playGeneration++;
-    _stopTick();
     await _player.stop();
+    if (_disposed || gen != _opGeneration) return;
+    _emit(MicTestState(maxDurationMs: maxDurationMs));
   }
 
   void _stopTick() {
@@ -474,7 +526,7 @@ class MicTestRecorder {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
-    _playGeneration++;
+    _opGeneration++;
     _stopTick();
     _pcmBuffer.clear();
     _recordedWav = null;
