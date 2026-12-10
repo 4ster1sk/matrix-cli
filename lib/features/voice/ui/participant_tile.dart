@@ -1,0 +1,207 @@
+// 通話画面の参加者カード（映像なしのアバタータイル）。
+// 右クリック（モバイルは長押し）で参加者ごとの音量調整。
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme.dart';
+import '../../../app/widgets/mv_avatar.dart';
+import '../voice_models.dart';
+import '../voice_providers.dart';
+
+class ParticipantTile extends ConsumerWidget {
+  const ParticipantTile({super.key, required this.participant, this.compact = false});
+  final VoiceParticipant participant;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = participant;
+    final speaking = p.isSpeaking;
+    final avatarSize = compact ? 64.0 : 72.0;
+    final tile = AnimatedContainer(
+      duration: const Duration(milliseconds: 120),
+      decoration: BoxDecoration(
+        color: speaking ? MvColors.accentSurface.withValues(alpha: 0.55) : MvColors.cardRaised,
+        borderRadius: MvRadius.brCard,
+        border: Border.all(
+          color: speaking ? MvColors.accentBright : MvColors.border,
+          width: speaking ? 2 : 1,
+        ),
+      ),
+      child: Stack(children: [
+        Center(
+          child: MvAvatar(
+            name: p.displayName,
+            seed: p.userId,
+            mxc: p.avatarUrl,
+            size: avatarSize,
+          ),
+        ),
+        Positioned(
+          left: 10,
+          bottom: 10,
+          right: 44,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                color: speaking ? MvColors.accentSurface : MvColors.background.withValues(alpha: 0.85),
+                borderRadius: MvRadius.brPill,
+              ),
+              child: Text(
+                p.isLocal ? '${p.displayName} (自分)' : p.displayName,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: speaking ? MvColors.accentText : MvColors.text,
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          right: 10,
+          bottom: 10,
+          child: _StatusIcon(p: p),
+        ),
+        if (p.quality == VoiceQuality.poor)
+          const Positioned(
+            right: 10,
+            top: 10,
+            child: Tooltip(
+              message: '接続品質が低下しています',
+              child: Icon(Icons.network_check, size: 16, color: MvColors.warning),
+            ),
+          ),
+        if (speaking)
+          Positioned(
+            right: 10,
+            top: 10,
+            child: Container(
+              width: 10,
+              height: 10,
+              decoration: const BoxDecoration(color: MvColors.accentBright, shape: BoxShape.circle),
+            ),
+          ),
+      ]),
+    );
+
+    if (p.isLocal) return tile;
+    return GestureDetector(
+      onSecondaryTapDown: (d) => unawaited(_showVolume(context, ref, d.globalPosition)),
+      onLongPressStart: (d) => unawaited(_showVolume(context, ref, d.globalPosition)),
+      child: tile,
+    );
+  }
+
+  Future<void> _showVolume(BuildContext context, WidgetRef ref, Offset position) {
+    return showDialog<void>(
+      context: context,
+      barrierColor: Colors.transparent,
+      builder: (context) {
+        final size = MediaQuery.sizeOf(context);
+        return Stack(children: [
+          Positioned(
+            left: position.dx.clamp(8, size.width - 268),
+            top: position.dy.clamp(8, size.height - 160),
+            child: Material(
+              color: Colors.transparent,
+              child: _VolumePopover(participant: participant),
+            ),
+          ),
+        ]);
+      },
+    );
+  }
+}
+
+class _StatusIcon extends StatelessWidget {
+  const _StatusIcon({required this.p});
+  final VoiceParticipant p;
+
+  @override
+  Widget build(BuildContext context) {
+    IconData? icon;
+    if (p.isDeafened) {
+      icon = Icons.headset_off;
+    } else if (p.isMuted) {
+      icon = Icons.mic_off;
+    } else if (p.volume == 0) {
+      icon = Icons.volume_off;
+    }
+    if (icon == null) {
+      return p.isSpeaking
+          ? const Icon(Icons.graphic_eq, size: 18, color: MvColors.accentBright)
+          : const SizedBox.shrink();
+    }
+    return Container(
+      padding: const EdgeInsets.all(5),
+      decoration: const BoxDecoration(color: MvColors.dangerSurface, shape: BoxShape.circle),
+      child: Icon(icon, size: 14, color: MvColors.danger),
+    );
+  }
+}
+
+class _VolumePopover extends ConsumerStatefulWidget {
+  const _VolumePopover({required this.participant});
+  final VoiceParticipant participant;
+
+  @override
+  ConsumerState<_VolumePopover> createState() => _VolumePopoverState();
+}
+
+class _VolumePopoverState extends ConsumerState<_VolumePopover> {
+  late double _volume = widget.participant.volume == 0 ? 1.0 : widget.participant.volume;
+  late bool _muted = widget.participant.volume == 0;
+
+  Future<void> _apply() => ref.read(voiceControllerProvider).setParticipantVolume(
+      widget.participant.userId, widget.participant.deviceId, _muted ? 0 : _volume);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 260,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      decoration: BoxDecoration(
+        color: MvColors.cardRaised,
+        borderRadius: MvRadius.brLg,
+        border: Border.all(color: MvColors.accent.withValues(alpha: 0.6)),
+        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text('${widget.participant.displayName} — ユーザー音量',
+                overflow: TextOverflow.ellipsis, style: MvText.user),
+          ),
+          Text('${(_volume * 100).round()}%', style: MvText.code),
+        ]),
+        Slider(
+          value: _volume,
+          onChanged: _muted
+              ? null
+              : (v) {
+                  setState(() => _volume = v);
+                  unawaited(_apply());
+                },
+        ),
+        CheckboxListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _muted,
+          onChanged: (v) {
+            setState(() => _muted = v ?? false);
+            unawaited(_apply());
+          },
+          title: const Text('ローカルミュート（自分だけ消音）', style: TextStyle(fontSize: 12.5)),
+        ),
+      ]),
+    );
+  }
+}

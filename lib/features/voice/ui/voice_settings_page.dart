@@ -1,0 +1,387 @@
+// 音声設定（入出力デバイス・VAD 入力感度・プッシュトゥトーク・WebRTC の音声処理）。
+
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../app/theme.dart';
+import '../../../app/widgets/mv_card.dart';
+import '../audio_settings.dart';
+import '../ptt_service.dart';
+import '../voice_controller.dart';
+import '../voice_models.dart';
+import '../voice_providers.dart';
+
+Future<void> openVoiceSettings(BuildContext context) => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          backgroundColor: MvColors.base,
+          appBar: AppBar(title: const Text('音声設定'), backgroundColor: MvColors.base),
+          body: const VoiceSettingsPage(),
+        ),
+      ),
+    );
+
+/// 入力レベルメーターの範囲（dBFS）。
+const _minDb = -80.0;
+const _maxDb = 0.0;
+
+class VoiceSettingsPage extends ConsumerStatefulWidget {
+  const VoiceSettingsPage({super.key, this.embedded = false});
+  final bool embedded;
+
+  @override
+  ConsumerState<VoiceSettingsPage> createState() => _VoiceSettingsPageState();
+}
+
+class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
+  List<VoiceAudioDevice> _devices = const [];
+  StreamSubscription<void>? _devSub;
+  late final VoiceController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = ref.read(voiceControllerProvider);
+    unawaited(_loadDevices());
+    _devSub = _controller.audioDevicesChanged.listen((_) => unawaited(_loadDevices()));
+    // 設定画面を開いている間はマイクのレベルを測る（通話中でなくても使える）。
+    unawaited(_controller.startMicTest());
+  }
+
+  @override
+  void dispose() {
+    unawaited(_devSub?.cancel());
+    unawaited(_controller.stopMicTest());
+    super.dispose();
+  }
+
+  Future<void> _loadDevices() async {
+    final list = await _controller.listAudioDevices();
+    if (mounted) setState(() => _devices = list);
+  }
+
+  Future<void> _update(AudioSettings Function(AudioSettings) f) =>
+      ref.read(audioSettingsProvider.notifier).change(f);
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = ref.watch(audioSettingsProvider).value ?? const AudioSettings();
+    final inputs = _devices.where((d) => d.isInput).toList();
+    final outputs = _devices.where((d) => !d.isInput).toList();
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+
+    Widget deviceBox(String title, List<VoiceAudioDevice> list, String? value,
+            ValueChanged<String?> onChanged) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: MvText.dim),
+          const SizedBox(height: 6),
+          DropdownButtonFormField<String?>(
+            initialValue: list.any((d) => d.id == value) ? value : null,
+            isExpanded: true,
+            dropdownColor: MvColors.cardRaised,
+            items: [
+              const DropdownMenuItem(value: null, child: Text('既定のデバイス')),
+              for (final d in list)
+                DropdownMenuItem(value: d.id, child: Text(d.label, overflow: TextOverflow.ellipsis)),
+            ],
+            onChanged: onChanged,
+          ),
+        ]);
+
+    final inDev = deviceBox('入力デバイス（マイク）', inputs, settings.inputDeviceId,
+        (v) => unawaited(_update((s) => s.copyWith(inputDeviceId: v, clearInputDevice: v == null))));
+    final outDev = deviceBox('出力デバイス（スピーカー）', outputs, settings.outputDeviceId,
+        (v) => unawaited(_update((s) => s.copyWith(outputDeviceId: v, clearOutputDevice: v == null))));
+
+    final body = ListView(padding: const EdgeInsets.all(24), children: [
+      const Text('音声設定', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 2),
+      const Text('入出力デバイス ・ VAD 入力感度 ・ Push-to-Talk ・ WebRTC 音声処理', style: MvText.dim),
+      const SizedBox(height: 20),
+      if (wide)
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: inDev),
+          const SizedBox(width: 16),
+          Expanded(child: outDev),
+        ])
+      else ...[inDev, const SizedBox(height: 14), outDev],
+      const SizedBox(height: 22),
+      const Text('入力モード', style: MvText.dim),
+      const SizedBox(height: 6),
+      _ModeSwitch(
+        value: settings.inputMode,
+        onChanged: (m) => unawaited(_update((s) => s.copyWith(inputMode: m))),
+      ),
+      const SizedBox(height: 22),
+      if (settings.inputMode == VoiceInputMode.vad) ...[
+        Row(children: [
+          const Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(text: '入力感度（', style: MvText.dim),
+              TextSpan(text: 'VAD ゲートしきい値', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              TextSpan(text: ' / ヒステリシス 300ms）', style: MvText.dim),
+            ])),
+          ),
+          Text('${settings.vadThresholdDb.round()} dB', style: MvText.code),
+        ]),
+        const SizedBox(height: 8),
+        _VadMeter(
+          level: _controller.inputLevelDb,
+          threshold: settings.vadThresholdDb,
+          onChanged: (v) => unawaited(_update((s) => s.copyWith(vadThresholdDb: v))),
+        ),
+        const SizedBox(height: 4),
+        const Text('しきい値未満は送信しません（バーの色: ライム = 送信 / 黄 → 赤 = 大きすぎ）', style: MvText.dim),
+      ] else
+        _PttKeyBox(
+          keyName: settings.pttKey,
+          onChanged: (k) => unawaited(_update((s) => s.copyWith(pttKey: k))),
+        ),
+      const SizedBox(height: 24),
+      LayoutBuilder(builder: (context, c) {
+        final cards = [
+          _ToggleCard(
+            title: 'ノイズ抑制',
+            sub: 'WebRTC NS',
+            value: settings.noiseSuppression,
+            onChanged: (v) => unawaited(_update((s) => s.copyWith(noiseSuppression: v))),
+          ),
+          _ToggleCard(
+            title: 'エコー抑制',
+            sub: 'WebRTC AEC',
+            value: settings.echoCancellation,
+            onChanged: (v) => unawaited(_update((s) => s.copyWith(echoCancellation: v))),
+          ),
+          _ToggleCard(
+            title: '自動ゲイン',
+            sub: 'WebRTC AGC',
+            value: settings.autoGainControl,
+            onChanged: (v) => unawaited(_update((s) => s.copyWith(autoGainControl: v))),
+          ),
+        ];
+        if (c.maxWidth < 520) {
+          return Column(children: [for (final w in cards) Padding(padding: const EdgeInsets.only(bottom: 10), child: w)]);
+        }
+        return Row(children: [
+          for (final (i, w) in cards.indexed) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(child: w),
+          ],
+        ]);
+      }),
+    ]);
+    return widget.embedded ? body : Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: body));
+  }
+}
+
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({required this.value, required this.onChanged});
+  final VoiceInputMode value;
+  final ValueChanged<VoiceInputMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget seg(VoiceInputMode m, String label) {
+      final on = m == value;
+      return Expanded(
+        child: GestureDetector(
+          onTap: () => onChanged(m),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            decoration: BoxDecoration(
+              gradient: on ? MvColors.accentGradient : null,
+              borderRadius: MvRadius.brPill,
+            ),
+            alignment: Alignment.center,
+            child: Text('${on ? '●' : '○'} $label',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: on ? MvColors.onAccent : MvColors.textMuted,
+                )),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: MvColors.input,
+        borderRadius: MvRadius.brPill,
+        border: Border.all(color: MvColors.border),
+      ),
+      child: Row(children: [
+        seg(VoiceInputMode.vad, '音声検出 (VAD)'),
+        seg(VoiceInputMode.pushToTalk, 'プッシュトゥトーク (PTT)'),
+      ]),
+    );
+  }
+}
+
+/// 入力レベル（グラデーション）としきい値つまみ。
+class _VadMeter extends StatelessWidget {
+  const _VadMeter({required this.level, required this.threshold, required this.onChanged});
+  final Stream<double> level;
+  final double threshold;
+  final ValueChanged<double> onChanged;
+
+  double _frac(double db) => ((db - _minDb) / (_maxDb - _minDb)).clamp(0.0, 1.0);
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final w = c.maxWidth;
+      void set(double dx) => onChanged((_minDb + (dx / w).clamp(0, 1) * (_maxDb - _minDb)).roundToDouble());
+      return GestureDetector(
+        onTapDown: (d) => set(d.localPosition.dx),
+        onHorizontalDragUpdate: (d) => set(d.localPosition.dx),
+        child: SizedBox(
+          height: 26,
+          child: StreamBuilder<double>(
+            stream: level,
+            builder: (context, snap) {
+              final lv = _frac(snap.data ?? _minDb);
+              final th = _frac(threshold);
+              return Stack(alignment: Alignment.centerLeft, clipBehavior: Clip.none, children: [
+                Container(
+                  height: 12,
+                  decoration: const BoxDecoration(color: MvColors.input, borderRadius: MvRadius.brPill),
+                ),
+                ClipRRect(
+                  borderRadius: MvRadius.brPill,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: lv,
+                    child: Container(
+                      width: w,
+                      height: 12,
+                      decoration: const BoxDecoration(gradient: MvColors.meterGradient),
+                    ),
+                  ),
+                ),
+                // しきい値より下は暗くする。
+                Positioned(
+                  left: 0,
+                  width: w * th,
+                  child: Container(
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: MvColors.background.withValues(alpha: 0.55),
+                      borderRadius: const BorderRadius.horizontal(left: MvRadius.pill),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: (w * th - 11).clamp(0, w - 22),
+                  child: Container(
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: MvColors.accentBright, width: 3),
+                    ),
+                  ),
+                ),
+              ]);
+            },
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _PttKeyBox extends StatefulWidget {
+  const _PttKeyBox({required this.keyName, required this.onChanged});
+  final String keyName;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_PttKeyBox> createState() => _PttKeyBoxState();
+}
+
+class _PttKeyBoxState extends State<_PttKeyBox> {
+  bool _recording = false;
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final note = Platform.isAndroid
+        ? '※ Android では通話画面の PTT ボタンを使います'
+        : isWayland
+            ? '※ Wayland ではアプリにフォーカスがあるときのみ動作します'
+            : '※ 他のアプリを使っていても動作します（グローバルホットキー）';
+    return MvCard(
+      shadow: false,
+      color: MvColors.cardRaised,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Focus(
+        focusNode: _focus,
+        onKeyEvent: (node, e) {
+          if (!_recording || e is! KeyDownEvent) return KeyEventResult.ignored;
+          widget.onChanged(PttKeys.nameOf(e.physicalKey));
+          setState(() => _recording = false);
+          return KeyEventResult.handled;
+        },
+        child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8, children: [
+          const Text('PTT ショートカット', style: TextStyle(fontSize: 13)),
+          InkWell(
+            borderRadius: MvRadius.brPill,
+            onTap: () {
+              setState(() => _recording = true);
+              _focus.requestFocus();
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+              decoration: BoxDecoration(
+                color: MvColors.accentSurface,
+                borderRadius: MvRadius.brPill,
+                border: Border.all(color: _recording ? MvColors.warning : MvColors.accentBright),
+              ),
+              child: Text(_recording ? 'キーを押してください…' : PttKeys.label(widget.keyName),
+                  style: MvText.code.copyWith(fontSize: 12, fontWeight: FontWeight.w700)),
+            ),
+          ),
+          Text(note, style: const TextStyle(fontSize: 11, color: MvColors.warning)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _ToggleCard extends StatelessWidget {
+  const _ToggleCard({required this.title, required this.sub, required this.value, required this.onChanged});
+  final String title;
+  final String sub;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => MvCard(
+        shadow: false,
+        color: MvColors.cardRaised,
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: const TextStyle(fontSize: 13)),
+              Text(sub, style: MvText.handle),
+            ]),
+          ),
+          Switch(value: value, onChanged: onChanged),
+        ]),
+      );
+}

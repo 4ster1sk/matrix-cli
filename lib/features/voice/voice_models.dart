@@ -1,0 +1,196 @@
+// 音声機能の UI と VoiceController の間でやり取りするモデル。
+//
+// UI はこのファイルの型だけを見て描画する。LiveKit や MatrixRTC の詳細は
+// voice_controller.dart と rtc/ の中に閉じ込める。
+
+import 'package:meta/meta.dart';
+
+/// LiveKit の ConnectionQuality を UI 用に写したもの。
+enum VoiceQuality { unknown, poor, good, excellent }
+
+/// 自分の通話接続の状態。
+enum VoiceConnectionStatus {
+  /// 通話に参加していない。
+  disconnected,
+
+  /// トランスポートの探索・JWT 取得・SFU 接続の途中。
+  connecting,
+
+  /// SFU に接続し、メンバーシップを送信済み。
+  connected,
+
+  /// 一時的に切断され、LiveKit が再接続を試みている。
+  reconnecting,
+
+  /// 接続に失敗した（[VoiceCallState.error] に理由が入る）。
+  failed,
+}
+
+/// 入力モード（音声検出 or プッシュトゥトーク）。
+enum VoiceInputMode { vad, pushToTalk }
+
+/// 通話の参加者 1 人（1 デバイス）。
+///
+/// ルーム状態の通話メンバーシップ（未参加でも分かる情報）と、
+/// LiveKit の参加者情報（自分も接続しているときだけ分かる情報）を合わせたもの。
+@immutable
+class VoiceParticipant {
+  const VoiceParticipant({
+    required this.userId,
+    required this.deviceId,
+    required this.displayName,
+    this.avatarUrl,
+    this.isLocal = false,
+    this.isSpeaking = false,
+    this.isMuted = false,
+    this.isDeafened = false,
+    this.quality = VoiceQuality.unknown,
+    this.volume = 1.0,
+  });
+
+  final String userId;
+  final String deviceId;
+  final String displayName;
+  final Uri? avatarUrl;
+
+  /// 自分自身（このデバイス）かどうか。
+  final bool isLocal;
+
+  // ↓ 自分も LiveKit に接続しているときだけ確定する値。
+  final bool isSpeaking;
+  final bool isMuted;
+  final bool isDeafened;
+  final VoiceQuality quality;
+
+  /// 参加者ごとの再生音量（0.0〜1.0）。ローカルだけの設定。
+  final double volume;
+
+  /// 同じ人の同じデバイスを指すかどうかの判定に使うキー。
+  String get key => '$userId|$deviceId';
+
+  VoiceParticipant copyWith({
+    String? displayName,
+    Uri? avatarUrl,
+    bool? isLocal,
+    bool? isSpeaking,
+    bool? isMuted,
+    bool? isDeafened,
+    VoiceQuality? quality,
+    double? volume,
+  }) =>
+      VoiceParticipant(
+        userId: userId,
+        deviceId: deviceId,
+        displayName: displayName ?? this.displayName,
+        avatarUrl: avatarUrl ?? this.avatarUrl,
+        isLocal: isLocal ?? this.isLocal,
+        isSpeaking: isSpeaking ?? this.isSpeaking,
+        isMuted: isMuted ?? this.isMuted,
+        isDeafened: isDeafened ?? this.isDeafened,
+        quality: quality ?? this.quality,
+        volume: volume ?? this.volume,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is VoiceParticipant &&
+      other.userId == userId &&
+      other.deviceId == deviceId &&
+      other.displayName == displayName &&
+      other.avatarUrl == avatarUrl &&
+      other.isLocal == isLocal &&
+      other.isSpeaking == isSpeaking &&
+      other.isMuted == isMuted &&
+      other.isDeafened == isDeafened &&
+      other.quality == quality &&
+      other.volume == volume;
+
+  @override
+  int get hashCode => Object.hash(userId, deviceId, displayName, avatarUrl,
+      isLocal, isSpeaking, isMuted, isDeafened, quality, volume);
+
+  @override
+  String toString() => 'VoiceParticipant($userId/$deviceId'
+      '${isSpeaking ? ' speaking' : ''}${isMuted ? ' muted' : ''})';
+}
+
+/// 自分の通話の状態。VoiceController が流す。
+@immutable
+class VoiceCallState {
+  const VoiceCallState({
+    this.roomId,
+    this.status = VoiceConnectionStatus.disconnected,
+    this.participants = const [],
+    this.selfMuted = false,
+    this.selfDeafened = false,
+    this.inputMode = VoiceInputMode.vad,
+    this.pttPressed = false,
+    this.transmitting = false,
+    this.e2ee = false,
+    this.latencyMs,
+    this.error,
+  });
+
+  /// 参加中（または接続中）のルーム。未参加なら null。
+  final String? roomId;
+  final VoiceConnectionStatus status;
+
+  /// 自分を含む参加者（LiveKit の情報で補完済み）。
+  final List<VoiceParticipant> participants;
+
+  /// マイクミュート（ユーザー操作によるもの）。
+  final bool selfMuted;
+
+  /// スピーカーミュート。オンのときは自分のマイクもミュートされる。
+  final bool selfDeafened;
+
+  final VoiceInputMode inputMode;
+
+  /// PTT キーが押されているか。
+  final bool pttPressed;
+
+  /// 実際に音声を送信しているか（ミュート・VAD・PTT をすべて反映した結果）。
+  final bool transmitting;
+
+  /// メディアが E2EE で暗号化されているか。
+  final bool e2ee;
+
+  /// SFU との往復遅延（分かる場合）。
+  final int? latencyMs;
+
+  final String? error;
+
+  bool get isActive =>
+      status == VoiceConnectionStatus.connecting ||
+      status == VoiceConnectionStatus.connected ||
+      status == VoiceConnectionStatus.reconnecting;
+
+  VoiceCallState copyWith({
+    String? roomId,
+    bool clearRoomId = false,
+    VoiceConnectionStatus? status,
+    List<VoiceParticipant>? participants,
+    bool? selfMuted,
+    bool? selfDeafened,
+    VoiceInputMode? inputMode,
+    bool? pttPressed,
+    bool? transmitting,
+    bool? e2ee,
+    int? latencyMs,
+    String? error,
+    bool clearError = false,
+  }) =>
+      VoiceCallState(
+        roomId: clearRoomId ? null : (roomId ?? this.roomId),
+        status: status ?? this.status,
+        participants: participants ?? this.participants,
+        selfMuted: selfMuted ?? this.selfMuted,
+        selfDeafened: selfDeafened ?? this.selfDeafened,
+        inputMode: inputMode ?? this.inputMode,
+        pttPressed: pttPressed ?? this.pttPressed,
+        transmitting: transmitting ?? this.transmitting,
+        e2ee: e2ee ?? this.e2ee,
+        latencyMs: latencyMs ?? this.latencyMs,
+        error: clearError ? null : (error ?? this.error),
+      );
+}
