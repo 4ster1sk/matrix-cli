@@ -199,22 +199,49 @@ Future<void> restoreWithRecoveryKey(Client client, String keyOrPassphrase) async
   } catch (_) {}
 }
 
+/// 暗号化状態に関係しそうな同期の中身。
+class CryptoStateChange {
+  const CryptoStateChange({
+    this.accountData = false,
+    this.toDevice = false,
+    this.ownDeviceList = false,
+  });
+
+  /// クロス署名・SSSS・鍵バックアップのアカウントデータが変わった。
+  final bool accountData;
+
+  /// シークレット共有（m.secret.send）か、暗号化された to-device が届いた。
+  /// シークレットは暗号化されて届くため、m.room.encrypted も含める。
+  final bool toDevice;
+
+  /// 自分のデバイス一覧（署名を含む）が変わった。
+  final bool ownDeviceList;
+}
+
+/// 状態を読み直すべきか。
+///
+/// 暗号化された to-device はルーム鍵の共有や通話の鍵（io.element.call.encryption_keys）でも
+/// 頻繁に届く。読み直すたびに getCryptoIdentityState がアカウントデータを GET するので、
+/// 検証済み（ready）になったあとは to-device だけをきっかけに読み直さない。
+bool shouldRefreshCryptoState(CryptoStateChange change, CryptoSetupStatus? current) {
+  if (change.accountData || change.ownDeviceList) return true;
+  return change.toDevice && current != CryptoSetupStatus.ready;
+}
+
 /// 他デバイスからの検証・シークレット共有・アカウントデータ更新などで
 /// 暗号化状態が変わったことを検知するためのストリーム。
-Stream<void> cryptoStateChanges(Client client) => client.onSync.stream
-    .where((s) {
-      final hasCryptoAccountData = s.accountData?.any((e) =>
-              e.type.startsWith('m.cross_signing') ||
-              e.type.startsWith('m.secret_storage') ||
-              e.type == EventTypes.MegolmBackup) ??
-          false;
-      final hasSecretToDevice = s.toDevice?.any((e) =>
-              e.type == EventTypes.SecretSend ||
-              e.type == EventTypes.Encrypted) ??
-          false;
-      final ownDeviceListChanged =
-          client.userID != null &&
-          (s.deviceLists?.changed?.contains(client.userID) ?? false);
-      return hasCryptoAccountData || hasSecretToDevice || ownDeviceListChanged;
-    })
-    .map((_) {});
+Stream<CryptoStateChange> cryptoStateChanges(Client client) => client.onSync.stream
+    .map((s) => CryptoStateChange(
+          accountData: s.accountData?.any((e) =>
+                  e.type.startsWith('m.cross_signing') ||
+                  e.type.startsWith('m.secret_storage') ||
+                  e.type == EventTypes.MegolmBackup) ??
+              false,
+          toDevice: s.toDevice?.any((e) =>
+                  e.type == EventTypes.SecretSend ||
+                  e.type == EventTypes.Encrypted) ??
+              false,
+          ownDeviceList: client.userID != null &&
+              (s.deviceLists?.changed?.contains(client.userID) ?? false),
+        ))
+    .where((c) => c.accountData || c.toDevice || c.ownDeviceList);

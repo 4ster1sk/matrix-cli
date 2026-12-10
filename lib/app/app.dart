@@ -131,7 +131,14 @@ class _ClientListenersState extends ConsumerState<_ClientListeners> {
         }
       }));
     }));
-    _subs.add(cryptoStateChanges(client).listen((_) => _scheduleCryptoRefresh()));
+    _subs.add(cryptoStateChanges(client).listen((change) {
+      final current = ref.read(cryptoSetupInfoProvider).value?.status;
+      if (shouldRefreshCryptoState(change, current)) {
+        _scheduleCryptoRefresh();
+      } else {
+        unawaited(_maybeLoadBackupKeys(client));
+      }
+    }));
   }
 
   @override

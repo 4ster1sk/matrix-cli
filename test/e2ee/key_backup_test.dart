@@ -162,4 +162,21 @@ void main() {
       CryptoSetupStatus.ready,
     );
   });
+
+  group('shouldRefreshCryptoState', () {
+    const toDevice = CryptoStateChange(toDevice: true);
+    test('検証済みになったあとは to-device だけでは読み直さない', () {
+      expect(shouldRefreshCryptoState(toDevice, CryptoSetupStatus.ready), isFalse);
+    });
+    test('未検証・未取得のあいだは to-device（シークレット共有）で読み直す', () {
+      expect(shouldRefreshCryptoState(toDevice, CryptoSetupStatus.needsRestore), isTrue);
+      expect(shouldRefreshCryptoState(toDevice, null), isTrue);
+    });
+    test('アカウントデータや自分のデバイス一覧の変化は常に読み直す', () {
+      const accountData = CryptoStateChange(accountData: true);
+      const deviceList = CryptoStateChange(ownDeviceList: true);
+      expect(shouldRefreshCryptoState(accountData, CryptoSetupStatus.ready), isTrue);
+      expect(shouldRefreshCryptoState(deviceList, CryptoSetupStatus.ready), isTrue);
+    });
+  });
 }

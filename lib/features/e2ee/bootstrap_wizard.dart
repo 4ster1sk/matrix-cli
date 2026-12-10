@@ -185,40 +185,26 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
           FilledButton(onPressed: _finish, child: const Text('閉じる')),
         ];
       case CryptoSetupStatus.notInitialized:
+        // クロス署名も SSSS もないアカウントでは、他のデバイスで検証しても
+        // 受け取れる鍵がなく状態は変わらない（同じ画面に戻ってしまう）ので、検証は出さない。
         return [
           Text(
             widget.info.hasOtherDevices
-                ? 'このアカウントにはまだ暗号化バックアップが見つかりませんでした。他のデバイスを使用中の場合は検証するか、新しく暗号化を設定してください。'
+                ? 'このアカウントにはまだクロス署名の鍵がありません（他のデバイスでも未設定です）。'
+                    'ここで鍵を作成すると、他のデバイスはあとでこのデバイスから検証できます。'
                 : 'このアカウントにはまだ暗号化の鍵がありません。鍵を作成し、バックアップ用のリカバリーキーを発行します。',
             style: const TextStyle(height: 1.5),
           ),
           const SizedBox(height: 20),
-          if (widget.info.hasOtherDevices) ...[
-            FilledButton.icon(
-              onPressed: _busy ? null : _verifyWithOtherDevice,
-              icon: const Icon(Icons.devices, size: 18),
-              label: const Text('他のデバイスで検証'),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(
-              onPressed: _busy
-                  ? null
-                  : () => _run(() async {
-                        final key = await createCryptoIdentity(client);
-                        setState(() => _recoveryKey = key);
-                      }),
-              child: Text(_busy ? '作成しています…' : '新しく暗号化を設定する'),
-            ),
-          ] else
-            FilledButton(
-              onPressed: _busy
-                  ? null
-                  : () => _run(() async {
-                        final key = await createCryptoIdentity(client);
-                        setState(() => _recoveryKey = key);
-                      }),
-              child: Text(_busy ? '作成しています…' : '暗号化を設定する'),
-            ),
+          FilledButton(
+            onPressed: _busy
+                ? null
+                : () => _run(() async {
+                      final key = await createCryptoIdentity(client);
+                      setState(() => _recoveryKey = key);
+                    }),
+            child: Text(_busy ? '作成しています…' : '暗号化を設定する'),
+          ),
           const SizedBox(height: 8),
           TextButton(onPressed: _busy ? null : _skip, child: const Text('あとで')),
         ];
