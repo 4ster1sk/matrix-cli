@@ -50,3 +50,6 @@ app.*.map.json
 # 作業用の一時ファイル（設計書の原本。コピーを docs/design に置いている）
 /.tmp/
 *.iml
+
+# FVM
+.fvm/
