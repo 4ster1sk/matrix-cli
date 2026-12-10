@@ -1,0 +1,790 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1180" width="1600" height="1180">
+  <defs>
+    <style>
+      .sans { font-family: "Noto Sans CJK JP", "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; }
+      .mono { font-family: "JetBrains Mono", "Fira Code", "Consolas", monospace; }
+      .t-h1 { font-size: 18px; font-weight: 700; fill: #F3F4F6; }
+      .t-sub { font-size: 12px; fill: #9CA3AF; }
+      .t-win { font-size: 12px; font-weight: 600; fill: #E5E7EB; }
+      .t-hdr { font-size: 14px; font-weight: 700; fill: #F3F4F6; }
+      .t-cat { font-size: 10.5px; font-weight: 700; fill: #8B92A0; letter-spacing: 0.5px; }
+      .t-ch { font-size: 12.5px; font-weight: 500; fill: #9CA3AF; }
+      .t-ch-act { font-size: 12.5px; font-weight: 700; fill: #C5F028; }
+      .t-ch-unr { font-size: 12.5px; font-weight: 700; fill: #F3F4F6; }
+      .t-usr { font-size: 12.5px; font-weight: 700; fill: #F3F4F6; }
+      .t-usr-sm { font-size: 12px; font-weight: 500; fill: #E5E7EB; }
+      .t-dim { font-size: 11px; fill: #9CA3AF; }
+      .t-msg { font-size: 13px; fill: #E5E7EB; }
+      .t-time { font-size: 10.5px; fill: #8B92A0; }
+      .t-badge { font-size: 10px; font-weight: 700; fill: #FFFFFF; }
+      .t-sec { font-size: 13.5px; font-weight: 700; fill: #F3F4F6; }
+      .t-lbl { font-size: 11.5px; font-weight: 600; fill: #C4C9D4; }
+      .t-note { font-size: 11.5px; fill: #C4C9D4; }
+      .t-code { font-size: 10.5px; fill: #BEE830; }
+    </style>
+    <filter id="shadow" x="-4%" y="-4%" width="108%" height="108%">
+      <feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000000" flood-opacity="0.48"/>
+    </filter>
+    <linearGradient id="mkAccent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#86B300"/>
+      <stop offset="100%" stop-color="#B0E010"/>
+    </linearGradient>
+    <linearGradient id="mkGlow" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#86B300" stop-opacity="0.16"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#111215" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="vadGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#86B300"/>
+      <stop offset="68%" stop-color="#B4E318"/>
+      <stop offset="86%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#F43F5E"/>
+    </linearGradient>
+    <linearGradient id="imgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#273220"/>
+      <stop offset="100%" stop-color="#1A2228"/>
+    </linearGradient>
+
+    <!-- Reusable Vector Icons (16x16 coordinate space) -->
+    <g id="ic-mic">
+      <rect x="6" y="2" width="4" height="7.5" rx="2" fill="currentColor"/>
+      <path d="M 4 8 A 4 4 0 0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="8" y1="12" x2="8" y2="14.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="5.5" y1="14.5" x2="10.5" y2="14.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    <g id="ic-mic-off">
+      <rect x="6" y="2" width="4" height="7.5" rx="2" fill="#8B92A0"/>
+      <path d="M 4 8 A 4 4 0 0 0 12 8" fill="none" stroke="#8B92A0" stroke-width="1.4" stroke-linecap="round"/>
+      <line x1="2.5" y1="13.5" x2="13.5" y2="2.5" stroke="#F43F5E" stroke-width="1.9" stroke-linecap="round"/>
+    </g>
+    <g id="ic-headphone">
+      <path d="M 3 10.5 L 3 8 A 5 5 0 0 1 13 8 L 13 10.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      <rect x="2" y="9.5" width="3" height="4.5" rx="1.2" fill="currentColor"/>
+      <rect x="11" y="9.5" width="3" height="4.5" rx="1.2" fill="currentColor"/>
+    </g>
+    <g id="ic-deaf">
+      <path d="M 3 10.5 L 3 8 A 5 5 0 0 1 13 8 L 13 10.5" fill="none" stroke="#8B92A0" stroke-width="1.5"/>
+      <rect x="2" y="9.5" width="3" height="4" rx="1" fill="#8B92A0"/>
+      <rect x="11" y="9.5" width="3" height="4" rx="1" fill="#8B92A0"/>
+      <line x1="2" y1="14" x2="14" y2="2" stroke="#F43F5E" stroke-width="1.9" stroke-linecap="round"/>
+    </g>
+    <g id="ic-speaker">
+      <path d="M 2 6 L 5.5 6 L 9.5 2.5 L 9.5 13.5 L 5.5 10 L 2 10 Z" fill="currentColor"/>
+      <path d="M 11.5 5.2 Q 14 8 11.5 10.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+    <g id="ic-chat">
+      <path d="M 2.5 3.5 A 1.5 1.5 0 0 1 4 2 L 12 2 A 1.5 1.5 0 0 1 13.5 3.5 L 13.5 9.5 A 1.5 1.5 0 0 1 12 11 L 6.5 11 L 3.5 13.8 L 3.5 11 A 1.5 1.5 0 0 1 2.5 9.5 Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    </g>
+    <g id="ic-users">
+      <circle cx="6.2" cy="5.5" r="2.3" fill="currentColor"/>
+      <path d="M 2 13.5 A 4.2 3.8 0 0 1 10.4 13.5" fill="currentColor"/>
+      <circle cx="11.4" cy="6.2" r="1.8" fill="currentColor" opacity="0.75"/>
+      <path d="M 10.5 13.5 A 3.4 3 0 0 1 14.5 13.5" fill="currentColor" opacity="0.75"/>
+    </g>
+    <g id="ic-lock">
+      <rect x="3.5" y="7" width="9" height="6.8" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <path d="M 5.5 7 L 5.5 5 A 2.5 2.5 0 0 1 10.5 5 L 10.5 7" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    </g>
+    <g id="ic-gear">
+      <circle cx="8" cy="8" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      <circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="2.3 2.02"/>
+    </g>
+    <g id="ic-smile">
+      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <circle cx="6" cy="6.6" r="0.9" fill="currentColor"/>
+      <circle cx="10" cy="6.6" r="0.9" fill="currentColor"/>
+      <path d="M 5.3 9.5 Q 8 11.8 10.7 9.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+    </g>
+    <g id="ic-reply">
+      <path d="M 6.5 4 L 2.5 7.5 L 6.5 11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M 3 7.5 L 9.5 7.5 Q 13.5 7.5 13.5 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+    <g id="ic-edit">
+      <path d="M 3 13 L 4 9.5 L 10.5 3 L 13 5.5 L 6.5 12 Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+    </g>
+    <g id="ic-trash">
+      <line x1="3" y1="4.5" x2="13" y2="4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M 6 4.5 L 6 3 L 10 3 L 10 4.5" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <path d="M 4.5 4.5 L 5.2 13 L 10.8 13 L 11.5 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+    </g>
+    <g id="ic-image">
+      <rect x="2" y="3" width="12" height="10" rx="1.8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <circle cx="5.5" cy="6.2" r="1.1" fill="currentColor"/>
+      <path d="M 3 11.8 L 6.5 8.2 L 9 10.5 L 11 8.8 L 13.2 11.8" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+    </g>
+    <g id="ic-hangup">
+      <path d="M 2.5 9.5 Q 8 5.2 13.5 9.5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>
+      <rect x="2.5" y="9" width="2.8" height="2.6" rx="0.8" fill="currentColor"/>
+      <rect x="10.7" y="9" width="2.8" height="2.6" rx="0.8" fill="currentColor"/>
+    </g>
+    <g id="ic-heart">
+      <path d="M 8 13.5 C 8 13.5 2.5 9.8 2.5 5.8 A 3 3 0 0 1 8 4.4 A 3 3 0 0 1 13.5 5.8 C 13.5 9.8 8 13.5 8 13.5 Z" fill="currentColor"/>
+    </g>
+    <g id="ic-star">
+      <polygon points="8,2 9.8,5.8 14,6.3 10.9,9.2 11.7,13.4 8,11.3 4.3,13.4 5.1,9.2 2,6.3 6.2,5.8" fill="currentColor"/>
+    </g>
+    <g id="ic-sparkle">
+      <path d="M 8 1.5 L 9.5 6.5 L 14.5 8 L 9.5 9.5 L 8 14.5 L 6.5 9.5 L 1.5 8 L 6.5 6.5 Z" fill="currentColor"/>
+    </g>
+    <g id="ic-plus">
+      <line x1="8" y1="3.5" x2="8" y2="12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="3.5" y1="8" x2="12.5" y2="8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+    </g>
+    <g id="ic-more">
+      <circle cx="3.5" cy="8" r="1.3" fill="currentColor"/>
+      <circle cx="8" cy="8" r="1.3" fill="currentColor"/>
+      <circle cx="12.5" cy="8" r="1.3" fill="currentColor"/>
+    </g>
+    <g id="ic-send">
+      <path d="M 2.5 3 L 14 8 L 2.5 13 L 4.8 8 Z" fill="currentColor"/>
+    </g>
+  </defs>
+
+  <!-- Canvas Background with Subtle Misskey Lime Glow -->
+  <rect width="1600" height="1180" fill="#111215"/>
+  <rect width="1600" height="420" fill="url(#mkGlow)"/>
+
+  <!-- ================= TOP HEADER ================= -->
+  <text x="28" y="34" class="sans t-h1">Matrix Voice — Discord構造 × Misskey風 UI レイアウトデザイン (Linux / Windows / Android)</text>
+  <text x="28" y="54" class="sans t-sub">Discord のチャンネル／ボイス参加者表示をベースに、Misskey 風のライムグリーン・浮遊カード・丸みのあるリアクション＆ウィジェット感で統一</text>
+  <rect x="1340" y="19" width="232" height="30" rx="15" fill="#1D1F24" stroke="#86B300" stroke-opacity="0.55"/>
+  <circle cx="1359" cy="34" r="5" fill="#A3D900"/>
+  <text x="1371" y="38" class="mono" font-size="11" fill="#E5E7EB">matrix.org / MatrixRTC</text>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 1: DESKTOP APPLICATION WINDOW (LINUX / WINDOWS, 1160 x 680)   -->
+  <!-- ===================================================================== -->
+  <g transform="translate(28, 74)" filter="url(#shadow)">
+    <!-- Outer Window Frame (Floating Card Base Canvas #15161A) -->
+    <rect x="0" y="0" width="1160" height="680" rx="14" fill="#15161A" stroke="#2E313A" stroke-width="1.5"/>
+
+    <!-- Window Title Bar (h=34) -->
+    <path d="M 0 14 Q 0 0 14 0 L 1146 0 Q 1160 0 1160 14 L 1160 34 L 0 34 Z" fill="#1B1D22"/>
+    <line x1="0" y1="34" x2="1160" y2="34" stroke="#282B33" stroke-width="1"/>
+    <circle cx="20" cy="17" r="7.5" fill="url(#mkAccent)"/>
+    <text x="20" y="20.5" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#111215">M</text>
+    <text x="36" y="21" class="sans t-win">Matrix Voice — 開発チーム / #一般 [Misskey-Dark × Discord 4カラム]</text>
+    <!-- Window Controls (Soft Pills) -->
+    <g transform="translate(1068, 9)">
+      <rect x="0" y="0" width="22" height="16" rx="8" fill="#262931"/>
+      <line x1="6" y1="10" x2="16" y2="10" stroke="#9CA3AF" stroke-width="1.5" stroke-linecap="round"/>
+      <rect x="28" y="0" width="22" height="16" rx="8" fill="#262931"/>
+      <rect x="34" y="4.5" width="10" height="7" rx="1.5" fill="none" stroke="#9CA3AF" stroke-width="1.2"/>
+      <rect x="56" y="0" width="22" height="16" rx="8" fill="#3A242B"/>
+      <line x1="63" y1="4.5" x2="71" y2="11.5" stroke="#FB7185" stroke-width="1.5" stroke-linecap="round"/>
+      <line x1="71" y1="4.5" x2="63" y2="11.5" stroke="#FB7185" stroke-width="1.5" stroke-linecap="round"/>
+    </g>
+
+    <!-- ================= COL 1: FLOATING SERVER RAIL (x=10..70, w=60) ================= -->
+    <rect x="10" y="44" width="60" height="626" rx="14" fill="#1D1F24" stroke="#2A2D35"/>
+
+    <!-- Home / DM Icon -->
+    <circle cx="40" cy="76" r="21" fill="#262931" stroke="#343843"/>
+    <text x="40" y="80" text-anchor="middle" class="sans" font-size="12" font-weight="700" fill="#E5E7EB">DM</text>
+    <rect x="47" y="83" width="18" height="16" rx="8" fill="#F43F5E" stroke="#1D1F24" stroke-width="2.5"/>
+    <text x="56" y="94.5" text-anchor="middle" class="sans t-badge">2</text>
+
+    <!-- Soft Divider -->
+    <rect x="26" y="108" width="28" height="2" rx="1" fill="#2E313A"/>
+
+    <!-- Space 1 (Selected: Misskey Lime Accent Pill + Glow Ring) -->
+    <rect x="10" y="129" width="4" height="28" rx="2" fill="#A3D900"/>
+    <rect x="19" y="122" width="42" height="42" rx="14" fill="url(#mkAccent)"/>
+    <text x="40" y="148" text-anchor="middle" class="sans" font-size="14" font-weight="700" fill="#14180A">開発</text>
+    <!-- Active voice badge -->
+    <circle cx="57" cy="126" r="8.5" fill="#1D1F24" stroke="#A3D900" stroke-width="1.8"/>
+    <g transform="translate(52, 121) scale(0.62)" color="#A3D900"><use href="#ic-speaker"/></g>
+
+    <!-- Space 2 (Unread + Mention) -->
+    <circle cx="14" cy="197" r="3" fill="#A3D900"/>
+    <circle cx="40" cy="197" r="21" fill="#262931" stroke="#343843"/>
+    <text x="40" y="202" text-anchor="middle" class="sans" font-size="13" font-weight="700" fill="#E5E7EB">趣味</text>
+    <rect x="47" y="204" width="18" height="16" rx="8" fill="#F43F5E" stroke="#1D1F24" stroke-width="2.5"/>
+    <text x="56" y="215.5" text-anchor="middle" class="sans t-badge">3</text>
+
+    <!-- Space 3 -->
+    <circle cx="40" cy="252" r="21" fill="#262931"/>
+    <text x="40" y="256" text-anchor="middle" class="mono" font-size="11.5" font-weight="700" fill="#9CA3AF">OSS</text>
+
+    <!-- Add Space Button -->
+    <circle cx="40" cy="306" r="20" fill="#22252C" stroke="#86B300" stroke-opacity="0.5" stroke-dasharray="3 2"/>
+    <g transform="translate(32, 298)" color="#A3D900"><use href="#ic-plus"/></g>
+
+    <!-- Bottom Rail: Settings & Self Avatar (Misskey-style leftmost pane) -->
+    <circle cx="40" cy="584" r="17" fill="#262931" stroke="#303440"/>
+    <g transform="translate(32, 576)" color="#9CA3AF"><use href="#ic-gear"/></g>
+    <circle cx="40" cy="636" r="19" fill="url(#mkAccent)"/>
+    <text x="40" y="640" text-anchor="middle" class="sans" font-size="11.5" font-weight="700" fill="#14180A">ast</text>
+    <circle cx="54" cy="649" r="5" fill="#4ADE80" stroke="#1D1F24" stroke-width="2.2"/>
+
+    <!-- ================= COL 2: FLOATING CHANNEL SIDEBAR (x=80..314, w=234) ================= -->
+    <!-- Upper Channels Card -->
+    <rect x="80" y="44" width="234" height="514" rx="14" fill="#1D1F24" stroke="#2A2D35"/>
+
+    <!-- Space Header -->
+    <text x="96" y="72" class="sans t-hdr">開発チーム</text>
+    <rect x="174" y="58" width="54" height="18" rx="9" fill="#263014" stroke="#86B300" stroke-opacity="0.45"/>
+    <text x="201" y="70.5" text-anchor="middle" class="mono" font-size="9.5" fill="#BEE830">m.space</text>
+    <polygon points="292,65 300,65 296,71" fill="#9CA3AF"/>
+    <line x1="92" y1="86" x2="302" y2="86" stroke="#282B33" stroke-width="1"/>
+
+    <!-- Category: Text Channels -->
+    <text x="94" y="108" class="sans t-cat">▼ テキストチャンネル</text>
+    <g transform="translate(288, 96) scale(0.8)" color="#8B92A0"><use href="#ic-plus"/></g>
+
+    <!-- #一般 (Selected: Misskey Lime Soft Pill) -->
+    <rect x="89" y="116" width="216" height="32" rx="10" fill="#263014" stroke="#86B300" stroke-opacity="0.5"/>
+    <text x="101" y="137" class="mono" font-size="14" font-weight="700" fill="#A3D900">#</text>
+    <text x="118" y="137" class="sans t-ch-act">一般</text>
+    <g transform="translate(281, 124) scale(0.9)" color="#A3D900"><use href="#ic-lock"/></g>
+
+    <!-- #開発ログ (Unread + Mention) -->
+    <circle cx="94" cy="167" r="3" fill="#A3D900"/>
+    <text x="103" y="171" class="mono" font-size="14" font-weight="700" fill="#E5E7EB">#</text>
+    <text x="120" y="171" class="sans t-ch-unr">開発ログ</text>
+    <rect x="278" y="158" width="20" height="16" rx="8" fill="#F43F5E"/>
+    <text x="288" y="170" text-anchor="middle" class="sans t-badge">3</text>
+
+    <!-- #雑談 -->
+    <text x="103" y="201" class="mono" font-size="14" font-weight="700" fill="#6B7280">#</text>
+    <text x="120" y="201" class="sans t-ch">雑談</text>
+
+    <!-- Category: Voice Channels -->
+    <text x="94" y="236" class="sans t-cat">▼ ボイスチャンネル</text>
+    <g transform="translate(288, 224) scale(0.8)" color="#8B92A0"><use href="#ic-plus"/></g>
+
+    <!-- Voice Channel 1: 作業通話 (Connected Card) -->
+    <rect x="89" y="244" width="216" height="126" rx="12" fill="#22252C" stroke="#86B300" stroke-opacity="0.35"/>
+    <g transform="translate(99, 253)" color="#A3D900"><use href="#ic-speaker"/></g>
+    <text x="121" y="266" class="sans t-ch-act">作業通話</text>
+    <rect x="263" y="252" width="32" height="18" rx="9" fill="#263014"/>
+    <text x="279" y="265" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#BEE830">3人</text>
+
+    <!-- Voice Participants inside 作業通話 card -->
+    <!-- Alice (Speaking - Lime Glow Ring) -->
+    <circle cx="118" cy="292" r="11.5" fill="none" stroke="#A3D900" stroke-width="2.2"/>
+    <circle cx="118" cy="292" r="9" fill="#38BDF8"/>
+    <text x="118" y="295.5" text-anchor="middle" class="sans" font-size="9.5" font-weight="700" fill="#0B192C">A</text>
+    <text x="137" y="296" class="sans t-usr-sm" fill="#F3F4F6">Alice</text>
+    <rect x="250" y="284" width="44" height="16" rx="8" fill="#263014"/>
+    <text x="272" y="295.5" text-anchor="middle" class="sans" font-size="9.5" font-weight="700" fill="#BEE830">発話中</text>
+
+    <!-- Bob (Muted) -->
+    <circle cx="118" cy="322" r="9.5" fill="#F59E0B"/>
+    <text x="118" y="325.5" text-anchor="middle" class="sans" font-size="9.5" font-weight="700" fill="#1F1605">B</text>
+    <text x="137" y="326" class="sans t-usr-sm">Bob</text>
+    <g transform="translate(277, 314) scale(0.9)"><use href="#ic-mic-off"/></g>
+
+    <!-- Charlie (Deafened) -->
+    <circle cx="118" cy="350" r="9.5" fill="#C084FC"/>
+    <text x="118" y="353.5" text-anchor="middle" class="sans" font-size="9.5" font-weight="700" fill="#1E0B2E">C</text>
+    <text x="137" y="354" class="sans t-usr-sm">Charlie</text>
+    <g transform="translate(277, 342) scale(0.9)"><use href="#ic-deaf"/></g>
+
+    <!-- Voice Channel 2: 休憩室 (Not joined, soft card) -->
+    <rect x="89" y="380" width="216" height="68" rx="12" fill="#202229" stroke="#2A2D35"/>
+    <g transform="translate(99, 389)" color="#8B92A0"><use href="#ic-speaker"/></g>
+    <text x="121" y="402" class="sans t-ch">休憩室</text>
+    <rect x="263" y="388" width="32" height="18" rx="9" fill="#181A1F"/>
+    <text x="279" y="401" text-anchor="middle" class="mono" font-size="10" fill="#8B92A0">1人</text>
+    <circle cx="118" cy="427" r="9.5" fill="#2DD4BF"/>
+    <text x="118" y="430.5" text-anchor="middle" class="sans" font-size="9.5" font-weight="700" fill="#062825">D</text>
+    <text x="137" y="431" class="sans t-dim">Dave (未参加でも表示)</text>
+
+    <!-- Hint inside channel card -->
+    <rect x="92" y="476" width="210" height="64" rx="10" fill="#181A1F" stroke="#2D313B" stroke-dasharray="3 2"/>
+    <text x="103" y="496" class="sans" font-size="10.5" font-weight="700" fill="#BEE830">Element Call 相互運用</text>
+    <text x="103" y="513" class="sans" font-size="10" fill="#9CA3AF">m.call.member を常時監視し</text>
+    <text x="103" y="528" class="sans" font-size="10" fill="#9CA3AF">未参加ルームの参加者も表示</text>
+
+    <!-- Lower Floating Card: VoiceStatusBar (Audio Controls Only, y=568..670) -->
+    <rect x="80" y="568" width="234" height="102" rx="14" fill="#1D1F24" stroke="#86B300" stroke-opacity="0.4"/>
+    <!-- Voice Connection Info -->
+    <rect x="92" y="586" width="3" height="5" rx="1" fill="#A3D900"/>
+    <rect x="97" y="583" width="3" height="8" rx="1" fill="#A3D900"/>
+    <rect x="102" y="579" width="3" height="12" rx="1" fill="#A3D900"/>
+    <text x="112" y="588" class="sans" font-size="11.5" font-weight="700" fill="#BEE830">音声接続済み</text>
+    <rect x="190" y="577" width="42" height="15" rx="7.5" fill="#263014"/>
+    <text x="211" y="588" text-anchor="middle" class="mono" font-size="8.5" font-weight="700" fill="#BEE830">E2EE</text>
+    <text x="92" y="606" class="sans t-dim">作業通話 ・ LiveKit 24ms</text>
+    <!-- Disconnect Pill -->
+    <rect x="272" y="579" width="32" height="30" rx="15" fill="#3B1D26" stroke="#F43F5E" stroke-width="1"/>
+    <g transform="translate(280, 586)" color="#FB7185"><use href="#ic-hangup"/></g>
+
+    <line x1="92" y1="620" x2="302" y2="620" stroke="#282B33"/>
+
+    <!-- Audio Control Row (PTT badge + Mic / Deafen / Audio Settings) -->
+    <rect x="92" y="633" width="84" height="24" rx="12" fill="#15161A" stroke="#2E313A"/>
+    <text x="134" y="649" text-anchor="middle" class="mono" font-size="10" fill="#9CA3AF">PTT: R-Alt</text>
+    <circle cx="222" cy="645" r="14" fill="#262931"/>
+    <g transform="translate(214, 637)" color="#E5E7EB"><use href="#ic-mic"/></g>
+    <circle cx="256" cy="645" r="14" fill="#262931"/>
+    <g transform="translate(248, 637)" color="#E5E7EB"><use href="#ic-headphone"/></g>
+    <circle cx="290" cy="645" r="14" fill="#262931"/>
+    <g transform="translate(282, 637)" color="#E5E7EB"><use href="#ic-gear"/></g>
+
+    <!-- ================= COL 3: FLOATING TIMELINE / NOTES VIEW (x=324..910, w=586) ================= -->
+    <rect x="324" y="44" width="586" height="626" rx="14" fill="#1D1F24" stroke="#2A2D35"/>
+
+    <!-- Frosted-feel Channel Header -->
+    <path d="M 324 58 Q 324 44 338 44 L 896 44 Q 910 44 910 58 L 910 92 L 324 92 Z" fill="#22252C"/>
+    <line x1="324" y1="92" x2="910" y2="92" stroke="#2C303A" stroke-width="1"/>
+    <text x="342" y="74" class="mono" font-size="17" font-weight="700" fill="#A3D900">#</text>
+    <text x="360" y="73" class="sans t-hdr">一般</text>
+    <rect x="400" y="60" width="58" height="19" rx="9.5" fill="#263014" stroke="#86B300" stroke-opacity="0.45"/>
+    <g transform="translate(406, 63) scale(0.75)" color="#BEE830"><use href="#ic-lock"/></g>
+    <text x="422" y="73" class="mono" font-size="9.5" font-weight="700" fill="#BEE830">E2EE</text>
+    <text x="470" y="73" class="sans t-dim">プロジェクト連絡・設計相談</text>
+    <!-- Header Pills -->
+    <g transform="translate(794, 55)">
+      <rect x="0" y="0" width="30" height="26" rx="13" fill="#1D1F24" stroke="#2E313A"/>
+      <g transform="translate(7, 5)" color="#9CA3AF"><use href="#ic-speaker"/></g>
+      <rect x="36" y="0" width="30" height="26" rx="13" fill="#1D1F24" stroke="#2E313A"/>
+      <g transform="translate(43, 5)" color="#9CA3AF"><use href="#ic-chat"/></g>
+      <rect x="72" y="0" width="30" height="26" rx="13" fill="#263014" stroke="#86B300" stroke-opacity="0.6"/>
+      <g transform="translate(79, 5)" color="#BEE830"><use href="#ic-users"/></g>
+    </g>
+
+    <!-- Date Pill Separator -->
+    <line x1="342" y1="112" x2="554" y2="112" stroke="#2A2D35" stroke-width="1"/>
+    <rect x="562" y="102" width="110" height="20" rx="10" fill="#24272F"/>
+    <text x="617" y="116" text-anchor="middle" class="sans t-time">2026年12月10日</text>
+    <line x1="680" y1="112" x2="892" y2="112" stroke="#2A2D35" stroke-width="1"/>
+
+    <!-- Message 1: Alice (Misskey Note Style: handle + role pill + roomy reactions + subtle action row) -->
+    <circle cx="358" cy="152" r="20" fill="#38BDF8"/>
+    <text x="358" y="157" text-anchor="middle" class="sans" font-size="14" font-weight="700" fill="#0B192C">A</text>
+    <text x="390" y="146" class="sans t-usr">Alice</text>
+    <text x="427" y="146" class="mono" font-size="10.5" fill="#8B92A0">@alice:matrix.org</text>
+    <rect x="546" y="135" width="40" height="15" rx="7.5" fill="#263014" stroke="#86B300" stroke-opacity="0.5"/>
+    <text x="566" y="146" text-anchor="middle" class="sans" font-size="9" font-weight="700" fill="#BEE830">Dev</text>
+    <text x="892" y="146" text-anchor="end" class="sans t-time">5分前</text>
+
+    <text x="390" y="167" class="sans t-msg">MatrixRTC の LiveKit 接続テスト完了しました！Element Web と音声通話できてます。</text>
+    <text x="390" y="187" class="sans t-msg">サイドバーに未参加ルームの参加者もリアルタイムに出るの最高ですね。</text>
+
+    <!-- Misskey-style Tactile Reaction Pills -->
+    <rect x="390" y="198" width="52" height="25" rx="12.5" fill="#263014" stroke="#86B300" stroke-width="1.2"/>
+    <g transform="translate(399, 203.5) scale(0.85)" color="#BEE830"><use href="#ic-sparkle"/></g>
+    <text x="424" y="215" class="mono" font-size="11.5" font-weight="700" fill="#D4F542">3</text>
+
+    <rect x="448" y="198" width="52" height="25" rx="12.5" fill="#24272F" stroke="#343844"/>
+    <g transform="translate(457, 203.5) scale(0.85)" color="#FB7185"><use href="#ic-heart"/></g>
+    <text x="482" y="215" class="mono" font-size="11.5" font-weight="600" fill="#E5E7EB">2</text>
+
+    <rect x="506" y="198" width="52" height="25" rx="12.5" fill="#24272F" stroke="#343844"/>
+    <g transform="translate(515, 203.5) scale(0.85)" color="#FBBF24"><use href="#ic-star"/></g>
+    <text x="540" y="215" class="mono" font-size="11.5" font-weight="600" fill="#E5E7EB">1</text>
+
+    <!-- Subtle Note Footer Action Icons (Misskey style) -->
+    <g transform="translate(390, 232)" opacity="0.65">
+      <g transform="translate(0, 0) scale(0.88)" color="#9CA3AF"><use href="#ic-reply"/></g>
+      <g transform="translate(34, 0) scale(0.88)" color="#9CA3AF"><use href="#ic-chat"/></g>
+      <g transform="translate(68, 0) scale(0.88)" color="#9CA3AF"><use href="#ic-plus"/></g>
+      <g transform="translate(102, 0) scale(0.88)" color="#9CA3AF"><use href="#ic-more"/></g>
+    </g>
+
+    <line x1="340" y1="258" x2="894" y2="258" stroke="#262931" stroke-width="1"/>
+
+    <!-- Message 2: Bob (Soft Reply Quote Card + Rounded Image Attachment + Hover Actions) -->
+    <rect x="332" y="264" width="570" height="162" rx="12" fill="#22252C"/>
+    <!-- Floating Action Pill -->
+    <rect x="742" y="270" width="150" height="26" rx="13" fill="#181A1F" stroke="#343844"/>
+    <g transform="translate(752, 275) scale(0.9)" color="#9CA3AF"><use href="#ic-smile"/></g>
+    <g transform="translate(780, 275) scale(0.9)" color="#9CA3AF"><use href="#ic-reply"/></g>
+    <g transform="translate(808, 275) scale(0.9)" color="#9CA3AF"><use href="#ic-chat"/></g>
+    <g transform="translate(836, 275) scale(0.9)" color="#9CA3AF"><use href="#ic-edit"/></g>
+    <g transform="translate(864, 275) scale(0.9)" color="#FB7185"><use href="#ic-trash"/></g>
+
+    <circle cx="358" cy="294" r="20" fill="#F59E0B"/>
+    <text x="358" y="299" text-anchor="middle" class="sans" font-size="14" font-weight="700" fill="#1F1605">B</text>
+    <text x="390" y="286" class="sans t-usr">Bob</text>
+    <text x="422" y="286" class="mono" font-size="10.5" fill="#8B92A0">@bob:matrix.org</text>
+    <text x="524" y="286" class="sans t-time">3分前 ・ 編集済</text>
+
+    <!-- Misskey-style Soft Quote Reference Box -->
+    <rect x="390" y="294" width="334" height="22" rx="7" fill="#1A1C22" stroke="#303440"/>
+    <rect x="390" y="294" width="3.5" height="22" rx="1.7" fill="#86B300"/>
+    <text x="402" y="309" class="sans" font-size="10.5" fill="#9CA3AF">↩ Alice: MatrixRTC の LiveKit 接続テスト完了しました！...</text>
+
+    <text x="390" y="335" class="sans t-msg">Android 側でもバックグラウンド通話を確認したよ。スクショ貼っておくね。</text>
+
+    <!-- Rounded Media Card -->
+    <rect x="390" y="346" width="276" height="68" rx="12" fill="url(#imgGrad)" stroke="#3B4930"/>
+    <rect x="403" y="358" width="44" height="44" rx="10" fill="#263014" stroke="#86B300" stroke-opacity="0.5"/>
+    <g transform="translate(413, 368) scale(1.45)" color="#BEE830"><use href="#ic-image"/></g>
+    <text x="460" y="375" class="sans t-usr-sm">android_voice_test.png</text>
+    <text x="460" y="393" class="mono" font-size="10" fill="#9CA3AF">1080×2400 ・ 248 KB ・ 復号済</text>
+    <text x="460" y="407" class="sans" font-size="9.5" fill="#BEE830">クリックでライトボックス表示</text>
+
+    <line x1="340" y1="434" x2="894" y2="434" stroke="#262931" stroke-width="1"/>
+
+    <!-- Message 3: Charlie + Thread Pill Card -->
+    <circle cx="358" cy="468" r="20" fill="#C084FC"/>
+    <text x="358" y="473" text-anchor="middle" class="sans" font-size="14" font-weight="700" fill="#1E0B2E">C</text>
+    <text x="390" y="462" class="sans t-usr">Charlie</text>
+    <text x="444" y="462" class="mono" font-size="10.5" fill="#8B92A0">@charlie:matrix.org</text>
+    <text x="892" y="462" text-anchor="end" class="sans t-time">2分前</text>
+    <text x="390" y="483" class="sans t-msg">音声 E2EE の鍵ローテーション仕様についてスレッドにまとめました。</text>
+
+    <!-- Thread Pill -->
+    <rect x="390" y="494" width="316" height="32" rx="11" fill="#24272F" stroke="#343844"/>
+    <g transform="translate(402, 502)" color="#38BDF8"><use href="#ic-chat"/></g>
+    <text x="424" y="514" class="sans" font-size="11.5" font-weight="700" fill="#38BDF8">4件の返信</text>
+    <text x="494" y="514" class="sans t-time">最終更新 2分前</text>
+    <text x="692" y="515" class="sans" font-size="13" fill="#8B92A0">›</text>
+
+    <!-- Floating Composer Card (Bottom of Center Column) -->
+    <rect x="336" y="562" width="562" height="96" rx="14" fill="#24272F" stroke="#343844"/>
+    <!-- Reply Pill Header -->
+    <rect x="348" y="572" width="160" height="20" rx="10" fill="#1B1D22"/>
+    <text x="360" y="585.5" class="sans" font-size="10.5" fill="#BEE830">↩ Charlie に返信中</text>
+    <text x="496" y="585.5" class="sans" font-size="10" fill="#8B92A0">✕</text>
+    <!-- Input Area -->
+    <text x="352" y="616" class="sans" font-size="13" fill="#7B8290">#一般 へメッセージを入力... (Markdown / 添付対応)</text>
+    <!-- Bottom Composer Controls -->
+    <g transform="translate(348, 628)">
+      <circle cx="12" cy="12" r="12" fill="#1D1F24"/>
+      <g transform="translate(4, 4)" color="#9CA3AF"><use href="#ic-image"/></g>
+      <circle cx="42" cy="12" r="12" fill="#1D1F24"/>
+      <g transform="translate(34, 4)" color="#9CA3AF"><use href="#ic-smile"/></g>
+      <rect x="64" y="2" width="44" height="20" rx="10" fill="#1D1F24"/>
+      <text x="86" y="15.5" text-anchor="middle" class="mono" font-size="9.5" fill="#9CA3AF">MD</text>
+    </g>
+    <!-- Misskey Signature Lime Gradient Pill Send Button -->
+    <rect x="814" y="624" width="74" height="26" rx="13" fill="url(#mkAccent)"/>
+    <g transform="translate(824, 630) scale(0.85)" color="#14180A"><use href="#ic-send"/></g>
+    <text x="844" y="641" class="sans" font-size="11.5" font-weight="700" fill="#14180A">送信</text>
+
+    <!-- ================= COL 4: MISSKEY-STYLE WIDGET COLUMN (x=920..1150, w=230) ================= -->
+    <!-- Widget Card 1: Members / Threads (y=44..470) -->
+    <rect x="920" y="44" width="230" height="426" rx="14" fill="#1D1F24" stroke="#2A2D35"/>
+
+    <!-- Segmented Pill Switcher -->
+    <rect x="932" y="56" width="206" height="30" rx="15" fill="#15161A"/>
+    <rect x="935" y="59" width="100" height="24" rx="12" fill="#263014" stroke="#86B300" stroke-opacity="0.5"/>
+    <text x="985" y="75" text-anchor="middle" class="sans" font-size="11.5" font-weight="700" fill="#BEE830">メンバー</text>
+    <text x="1085" y="75" text-anchor="middle" class="sans" font-size="11.5" fill="#9CA3AF">スレッド</text>
+
+    <text x="936" y="110" class="sans t-cat">オンライン — 4</text>
+
+    <!-- Member 1 -->
+    <circle cx="952" cy="136" r="14" fill="#38BDF8"/>
+    <text x="952" y="140" text-anchor="middle" class="sans" font-size="11" font-weight="700" fill="#0B192C">A</text>
+    <circle cx="963" cy="146" r="4.5" fill="#A3D900" stroke="#1D1F24" stroke-width="2"/>
+    <text x="976" y="134" class="sans t-usr">Alice</text>
+    <g transform="translate(975, 138.5) scale(0.7)" color="#A3D900"><use href="#ic-speaker"/></g>
+    <text x="990" y="148" class="sans" font-size="10" fill="#BEE830">作業通話に参加中</text>
+
+    <!-- Member 2 -->
+    <circle cx="952" cy="180" r="14" fill="#F59E0B"/>
+    <text x="952" y="184" text-anchor="middle" class="sans" font-size="11" font-weight="700" fill="#1F1605">B</text>
+    <circle cx="963" cy="190" r="4.5" fill="#A3D900" stroke="#1D1F24" stroke-width="2"/>
+    <text x="976" y="178" class="sans t-usr">Bob</text>
+    <g transform="translate(975, 182.5) scale(0.7)" color="#A3D900"><use href="#ic-speaker"/></g>
+    <text x="990" y="192" class="sans" font-size="10" fill="#BEE830">作業通話に参加中</text>
+
+    <!-- Member 3 -->
+    <circle cx="952" cy="224" r="14" fill="#C084FC"/>
+    <text x="952" y="228" text-anchor="middle" class="sans" font-size="11" font-weight="700" fill="#1E0B2E">C</text>
+    <circle cx="963" cy="234" r="4.5" fill="#F59E0B" stroke="#1D1F24" stroke-width="2"/>
+    <text x="976" y="222" class="sans t-usr">Charlie</text>
+    <g transform="translate(975, 226.5) scale(0.7)" color="#8B92A0"><use href="#ic-speaker"/></g>
+    <text x="990" y="236" class="sans" font-size="10" fill="#9CA3AF">作業通話 (消音)</text>
+
+    <!-- Member 4 -->
+    <circle cx="952" cy="268" r="14" fill="url(#mkAccent)"/>
+    <text x="952" y="272" text-anchor="middle" class="sans" font-size="10" font-weight="700" fill="#14180A">ast</text>
+    <circle cx="963" cy="278" r="4.5" fill="#4ADE80" stroke="#1D1F24" stroke-width="2"/>
+    <text x="976" y="272" class="sans t-usr">ast (自分)</text>
+
+    <!-- Offline -->
+    <text x="936" y="316" class="sans t-cat">オフライン — 2</text>
+    <g opacity="0.5">
+      <circle cx="952" cy="342" r="14" fill="#2DD4BF"/>
+      <text x="952" y="346" text-anchor="middle" class="sans" font-size="11" font-weight="700" fill="#062825">D</text>
+      <text x="976" y="346" class="sans t-usr-sm">Dave</text>
+
+      <circle cx="952" cy="382" r="14" fill="#64748B"/>
+      <text x="952" y="386" text-anchor="middle" class="sans" font-size="11" font-weight="700" fill="#FFFFFF">E</text>
+      <text x="976" y="386" class="sans t-usr-sm">Eve</text>
+    </g>
+
+    <!-- Widget Card 2: Mini Status / Layout Widget (Misskey Right Widget feel, y=480..670) -->
+    <rect x="920" y="480" width="230" height="190" rx="14" fill="#1D1F24" stroke="#2A2D35"/>
+    <text x="936" y="505" class="sans" font-size="12" font-weight="700" fill="#BEE830">ルーム情報ウィジェット</text>
+    <line x1="934" y1="515" x2="1136" y2="515" stroke="#282B33"/>
+    <text x="936" y="536" class="sans" font-size="10.5" fill="#9CA3AF">暗号化</text>
+    <text x="1134" y="536" text-anchor="end" class="mono" font-size="10.5" fill="#BEE830">Megolm (検証済)</text>
+    <text x="936" y="558" class="sans" font-size="10.5" fill="#9CA3AF">RTC SFU</text>
+    <text x="1134" y="558" text-anchor="end" class="mono" font-size="10.5" fill="#E5E7EB">LiveKit (MSC4143)</text>
+    <text x="936" y="580" class="sans" font-size="10.5" fill="#9CA3AF">サーバー</text>
+    <text x="1134" y="580" text-anchor="end" class="mono" font-size="10.5" fill="#E5E7EB">matrix.org</text>
+
+    <rect x="934" y="596" width="202" height="60" rx="10" fill="#181A1F" stroke="#2A2D35"/>
+    <text x="945" y="614" class="sans" font-size="10" fill="#9CA3AF">・スレッド選択時は上段カードが</text>
+    <text x="945" y="629" class="sans" font-size="10" fill="#9CA3AF">  スレッド表示に切替</text>
+    <text x="945" y="644" class="sans" font-size="10" fill="#9CA3AF">・幅 &lt; 1000px はドロワー化</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 2: ANDROID MOBILE VIEW (356 x 680)                            -->
+  <!-- ===================================================================== -->
+  <g transform="translate(1216, 74)" filter="url(#shadow)">
+    <!-- Phone Outer Bezel -->
+    <rect x="0" y="0" width="356" height="680" rx="30" fill="#16181C" stroke="#3B3F4C" stroke-width="2"/>
+    <!-- Inner Screen -->
+    <rect x="10" y="10" width="336" height="660" rx="22" fill="#15161A"/>
+
+    <!-- Android Status Bar -->
+    <text x="28" y="30" class="mono" font-size="11" font-weight="600" fill="#E5E7EB">02:47</text>
+    <rect x="148" y="18" width="60" height="10" rx="5" fill="#0A0B0D"/>
+    <text x="272" y="30" class="mono" font-size="10.5" fill="#E5E7EB">5G  88%</text>
+
+    <!-- Android Foreground Service Notification Card -->
+    <rect x="18" y="40" width="320" height="44" rx="14" fill="#1D1F24" stroke="#86B300" stroke-opacity="0.6"/>
+    <circle cx="37" cy="62" r="8" fill="#263014"/>
+    <circle cx="37" cy="62" r="4" fill="#A3D900"/>
+    <text x="53" y="58" class="sans" font-size="11" font-weight="700" fill="#F3F4F6">バックグラウンド通話中 (FGS)</text>
+    <text x="53" y="74" class="sans" font-size="10" fill="#9CA3AF">作業通話 ・ マイク使用中</text>
+    <rect x="234" y="51" width="46" height="22" rx="11" fill="#2A2D36"/>
+    <text x="257" y="65" text-anchor="middle" class="sans" font-size="9.5" font-weight="600" fill="#E5E7EB">ミュート</text>
+    <rect x="286" y="51" width="42" height="22" rx="11" fill="#F43F5E"/>
+    <text x="307" y="65" text-anchor="middle" class="sans" font-size="9.5" font-weight="700" fill="#FFFFFF">切断</text>
+
+    <!-- Floating Rounded App Bar (Misskey Mobile feel) -->
+    <rect x="18" y="92" width="320" height="44" rx="14" fill="#1D1F24" stroke="#2A2D35"/>
+    <line x1="32" y1="108" x2="46" y2="108" stroke="#E5E7EB" stroke-width="2" stroke-linecap="round"/>
+    <line x1="32" y1="114" x2="46" y2="114" stroke="#E5E7EB" stroke-width="2" stroke-linecap="round"/>
+    <line x1="32" y1="120" x2="46" y2="120" stroke="#E5E7EB" stroke-width="2" stroke-linecap="round"/>
+    <g transform="translate(56, 100) scale(0.95)" color="#A3D900"><use href="#ic-speaker"/></g>
+    <text x="76" y="113" class="sans" font-size="13" font-weight="700" fill="#F3F4F6">作業通話</text>
+    <text x="58" y="128" class="sans" font-size="10" fill="#BEE830">接続済み ・ E2EE ・ 3人</text>
+    <g transform="translate(308, 106)" color="#E5E7EB"><use href="#ic-users"/></g>
+
+    <!-- Swipe Hint -->
+    <text x="178" y="153" text-anchor="middle" class="sans" font-size="9.5" fill="#8B92A0">◀ 左スワイプ: サーバー/チャンネル ｜ 右スワイプ: メンバー ▶</text>
+
+    <!-- Voice Participant Grid (2x2 Soft Rounded Cards) -->
+    <!-- Tile 1: Alice (Speaking) -->
+    <rect x="22" y="164" width="150" height="132" rx="16" fill="#1D1F24" stroke="#A3D900" stroke-width="2"/>
+    <circle cx="97" cy="218" r="30" fill="#38BDF8"/>
+    <text x="97" y="226" text-anchor="middle" class="sans" font-size="22" font-weight="700" fill="#0B192C">A</text>
+    <rect x="30" y="264" width="84" height="22" rx="11" fill="#263014"/>
+    <text x="42" y="279" class="sans" font-size="11" font-weight="700" fill="#BEE830">Alice</text>
+    <circle cx="156" cy="180" r="5" fill="#A3D900"/>
+
+    <!-- Tile 2: Bob (Muted) -->
+    <rect x="184" y="164" width="150" height="132" rx="16" fill="#1D1F24" stroke="#2A2D35"/>
+    <circle cx="259" cy="218" r="30" fill="#F59E0B"/>
+    <text x="259" y="226" text-anchor="middle" class="sans" font-size="22" font-weight="700" fill="#1F1605">B</text>
+    <rect x="192" y="264" width="84" height="22" rx="11" fill="#15161A"/>
+    <text x="204" y="279" class="sans" font-size="11" font-weight="600" fill="#E5E7EB">Bob</text>
+    <circle cx="317" cy="275" r="11" fill="#3B1D26"/>
+    <g transform="translate(310.5, 268.5) scale(0.82)"><use href="#ic-mic-off"/></g>
+
+    <!-- Tile 3: Charlie (Deafened) -->
+    <rect x="22" y="308" width="150" height="132" rx="16" fill="#1D1F24" stroke="#2A2D35"/>
+    <circle cx="97" cy="362" r="30" fill="#C084FC"/>
+    <text x="97" y="370" text-anchor="middle" class="sans" font-size="22" font-weight="700" fill="#1E0B2E">C</text>
+    <rect x="30" y="408" width="88" height="22" rx="11" fill="#15161A"/>
+    <text x="42" y="423" class="sans" font-size="11" font-weight="600" fill="#E5E7EB">Charlie</text>
+    <circle cx="155" cy="419" r="11" fill="#3B1D26"/>
+    <g transform="translate(148.5, 412.5) scale(0.82)"><use href="#ic-deaf"/></g>
+
+    <!-- Tile 4: ast (Self) -->
+    <rect x="184" y="308" width="150" height="132" rx="16" fill="#1D1F24" stroke="#2A2D35"/>
+    <circle cx="259" cy="362" r="30" fill="url(#mkAccent)"/>
+    <text x="259" y="369" text-anchor="middle" class="sans" font-size="18" font-weight="700" fill="#14180A">ast</text>
+    <rect x="192" y="408" width="96" height="22" rx="11" fill="#15161A"/>
+    <text x="204" y="423" class="sans" font-size="11" font-weight="600" fill="#E5E7EB">ast (自分)</text>
+
+    <!-- Open Text Chat Pill -->
+    <rect x="22" y="452" width="312" height="38" rx="19" fill="#1D1F24" stroke="#2E313A"/>
+    <g transform="translate(38, 463)" color="#A3D900"><use href="#ic-chat"/></g>
+    <text x="62" y="475" class="sans" font-size="12" fill="#E5E7EB">この通話ルームのチャットを開く</text>
+    <text x="314" y="476" class="sans" font-size="14" fill="#8B92A0">›</text>
+
+    <!-- Floating Mobile Voice Bottom Card -->
+    <rect x="18" y="502" width="320" height="158" rx="20" fill="#1D1F24" stroke="#2E313A"/>
+    <rect x="158" y="510" width="40" height="4" rx="2" fill="#3B3F4C"/>
+
+    <!-- Round Action Buttons -->
+    <circle cx="66" cy="552" r="23" fill="#262931"/>
+    <g transform="translate(56, 542) scale(1.25)" color="#E5E7EB"><use href="#ic-speaker"/></g>
+    <circle cx="140" cy="552" r="23" fill="#262931"/>
+    <g transform="translate(130, 542) scale(1.25)" color="#E5E7EB"><use href="#ic-mic"/></g>
+    <circle cx="216" cy="552" r="23" fill="#262931"/>
+    <g transform="translate(206, 542) scale(1.25)" color="#E5E7EB"><use href="#ic-headphone"/></g>
+    <circle cx="290" cy="552" r="23" fill="#F43F5E"/>
+    <g transform="translate(280, 542) scale(1.25)" color="#FFFFFF"><use href="#ic-hangup"/></g>
+
+    <!-- Misskey Lime Gradient Push-to-Talk Pill -->
+    <rect x="32" y="592" width="292" height="52" rx="26" fill="url(#mkAccent)"/>
+    <g transform="translate(62, 609) scale(1.15)" color="#14180A"><use href="#ic-mic"/></g>
+    <text x="88" y="623" class="sans" font-size="14" font-weight="700" fill="#14180A">長押しで話す (Push-to-Talk)</text>
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- SECTION 3 (BOTTOM): VOICE VIEW + AUDIO SETTINGS + MATRIX MAPPING      -->
+  <!-- ===================================================================== -->
+
+  <!-- ========= PANEL A: DESKTOP VOICE CHANNEL VIEW (504 x 370) ========= -->
+  <g transform="translate(28, 782)" filter="url(#shadow)">
+    <rect x="0" y="0" width="504" height="370" rx="14" fill="#1D1F24" stroke="#2E313A" stroke-width="1.5"/>
+    <text x="18" y="28" class="sans t-sec">VoiceChannelView（デスクトップ版ボイス画面）</text>
+    <text x="18" y="46" class="sans t-dim">映像なしの音声専用カードグリッド ・ 右クリックで参加者ごとの音量調整</text>
+
+    <!-- Stage Area -->
+    <rect x="16" y="58" width="472" height="238" rx="12" fill="#15161A" stroke="#262931"/>
+
+    <!-- Tile 1: Alice (Speaking) -->
+    <rect x="30" y="74" width="138" height="130" rx="14" fill="#1D1F24" stroke="#A3D900" stroke-width="2.2"/>
+    <circle cx="99" cy="126" r="28" fill="#38BDF8"/>
+    <text x="99" y="134" text-anchor="middle" class="sans" font-size="20" font-weight="700" fill="#0B192C">A</text>
+    <rect x="38" y="174" width="76" height="22" rx="11" fill="#263014"/>
+    <text x="48" y="189" class="sans" font-size="11" font-weight="700" fill="#BEE830">Alice</text>
+    <rect x="148" y="186" width="3" height="5" fill="#A3D900"/>
+    <rect x="153" y="183" width="3" height="8" fill="#A3D900"/>
+    <rect x="158" y="180" width="3" height="11" fill="#A3D900"/>
+
+    <!-- Tile 2: Bob (Muted + Context Menu Open) -->
+    <rect x="182" y="74" width="138" height="130" rx="14" fill="#1D1F24" stroke="#86B300" stroke-opacity="0.7" stroke-width="1.5"/>
+    <circle cx="251" cy="126" r="28" fill="#F59E0B"/>
+    <text x="251" y="134" text-anchor="middle" class="sans" font-size="20" font-weight="700" fill="#1F1605">B</text>
+    <rect x="190" y="174" width="76" height="22" rx="11" fill="#15161A"/>
+    <text x="200" y="189" class="sans" font-size="11" font-weight="600" fill="#E5E7EB">Bob</text>
+    <circle cx="302" cy="185" r="10" fill="#3B1D26"/>
+    <g transform="translate(295.5, 178.5) scale(0.82)"><use href="#ic-mic-off"/></g>
+
+    <!-- Tile 3: ast (Self) -->
+    <rect x="334" y="74" width="138" height="130" rx="14" fill="#1D1F24" stroke="#2A2D35"/>
+    <circle cx="403" cy="126" r="28" fill="url(#mkAccent)"/>
+    <text x="403" y="133" text-anchor="middle" class="sans" font-size="16" font-weight="700" fill="#14180A">ast</text>
+    <rect x="342" y="174" width="84" height="22" rx="11" fill="#15161A"/>
+    <text x="352" y="189" class="sans" font-size="11" font-weight="600" fill="#E5E7EB">ast (自分)</text>
+
+    <!-- Per-user Volume Floating Popover -->
+    <rect x="206" y="190" width="216" height="94" rx="12" fill="#22252C" stroke="#86B300" stroke-opacity="0.55" stroke-width="1.2"/>
+    <text x="220" y="212" class="sans" font-size="11.5" font-weight="700" fill="#F3F4F6">Bob — ユーザー音量</text>
+    <text x="408" y="212" text-anchor="end" class="mono" font-size="11" fill="#BEE830">85%</text>
+    <rect x="220" y="226" width="188" height="6" rx="3" fill="#15161A"/>
+    <rect x="220" y="226" width="154" height="6" rx="3" fill="url(#mkAccent)"/>
+    <circle cx="374" cy="229" r="7" fill="#F3F4F6" stroke="#86B300" stroke-width="2"/>
+    <rect x="220" y="246" width="12" height="12" rx="4" fill="none" stroke="#9CA3AF" stroke-width="1.3"/>
+    <text x="238" y="256" class="sans" font-size="10.5" fill="#C4C9D4">ローカルミュート（自分だけ消音）</text>
+    <text x="220" y="274" class="mono" font-size="9.5" fill="#8B92A0">RemoteAudioTrack.setVolume(0.85)</text>
+
+    <!-- Bottom Controls Bar -->
+    <g transform="translate(136, 304)">
+      <circle cx="24" cy="24" r="22" fill="#262931" stroke="#343844"/>
+      <g transform="translate(15, 15) scale(1.15)" color="#E5E7EB"><use href="#ic-mic"/></g>
+      <circle cx="84" cy="24" r="22" fill="#262931" stroke="#343844"/>
+      <g transform="translate(75, 15) scale(1.15)" color="#E5E7EB"><use href="#ic-headphone"/></g>
+      <circle cx="144" cy="24" r="22" fill="#262931" stroke="#343844"/>
+      <g transform="translate(135, 15) scale(1.15)" color="#E5E7EB"><use href="#ic-gear"/></g>
+      <circle cx="204" cy="24" r="22" fill="#F43F5E"/>
+      <g transform="translate(195, 15) scale(1.15)" color="#FFFFFF"><use href="#ic-hangup"/></g>
+    </g>
+    <text x="18" y="361" class="sans" font-size="10" fill="#8B92A0">※ ビデオ・画面共有ボタンは今回非表示（将来追加用の拡張枠）</text>
+  </g>
+
+  <!-- ========= PANEL B: AUDIO SETTINGS MODAL (536 x 370) ========= -->
+  <g transform="translate(552, 782)" filter="url(#shadow)">
+    <rect x="0" y="0" width="536" height="370" rx="14" fill="#1D1F24" stroke="#2E313A" stroke-width="1.5"/>
+    <text x="20" y="28" class="sans t-sec">音声設定（VoiceSettingsPage）</text>
+    <text x="20" y="46" class="sans t-dim">入出力デバイス ・ VAD入力感度 ・ Push-to-Talk ・ WebRTC音声処理</text>
+
+    <!-- Device Selectors -->
+    <text x="20" y="72" class="sans t-lbl">入力デバイス（マイク）</text>
+    <rect x="20" y="80" width="240" height="30" rx="10" fill="#15161A" stroke="#2E313A"/>
+    <text x="32" y="99" class="sans" font-size="11.5" fill="#E5E7EB">Default — USB Mic (PipeWire)</text>
+    <polygon points="244,92 252,92 248,98" fill="#9CA3AF"/>
+
+    <text x="276" y="72" class="sans t-lbl">出力デバイス（スピーカー）</text>
+    <rect x="276" y="80" width="240" height="30" rx="10" fill="#15161A" stroke="#2E313A"/>
+    <text x="288" y="99" class="sans" font-size="11.5" fill="#E5E7EB">Headphones Stereo</text>
+    <polygon points="500,92 508,92 504,98" fill="#9CA3AF"/>
+
+    <!-- Input Mode Pill Toggle -->
+    <text x="20" y="132" class="sans t-lbl">入力モード</text>
+    <rect x="20" y="140" width="496" height="36" rx="18" fill="#15161A" stroke="#2A2D35"/>
+    <rect x="24" y="144" width="242" height="28" rx="14" fill="url(#mkAccent)"/>
+    <text x="145" y="162" text-anchor="middle" class="sans" font-size="12" font-weight="700" fill="#14180A">● 音声検出 (VAD)</text>
+    <text x="392" y="162" text-anchor="middle" class="sans" font-size="12" fill="#9CA3AF">○ プッシュトゥトーク (PTT)</text>
+
+    <!-- VAD Input Sensitivity Level Meter -->
+    <text x="20" y="198" class="sans t-lbl">入力感度（VADゲートしきい値 / ヒステリシス 300ms）</text>
+    <text x="514" y="198" text-anchor="end" class="mono" font-size="11" font-weight="700" fill="#BEE830">-42 dB</text>
+    <rect x="20" y="208" width="496" height="18" rx="9" fill="#15161A" stroke="#2E313A"/>
+    <rect x="22" y="210" width="318" height="14" rx="7" fill="url(#vadGrad)"/>
+    <circle cx="192" cy="217" r="8.5" fill="#F3F4F6" stroke="#86B300" stroke-width="2.5"/>
+    <text x="20" y="240" class="sans" font-size="10" fill="#9CA3AF">しきい値未満は無音ミュート（黄=減衰 / ライム=送信中）</text>
+
+    <!-- PTT Hotkey Row -->
+    <rect x="20" y="252" width="496" height="36" rx="12" fill="#15161A" stroke="#2A2D35"/>
+    <text x="34" y="274" class="sans" font-size="11.5" fill="#E5E7EB">PTT ショートカット</text>
+    <rect x="164" y="259" width="88" height="22" rx="11" fill="#263014" stroke="#86B300"/>
+    <text x="208" y="274" text-anchor="middle" class="mono" font-size="11" font-weight="700" fill="#BEE830">Right Alt</text>
+    <text x="266" y="274" class="sans" font-size="10" fill="#F59E0B">※ Wayland はフォーカス時のみ動作</text>
+
+    <!-- Audio Processing Switches (Soft Cards + Lime Switches) -->
+    <rect x="20" y="299" width="158" height="54" rx="12" fill="#22252C" stroke="#2E313A"/>
+    <text x="32" y="319" class="sans" font-size="11.5" font-weight="600" fill="#F3F4F6">ノイズ抑制</text>
+    <text x="32" y="339" class="mono" font-size="9.5" fill="#9CA3AF">WebRTC NS</text>
+    <rect x="132" y="315" width="36" height="20" rx="10" fill="#86B300"/>
+    <circle cx="158" cy="325" r="7" fill="#FFFFFF"/>
+
+    <rect x="189" y="299" width="158" height="54" rx="12" fill="#22252C" stroke="#2E313A"/>
+    <text x="201" y="319" class="sans" font-size="11.5" font-weight="600" fill="#F3F4F6">エコー抑制</text>
+    <text x="201" y="339" class="mono" font-size="9.5" fill="#9CA3AF">WebRTC AEC</text>
+    <rect x="301" y="315" width="36" height="20" rx="10" fill="#86B300"/>
+    <circle cx="327" cy="325" r="7" fill="#FFFFFF"/>
+
+    <rect x="358" y="299" width="158" height="54" rx="12" fill="#22252C" stroke="#2E313A"/>
+    <text x="370" y="319" class="sans" font-size="11.5" font-weight="600" fill="#F3F4F6">自動ゲイン</text>
+    <text x="370" y="339" class="mono" font-size="9.5" fill="#9CA3AF">WebRTC AGC</text>
+    <rect x="470" y="315" width="36" height="20" rx="10" fill="#86B300"/>
+    <circle cx="496" cy="325" r="7" fill="#FFFFFF"/>
+  </g>
+
+  <!-- ========= PANEL C: MATRIX MAPPING &amp; DESIGN NOTES (464 x 370) ========= -->
+  <g transform="translate(1108, 782)" filter="url(#shadow)">
+    <rect x="0" y="0" width="464" height="370" rx="14" fill="#1D1F24" stroke="#2E313A" stroke-width="1.5"/>
+    <text x="20" y="28" class="sans t-sec">デザイン方針 &amp; Matrix 対応メモ</text>
+
+    <!-- Mapping Table -->
+    <rect x="16" y="42" width="432" height="148" rx="12" fill="#15161A" stroke="#262931"/>
+    <text x="28" y="64" class="sans" font-size="11" font-weight="700" fill="#BEE830">UI 要素</text>
+    <text x="150" y="64" class="sans" font-size="11" font-weight="700" fill="#BEE830">Matrix 側の実体</text>
+    <line x1="24" y1="72" x2="440" y2="72" stroke="#262931"/>
+
+    <text x="28" y="90" class="sans t-note">サーバーレール</text>
+    <text x="150" y="90" class="mono t-code">m.space (トップレベルスペース)</text>
+
+    <text x="28" y="110" class="sans t-note">カテゴリ</text>
+    <text x="150" y="110" class="mono t-code">子スペース (1階層展開 / order順)</text>
+
+    <text x="28" y="130" class="sans t-note">ボイスチャンネル</text>
+    <text x="150" y="130" class="mono t-code">type: org.matrix.msc3417.call</text>
+
+    <text x="28" y="150" class="sans t-note">DM / スレッド</text>
+    <text x="150" y="150" class="mono t-code">m.direct / m.thread リレーション</text>
+
+    <text x="28" y="170" class="sans t-note">通話メンバーシップ</text>
+    <text x="150" y="170" class="mono t-code">org.matrix.msc3401.call.member</text>
+
+    <!-- Misskey Design Elements Box -->
+    <rect x="16" y="200" width="432" height="80" rx="12" fill="#22252C" stroke="#2E313A"/>
+    <text x="28" y="220" class="sans" font-size="11.5" font-weight="700" fill="#BEE830">Misskey 風デザイン要素</text>
+    <text x="28" y="239" class="sans t-note">・ライムグリーン (#86B300 / #A3D900) × 浮遊角丸カード UI</text>
+    <text x="28" y="257" class="sans t-note">・押しやすいリアクションピル、@handle 併記、右ウィジェット</text>
+    <text x="28" y="273" class="sans t-dim">※ テーマカラー変更（カスタムテーマ）も将来対応しやすい設計</text>
+
+    <!-- Voice Data Merge Box -->
+    <rect x="16" y="290" width="432" height="66" rx="12" fill="#22252C" stroke="#2E313A"/>
+    <text x="28" y="310" class="sans" font-size="11.5" font-weight="700" fill="#38BDF8">音声参加者表示 &amp; プラットフォーム</text>
+    <text x="28" y="328" class="sans t-note">・未参加時: m.call.member 常時表示 ／ 参加時: + LiveKit 発話</text>
+    <text x="28" y="346" class="sans t-note">・Linux/Win: トレイ・通知・PTT ／ Android: FGS 通話維持</text>
+  </g>
+</svg>
