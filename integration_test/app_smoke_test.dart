@@ -15,13 +15,21 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 import 'support/demo_server.dart';
 
-Future<void> pumpUntil(WidgetTester t, Finder f, {Duration timeout = const Duration(seconds: 20)}) async {
+Future<void> pumpUntil(WidgetTester t, Finder f, {Duration timeout = const Duration(seconds: 20)}) =>
+    pumpUntilTrue(t, () => f.evaluate().isNotEmpty, '見つかりません: $f', timeout: timeout);
+
+Future<void> pumpUntilTrue(
+  WidgetTester t,
+  bool Function() condition,
+  String message, {
+  Duration timeout = const Duration(seconds: 20),
+}) async {
   final end = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(end)) {
     await t.pump(const Duration(milliseconds: 100));
-    if (f.evaluate().isNotEmpty) return;
+    if (condition()) return;
   }
-  throw TestFailure('見つかりません: $f');
+  throw TestFailure(message);
 }
 
 void main() {
@@ -59,9 +67,14 @@ void main() {
     await t.enterText(find.byKey(const Key('composer.input')), 'Hello **demo** :)');
     await t.pump();
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    // 画面にはローカルエコーが先に出る。サーバーに届くのは暗号化の準備のあと。
     await pumpUntil(t, find.textContaining('Hello demo :)', findRichText: true));
+    await pumpUntilTrue(
+      t,
+      () => sentEvents.any((e) => e.roomId == generalId),
+      'メッセージがサーバーに送られませんでした',
+    );
     final sent = sentEvents.where((e) => e.roomId == generalId).toList();
-    expect(sent, isNotEmpty);
     // 暗号化ルームなので m.room.encrypted で送られる
     expect(sent.last.type, 'm.room.encrypted');
 
