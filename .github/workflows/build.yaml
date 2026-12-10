@@ -72,6 +72,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Maven Central のレート制限（429）を避けるため、Gradle の依存をキャッシュする
+          cache: gradle
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
