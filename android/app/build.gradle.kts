@@ -6,7 +6,8 @@ plugins {
 
 android {
     namespace = "dev.ast.matrixvoice"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications / androidx.core が API 37 以上を要求する
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
