@@ -1,6 +1,6 @@
 import 'dart:async';
 
-// 設定画面（アカウント・暗号化・音声・通知・ログアウト）。
+// 設定画面（アカウント・暗号化・チャット・音声・通知・ログアウト）。
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +13,7 @@ import '../../core/app_config.dart';
 import '../../core/client_manager.dart';
 import '../../platform/desktop_shell.dart';
 import '../../platform/notification_settings.dart';
+import '../chat/chat_settings.dart';
 import '../e2ee/bootstrap_wizard.dart';
 import '../e2ee/key_backup.dart';
 import '../e2ee/verification_dialog.dart';
@@ -42,7 +43,7 @@ Future<void> confirmLogout(BuildContext context, Client client) async {
   await client.logout();
 }
 
-enum _Section { account, security, voice, notifications, about }
+enum _Section { account, security, chat, voice, notifications, about }
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -95,6 +96,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _content(_Section s) => switch (s) {
     _Section.account => const _AccountSection(),
     _Section.security => const _SecuritySection(),
+    _Section.chat => const _ChatSection(),
     _Section.voice => const VoiceSettingsPage(embedded: true),
     _Section.notifications => const _NotificationSection(),
     _Section.about => const _AboutSection(),
@@ -104,6 +106,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 String _titleOf(_Section s) => switch (s) {
   _Section.account => 'アカウント',
   _Section.security => '暗号化とデバイス',
+  _Section.chat => 'チャット',
   _Section.voice => '音声',
   _Section.notifications => '通知',
   _Section.about => 'このアプリについて',
@@ -119,24 +122,28 @@ class _Nav extends StatelessWidget {
     const icons = {
       _Section.account: Icons.person_outline,
       _Section.security: Icons.lock_outline,
+      _Section.chat: Icons.chat_bubble_outline,
       _Section.voice: Icons.mic_none,
       _Section.notifications: Icons.notifications_none,
       _Section.about: Icons.info_outline,
     };
-    return ListView(
-      padding: const EdgeInsets.all(8),
-      children: [
-        for (final s in _Section.values)
-          ListTile(
-            selected: s == selected,
-            selectedTileColor: MvColors.accentSurface,
-            selectedColor: MvColors.accentText,
-            shape: const RoundedRectangleBorder(borderRadius: MvRadius.brMd),
-            leading: Icon(icons[s], size: 20),
-            title: Text(_titleOf(s), style: const TextStyle(fontSize: 13.5)),
-            onTap: () => onSelect(s),
-          ),
-      ],
+    return Material(
+      type: MaterialType.transparency,
+      child: ListView(
+        padding: const EdgeInsets.all(8),
+        children: [
+          for (final s in _Section.values)
+            ListTile(
+              selected: s == selected,
+              selectedTileColor: MvColors.accentSurface,
+              selectedColor: MvColors.accentText,
+              shape: const RoundedRectangleBorder(borderRadius: MvRadius.brMd),
+              leading: Icon(icons[s], size: 20),
+              title: Text(_titleOf(s), style: const TextStyle(fontSize: 13.5)),
+              onTap: () => onSelect(s),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -326,6 +333,84 @@ class _SecuritySection extends ConsumerWidget {
                     child: const Text('検証'),
                   ),
           ),
+      ],
+    );
+  }
+}
+
+class _ChatSection extends ConsumerWidget {
+  const _ChatSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(chatSettingsProvider).value ?? const ChatSettings();
+    final n = ref.read(chatSettingsProvider.notifier);
+
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        const Text('メッセージ送信キー', style: MvText.section),
+        const SizedBox(height: 10),
+        for (final mode in SendKeyMode.values)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Semantics(
+              checked: s.sendKeyMode == mode,
+              inMutuallyExclusiveGroup: true,
+              child: Material(
+                color: s.sendKeyMode == mode
+                    ? MvColors.accentSurface.withValues(alpha: 0.45)
+                    : MvColors.cardRaised,
+                shape: RoundedRectangleBorder(
+                  borderRadius: MvRadius.brLg,
+                  side: BorderSide(
+                    color: s.sendKeyMode == mode
+                        ? MvColors.accent
+                        : MvColors.border,
+                  ),
+                ),
+                child: InkWell(
+                  key: Key('settings.sendKey.${mode.name}'),
+                  borderRadius: MvRadius.brLg,
+                  onTap: () => unawaited(
+                    n.change((cur) => cur.copyWith(sendKeyMode: mode)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                    child: Row(
+                      children: [
+                        Icon(
+                          s.sendKeyMode == mode
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
+                          size: 20,
+                          color: s.sendKeyMode == mode
+                              ? MvColors.accentBright
+                              : MvColors.textMuted,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(mode.label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 2),
+                              Text(mode.description, style: MvText.handle),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+        const Text(
+          '日本語などの IME 変換中は、変換確定の Enter で送信されません。',
+          style: MvText.dim,
+        ),
       ],
     );
   }
