@@ -238,6 +238,16 @@ class VoiceController {
   RtcEncryptionManager? _encryption;
   StreamSubscription<ToDeviceEvent>? _toDeviceSub;
   String? _localIdentity;
+  Set<String> _publishTransportKeys = const {};
+  LivekitTokenProvider? _tokenProvider;
+  final Map<String, _SubscriberSfu> _subscriberSfus = {};
+
+  Iterable<lk.Room> get _allLkRooms sync* {
+    if (_lkRoom != null) yield _lkRoom!;
+    for (final s in _subscriberSfus.values) {
+      if (s.room != null) yield s.room!;
+    }
+  }
 
   // ---- ユーザー操作の状態（通話をまたいで保持） ----
   bool _selfMuted = false;
@@ -336,6 +346,7 @@ class VoiceController {
       homeserver: homeserver,
       accessToken: () => client.accessToken,
     );
+    _tokenProvider = tokens;
     final serviceUrl = transport.livekitServiceUrl;
     final LivekitSfuConfig sfu;
     if (serviceUrl != null) {
@@ -351,11 +362,16 @@ class VoiceController {
         sfuUrl: transport.url!,
         roomId: room.id,
         memberId: memberId,
-        serverName: userId.domain,
+        serverName: transport.serverName ?? userId.domain,
       );
     }
     _checkGen(gen);
     _localIdentity = sfu.identity.isNotEmpty ? sfu.identity : memberId;
+    final sfuUrlKey = livekitUrlEndpointKey(sfu.url);
+    _publishTransportKeys = {
+      ...transport.endpointKeys,
+      ?sfuUrlKey,
+    };
 
     // 3. LiveKit
     final e2ee = room.encrypted;
@@ -476,6 +492,7 @@ class VoiceController {
     _checkGen(gen);
     membership.onMembershipsChanged(session.memberships);
     _encryption?.onMembershipsUpdate();
+    _syncSubscriberSfus(gen, session.memberships);
 
     _emit(
       _state.copyWith(
@@ -533,16 +550,47 @@ class VoiceController {
 
   void _onMediaKey(RtcMediaKeyUpdate u) {
     final kp = _keyProvider;
-    if (kp == null) return;
+    final subProviders = u.isLocal
+        ? const <MatrixKeyProvider>[]
+        : [
+            for (final s in _subscriberSfus.values)
+              if (s.keyProvider != null) s.keyProvider!,
+          ];
+    if (kp == null && subProviders.isEmpty) return;
     final op = () async {
-      await kp.setKey(
-        participantIdentity: u.backendIdentity,
-        index: u.index,
-        key: u.key,
-      );
-      // ネイティブの送信側 FrameCryptor は鍵インデックスを自動で切り替えないので、
-      // 自分の鍵が変わったら明示的に切り替える（JS 版 LiveKit は setKey で切り替わる）。
-      if (u.isLocal) await _applyOwnKeyIndex(u.index);
+      if (kp != null) {
+        if (u.isLocal) {
+          await kp.setKey(
+            participantIdentity: u.backendIdentity,
+            index: u.index,
+            key: u.key,
+          );
+          // ネイティブの送信側 FrameCryptor は鍵インデックスを自動で切り替えないので、
+          // 自分の鍵が変わったら明示的に切り替える（JS 版 LiveKit は setKey で切り替わる）。
+          await _applyOwnKeyIndex(u.index);
+        } else {
+          try {
+            await kp.setKey(
+              participantIdentity: u.backendIdentity,
+              index: u.index,
+              key: u.key,
+            );
+          } on Object catch (e) {
+            log('voice').fine('プライマリ SFU へのリモート鍵設定をスキップ: $e');
+          }
+        }
+      }
+      for (final skp in subProviders) {
+        try {
+          await skp.setKey(
+            participantIdentity: u.backendIdentity,
+            index: u.index,
+            key: u.key,
+          );
+        } on Object catch (e) {
+          log('voice').fine('サブスクライブ SFU への鍵設定をスキップ: $e');
+        }
+      }
     }();
     _keyOps.add(op);
     unawaited(op.whenComplete(() => _keyOps.remove(op)));
@@ -569,7 +617,344 @@ class VoiceController {
     if (gen != _generation) return;
     _membership?.onMembershipsChanged(list);
     _encryption?.onMembershipsUpdate();
+    _syncSubscriberSfus(gen, list);
+    if (_volumes.isNotEmpty) {
+      unawaited(_reapplyRemoteAudioVolumes(gen, list));
+    }
     _rebuildParticipants();
+  }
+
+  /// メンバーシップより先にハッシュ化 ID のトラックを受信していた場合に個別音量を再適用する。
+  Future<void> _reapplyRemoteAudioVolumes(
+    int gen,
+    List<RtcCallMembership> memberships,
+  ) async {
+    if (gen != _generation || _deafened) return;
+    final idMap = _buildIdentityKeyMap(memberships);
+    for (final r in _allLkRooms) {
+      for (final p in r.remoteParticipants.values) {
+        if (gen != _generation || _deafened) return;
+        final v = _volumes[_lookupIdentityKey(p.identity, idMap)];
+        if (v == null) continue;
+        for (final pub in p.audioTrackPublications) {
+          final t = pub.track;
+          if (t == null) continue;
+          try {
+            await rtc.Helper.setVolume(v, t.mediaStreamTrack);
+          } on Object {
+            // 非対応または破棄済み。
+          }
+        }
+      }
+    }
+  }
+
+  /// 他参加者が publish している別 SFU（Multi-SFU）へのサブスクライブ接続を同期する。
+  void _syncSubscriberSfus(int gen, List<RtcCallMembership> memberships) {
+    if (gen != _generation) return;
+    final room = _room;
+    final tokens = _tokenProvider;
+    final userId = client.userID;
+    final deviceId = client.deviceID;
+    if (room == null || tokens == null || userId == null || deviceId == null) {
+      return;
+    }
+    final desired = selectSubscriberTransports(
+      memberships: memberships,
+      ownUserId: userId,
+      ownDeviceId: deviceId,
+      ownTransportKeys: _publishTransportKeys,
+    );
+    for (final key in _subscriberSfus.keys.toList()) {
+      if (!desired.containsKey(key)) {
+        unawaited(_removeSubscriberSfu(gen, key));
+      }
+    }
+    for (final entry in desired.entries) {
+      final existing = _subscriberSfus[entry.key];
+      if (existing != null) {
+        existing.target = entry.value;
+        continue;
+      }
+      final sub = _SubscriberSfu(target: entry.value);
+      _subscriberSfus[entry.key] = sub;
+      unawaited(
+        _connectSubscriberSfu(gen, sub, room, tokens, userId, deviceId),
+      );
+    }
+  }
+
+  Future<LivekitSfuConfig> _acquireSubscriberSfuConfig({
+    required RtcSubscriberTarget target,
+    required LivekitTokenProvider tokens,
+    required String roomId,
+    required String userId,
+    required String deviceId,
+    required String memberId,
+  }) async {
+    Object? lastError;
+    for (final t in target.transports) {
+      // 1. livekit_service_url がある場合は OpenID フロー（/sfu/get → /get_token）
+      final serviceUrl = t.livekitServiceUrl?.trim();
+      if (serviceUrl != null && serviceUrl.isNotEmpty) {
+        try {
+          return await tokens.getSfuConfig(
+            serviceUrl: serviceUrl,
+            roomId: roomId,
+            userId: userId,
+            deviceId: deviceId,
+            memberId: memberId,
+          );
+        } on Object catch (e) {
+          lastError = e;
+          log('voice').fine(
+            'リモート SFU (${target.key}) OpenID 取得に失敗、次を試行: $e',
+          );
+        }
+      }
+      // 2. url がある場合は MSC4195 CS API フロー（相手サーバーの server_name を指定）
+      final url = t.url?.trim();
+      if (url != null && url.isNotEmpty) {
+        try {
+          return await tokens.getSfuConfigViaHomeserver(
+            sfuUrl: url,
+            roomId: roomId,
+            memberId: memberId,
+            serverName: t.serverName ?? target.ownerServerName,
+          );
+        } on Object catch (e) {
+          lastError = e;
+          log('voice').fine(
+            'リモート SFU (${target.key}) CS API 取得に失敗 (server_name=${t.serverName ?? target.ownerServerName}): $e',
+          );
+        }
+      }
+    }
+    throw lastError ?? LivekitTokenException('リモート SFU の JWT を取得できませんでした');
+  }
+
+  Future<void> _connectSubscriberSfu(
+    int gen,
+    _SubscriberSfu sub,
+    Room room,
+    LivekitTokenProvider tokens,
+    String userId,
+    String deviceId,
+  ) async {
+    if (gen != _generation || sub.disposed || sub.connecting) return;
+    sub.retryTimer?.cancel();
+    sub.retryTimer = null;
+    final myAttempt = ++sub.attempt;
+    sub.connecting = true;
+    final memberId = '$userId:$deviceId';
+    lk.Room? localRoom;
+    lk.EventsListener<lk.RoomEvent>? localListener;
+    try {
+      final target = sub.target;
+      log('voice').info(
+        'リモート SFU にサブスクライブ接続を開始: ${sub.key} '
+        '(server=${target.ownerServerName}, transports=${target.transports.length})',
+      );
+      final sfu = await _acquireSubscriberSfuConfig(
+        target: target,
+        tokens: tokens,
+        roomId: room.id,
+        userId: userId,
+        deviceId: deviceId,
+        memberId: memberId,
+      );
+      if (gen != _generation || sub.disposed) return;
+
+      final e2ee = room.encrypted;
+      final keyProvider = e2ee ? await MatrixKeyProvider.create() : null;
+      if (gen != _generation || sub.disposed) return;
+      sub.keyProvider = keyProvider;
+
+      // 既に受信済みのリモート鍵をスナップショットしてから接続前に投入する
+      // （await 中の _keyRings 更新による ConcurrentModificationError を防ぐ）。
+      final enc = _encryption;
+      if (keyProvider != null && enc != null) {
+        final existingKeys = enc.allKeys.where((u) => !u.isLocal).toList();
+        for (final u in existingKeys) {
+          if (gen != _generation || sub.disposed) return;
+          await keyProvider.setKey(
+            participantIdentity: u.backendIdentity,
+            index: u.index,
+            key: u.key,
+          );
+        }
+      }
+      if (gen != _generation || sub.disposed) return;
+
+      final lkRoom = lk.Room(
+        roomOptions: lk.RoomOptions(
+          // ignore: deprecated_member_use
+          e2eeOptions: keyProvider == null
+              ? null
+              : lk.E2EEOptions(keyProvider: keyProvider.keyProvider),
+        ),
+      );
+      localRoom = lkRoom;
+      sub.room = lkRoom;
+      final listener = lkRoom.createListener();
+      localListener = listener;
+      sub.listener = listener;
+      listener.listen((event) => _onSubscriberLivekitEvent(gen, sub, event));
+
+      await lkRoom.connect(sfu.url, sfu.jwt);
+      if (gen != _generation || sub.disposed) {
+        await _disposeSubscriberRoom(sub);
+        await _disposeLivekitPair(localListener, localRoom);
+        return;
+      }
+      sub.retryCount = 0;
+
+      final outputId = _settings.outputDeviceId;
+      if (outputId != null) {
+        final out = await _findDevice(outputId, input: false);
+        if (gen != _generation || sub.disposed) return;
+        if (out != null) {
+          await lkRoom.setAudioOutputDevice(out);
+        }
+      }
+      if (gen != _generation || sub.disposed) return;
+      for (final p in lkRoom.remoteParticipants.values) {
+        for (final pub in p.audioTrackPublications) {
+          if (gen != _generation || sub.disposed) return;
+          final t = pub.track;
+          if (t != null) await _applyRemoteAudio(p.identity, t);
+        }
+      }
+      if (gen != _generation || sub.disposed) return;
+      log('voice').info('リモート SFU にサブスクライブ接続完了: ${sub.key}');
+      _rebuildParticipants();
+    } on Object catch (e) {
+      if (gen != _generation || sub.disposed) {
+        await _disposeSubscriberRoom(sub);
+        await _disposeLivekitPair(localListener, localRoom);
+        return;
+      }
+      log('voice').warning('リモート SFU (${sub.key}) への接続に失敗しました', e);
+      await _disposeSubscriberRoom(sub);
+      await _disposeLivekitPair(localListener, localRoom);
+      _scheduleSubscriberRetry(gen, sub, room, tokens, userId, deviceId);
+    } finally {
+      if (sub.attempt == myAttempt) sub.connecting = false;
+    }
+  }
+
+  Future<void> _disposeLivekitPair(
+    lk.EventsListener<lk.RoomEvent>? listener,
+    lk.Room? lkRoom,
+  ) async {
+    try {
+      await listener?.dispose();
+    } on Object {
+      // 破棄済み。
+    }
+    try {
+      await lkRoom?.disconnect();
+    } on Object {
+      // 既に切断されている。
+    }
+    try {
+      await lkRoom?.dispose();
+    } on Object {
+      // 破棄済み。
+    }
+  }
+
+  void _scheduleSubscriberRetry(
+    int gen,
+    _SubscriberSfu sub,
+    Room room,
+    LivekitTokenProvider tokens,
+    String userId,
+    String deviceId,
+  ) {
+    if (gen != _generation || sub.disposed) return;
+    final shift = sub.retryCount < 4 ? sub.retryCount : 4;
+    final delaySec = (2 << shift).clamp(2, 30);
+    sub.retryCount++;
+    sub.retryTimer?.cancel();
+    sub.retryTimer = Timer(Duration(seconds: delaySec), () {
+      if (gen != _generation || sub.disposed) return;
+      unawaited(
+        _connectSubscriberSfu(gen, sub, room, tokens, userId, deviceId),
+      );
+    });
+  }
+
+  void _onSubscriberLivekitEvent(
+    int gen,
+    _SubscriberSfu sub,
+    lk.RoomEvent event,
+  ) {
+    if (gen != _generation || sub.disposed) return;
+    switch (event) {
+      case lk.RoomDisconnectedEvent(:final reason):
+        // connect() 中の失敗による切断は _connectSubscriberSfu の catch 側でリトライする。
+        if (reason != lk.DisconnectReason.clientInitiated && !sub.connecting) {
+          log('voice').warning(
+            'リモート SFU (${sub.key}) から切断されました（${reason?.name}）',
+          );
+          final room = _room;
+          final tokens = _tokenProvider;
+          final userId = client.userID;
+          final deviceId = client.deviceID;
+          if (room != null &&
+              tokens != null &&
+              userId != null &&
+              deviceId != null) {
+            unawaited(() async {
+              await _disposeSubscriberRoom(sub);
+              _scheduleSubscriberRetry(
+                gen,
+                sub,
+                room,
+                tokens,
+                userId,
+                deviceId,
+              );
+            }());
+          }
+        }
+      case lk.TrackSubscribedEvent(:final participant, :final track):
+        if (track is lk.RemoteAudioTrack) {
+          log('voice').info(
+            'リモート SFU (${sub.key}) の音声トラックを購読: identity=${participant.identity}',
+          );
+          unawaited(_applyRemoteAudio(participant.identity, track));
+        }
+      case lk.TrackE2EEStateEvent(:final participant, :final state):
+        if (state != lk.E2EEState.kOk && state != lk.E2EEState.kNew) {
+          log('voice').warning(
+            'リモート SFU (${sub.key}) E2EE 状態: identity=${participant.identity} state=${state.name}',
+          );
+        }
+      default:
+        break;
+    }
+    _rebuildParticipants();
+  }
+
+  Future<void> _removeSubscriberSfu(int gen, String key) async {
+    final sub = _subscriberSfus.remove(key);
+    if (sub == null) return;
+    sub.disposed = true;
+    sub.retryTimer?.cancel();
+    sub.retryTimer = null;
+    await _disposeSubscriberRoom(sub);
+    if (gen == _generation) _rebuildParticipants();
+  }
+
+  Future<void> _disposeSubscriberRoom(_SubscriberSfu sub) async {
+    final listener = sub.listener;
+    sub.listener = null;
+    final lkRoom = sub.room;
+    sub.room = null;
+    sub.keyProvider = null;
+    await _disposeLivekitPair(listener, lkRoom);
   }
 
   /// 通話から退出する。
@@ -606,6 +991,14 @@ class VoiceController {
   }
 
   Future<void> _teardown({required bool sendLeave}) async {
+    // 最初の await より前に全サブスクライブ SFU のタイマーを停止し、新規接続・再試行を防ぐ。
+    final subs = _subscriberSfus.values.toList();
+    _subscriberSfus.clear();
+    for (final sub in subs) {
+      sub.disposed = true;
+      sub.retryTimer?.cancel();
+      sub.retryTimer = null;
+    }
     final membership = _membership;
     _membership = null;
     await _membershipErrorSub?.cancel();
@@ -652,6 +1045,11 @@ class VoiceController {
     } on Object {
       // 破棄済み。
     }
+    if (subs.isNotEmpty) {
+      await Future.wait(subs.map(_disposeSubscriberRoom));
+    }
+    _publishTransportKeys = const {};
+    _tokenProvider = null;
     _keyProvider = null;
     _room = null;
     _localIdentity = null;
@@ -683,7 +1081,16 @@ class VoiceController {
         }
       case lk.TrackSubscribedEvent(:final participant, :final track):
         if (track is lk.RemoteAudioTrack) {
+          log('voice').info(
+            'プライマリ SFU の音声トラックを購読: identity=${participant.identity}',
+          );
           unawaited(_applyRemoteAudio(participant.identity, track));
+        }
+      case lk.TrackE2EEStateEvent(:final participant, :final state):
+        if (state != lk.E2EEState.kOk && state != lk.E2EEState.kNew) {
+          log('voice').warning(
+            'プライマリ SFU E2EE 状態: identity=${participant.identity} state=${state.name}',
+          );
         }
       default:
         break;
@@ -708,8 +1115,26 @@ class VoiceController {
     }
   }
 
-  /// LiveKit の参加者 ID（`<user_id>:<device_id>`）を VoiceParticipant.key に変換する。
-  static String _keyForIdentity(String identity) {
+  /// LiveKit の参加者 ID（`<user_id>:<device_id>` または MSC4195 ハッシュ化 ID）を
+  /// VoiceParticipant.key に変換する。
+  String _keyForIdentity(
+    String identity, [
+    Iterable<RtcCallMembership>? memberships,
+  ]) => resolveIdentityKey(
+    identity,
+    memberships ?? _session?.memberships ?? const [],
+  );
+
+  /// LiveKit の参加者 ID をメンバーシップ一覧から VoiceParticipant.key に解決する。
+  /// ハッシュ化 ID の場合はメンバーシップの [RtcCallMembership.backendIdentities] と照合し、
+  /// 見つからなければレガシー形式（`@user:server:DEVICE`）を分解する。
+  static String resolveIdentityKey(
+    String identity,
+    Iterable<RtcCallMembership> memberships,
+  ) {
+    for (final m in memberships) {
+      if (m.backendIdentities.contains(identity)) return m.key;
+    }
     final parsed = parseLegacyIdentity(identity);
     return parsed == null ? identity : '${parsed.userId}|${parsed.deviceId}';
   }
@@ -728,6 +1153,28 @@ class VoiceController {
     );
   }
 
+  static Map<String, String> _buildIdentityKeyMap(
+    Iterable<RtcCallMembership> memberships,
+  ) {
+    final map = <String, String>{};
+    for (final m in memberships) {
+      for (final id in m.backendIdentities) {
+        map[id] = m.key;
+      }
+    }
+    return map;
+  }
+
+  static String _lookupIdentityKey(
+    String identity,
+    Map<String, String> identityMap,
+  ) {
+    final mapped = identityMap[identity];
+    if (mapped != null) return mapped;
+    final parsed = parseLegacyIdentity(identity);
+    return parsed == null ? identity : '${parsed.userId}|${parsed.deviceId}';
+  }
+
   // ===================================================================
   // 参加者一覧
   // ===================================================================
@@ -736,13 +1183,18 @@ class VoiceController {
     final room = _room;
     if (room == null || !_state.isActive) return;
     final memberships = _session?.memberships ?? const <RtcCallMembership>[];
+    final identityMap = _buildIdentityKeyMap(memberships);
     final lkRoom = _lkRoom;
     final me = client.userID;
     final myDevice = client.deviceID;
     final remoteByKey = <String, lk.RemoteParticipant>{};
-    if (lkRoom != null) {
-      for (final p in lkRoom.remoteParticipants.values) {
-        remoteByKey[_keyForIdentity(p.identity)] = p;
+    for (final r in _allLkRooms) {
+      for (final p in r.remoteParticipants.values) {
+        final key = _lookupIdentityKey(p.identity, identityMap);
+        final existing = remoteByKey[key];
+        if (existing == null || _preferRemoteParticipant(p, existing)) {
+          remoteByKey[key] = p;
+        }
       }
     }
     final out = <VoiceParticipant>[];
@@ -815,6 +1267,21 @@ class VoiceController {
     );
   }
 
+  static bool _preferRemoteParticipant(
+    lk.RemoteParticipant candidate,
+    lk.RemoteParticipant existing,
+  ) {
+    // Multi-SFU では相手がこちらの SFU に受信専用で接続し、別 SFU に音声を publish
+    // しているため、同一参加者が複数 SFU に現れる。音声トラックを持つ方を優先する。
+    final candHasAudio = candidate.audioTrackPublications.isNotEmpty;
+    final existHasAudio = existing.audioTrackPublications.isNotEmpty;
+    if (candHasAudio != existHasAudio) return candHasAudio;
+    if (candidate.isSpeaking != existing.isSpeaking) {
+      return candidate.isSpeaking;
+    }
+    return false;
+  }
+
   static VoiceQuality _quality(lk.ConnectionQuality? q) => switch (q) {
     lk.ConnectionQuality.excellent => VoiceQuality.excellent,
     lk.ConnectionQuality.good => VoiceQuality.good,
@@ -876,9 +1343,8 @@ class VoiceController {
   Future<void> setDeafened(bool deafened) async {
     _deafened = deafened;
     _emit(_state.copyWith(selfDeafened: deafened));
-    final lkRoom = _lkRoom;
-    if (lkRoom != null) {
-      for (final p in lkRoom.remoteParticipants.values) {
+    for (final r in _allLkRooms) {
+      for (final p in r.remoteParticipants.values) {
         for (final pub in p.audioTrackPublications) {
           final t = pub.track;
           if (t != null) await _applyRemoteAudio(p.identity, t);
@@ -918,16 +1384,21 @@ class VoiceController {
     double volume,
   ) async {
     final v = clampParticipantVolume(volume);
-    _volumes['$userId|$deviceId'] = v;
-    final p = _lkRoom?.remoteParticipants['$userId:$deviceId'];
-    if (p != null && !_deafened) {
-      for (final pub in p.audioTrackPublications) {
-        final t = pub.track;
-        if (t == null) continue;
-        try {
-          await rtc.Helper.setVolume(v, t.mediaStreamTrack);
-        } on Object {
-          // 非対応のプラットフォーム。
+    final key = '$userId|$deviceId';
+    _volumes[key] = v;
+    if (!_deafened) {
+      for (final r in _allLkRooms) {
+        for (final p in r.remoteParticipants.values) {
+          if (_keyForIdentity(p.identity) != key) continue;
+          for (final pub in p.audioTrackPublications) {
+            final t = pub.track;
+            if (t == null) continue;
+            try {
+              await rtc.Helper.setVolume(v, t.mediaStreamTrack);
+            } on Object {
+              // 非対応のプラットフォーム。
+            }
+          }
         }
       }
     }
@@ -1052,8 +1523,11 @@ class VoiceController {
       final outId = next.outputDeviceId;
       final dev = outId == null ? null : await _findDevice(outId, input: false);
       if (dev != null) {
-        if (_lkRoom != null) {
-          await _lkRoom!.setAudioOutputDevice(dev);
+        final rooms = _allLkRooms.toList();
+        if (rooms.isNotEmpty) {
+          for (final r in rooms) {
+            await r.setAudioOutputDevice(dev);
+          }
         } else {
           await lk.Hardware.instance.selectAudioOutput(dev);
         }
@@ -1211,6 +1685,22 @@ class VoiceController {
 
 class _JoinCancelled implements Exception {
   const _JoinCancelled();
+}
+
+/// Multi-SFU で他参加者の音声を受信するためだけの追加 SFU 接続。
+class _SubscriberSfu {
+  _SubscriberSfu({required this.target});
+
+  RtcSubscriberTarget target;
+  String get key => target.key;
+  lk.Room? room;
+  lk.EventsListener<lk.RoomEvent>? listener;
+  MatrixKeyProvider? keyProvider;
+  Timer? retryTimer;
+  int retryCount = 0;
+  int attempt = 0;
+  bool connecting = false;
+  bool disposed = false;
 }
 
 /// 送信には使わないメーター専用のマイクトラック。

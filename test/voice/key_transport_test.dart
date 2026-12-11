@@ -274,7 +274,7 @@ void main() {
       });
     });
 
-    test('受信した鍵は LiveKit の参加者 ID（user:device）に設定する', () {
+    test('受信した鍵は LiveKit の参加者 ID（legacy とハッシュ化の両方）に設定する', () {
       fakeAsync((async) {
         setup(async);
         final key = List<int>.generate(32, (i) => i);
@@ -291,10 +291,18 @@ void main() {
           wasEncrypted: true,
         );
         fa.flushMicrotasks();
-        final remote = keys.where((k) => !k.isLocal).single;
-        expect(remote.backendIdentity, '@bob:x:B');
-        expect(remote.index, 5);
-        expect(remote.key, key);
+        final remotes = keys.where((k) => !k.isLocal).toList();
+        expect(
+          remotes.map((k) => k.backendIdentity),
+          [
+            '@bob:x:B',
+            computeHashedBackendIdentity('@bob:x', '@bob:x:B'),
+          ],
+        );
+        for (final remote in remotes) {
+          expect(remote.index, 5);
+          expect(remote.key, key);
+        }
       });
     });
 
@@ -319,8 +327,11 @@ void main() {
         mgr.onMembershipsUpdate();
         fa.flushMicrotasks();
         expect(
-          keys.where((k) => !k.isLocal).single.backendIdentity,
-          '@erin:x:E',
+          keys.where((k) => !k.isLocal).map((k) => k.backendIdentity),
+          [
+            '@erin:x:E',
+            computeHashedBackendIdentity('@erin:x', '@erin:x:E'),
+          ],
         );
       });
     });

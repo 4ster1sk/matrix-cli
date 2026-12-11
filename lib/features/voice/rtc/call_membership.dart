@@ -13,6 +13,9 @@
 //
 // このファイルは Flutter にも matrix SDK にも依存しない純粋な Dart。
 
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:meta/meta.dart';
 
 /// 従来方式（ルームごとの state event）のメンバーシップのイベント型。
@@ -84,9 +87,46 @@ class RtcTransport {
   /// SFU の WebSocket URL（MSC4195 の CS API フロー）。
   String? get url => json['url'] is String ? json['url'] as String : null;
 
+  /// MSC4195 の `server_name`（CS API フローの `get_token` に渡す）。
+  String? get serverName =>
+      json['server_name'] is String ? json['server_name'] as String : null;
+
   /// 旧い Element Call が使っていた LiveKit ルーム名（現行は未使用）。
   String? get livekitAlias =>
       json['livekit_alias'] is String ? json['livekit_alias'] as String : null;
+
+  /// 同じ SFU への重複接続を避けるための正規化キー。LiveKit でなければ null。
+  String? get endpointKey {
+    if (!isLivekit) return null;
+    final svc = livekitServiceUrl;
+    if (svc != null) {
+      final norm = _trimTrailingSlash(svc);
+      if (norm.isNotEmpty) return 'service:$norm';
+    }
+    final u = url;
+    if (u != null) {
+      final norm = _trimTrailingSlash(u);
+      if (norm.isNotEmpty) return 'url:$norm';
+    }
+    return null;
+  }
+
+  /// このトランスポートが指し得る正規化キー集合（`service:` と `url:` の両方）。
+  Set<String> get endpointKeys {
+    if (!isLivekit) return const {};
+    final keys = <String>{};
+    final svc = livekitServiceUrl;
+    if (svc != null) {
+      final norm = _trimTrailingSlash(svc);
+      if (norm.isNotEmpty) keys.add('service:$norm');
+    }
+    final u = url;
+    if (u != null) {
+      final norm = _trimTrailingSlash(u);
+      if (norm.isNotEmpty) keys.add('url:$norm');
+    }
+    return keys;
+  }
 
   /// js-sdk の isUnstableLivekitTransport と同じ判定。
   bool get isLivekit {
@@ -241,22 +281,30 @@ class RtcCallMembership {
       selectLivekitTransport(transports) ??
       (transports.isEmpty ? null : transports.first);
 
-  /// この参加者が LiveKit で名乗り得る ID の一覧（js-sdk の backendIdentities のうち
-  /// 従来方式の分）。`url` を持つトランスポート向けのハッシュ化 ID は
-  /// [RtcCallMembership.hashedBackendIdentityInput] を参照。
-  /// js-sdk と違い、LiveKit トランスポートが無いときも従来 ID を候補にする
-  /// （LiveKit 参加者との照合を寛容にするため）。
+  /// この参加者が LiveKit で名乗り得る ID の一覧（js-sdk の backendIdentities）。
+  ///
+  /// - 従来方式（`/sfu/get`）: `<user_id>:<device_id>`
+  /// - MSC4195 方式（`/get_token` / CS API）: ハッシュ化 ID
+  /// 送信側がどちらのエンドポイントで接続していても復号鍵と参加者を紐付けられるよう、
+  /// ハッシュ化 ID も常に候補に含める。
   List<String> get backendIdentities {
-    final lk = transports.where((t) => t.isLivekit);
-    return [
+    final lk = transports.where((t) => t.isLivekit).toList();
+    final ids = <String>[
       if (lk.any((t) => t.livekitServiceUrl != null) || lk.isEmpty)
         legacyBackendIdentity,
     ];
+    final hashed = hashedBackendIdentity;
+    if (!ids.contains(hashed)) ids.add(hashed);
+    return ids;
   }
 
-  /// MSC4195 の `/get_token` が割り当てるハッシュ化 ID の入力。
-  /// ID は `unpaddedBase64(sha256(jsonEncode([userId, memberId])))`
+  /// MSC4195 の `/get_token` が割り当てるハッシュ化 ID。
+  /// `unpaddedBase64(sha256(jsonEncode([userId, memberId])))`
   /// （js-sdk membershipData/rtc.ts の computeRtcIdentityRaw）。
+  String get hashedBackendIdentity =>
+      computeHashedBackendIdentity(userId, memberId);
+
+  /// MSC4195 の `/get_token` が割り当てるハッシュ化 ID の入力。
   List<String> get hashedBackendIdentityInput => [userId, memberId];
 
   @override
@@ -751,3 +799,108 @@ bool _deepEquals(Object? a, Object? b) {
 
 /// テストや変更検知で使う content の深い比較。
 bool rtcContentEquals(Object? a, Object? b) => _deepEquals(a, b);
+
+/// MSC4195 の `/get_token` が割り当てるハッシュ化参加者 ID を計算する。
+///
+/// `unpaddedBase64(sha256(utf8(jsonEncode([userId, memberId]))))`
+String computeHashedBackendIdentity(String userId, String memberId) {
+  final digest = sha256.convert(utf8.encode(jsonEncode([userId, memberId])));
+  return base64.encode(digest.bytes).replaceAll('=', '');
+}
+
+/// Multi-SFU でサブスクライブ接続するリモート SFU の情報。
+@immutable
+class RtcSubscriberTarget {
+  const RtcSubscriberTarget({
+    required this.key,
+    required this.transports,
+    this.ownerServerName,
+  });
+
+  /// 重複接続を防ぐための正規化キー（[RtcTransport.endpointKey]）。
+  final String key;
+
+  /// 試す順の LiveKit トランスポート（優先トランスポート＋同一メンバーが広告する代替）。
+  final List<RtcTransport> transports;
+
+  /// メンバーシップ送信者のホームサーバー名（MSC4195 `get_token` の `server_name` 用）。
+  final String? ownerServerName;
+}
+
+/// Matrix ユーザー ID（`@localpart:server_name`）からサーバー名を取り出す。
+String? extractMatrixServerName(String userId) {
+  final i = userId.indexOf(':');
+  if (!userId.startsWith('@') || i <= 1 || i + 1 >= userId.length) return null;
+  return userId.substring(i + 1);
+}
+
+/// LiveKit SFU の WebSocket URL から正規化キー（`url:...`）を作る。空なら null。
+String? livekitUrlEndpointKey(String? url) {
+  if (url == null) return null;
+  final norm = _trimTrailingSlash(url);
+  return norm.isEmpty ? null : 'url:$norm';
+}
+
+/// Multi-SFU で追加のサブスクライブ接続が必要なリモート SFU を抽出する。
+///
+/// 自分自身のメンバーシップと、自分の送信先 SFU（[ownTransportKeys]）と同じ SFU は
+/// 除外し、同じ SFU を使う複数参加者は 1 件にまとめる。
+/// 各ターゲットにはメンバーシップ送信者のサーバー名（[RtcSubscriberTarget.ownerServerName]）と
+/// 代替トランスポート（例: CS API 失敗時の `livekit_service_url` フォールバック）を保持する。
+Map<String, RtcSubscriberTarget> selectSubscriberTransports({
+  required Iterable<RtcCallMembership> memberships,
+  required String ownUserId,
+  required String ownDeviceId,
+  required Set<String> ownTransportKeys,
+}) {
+  final result = <String, RtcSubscriberTarget>{};
+  for (final m in memberships) {
+    if (m.userId == ownUserId && m.deviceId == ownDeviceId) continue;
+    final lk = m.transports.where((t) => t.isLivekit).toList();
+    if (lk.isEmpty) continue;
+    // いずれかのトランスポートが自分の送信先 SFU と一致する場合は重複接続しない。
+    if (ownTransportKeys.isNotEmpty &&
+        lk.any((t) => t.endpointKeys.any(ownTransportKeys.contains))) {
+      continue;
+    }
+    final primary = selectLivekitTransport(lk);
+    final key = primary?.endpointKey;
+    if (primary == null || key == null) continue;
+    final ordered = <RtcTransport>[
+      primary,
+      for (final t in lk)
+        if (t != primary) t,
+    ];
+    final explicitServer = primary.serverName;
+    final inferredServer = explicitServer ?? extractMatrixServerName(m.userId);
+    final existing = result[key];
+    if (existing == null) {
+      result[key] = RtcSubscriberTarget(
+        key: key,
+        transports: List.unmodifiable(ordered),
+        ownerServerName: inferredServer,
+      );
+    } else {
+      final merged = List<RtcTransport>.of(existing.transports);
+      for (final t in ordered) {
+        if (!merged.contains(t)) merged.add(t);
+      }
+      // 明示的な server_name を持つ後続メンバーがあればそれを優先して補完する。
+      final nextServer = explicitServer ?? existing.ownerServerName ?? inferredServer;
+      result[key] = RtcSubscriberTarget(
+        key: key,
+        transports: List.unmodifiable(merged),
+        ownerServerName: nextServer,
+      );
+    }
+  }
+  return result;
+}
+
+String _trimTrailingSlash(String url) {
+  var s = url.trim();
+  while (s.endsWith('/')) {
+    s = s.substring(0, s.length - 1);
+  }
+  return s;
+}

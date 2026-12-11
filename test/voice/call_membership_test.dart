@@ -123,7 +123,13 @@ void main() {
         'https://livekit-jwt.something.io',
       );
       expect(m.memberId, '@alice:example.org:AAAAAAA');
-      expect(m.backendIdentities, ['@alice:example.org:AAAAAAA']);
+      expect(m.backendIdentities, [
+        '@alice:example.org:AAAAAAA',
+        computeHashedBackendIdentity(
+          '@alice:example.org',
+          '@alice:example.org:AAAAAAA',
+        ),
+      ]);
       expect(m.isSticky, isFalse);
     });
 
@@ -533,6 +539,180 @@ void main() {
       );
       expect(msUntilNextExpiry(list, 1000), 3000);
       expect(msUntilNextExpiry(const [], 1000), isNull);
+    });
+  });
+
+  group('Multi-SFU・ハッシュ化 Backend Identity', () {
+    test('computeHashedBackendIdentity は MSC4195 の既知ベクタと一致する', () {
+      // unpaddedBase64(sha256('["@alice:example.org","@alice:example.org:AAAAAAA"]'))
+      expect(
+        computeHashedBackendIdentity(
+          '@alice:example.org',
+          '@alice:example.org:AAAAAAA',
+        ),
+        'G52/ZpBIMuhaKAewRB9INAqDtok4SQObAR5fqKA1ccA',
+      );
+    });
+
+    test('extractMatrixServerName はポート付きや不正 MXID を正しく扱う', () {
+      expect(extractMatrixServerName('@alice:example.org'), 'example.org');
+      expect(
+        extractMatrixServerName('@alice:example.org:8448'),
+        'example.org:8448',
+      );
+      expect(extractMatrixServerName('alice:example.org'), isNull);
+      expect(extractMatrixServerName('@:example.org'), isNull);
+      expect(extractMatrixServerName('@alice:'), isNull);
+    });
+
+    test('url のみの MSC4195 トランスポートでも hashedBackendIdentity を返す', () {
+      final m = parseSession({
+        ...sessionMembershipTemplate(),
+        'foci_preferred': [
+          {
+            'type': 'm.livekit',
+            'url': 'wss://sfu.remote.example',
+            'server_name': 'remote.example',
+          },
+        ],
+      }, sender: '@bob:remote.example').single;
+      final expectedHash = computeHashedBackendIdentity(
+        '@bob:remote.example',
+        '@bob:remote.example:AAAAAAA',
+      );
+      expect(expectedHash.contains('='), isFalse);
+      expect(m.backendIdentities, [expectedHash]);
+      expect(m.transport?.serverName, 'remote.example');
+      expect(m.transport?.endpointKey, 'url:wss://sfu.remote.example');
+    });
+
+    test('endpointKey は末尾のスラッシュを正規化し、空・スラッシュのみは null を返す', () {
+      final a = RtcTransport.livekit(
+        livekitServiceUrl: 'https://lk.example.org/',
+      );
+      final b = RtcTransport.livekit(
+        livekitServiceUrl: 'https://lk.example.org',
+      );
+      expect(a.endpointKey, 'service:https://lk.example.org');
+      expect(a.endpointKey, b.endpointKey);
+
+      final blankSvc = RtcTransport({'type': 'livekit', 'livekit_service_url': '   '});
+      final slashUrl = RtcTransport({'type': 'm.livekit', 'url': '///'});
+      expect(blankSvc.endpointKey, isNull);
+      expect(blankSvc.endpointKeys, isEmpty);
+      expect(slashUrl.endpointKey, isNull);
+      expect(livekitUrlEndpointKey('   '), isNull);
+      expect(livekitUrlEndpointKey('///'), isNull);
+      expect(
+        livekitUrlEndpointKey('wss://sfu.example.org/'),
+        'url:wss://sfu.example.org',
+      );
+    });
+
+    test('selectSubscriberTransports は別 SFU の他参加者だけを重複なく返す', () {
+      RtcCallMembership makeMember(
+        String user,
+        String device,
+        List<Map<String, Object?>> transports,
+      ) => parseSession(
+        {
+          ...sessionMembershipTemplate(),
+          'device_id': device,
+          'membershipID': '$user:$device',
+          'foci_preferred': transports,
+        },
+        sender: user,
+      ).single;
+
+      final own = makeMember('@me:local.example', 'MYDEV', [
+        {
+          'type': 'livekit',
+          'livekit_service_url': 'https://lk.local.example',
+        },
+      ]);
+      final sameServerService = makeMember('@friend1:local.example', 'DEV1', [
+        {
+          'type': 'livekit',
+          'livekit_service_url': 'https://lk.local.example/',
+        },
+      ]);
+      // 同一 SFU を m.livekit(url) 表現で広告する同サーバークライアントも除外される。
+      final sameServerUrl = makeMember('@friend2:local.example', 'DEV1B', [
+        {
+          'type': 'm.livekit',
+          'url': 'wss://sfu.local.example/',
+        },
+      ]);
+      final fed1 = makeMember('@alice:matrix.org', 'DEV2', [
+        {
+          'type': 'livekit',
+          'livekit_service_url': 'https://livekit-jwt.call.matrix.org',
+        },
+      ]);
+      final fed2 = makeMember('@bob:matrix.org', 'DEV3', [
+        {
+          'type': 'livekit',
+          'livekit_service_url': 'https://livekit-jwt.call.matrix.org/',
+        },
+      ]);
+      // 同一リモート SFU に 2 人おり、2 人目だけが明示的 server_name と代替トランスポートを持つ。
+      final fedCsApi1 = makeMember('@carol:other.example', 'DEV4', [
+        {
+          'type': 'm.livekit',
+          'url': 'wss://sfu.other.example/',
+        },
+      ]);
+      final fedCsApi2 = makeMember('@carol2:other.example', 'DEV4B', [
+        {
+          'type': 'm.livekit',
+          'url': 'wss://sfu.other.example',
+          'server_name': 'explicit.other.example',
+        },
+        {
+          'type': 'livekit',
+          'livekit_service_url': 'https://jwt.other.example',
+        },
+      ]);
+
+      final subs = selectSubscriberTransports(
+        memberships: [
+          own,
+          sameServerService,
+          sameServerUrl,
+          fed1,
+          fed2,
+          fedCsApi1,
+          fedCsApi2,
+        ],
+        ownUserId: '@me:local.example',
+        ownDeviceId: 'MYDEV',
+        ownTransportKeys: {
+          ...own.transport!.endpointKeys,
+          livekitUrlEndpointKey('wss://sfu.local.example')!,
+        },
+      );
+
+      expect(subs.keys, unorderedEquals([
+        'service:https://livekit-jwt.call.matrix.org',
+        'url:wss://sfu.other.example',
+      ]));
+      expect(
+        subs['service:https://livekit-jwt.call.matrix.org']
+            ?.transports
+            .first
+            .livekitServiceUrl,
+        'https://livekit-jwt.call.matrix.org',
+      );
+      expect(
+        subs['url:wss://sfu.other.example']?.ownerServerName,
+        'explicit.other.example',
+      );
+      expect(
+        subs['url:wss://sfu.other.example']?.transports.any(
+          (t) => t.livekitServiceUrl == 'https://jwt.other.example',
+        ),
+        isTrue,
+      );
     });
   });
 }

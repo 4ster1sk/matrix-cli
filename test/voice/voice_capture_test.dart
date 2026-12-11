@@ -2,6 +2,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix_voice/features/voice/audio_settings.dart';
+import 'package:matrix_voice/features/voice/rtc/call_membership.dart';
 import 'package:matrix_voice/features/voice/vad_gate.dart';
 import 'package:matrix_voice/features/voice/voice_controller.dart';
 import 'package:matrix_voice/features/voice/voice_models.dart';
@@ -254,6 +255,40 @@ void main() {
           vadThresholdDb: -42,
         ),
         isTrue,
+      );
+    });
+  });
+
+  group('VoiceController.resolveIdentityKey', () {
+    test('レガシー ID と MSC4195 ハッシュ化 ID の両方を userId|deviceId に解決できる', () {
+      final m = parseRtcMembershipsStrict(
+        type: kCallMemberEventType,
+        content: buildSessionMembershipContent(
+          userId: '@alice:matrix.org',
+          deviceId: 'ALICE1',
+          transports: [
+            RtcTransport.livekit(
+              livekitServiceUrl: 'https://livekit-jwt.call.matrix.org',
+            ),
+          ],
+          expires: 600000,
+        ),
+        sender: '@alice:matrix.org',
+        originServerTs: 1000,
+      ).single;
+
+      expect(
+        VoiceController.resolveIdentityKey('@alice:matrix.org:ALICE1', [m]),
+        '@alice:matrix.org|ALICE1',
+      );
+      expect(
+        VoiceController.resolveIdentityKey(m.hashedBackendIdentity, [m]),
+        '@alice:matrix.org|ALICE1',
+      );
+      // メンバーシップ未到着でもレガシー形式なら解決できる。
+      expect(
+        VoiceController.resolveIdentityKey('@bob:other.org:BOB2', const []),
+        '@bob:other.org|BOB2',
       );
     });
   });
