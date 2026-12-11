@@ -97,6 +97,10 @@ abstract final class MvSize {
   static const serverRail = 72.0;
   static const channelSidebar = 240.0;
   static const memberList = 240.0;
+  static const voiceChatPane = 360.0;
+  static const voiceChatPaneMin = 280.0;
+  static const voiceChatPaneMax = 520.0;
+  static const voiceMainMin = 360.0;
   static const desktopBreakpoint = 1000.0;
 }
 

@@ -2,8 +2,23 @@
 //
 // Discord 風シェルは常に 1 画面なので、ルーターではなくこの状態で表示を切り替える。
 
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:meta/meta.dart';
+
+import 'theme.dart';
+
+/// ボイス通話チャットサイドペインの幅を許容範囲（280〜520px）かつ
+/// 利用可能な最大幅にクランプする。
+double clampVoiceChatPaneWidth(double width, {double? maxAvailable}) {
+  final rawMax = maxAvailable == null
+      ? MvSize.voiceChatPaneMax
+      : math.min(MvSize.voiceChatPaneMax, maxAvailable);
+  final upper = math.max(MvSize.voiceChatPaneMin, rawMax);
+  if (width.isNaN) return MvSize.voiceChatPane.clamp(MvSize.voiceChatPaneMin, upper);
+  return width.clamp(MvSize.voiceChatPaneMin, upper).toDouble();
+}
 
 enum RightPanel { members, thread }
 
@@ -25,6 +40,8 @@ class NavState {
     this.threadRootId,
     this.rightPanel = RightPanel.members,
     this.showRightPanel = true,
+    this.showVoiceChatPane = false,
+    this.voiceChatPaneWidth = MvSize.voiceChatPane,
     this.lastRoomBySpace = const {},
   });
 
@@ -35,6 +52,12 @@ class NavState {
   final String? threadRootId;
   final RightPanel rightPanel;
   final bool showRightPanel;
+
+  /// ボイス通話画面（デスクトップ）で右側にチャットサイドペインを表示しているか。
+  final bool showVoiceChatPane;
+
+  /// ボイス通話チャットサイドペインの幅（ドラッグで調整可能）。
+  final double voiceChatPaneWidth;
 
   /// スペースごとに最後に開いていたルーム（スペースを切り替えたときに復元する）。
   final Map<String, String> lastRoomBySpace;
@@ -51,6 +74,8 @@ class NavState {
     bool clearThread = false,
     RightPanel? rightPanel,
     bool? showRightPanel,
+    bool? showVoiceChatPane,
+    double? voiceChatPaneWidth,
     Map<String, String>? lastRoomBySpace,
   }) =>
       NavState(
@@ -60,6 +85,8 @@ class NavState {
         threadRootId: clearThread ? null : (threadRootId ?? this.threadRootId),
         rightPanel: rightPanel ?? this.rightPanel,
         showRightPanel: showRightPanel ?? this.showRightPanel,
+        showVoiceChatPane: showVoiceChatPane ?? this.showVoiceChatPane,
+        voiceChatPaneWidth: voiceChatPaneWidth ?? this.voiceChatPaneWidth,
         lastRoomBySpace: lastRoomBySpace ?? this.lastRoomBySpace,
       );
 }
@@ -75,6 +102,8 @@ class NavController extends Notifier<NavState> {
       roomId: last,
       rightPanel: RightPanel.members,
       showRightPanel: state.showRightPanel,
+      showVoiceChatPane: state.showVoiceChatPane,
+      voiceChatPaneWidth: state.voiceChatPaneWidth,
       lastRoomBySpace: state.lastRoomBySpace,
     );
   }
@@ -95,12 +124,23 @@ class NavController extends Notifier<NavState> {
     );
   }
 
-  void setMainView(MainView view) => state = state.copyWith(mainView: view);
+  void setMainView(MainView view) => state = state.copyWith(
+        mainView: view,
+        clearThread: view == MainView.voice && !state.showVoiceChatPane,
+        rightPanel: view == MainView.voice && !state.showVoiceChatPane
+            ? RightPanel.members
+            : state.rightPanel,
+      );
 
   void openThread(String rootEventId) => state = state.copyWith(
         threadRootId: rootEventId,
         rightPanel: RightPanel.thread,
-        showRightPanel: true,
+        showRightPanel: state.mainView == MainView.voice
+            ? state.showRightPanel
+            : true,
+        showVoiceChatPane: state.mainView == MainView.voice
+            ? true
+            : state.showVoiceChatPane,
       );
 
   void closeThread() => state = state.copyWith(
@@ -114,8 +154,31 @@ class NavController extends Notifier<NavState> {
   void toggleRightPanel() =>
       state = state.copyWith(showRightPanel: !state.showRightPanel);
 
+  void toggleVoiceChatPane() {
+    final nextShow = !state.showVoiceChatPane;
+    state = state.copyWith(
+      showVoiceChatPane: nextShow,
+      clearThread: !nextShow,
+      rightPanel: !nextShow ? RightPanel.members : state.rightPanel,
+    );
+  }
+
+  void setVoiceChatPane(bool show) => state = state.copyWith(
+        showVoiceChatPane: show,
+        clearThread: !show,
+        rightPanel: !show ? RightPanel.members : state.rightPanel,
+      );
+
+  void setVoiceChatPaneWidth(double width) => state = state.copyWith(
+        voiceChatPaneWidth: clampVoiceChatPaneWidth(width),
+      );
+
   /// ルームから退出した・ルームが消えたときに選択を外す。
-  void clearRoom() => state = state.copyWith(clearRoom: true, clearThread: true);
+  void clearRoom() => state = state.copyWith(
+        clearRoom: true,
+        clearThread: true,
+        rightPanel: RightPanel.members,
+      );
 }
 
 final navProvider = NotifierProvider<NavController, NavState>(NavController.new);
