@@ -15,7 +15,8 @@ class AudioSettings {
     this.inputMode = VoiceInputMode.vad,
     this.vadThresholdDb = -42,
     this.pttKey = 'altRight',
-    this.noiseSuppression = true,
+    this.noiseSuppressionMode = NoiseSuppressionMode.rnnoise,
+    this.inputGainDb = kDefaultMicInputGainDb,
     this.echoCancellation = true,
     this.autoGainControl = true,
   });
@@ -32,9 +33,17 @@ class AudioSettings {
   /// lowerCamelCase にしたもの。例: altRight, keyV）。
   final String pttKey;
 
-  final bool noiseSuppression;
+  final NoiseSuppressionMode noiseSuppressionMode;
+
+  /// マイク入力ゲイン（-24.0〜+24.0 dB、0.0 dB = 等倍）。Linux カスタムキャプチャで適用。
+  final double inputGainDb;
+
   final bool echoCancellation;
   final bool autoGainControl;
+
+  /// 後方互換用: ノイズ抑制（RNNoise）が有効かどうか。
+  bool get noiseSuppression =>
+      noiseSuppressionMode == NoiseSuppressionMode.rnnoise;
 
   AudioSettings copyWith({
     String? inputDeviceId,
@@ -44,7 +53,8 @@ class AudioSettings {
     VoiceInputMode? inputMode,
     double? vadThresholdDb,
     String? pttKey,
-    bool? noiseSuppression,
+    NoiseSuppressionMode? noiseSuppressionMode,
+    double? inputGainDb,
     bool? echoCancellation,
     bool? autoGainControl,
   }) =>
@@ -56,7 +66,10 @@ class AudioSettings {
         inputMode: inputMode ?? this.inputMode,
         vadThresholdDb: vadThresholdDb ?? this.vadThresholdDb,
         pttKey: pttKey ?? this.pttKey,
-        noiseSuppression: noiseSuppression ?? this.noiseSuppression,
+        noiseSuppressionMode: noiseSuppressionMode ?? this.noiseSuppressionMode,
+        inputGainDb: inputGainDb != null
+            ? clampMicInputGainDb(inputGainDb)
+            : this.inputGainDb,
         echoCancellation: echoCancellation ?? this.echoCancellation,
         autoGainControl: autoGainControl ?? this.autoGainControl,
       );
@@ -67,13 +80,28 @@ class AudioSettings {
         'inputMode': inputMode.name,
         'vadThresholdDb': vadThresholdDb,
         'pttKey': pttKey,
-        'noiseSuppression': noiseSuppression,
+        'noiseSuppressionMode': noiseSuppressionMode.name,
+        'noiseSuppression': noiseSuppressionMode != NoiseSuppressionMode.off,
+        'inputGainDb': inputGainDb,
         'echoCancellation': echoCancellation,
         'autoGainControl': autoGainControl,
       };
 
   factory AudioSettings.fromJson(Map<String, Object?> json) {
     const d = AudioSettings();
+    final modeName = json['noiseSuppressionMode'] as String?;
+    final NoiseSuppressionMode nsMode;
+    if (modeName != null) {
+      nsMode = modeName == NoiseSuppressionMode.off.name
+          ? NoiseSuppressionMode.off
+          : NoiseSuppressionMode.rnnoise;
+    } else if (json['noiseSuppression'] is bool) {
+      nsMode = (json['noiseSuppression'] as bool)
+          ? NoiseSuppressionMode.rnnoise
+          : NoiseSuppressionMode.off;
+    } else {
+      nsMode = d.noiseSuppressionMode;
+    }
     return AudioSettings(
       inputDeviceId: json['inputDeviceId'] as String?,
       outputDeviceId: json['outputDeviceId'] as String?,
@@ -84,7 +112,10 @@ class AudioSettings {
       vadThresholdDb:
           (json['vadThresholdDb'] as num?)?.toDouble() ?? d.vadThresholdDb,
       pttKey: json['pttKey'] as String? ?? d.pttKey,
-      noiseSuppression: json['noiseSuppression'] as bool? ?? d.noiseSuppression,
+      noiseSuppressionMode: nsMode,
+      inputGainDb: clampMicInputGainDb(
+        (json['inputGainDb'] as num?)?.toDouble() ?? d.inputGainDb,
+      ),
       echoCancellation: json['echoCancellation'] as bool? ?? d.echoCancellation,
       autoGainControl: json['autoGainControl'] as bool? ?? d.autoGainControl,
     );

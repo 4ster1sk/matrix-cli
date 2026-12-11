@@ -43,6 +43,29 @@ enum VoiceConnectionStatus {
 /// 入力モード（音声検出 or プッシュトゥトーク）。
 enum VoiceInputMode { vad, pushToTalk }
 
+/// ノイズ抑制の方式。
+enum NoiseSuppressionMode {
+  /// ノイズ抑制なし。
+  off,
+
+  /// マイク入力直後に RNNoise（48kHz / 10ms）を適用（Linux 対応）。
+  rnnoise,
+}
+
+/// マイク入力ゲインの最小値（-24.0 dB）。
+const double kMinMicInputGainDb = -24.0;
+
+/// マイク入力ゲインの既定値（0.0 dB = 等倍）。
+const double kDefaultMicInputGainDb = 0.0;
+
+/// マイク入力ゲインの最大値（+24.0 dB）。
+const double kMaxMicInputGainDb = 24.0;
+
+/// マイク入力ゲイン（dB）を許容範囲（-24.0〜+24.0 dB）に丸める。
+double clampMicInputGainDb(double db) => db.isNaN
+    ? kDefaultMicInputGainDb
+    : db.clamp(kMinMicInputGainDb, kMaxMicInputGainDb).toDouble();
+
 /// 通話の参加者 1 人（1 デバイス）。
 ///
 /// ルーム状態の通話メンバーシップ（未参加でも分かる情報）と、

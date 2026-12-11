@@ -41,6 +41,7 @@
 //   メーターを使う。メーターが動かない環境では VAD は「常に開」になる。
 
 import 'dart:async';
+import 'dart:io';
 
 // flutter_webrtc は livekit_client 経由の推移的依存（Helper.setVolume に使う）。
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
@@ -48,6 +49,7 @@ import 'package:http/http.dart' as http;
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:matrix/matrix.dart';
 
+import '../../core/logging.dart';
 import 'audio_backend.dart';
 import 'audio_settings.dart';
 import 'rtc/call_membership.dart';
@@ -60,6 +62,81 @@ import 'rtc/membership_manager.dart';
 import 'rtc/transport_discovery.dart';
 import 'vad_gate.dart';
 import 'voice_models.dart';
+
+/// デスクトップ（Linux / Windows）で RNNoise・入力ゲインのカスタムキャプチャが利用可能かどうか。
+bool get rnnoiseSupported => Platform.isLinux || Platform.isWindows;
+
+/// RNNoise カスタムキャプチャ制約（`rnnoise: true`）を運ぶ [lk.AudioCaptureOptions]。
+///
+/// 全モードで同一の `runtimeType` に揃えることで、`LocalAudioTrack.restartTrack`
+/// による通話中のモード切替（オフ ↔ RNNoise）を安全に行う。
+class MvAudioCaptureOptions extends lk.AudioCaptureOptions {
+  const MvAudioCaptureOptions({
+    super.deviceId,
+    super.noiseSuppression = true,
+    super.echoCancellation = true,
+    super.autoGainControl = true,
+    super.voiceIsolation = true,
+    super.typingNoiseDetection = true,
+    this.rnnoise = false,
+    this.inputGainDb = kDefaultMicInputGainDb,
+  });
+
+  final bool rnnoise;
+  final double inputGainDb;
+
+  /// カスタムキャプチャ（RNNoise または入力ゲイン適用）を使うかどうか。
+  bool get usesCustomCapturer => rnnoise || inputGainDb.abs() > 0.05;
+
+  @override
+  Map<String, dynamic> toMediaConstraintsMap() {
+    final map = super.toMediaConstraintsMap();
+    if (rnnoise) map['rnnoise'] = true;
+    if (inputGainDb.abs() > 0.05) map['inputGainDb'] = inputGainDb;
+    return map;
+  }
+}
+
+/// [AudioSettings] から LiveKit の音声キャプチャオプションを組み立てる。
+///
+/// - Linux / Windows: `rnnoise` 時は `rnnoise: true` を付け WebRTC NS を無効にする。
+///   `off` 時は RNNoise・WebRTC NS ともに無効（入力ゲイン 0 dB なら標準マイクキャプチャ・WebRTC AEC 利用可）。
+/// - Android 等の非対応環境: `rnnoise` 選択時は WebRTC 標準 NS にフォールバックし、
+///   ノイズ抑制の退行を防ぐ。
+MvAudioCaptureOptions buildAudioCaptureOptions(
+  AudioSettings settings, {
+  bool? rnnoiseAvailable,
+}) {
+  final canCustom = rnnoiseAvailable ?? rnnoiseSupported;
+  final wantNs = settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise;
+  final useRnnoise = wantNs && canCustom;
+  final useWebRtcNs = wantNs && !canCustom;
+  final gainDb = canCustom
+      ? clampMicInputGainDb(settings.inputGainDb)
+      : kDefaultMicInputGainDb;
+  final usesCustom = useRnnoise || gainDb.abs() > 0.05;
+  return MvAudioCaptureOptions(
+    deviceId: settings.inputDeviceId,
+    noiseSuppression: useWebRtcNs,
+    echoCancellation: usesCustom ? false : settings.echoCancellation,
+    autoGainControl: settings.autoGainControl,
+    voiceIsolation: useWebRtcNs,
+    typingNoiseDetection: useWebRtcNs,
+    rnnoise: useRnnoise,
+    inputGainDb: gainDb,
+  );
+}
+
+/// 自分の参加者タイルで「発話中」表示にするかどうかの判定。
+///
+/// 送信中かつ実際に音声が検出されているときだけ発話中とする（PTT キー押下のみの無音では光らせない）。
+bool resolveLocalSpeaking({
+  required bool transmitting,
+  required bool livekitSpeaking,
+  required double lastLevelDb,
+  required double vadThresholdDb,
+}) =>
+    transmitting && (livekitSpeaking || lastLevelDb >= vadThresholdDb);
 
 /// 入出力デバイス。
 class VoiceAudioDevice {
@@ -332,7 +409,24 @@ class VoiceController {
     _checkGen(gen);
 
     // 5. マイク
-    final track = await lk.LocalAudioTrack.create(_captureOptions());
+    final inputId = _settings.inputDeviceId;
+    if (inputId != null) {
+      final inDev = await _findDevice(inputId, input: true);
+      if (inDev != null) {
+        await lkRoom.setAudioInputDevice(inDev);
+      } else {
+        log('voice').warning('設定済みの入力デバイスが見つかりません: $inputId');
+      }
+    }
+    final captureOpts = _captureOptions();
+    log('voice').info(
+      'マイクキャプチャ開始: deviceId=${captureOpts.deviceId ?? "(default)"} '
+      'nsMode=${_settings.noiseSuppressionMode.name} rnnoise=${captureOpts.rnnoise} '
+      'gainDb=${captureOpts.inputGainDb.toStringAsFixed(1)} '
+      'ns=${captureOpts.noiseSuppression} aec=${captureOpts.echoCancellation} '
+      'agc=${captureOpts.autoGainControl} mode=${_settings.inputMode.name}',
+    );
+    final track = await lk.LocalAudioTrack.create(captureOpts);
     _micTrack = track;
     if (gen != _generation) {
       await track.stop();
@@ -659,10 +753,12 @@ class VoiceController {
       final base = _baseParticipant(room, userId, deviceId, isLocal: isLocal);
       if (isLocal) {
         final local = lkRoom?.localParticipant;
-        final speaking =
-            _state.transmitting &&
-            ((local?.isSpeaking ?? false) ||
-                _lastLevelDb >= _settings.vadThresholdDb);
+        final speaking = resolveLocalSpeaking(
+          transmitting: _state.transmitting,
+          livekitSpeaking: local?.isSpeaking ?? false,
+          lastLevelDb: _lastLevelDb,
+          vadThresholdDb: _settings.vadThresholdDb,
+        );
         return base.copyWith(
           isSpeaking: speaking,
           isMuted: _selfMuted || _deafened,
@@ -838,23 +934,29 @@ class VoiceController {
     _rebuildParticipants();
   }
 
+  bool _gateOpen() => _settings.inputMode == VoiceInputMode.vad
+      ? (_gate.isOpen || _meterUnavailable)
+      : _pttPressed;
+
   /// ミュート・VAD・PTT を送信トラックに反映する。
   Future<void> _applyTransmit() async {
     final effectiveMuted = _selfMuted || _deafened;
-    final gateOpen = _settings.inputMode == VoiceInputMode.vad
-        ? (_gate.isOpen || _meterUnavailable)
-        : _pttPressed;
+    final gateOpen = _gateOpen();
     final track = _micTrack;
     if (track != null) {
       try {
         if (effectiveMuted) {
           if (!track.muted) await track.mute();
         } else {
-          if (track.muted) await track.unmute();
+          if (track.muted) {
+            await track.unmute();
+            if (_state.e2ee) await _applyOwnKeyIndex();
+          }
           track.mediaStreamTrack.enabled = gateOpen;
         }
-      } on Object {
+      } on Object catch (e) {
         // トラックが破棄された直後など。
+        log('voice').fine('送信トラックの更新をスキップ: $e');
       }
     }
     final transmitting =
@@ -863,6 +965,10 @@ class VoiceController {
         !effectiveMuted &&
         gateOpen;
     if (transmitting != _state.transmitting) {
+      log('voice').fine(
+        '送信状態変更: transmitting=$transmitting mode=${_settings.inputMode.name} '
+        'gateOpen=$gateOpen muted=$effectiveMuted',
+      );
       _emit(_state.copyWith(transmitting: transmitting));
       _rebuildParticipants();
     }
@@ -872,23 +978,46 @@ class VoiceController {
   // 設定
   // ===================================================================
 
-  lk.AudioCaptureOptions _captureOptions() => lk.AudioCaptureOptions(
-    deviceId: _settings.inputDeviceId,
-    noiseSuppression: _settings.noiseSuppression,
-    echoCancellation: _settings.echoCancellation,
-    autoGainControl: _settings.autoGainControl,
-  );
+  MvAudioCaptureOptions _captureOptions() =>
+      buildAudioCaptureOptions(_settings);
+
+  bool _updatingSettings = false;
+  AudioSettings? _pendingSettings;
 
   /// 設定を反映する（保存は呼び出し側で AudioSettingsStore を使う）。
+  ///
+  /// 連続呼び出し（スライダーのドラッグ等）による `restartTrack` やメーター再起動の
+  /// 並行競合を防ぐため、実行中は最新の設定を保留して直列に適用する。
   Future<void> updateSettings(AudioSettings next) async {
+    _pendingSettings = next;
+    if (_updatingSettings) return;
+    _updatingSettings = true;
+    try {
+      while (_pendingSettings != null) {
+        final target = _pendingSettings!;
+        _pendingSettings = null;
+        await _applySettings(target);
+      }
+    } finally {
+      _updatingSettings = false;
+    }
+  }
+
+  Future<void> _applySettings(AudioSettings next) async {
     final prev = _settings;
+    final prevOpts = buildAudioCaptureOptions(prev);
+    final nextOpts = buildAudioCaptureOptions(next);
     _settings = next;
     _gate.thresholdDb = next.vadThresholdDb;
+    final gainChanged = prev.inputGainDb != next.inputGainDb;
+    final capturerModeSwitched =
+        prevOpts.usesCustomCapturer != nextOpts.usesCustomCapturer;
     final captureChanged =
         prev.inputDeviceId != next.inputDeviceId ||
-        prev.noiseSuppression != next.noiseSuppression ||
+        prev.noiseSuppressionMode != next.noiseSuppressionMode ||
         prev.echoCancellation != next.echoCancellation ||
-        prev.autoGainControl != next.autoGainControl;
+        prev.autoGainControl != next.autoGainControl ||
+        capturerModeSwitched;
     if (captureChanged) {
       final lkRoom = _lkRoom;
       final inputId = next.inputDeviceId;
@@ -899,14 +1028,25 @@ class VoiceController {
       final track = _micTrack;
       if (track != null && !track.muted) {
         try {
-          await track.restartTrack(_captureOptions());
-        } on Object {
+          await track.restartTrack(nextOpts);
+          if (identical(_micTrack, track)) {
+            // 新トラックは enabled=true で開始されるため、ゲート状態を即時反映して音漏れを防ぐ。
+            track.mediaStreamTrack.enabled = !(_selfMuted || _deafened) && _gateOpen();
+            if (_state.e2ee) await _applyOwnKeyIndex();
+          }
+        } on Object catch (e) {
           // 失敗したら次のミュート解除で新しい設定が使われる。
+          log('voice').warning('マイクトラックの再起動に失敗しました', e);
         }
       } else if (track != null) {
-        track.currentOptions = _captureOptions();
+        track.currentOptions = nextOpts;
       }
       await _restartMeter();
+    } else if (gainChanged && nextOpts.usesCustomCapturer) {
+      // ミュート解除時の restartTrack で旧ゲインへ巻き戻らないよう currentOptions も同期する。
+      _micTrack?.currentOptions = nextOpts;
+      // カスタムキャプチャ稼働中ならトラック再起動なしでリアルタイムにゲインを反映。
+      await rtc.Helper.setMicInputGain(nextOpts.inputGainDb);
     }
     if (prev.outputDeviceId != next.outputDeviceId) {
       final outId = next.outputDeviceId;
@@ -977,10 +1117,7 @@ class VoiceController {
   bool get _meterNeeded {
     if (_micTest) return true;
     final inCall = _micTrack != null;
-    return inCall &&
-        _settings.inputMode == VoiceInputMode.vad &&
-        !_selfMuted &&
-        !_deafened;
+    return inCall && !_selfMuted && !_deafened;
   }
 
   Future<void> _updateMeter() async {
@@ -1036,9 +1173,12 @@ class VoiceController {
   }
 
   int _lastLevelEmitMs = 0;
+  int _lastSpeakingRebuildMs = 0;
 
   void _onLevel(double db) {
+    final wasAbove = _lastLevelDb >= _settings.vadThresholdDb;
     _lastLevelDb = db;
+    final isAbove = db >= _settings.vadThresholdDb;
     if (_meterUnavailable) _setMeterUnavailable(false);
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now - _lastLevelEmitMs >= 50 && !_level.isClosed) {
@@ -1047,6 +1187,11 @@ class VoiceController {
     }
     if (_gate.feed(db, now)) {
       unawaited(_applyTransmit());
+    } else if (_state.transmitting &&
+        wasAbove != isAbove &&
+        now - _lastSpeakingRebuildMs >= 80) {
+      _lastSpeakingRebuildMs = now;
+      _rebuildParticipants();
     }
   }
 

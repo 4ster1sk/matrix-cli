@@ -1,4 +1,4 @@
-// 音声設定（入出力デバイス・VAD 入力感度・プッシュトゥトーク・WebRTC の音声処理）。
+// 音声設定（入出力デバイス・VAD 入力感度・プッシュトゥトーク・ノイズ抑制・入力ゲイン）。
 
 import 'dart:async';
 import 'dart:io';
@@ -65,8 +65,11 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
     if (mounted) setState(() => _devices = list);
   }
 
-  Future<void> _update(AudioSettings Function(AudioSettings) f) =>
-      ref.read(audioSettingsProvider.notifier).change(f);
+  Future<void> _update(
+    AudioSettings Function(AudioSettings) f, {
+    bool persist = true,
+  }) =>
+      ref.read(audioSettingsProvider.notifier).change(f, persist: persist);
 
   @override
   Widget build(BuildContext context) {
@@ -101,7 +104,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
     final body = ListView(padding: const EdgeInsets.all(24), children: [
       const Text('音声設定', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
       const SizedBox(height: 2),
-      const Text('入出力デバイス ・ VAD 入力感度 ・ Push-to-Talk ・ WebRTC 音声処理', style: MvText.dim),
+      const Text('入出力デバイス ・ VAD 入力感度 ・ Push-to-Talk ・ ノイズ抑制・入力ゲイン', style: MvText.dim),
       const SizedBox(height: 20),
       if (!audioBackendAvailable) ...[
         MvCard(
@@ -156,19 +159,43 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
           onChanged: (k) => unawaited(_update((s) => s.copyWith(pttKey: k))),
         ),
       const SizedBox(height: 24),
+      const Text('ノイズ抑制', style: MvText.dim),
+      const SizedBox(height: 6),
+      _NoiseSuppressionSwitch(
+        value: settings.noiseSuppressionMode,
+        rnnoiseEnabled: rnnoiseSupported,
+        onChanged: (m) => unawaited(_update((s) => s.copyWith(noiseSuppressionMode: m))),
+      ),
+      if (settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise && rnnoiseSupported) ...[
+        const SizedBox(height: 6),
+        const Text(
+          '※ マイク入力直後に RNNoise（48kHz / 10ms）を適用します（ヘッドセット推奨 ・ WebRTC AEC 無効）',
+          style: TextStyle(fontSize: 11, color: MvColors.warning),
+        ),
+      ],
+      const SizedBox(height: 16),
+      _InputGainCard(
+        gainDb: settings.inputGainDb,
+        enabled: rnnoiseSupported,
+        liveUpdate: settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise,
+        onChanged: (v) => unawaited(
+          _update((s) => s.copyWith(inputGainDb: v), persist: false),
+        ),
+        onChangeEnd: (v) => unawaited(_update((s) => s.copyWith(inputGainDb: v))),
+      ),
+      const SizedBox(height: 16),
       LayoutBuilder(builder: (context, c) {
+        final customCapturerActive = rnnoiseSupported &&
+            (settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise ||
+                settings.inputGainDb.abs() > 0.05);
         final cards = [
           _ToggleCard(
-            title: 'ノイズ抑制',
-            sub: 'WebRTC NS',
-            value: settings.noiseSuppression,
-            onChanged: (v) => unawaited(_update((s) => s.copyWith(noiseSuppression: v))),
-          ),
-          _ToggleCard(
             title: 'エコー抑制',
-            sub: 'WebRTC AEC',
-            value: settings.echoCancellation,
-            onChanged: (v) => unawaited(_update((s) => s.copyWith(echoCancellation: v))),
+            sub: customCapturerActive ? 'RNNoise / 入力ゲイン使用時は無効' : 'WebRTC AEC',
+            value: customCapturerActive ? false : settings.echoCancellation,
+            onChanged: customCapturerActive
+                ? null
+                : (v) => unawaited(_update((s) => s.copyWith(echoCancellation: v))),
           ),
           _ToggleCard(
             title: '自動ゲイン',
@@ -376,12 +403,194 @@ class _PttKeyBoxState extends State<_PttKeyBox> {
   }
 }
 
+class _NoiseSuppressionSwitch extends StatelessWidget {
+  const _NoiseSuppressionSwitch({
+    required this.value,
+    required this.rnnoiseEnabled,
+    required this.onChanged,
+  });
+
+  final NoiseSuppressionMode value;
+  final bool rnnoiseEnabled;
+  final ValueChanged<NoiseSuppressionMode> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget seg(NoiseSuppressionMode m, String label, {bool enabled = true}) {
+      final on = m == value;
+      return Expanded(
+        child: Tooltip(
+          message: enabled ? '' : 'RNNoise は Linux のみ対応しています',
+          child: GestureDetector(
+            onTap: enabled ? () => onChanged(m) : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                gradient: on ? MvColors.accentGradient : null,
+                borderRadius: MvRadius.brPill,
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '${on ? '●' : '○'} $label',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: on
+                      ? MvColors.onAccent
+                      : enabled
+                          ? MvColors.textMuted
+                          : MvColors.textDim,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: MvColors.input,
+        borderRadius: MvRadius.brPill,
+        border: Border.all(color: MvColors.border),
+      ),
+      child: Row(children: [
+        seg(NoiseSuppressionMode.off, 'オフ'),
+        seg(
+          NoiseSuppressionMode.rnnoise,
+          rnnoiseEnabled ? 'RNNoise' : 'ノイズ抑制 (WebRTC)',
+        ),
+      ]),
+    );
+  }
+}
+
+class _InputGainCard extends StatefulWidget {
+  const _InputGainCard({
+    required this.gainDb,
+    required this.enabled,
+    required this.liveUpdate,
+    required this.onChanged,
+    required this.onChangeEnd,
+  });
+
+  final double gainDb;
+  final bool enabled;
+
+  /// true のときドラッグ中にリアルタイム反映する（RNNoise 稼働中）。
+  /// false のときは 0 dB 跨ぎのトラック再起動連発を防ぐため onChangeEnd で反映する。
+  final bool liveUpdate;
+  final ValueChanged<double> onChanged;
+  final ValueChanged<double> onChangeEnd;
+
+  @override
+  State<_InputGainCard> createState() => _InputGainCardState();
+}
+
+class _InputGainCardState extends State<_InputGainCard> {
+  double? _draggingDb;
+
+  static double _roundHalfDb(double db) => (db * 2).round() / 2;
+
+  static String _formatDb(double db) {
+    final rounded = _roundHalfDb(db);
+    final sign = rounded >= 0 ? '+' : '';
+    return '$sign${rounded.toStringAsFixed(1)} dB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clamped = clampMicInputGainDb(_draggingDb ?? widget.gainDb);
+    final boosted = widget.enabled && clamped > 0.05;
+    return MvCard(
+      shadow: false,
+      color: MvColors.cardRaised,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const Expanded(
+            child: Text('マイク入力ゲイン', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          ),
+          Text(
+            _formatDb(clamped),
+            style: boosted ? MvText.code.copyWith(color: MvColors.warning) : MvText.code,
+          ),
+        ]),
+        Slider(
+          min: kMinMicInputGainDb,
+          max: kMaxMicInputGainDb,
+          value: clamped,
+          activeColor: boosted ? MvColors.warning : null,
+          onChanged: widget.enabled
+              ? (v) {
+                  final rounded = _roundHalfDb(v);
+                  if (rounded == clamped) return;
+                  if (widget.liveUpdate) {
+                    widget.onChanged(rounded);
+                  } else {
+                    setState(() => _draggingDb = rounded);
+                  }
+                }
+              : null,
+          onChangeEnd: widget.enabled
+              ? (v) {
+                  final rounded = _roundHalfDb(v);
+                  if (_draggingDb != null) setState(() => _draggingDb = null);
+                  widget.onChangeEnd(rounded);
+                }
+              : null,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('-24 dB', style: MvText.handle),
+              InkWell(
+                borderRadius: MvRadius.brSm,
+                onTap: widget.enabled
+                    ? () {
+                        if (_draggingDb != null) setState(() => _draggingDb = null);
+                        widget.onChangeEnd(kDefaultMicInputGainDb);
+                      }
+                    : null,
+                child: Tooltip(
+                  message: '0.0 dB にリセット',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    child: Text(
+                      '0 dB',
+                      style: widget.enabled
+                          ? MvText.handle.copyWith(color: MvColors.textMuted)
+                          : MvText.handle,
+                    ),
+                  ),
+                ),
+              ),
+              Text('+24 dB', style: MvText.handle),
+            ],
+          ),
+        ),
+        if (!widget.enabled) ...[
+          const SizedBox(height: 6),
+          const Text(
+            '※ マイク入力ゲインは現在 Linux / Windows のみ対応しています',
+            style: TextStyle(fontSize: 11, color: MvColors.textDim),
+          ),
+        ],
+      ]),
+    );
+  }
+}
+
 class _ToggleCard extends StatelessWidget {
   const _ToggleCard({required this.title, required this.sub, required this.value, required this.onChanged});
   final String title;
   final String sub;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) => MvCard(
