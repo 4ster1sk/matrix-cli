@@ -715,7 +715,7 @@ class VoiceController {
       displayName: user.calcDisplayname(),
       avatarUrl: user.avatarUrl,
       isLocal: isLocal,
-      volume: _volumes['$userId|$deviceId'] ?? 1.0,
+      volume: _volumes['$userId|$deviceId'] ?? kDefaultParticipantVolume,
     );
   }
 
@@ -815,13 +815,13 @@ class VoiceController {
     unawaited(_applyTransmit());
   }
 
-  /// 参加者ごとの再生音量（0.0〜1.0）。このデバイスだけの設定。
+  /// 参加者ごとの再生音量（0.0〜2.0、1.0 = 100%）。このデバイスだけの設定。
   Future<void> setParticipantVolume(
     String userId,
     String deviceId,
     double volume,
   ) async {
-    final v = volume.clamp(0.0, 1.0).toDouble();
+    final v = clampParticipantVolume(volume);
     _volumes['$userId|$deviceId'] = v;
     final p = _lkRoom?.remoteParticipants['$userId:$deviceId'];
     if (p != null && !_deafened) {

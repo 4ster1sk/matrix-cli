@@ -5,6 +5,20 @@
 
 import 'package:meta/meta.dart';
 
+/// 参加者ごとの再生音量の最小値（0% = 無音）。
+const double kMinParticipantVolume = 0.0;
+
+/// 参加者ごとの再生音量の既定値（100% = 等倍）。
+const double kDefaultParticipantVolume = 1.0;
+
+/// 参加者ごとの再生音量の最大値（200% = 2倍ゲイン）。
+const double kMaxParticipantVolume = 2.0;
+
+/// 参加者ごとの再生音量を許容範囲（0.0〜2.0）に丸める。
+double clampParticipantVolume(double volume) => volume.isNaN
+    ? kDefaultParticipantVolume
+    : volume.clamp(kMinParticipantVolume, kMaxParticipantVolume).toDouble();
+
 /// LiveKit の ConnectionQuality を UI 用に写したもの。
 enum VoiceQuality { unknown, poor, good, excellent }
 
@@ -45,7 +59,7 @@ class VoiceParticipant {
     this.isMuted = false,
     this.isDeafened = false,
     this.quality = VoiceQuality.unknown,
-    this.volume = 1.0,
+    this.volume = kDefaultParticipantVolume,
   });
 
   final String userId;
@@ -62,7 +76,7 @@ class VoiceParticipant {
   final bool isDeafened;
   final VoiceQuality quality;
 
-  /// 参加者ごとの再生音量（0.0〜1.0）。ローカルだけの設定。
+  /// 参加者ごとの再生音量（0.0〜2.0、1.0 = 100%）。ローカルだけの設定。
   final double volume;
 
   /// 同じ人の同じデバイスを指すかどうかの判定に使うキー。
