@@ -65,6 +65,12 @@ dependencies:
   dbus: ^0.8.1
   flutter_webrtc: ^1.7.0
 
+dependency_overrides:
+  flutter_webrtc:
+    git:
+      url: https://github.com/4ster1sk/flutter-webrtc.git
+      ref: 9b02cc6356eddf2d52d118211600139fadcd3ce0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

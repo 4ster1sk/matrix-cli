@@ -71,10 +71,15 @@ class AudioSettingsNotifier extends AsyncNotifier<AudioSettings> {
     return s;
   }
 
-  Future<void> change(AudioSettings Function(AudioSettings) change) async {
+  Future<void> change(
+    AudioSettings Function(AudioSettings) change, {
+    bool persist = true,
+  }) async {
     final next = change(state.value ?? const AudioSettings());
     state = AsyncData(next);
-    await _store.save(next);
+    if (persist) {
+      await _store.save(next);
+    }
     await ref.read(voiceControllerProvider).updateSettings(next);
   }
 }
