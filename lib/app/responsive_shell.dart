@@ -13,6 +13,7 @@ import '../features/shell/channel_sidebar.dart';
 import '../features/shell/member_list.dart';
 import '../features/shell/server_rail.dart';
 import '../features/voice/ui/voice_channel_view.dart';
+import '../features/voice/ui/voice_chat_side_pane.dart';
 import 'navigation.dart';
 import 'responsive.dart';
 import 'theme.dart';
@@ -35,29 +36,51 @@ class _DesktopShell extends ConsumerWidget {
     final nav = ref.watch(navProvider);
     final roomId = nav.roomId;
     final showRight = roomId != null && nav.showRightPanel && nav.mainView == MainView.chat;
+    final showVoiceChat = roomId != null && nav.mainView == MainView.voice && nav.showVoiceChatPane;
     return Scaffold(
       backgroundColor: MvColors.base,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(MvSize.gap),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const ServerRail(),
-              const SizedBox(width: MvSize.gap),
-              const ChannelSidebar(),
-              const SizedBox(width: MvSize.gap),
-              Expanded(
-                child: MvCard(
-                  shadow: false,
-                  child: _MainArea(roomId: roomId, view: nav.mainView),
-                ),
-              ),
-              if (showRight) ...[
-                const SizedBox(width: MvSize.gap),
-                RightColumn(roomId: roomId),
-              ],
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // ServerRail(72 + border 2) + gap + ChannelSidebar(240) + gap
+              // + メイン最小幅(360) + リサイズハンドル幅 を差し引いた残りをサイドペイン上限とする。
+              const fixedWidth =
+                  MvSize.serverRail +
+                  2 +
+                  MvSize.gap +
+                  MvSize.channelSidebar +
+                  MvSize.gap +
+                  MvSize.voiceMainMin +
+                  kVoiceChatResizeHandleWidth;
+              final maxVoiceChatWidth = constraints.maxWidth - fixedWidth;
+              final canShowVoiceChat =
+                  showVoiceChat && maxVoiceChatWidth >= MvSize.voiceChatPaneMin;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const ServerRail(),
+                  const SizedBox(width: MvSize.gap),
+                  const ChannelSidebar(),
+                  const SizedBox(width: MvSize.gap),
+                  Expanded(
+                    child: MvCard(
+                      shadow: false,
+                      child: _MainArea(roomId: roomId, view: nav.mainView),
+                    ),
+                  ),
+                  if (showRight) ...[
+                    const SizedBox(width: MvSize.gap),
+                    RightColumn(roomId: roomId),
+                  ] else if (canShowVoiceChat)
+                    VoiceChatSidePane(
+                      roomId: roomId,
+                      maxAvailableWidth: maxVoiceChatWidth,
+                    ),
+                ],
+              );
+            },
           ),
         ),
       ),

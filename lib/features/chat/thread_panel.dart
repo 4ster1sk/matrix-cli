@@ -52,9 +52,17 @@ final threadHistoryProvider = FutureProvider.autoDispose
 });
 
 class ThreadPanel extends ConsumerWidget {
-  const ThreadPanel({super.key, required this.roomId, required this.rootId});
+  const ThreadPanel({
+    super.key,
+    required this.roomId,
+    required this.rootId,
+    this.showHeader = true,
+  });
   final String roomId;
   final String rootId;
+
+  /// 自前の「スレッド」ヘッダーを表示するか（サイドペイン側で統合ヘッダーを出す場合は false）。
+  final bool showHeader;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,20 +91,22 @@ class ThreadPanel extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-          child: Row(children: [
-            const Icon(Icons.forum_outlined, size: 18, color: MvColors.info),
-            const SizedBox(width: 8),
-            const Expanded(child: Text('スレッド', style: MvText.header)),
-            IconButton(
-              tooltip: '閉じる',
-              onPressed: () => ref.read(navProvider.notifier).closeThread(),
-              icon: const Icon(Icons.close, size: 18),
-            ),
-          ]),
-        ),
-        const Divider(),
+        if (showHeader) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+            child: Row(children: [
+              const Icon(Icons.forum_outlined, size: 18, color: MvColors.info),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('スレッド', style: MvText.header)),
+              IconButton(
+                tooltip: '閉じる',
+                onPressed: () => ref.read(navProvider.notifier).closeThread(),
+                icon: const Icon(Icons.close, size: 18),
+              ),
+            ]),
+          ),
+          const Divider(),
+        ],
         Expanded(
           child: ListView(
             padding: const EdgeInsets.symmetric(vertical: 8),

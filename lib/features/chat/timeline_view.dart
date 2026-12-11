@@ -18,13 +18,26 @@ import 'message_tile.dart';
 import 'timeline_controller.dart';
 
 class ChatView extends ConsumerWidget {
-  const ChatView({super.key, required this.roomId, this.onOpenDrawer, this.onOpenMembers});
+  const ChatView({
+    super.key,
+    required this.roomId,
+    this.onOpenDrawer,
+    this.onOpenMembers,
+    this.sidePane = false,
+    this.onCloseSidePane,
+    this.onExpandFromSidePane,
+  });
 
   final String roomId;
 
   /// モバイルでヘッダーのメニューボタンを押したとき。
   final VoidCallback? onOpenDrawer;
   final VoidCallback? onOpenMembers;
+
+  /// ボイス通話横のチャットサイドペインとして表示するか。
+  final bool sidePane;
+  final VoidCallback? onCloseSidePane;
+  final VoidCallback? onExpandFromSidePane;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -40,14 +53,90 @@ class ChatView extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ChatHeader(room: room, onOpenDrawer: onOpenDrawer, onOpenMembers: onOpenMembers),
+        if (sidePane)
+          _SidePaneChatHeader(
+            room: room,
+            onExpand: onExpandFromSidePane,
+            onClose: onCloseSidePane,
+          )
+        else
+          ChatHeader(
+            room: room,
+            onOpenDrawer: onOpenDrawer,
+            onOpenMembers: onOpenMembers,
+          ),
         const Divider(),
         Expanded(child: _TimelineList(roomId: roomId)),
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+          padding: sidePane
+              ? const EdgeInsets.fromLTRB(10, 6, 10, 10)
+              : const EdgeInsets.fromLTRB(14, 6, 14, 14),
           child: Composer(key: ValueKey('composer:$roomId'), room: room),
         ),
       ],
+    );
+  }
+}
+
+class _SidePaneChatHeader extends StatelessWidget {
+  const _SidePaneChatHeader({
+    required this.room,
+    this.onExpand,
+    this.onClose,
+  });
+
+  final Room room;
+  final VoidCallback? onExpand;
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 56,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.chat_bubble_outline,
+              size: 18,
+              color: MvColors.accentBright,
+            ),
+            const SizedBox(width: 8),
+            const Flexible(
+              child: Text(
+                '通話チャット',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: MvText.header,
+              ),
+            ),
+            if (room.encrypted) ...[
+              const SizedBox(width: 8),
+              const MvTag('E2EE', icon: Icons.lock_outline),
+            ],
+            const Spacer(),
+            if (onExpand != null)
+              MvRoundButton(
+                icon: Icons.open_in_full,
+                tooltip: 'チャットを全画面で開く',
+                size: 32,
+                iconSize: 16,
+                onPressed: onExpand,
+              ),
+            if (onClose != null) ...[
+              const SizedBox(width: 6),
+              MvRoundButton(
+                icon: Icons.close,
+                tooltip: 'チャットサイドペインを閉じる',
+                size: 32,
+                iconSize: 16,
+                onPressed: onClose,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
