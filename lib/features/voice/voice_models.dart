@@ -151,6 +151,112 @@ class VoiceParticipant {
       '${isSpeaking ? ' speaking' : ''}${isMuted ? ' muted' : ''})';
 }
 
+/// 映像配信の種別。
+enum VoiceVideoSource {
+  /// 画面共有（`TrackSource.screenShareVideo`）。
+  screenShare,
+
+  /// カメラ映像（`TrackSource.camera`）。
+  camera,
+}
+
+/// 通話中に受信している映像配信 1 本（画面共有またはカメラ）。
+@immutable
+class VoiceVideoStream {
+  const VoiceVideoStream({
+    required this.streamId,
+    required this.userId,
+    required this.deviceId,
+    required this.displayName,
+    required this.source,
+    this.trackId,
+    this.avatarUrl,
+    this.hasAudio = false,
+    this.isAudioMuted = false,
+    this.audioVolume = kDefaultParticipantVolume,
+  });
+
+  /// 配信を一意に識別する ID（`'$userId|$deviceId|${source.name}'`）。
+  final String streamId;
+  final String userId;
+  final String deviceId;
+  final String displayName;
+  final Uri? avatarUrl;
+  final VoiceVideoSource source;
+
+  /// 映像トラックの識別子（再接続・トラック差し替え時の再描画検知用）。
+  final String? trackId;
+
+  /// 配信専用の独立音声トラック（`TrackSource.screenShareAudio`）が存在するか。
+  final bool hasAudio;
+
+  /// 配信専用の独立音声をローカルでミュートしているか。
+  final bool isAudioMuted;
+
+  /// 配信専用の独立音声の再生音量（0.0〜2.0、1.0 = 100%）。
+  final double audioVolume;
+
+  /// 配信者の参加者キー（`VoiceParticipant.key` と同じ書式）。
+  String get participantKey => '$userId|$deviceId';
+
+  String get sourceLabel => switch (source) {
+    VoiceVideoSource.screenShare => '画面共有',
+    VoiceVideoSource.camera => 'カメラ',
+  };
+
+  VoiceVideoStream copyWith({
+    String? displayName,
+    Uri? avatarUrl,
+    String? trackId,
+    bool? hasAudio,
+    bool? isAudioMuted,
+    double? audioVolume,
+  }) => VoiceVideoStream(
+    streamId: streamId,
+    userId: userId,
+    deviceId: deviceId,
+    displayName: displayName ?? this.displayName,
+    avatarUrl: avatarUrl ?? this.avatarUrl,
+    source: source,
+    trackId: trackId ?? this.trackId,
+    hasAudio: hasAudio ?? this.hasAudio,
+    isAudioMuted: isAudioMuted ?? this.isAudioMuted,
+    audioVolume: audioVolume ?? this.audioVolume,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is VoiceVideoStream &&
+      other.streamId == streamId &&
+      other.userId == userId &&
+      other.deviceId == deviceId &&
+      other.displayName == displayName &&
+      other.avatarUrl == avatarUrl &&
+      other.source == source &&
+      other.trackId == trackId &&
+      other.hasAudio == hasAudio &&
+      other.isAudioMuted == isAudioMuted &&
+      other.audioVolume == audioVolume;
+
+  @override
+  int get hashCode => Object.hash(
+    streamId,
+    userId,
+    deviceId,
+    displayName,
+    avatarUrl,
+    source,
+    trackId,
+    hasAudio,
+    isAudioMuted,
+    audioVolume,
+  );
+
+  @override
+  String toString() =>
+      'VoiceVideoStream($streamId hasAudio=$hasAudio muted=$isAudioMuted)';
+}
+
 /// 自分の通話の状態。VoiceController が流す。
 @immutable
 class VoiceCallState {
@@ -158,6 +264,8 @@ class VoiceCallState {
     this.roomId,
     this.status = VoiceConnectionStatus.disconnected,
     this.participants = const [],
+    this.videoStreams = const [],
+    this.focusedStreamId,
     this.selfMuted = false,
     this.selfDeafened = false,
     this.inputMode = VoiceInputMode.vad,
@@ -174,6 +282,12 @@ class VoiceCallState {
 
   /// 自分を含む参加者（LiveKit の情報で補完済み）。
   final List<VoiceParticipant> participants;
+
+  /// 受信中の映像配信（画面共有・カメラ）。
+  final List<VoiceVideoStream> videoStreams;
+
+  /// メインステージに拡大表示している配信 ID。未選択なら null。
+  final String? focusedStreamId;
 
   /// マイクミュート（ユーザー操作によるもの）。
   final bool selfMuted;
@@ -207,6 +321,9 @@ class VoiceCallState {
     bool clearRoomId = false,
     VoiceConnectionStatus? status,
     List<VoiceParticipant>? participants,
+    List<VoiceVideoStream>? videoStreams,
+    String? focusedStreamId,
+    bool clearFocusedStreamId = false,
     bool? selfMuted,
     bool? selfDeafened,
     VoiceInputMode? inputMode,
@@ -221,6 +338,10 @@ class VoiceCallState {
         roomId: clearRoomId ? null : (roomId ?? this.roomId),
         status: status ?? this.status,
         participants: participants ?? this.participants,
+        videoStreams: videoStreams ?? this.videoStreams,
+        focusedStreamId: clearFocusedStreamId
+            ? null
+            : (focusedStreamId ?? this.focusedStreamId),
         selfMuted: selfMuted ?? this.selfMuted,
         selfDeafened: selfDeafened ?? this.selfDeafened,
         inputMode: inputMode ?? this.inputMode,
