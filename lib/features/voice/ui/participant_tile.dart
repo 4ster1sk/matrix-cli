@@ -2,6 +2,7 @@
 // 右クリック（モバイルは長押し）で参加者ごとの音量調整。
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -107,8 +108,8 @@ class ParticipantTile extends ConsumerWidget {
         final size = MediaQuery.sizeOf(context);
         return Stack(children: [
           Positioned(
-            left: position.dx.clamp(8, size.width - 268),
-            top: position.dy.clamp(8, size.height - 160),
+            left: position.dx.clamp(8.0, math.max(8.0, size.width - 268)),
+            top: position.dy.clamp(8.0, math.max(8.0, size.height - 180)),
             child: Material(
               color: Colors.transparent,
               child: _VolumePopover(participant: participant),
@@ -156,14 +157,23 @@ class _VolumePopover extends ConsumerStatefulWidget {
 }
 
 class _VolumePopoverState extends ConsumerState<_VolumePopover> {
-  late double _volume = widget.participant.volume == 0 ? 1.0 : widget.participant.volume;
+  late double _volume = widget.participant.volume == 0
+      ? kDefaultParticipantVolume
+      : clampParticipantVolume(widget.participant.volume);
   late bool _muted = widget.participant.volume == 0;
 
   Future<void> _apply() => ref.read(voiceControllerProvider).setParticipantVolume(
       widget.participant.userId, widget.participant.deviceId, _muted ? 0 : _volume);
 
+  void _setVolume(double v) {
+    final rounded = clampParticipantVolume((v * 100).round() / 100);
+    setState(() => _volume = rounded);
+    unawaited(_apply());
+  }
+
   @override
   Widget build(BuildContext context) {
+    final boosted = !_muted && _volume > kDefaultParticipantVolume;
     return Container(
       width: 260,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
@@ -173,35 +183,63 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
         border: Border.all(color: MvColors.accent.withValues(alpha: 0.6)),
         boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],
       ),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text('${widget.participant.displayName} — ユーザー音量',
-                overflow: TextOverflow.ellipsis, style: MvText.user),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+              child: Text('${widget.participant.displayName} — ユーザー音量',
+                  overflow: TextOverflow.ellipsis, style: MvText.user),
+            ),
+            Text(
+              '${(_volume * 100).round()}%',
+              style: boosted ? MvText.code.copyWith(color: MvColors.warning) : MvText.code,
+            ),
+          ]),
+          Slider(
+            min: kMinParticipantVolume,
+            max: kMaxParticipantVolume,
+            value: _volume,
+            activeColor: boosted ? MvColors.warning : null,
+            onChanged: _muted ? null : _setVolume,
           ),
-          Text('${(_volume * 100).round()}%', style: MvText.code),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('0%', style: MvText.handle),
+                InkWell(
+                  borderRadius: MvRadius.brSm,
+                  onTap: _muted ? null : () => _setVolume(kDefaultParticipantVolume),
+                  child: Tooltip(
+                    message: '100% にリセット',
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      child: Text(
+                        '100%',
+                        style: _muted ? MvText.handle : MvText.handle.copyWith(color: MvColors.textMuted),
+                      ),
+                    ),
+                  ),
+                ),
+                Text('200%', style: MvText.handle),
+              ],
+            ),
+          ),
+          CheckboxListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _muted,
+            onChanged: (v) {
+              setState(() => _muted = v ?? false);
+              unawaited(_apply());
+            },
+            title: const Text('ローカルミュート（自分だけ消音）', style: TextStyle(fontSize: 12.5)),
+          ),
         ]),
-        Slider(
-          value: _volume,
-          onChanged: _muted
-              ? null
-              : (v) {
-                  setState(() => _volume = v);
-                  unawaited(_apply());
-                },
-        ),
-        CheckboxListTile(
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          value: _muted,
-          onChanged: (v) {
-            setState(() => _muted = v ?? false);
-            unawaited(_apply());
-          },
-          title: const Text('ローカルミュート（自分だけ消音）', style: TextStyle(fontSize: 12.5)),
-        ),
-      ]),
+      ),
     );
   }
 }
