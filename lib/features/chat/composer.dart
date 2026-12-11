@@ -197,11 +197,30 @@ class _ComposerState extends ConsumerState<Composer> {
   // ---- 添付 ----
 
   Future<void> _pickFiles() async {
-    final files = await FilePicker.pickFiles(dialogTitle: '添付するファイルを選択');
-    for (final f in files) {
-      _pending.add(PendingFile(f.name, await f.xFile.readAsBytes()));
+    try {
+      final files = await FilePicker.pickFiles(dialogTitle: '添付するファイルを選択');
+      if (!mounted || files.isEmpty) return;
+      for (final f in files) {
+        try {
+          final bytes = await f.readAsBytes();
+          if (!mounted) return;
+          _pending.add(PendingFile(f.name, bytes));
+        } catch (e, s) {
+          log('chat').warning('選択したファイルを読めません: ${f.name}', e, s);
+          if (!mounted) return;
+          rootMessengerKey.currentState?.showSnackBar(
+            SnackBar(content: Text('ファイルを読み込めませんでした (${f.name}): $e')),
+          );
+        }
+      }
+      if (mounted) setState(() {});
+    } catch (e, s) {
+      log('chat').warning('ファイル選択に失敗しました', e, s);
+      if (!mounted) return;
+      rootMessengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text('ファイルを選択できませんでした: $e')),
+      );
     }
-    if (mounted) setState(() {});
   }
 
   Future<void> _pasteImage() async {
@@ -230,8 +249,10 @@ class _ComposerState extends ConsumerState<Composer> {
 
   Future<void> _send() async {
     if (_sending) return;
-    final text = _controller.text.trim();
-    final target = ref.read(composerTargetProvider(_key));
+    final sendKey = _key;
+    final rawText = _controller.text;
+    final text = rawText.trim();
+    final target = ref.read(composerTargetProvider(sendKey));
     if (text.isEmpty && _pending.isEmpty) return;
 
     final threadRoot = widget.threadRootId == null ? null : EventId(widget.threadRootId!);
@@ -244,8 +265,10 @@ class _ComposerState extends ConsumerState<Composer> {
     final files = List.of(_pending);
     _pending.clear();
     _controller.clear();
-    ref.read(composerTargetProvider(_key).notifier).clear();
+    ref.read(composerTargetProvider(sendKey).notifier).clear();
 
+    var sentFiles = 0;
+    var textSent = false;
     try {
       for (final f in files) {
         await widget.room.sendFileEvent(
@@ -254,6 +277,7 @@ class _ComposerState extends ConsumerState<Composer> {
           threadLastEventId: threadLast,
           shrinkImageMaxDimension: 1600,
         );
+        sentFiles++;
       }
       if (text.isNotEmpty) {
         await widget.room.sendTextEvent(
@@ -263,14 +287,45 @@ class _ComposerState extends ConsumerState<Composer> {
           threadRootEventId: threadRoot,
           threadLastEventId: threadLast,
         );
+        textSent = true;
       }
     } catch (e, s) {
       log('chat').warning('送信に失敗しました', e, s);
+      if (mounted && _key == sendKey) {
+        final remainingFiles = files.sublist(sentFiles);
+        final hasNewInput = _controller.text.isNotEmpty;
+        final currentTarget = ref.read(composerTargetProvider(sendKey));
+        final shouldRestoreText = !textSent &&
+            text.isNotEmpty &&
+            !hasNewInput &&
+            currentTarget.isEmpty;
+        if (shouldRestoreText && !target.isEmpty) {
+          final notifier = ref.read(composerTargetProvider(sendKey).notifier);
+          if (target.editing != null) {
+            notifier.edit(target.editing!);
+          } else if (target.replyTo != null) {
+            notifier.reply(target.replyTo!);
+          }
+        }
+        setState(() {
+          if (remainingFiles.isNotEmpty) {
+            _pending.insertAll(0, remainingFiles);
+          }
+          if (shouldRestoreText) {
+            _controller.value = TextEditingValue(
+              text: rawText,
+              selection: TextSelection.collapsed(offset: rawText.length),
+            );
+          }
+        });
+      }
       rootMessengerKey.currentState
           ?.showSnackBar(SnackBar(content: Text('送信できませんでした: $e')));
     } finally {
-      if (mounted) setState(() => _sending = false);
-      _focus.requestFocus();
+      if (mounted) {
+        setState(() => _sending = false);
+        _focus.requestFocus();
+      }
     }
   }
 
