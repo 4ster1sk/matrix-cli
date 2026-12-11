@@ -1,10 +1,11 @@
-// ボイスチャンネルの画面（参加者のアバターグリッドと通話コントロール）。
-// ビデオ・画面共有は今回は対象外（コントロール列に追加できる構造にしてある）。
+// ボイスチャンネルの画面（参加者のアバターグリッド・ビデオ配信視聴・通話コントロール）。
+// ビデオ・画面共有の送信は今回は対象外（受信視聴のみ対応）。
 
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -14,10 +15,13 @@ import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
 import '../../../core/client_manager.dart';
 import '../audio_settings.dart';
+import '../voice_controller.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
 import 'participant_tile.dart';
+import 'video_stream_tile.dart';
 import 'voice_settings_page.dart';
+import 'zoomable_video_viewport.dart';
 
 class VoiceChannelView extends ConsumerWidget {
   const VoiceChannelView({super.key, required this.roomId, this.onOpenDrawer, this.onOpenMembers});
@@ -37,6 +41,13 @@ class VoiceChannelView extends ConsumerWidget {
     final settings = ref.watch(audioSettingsProvider).value ?? const AudioSettings();
     final ptt = settings.inputMode == VoiceInputMode.pushToTalk;
 
+    final streams = joined ? call.videoStreams : const <VoiceVideoStream>[];
+    final focusedStream = joined && call.focusedStreamId != null
+        ? streams
+              .where((s) => s.streamId == call.focusedStreamId)
+              .firstOrNull
+        : null;
+
     final statusLine = joined
         ? [
             switch (call.status) {
@@ -46,6 +57,7 @@ class VoiceChannelView extends ConsumerWidget {
             },
             if (call.e2ee) 'E2EE',
             '${participants.length}人',
+            if (streams.isNotEmpty) '配信 ${streams.length}件',
           ].join(' ・ ')
         : participants.isEmpty
             ? '誰も参加していません'
@@ -64,7 +76,12 @@ class VoiceChannelView extends ConsumerWidget {
               child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(room.getLocalizedDisplayname(),
                     overflow: TextOverflow.ellipsis, style: MvText.header.copyWith(fontSize: 16)),
-                Text(statusLine, style: MvText.dim.copyWith(color: joined ? MvColors.accentText : MvColors.textMuted)),
+                Text(
+                  statusLine,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MvText.dim.copyWith(color: joined ? MvColors.accentText : MvColors.textMuted),
+                ),
               ]),
             ),
             MvRoundButton(
@@ -89,25 +106,27 @@ class VoiceChannelView extends ConsumerWidget {
         ),
       Expanded(
         child: participants.isEmpty && !joined
-            ? _EmptyCall(onJoin: () => unawaited(ref.read(voiceControllerProvider).join(room)))
-            : LayoutBuilder(builder: (context, c) {
-                final cols = compact ? 2 : (c.maxWidth / 220).floor().clamp(2, 5);
-                return GridView.builder(
-                  padding: const EdgeInsets.all(16),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: cols,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: compact ? 1.0 : 1.15,
-                  ),
-                  itemCount: participants.length,
-                  itemBuilder: (_, i) => ParticipantTile(
-                    key: ValueKey(participants[i].key),
-                    participant: participants[i],
-                    compact: compact,
-                  ),
-                );
-              }),
+            ? _EmptyCall(
+                onJoin: () =>
+                    unawaited(ref.read(voiceControllerProvider).join(room)),
+              )
+            : streams.isEmpty
+            ? _ParticipantGrid(participants: participants, compact: compact)
+            : focusedStream != null
+            ? _FocusedStreamLayout(
+                focused: focusedStream,
+                otherStreams: [
+                  for (final s in streams)
+                    if (s.streamId != focusedStream.streamId) s,
+                ],
+                participants: participants,
+                compact: compact,
+              )
+            : _StreamSelectorLayout(
+                streams: streams,
+                participants: participants,
+                compact: compact,
+              ),
       ),
       if (compact)
         Padding(
@@ -132,6 +151,476 @@ class VoiceChannelView extends ConsumerWidget {
           child: _PttButton(pressed: call.pttPressed),
         ),
     ]);
+  }
+}
+
+class _ParticipantGrid extends StatelessWidget {
+  const _ParticipantGrid({required this.participants, required this.compact});
+  final List<VoiceParticipant> participants;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final cols = compact ? 2 : (c.maxWidth / 220).floor().clamp(2, 5);
+      return GridView.builder(
+        padding: const EdgeInsets.all(16),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: compact ? 1.0 : 1.15,
+        ),
+        itemCount: participants.length,
+        itemBuilder: (_, i) => ParticipantTile(
+          key: ValueKey(participants[i].key),
+          participant: participants[i],
+          compact: compact,
+        ),
+      );
+    },
+  );
+}
+
+Widget _buildLivekitVideo(VoiceController controller, VoiceVideoStream stream) {
+  final track = controller.videoTrackFor(stream.streamId);
+  if (track == null) {
+    return const Center(
+      child: Icon(Icons.videocam_off_outlined, size: 32, color: MvColors.textDim),
+    );
+  }
+  return lk.VideoTrackRenderer(
+    track,
+    key: ValueKey('${stream.streamId}:${track.sid ?? track.hashCode}'),
+    fit: lk.VideoViewFit.contain,
+    mirrorMode: lk.VideoViewMirrorMode.off,
+  );
+}
+
+Future<void> _openStreamAudioMenu(
+  BuildContext context,
+  VoiceController controller,
+  VoiceVideoStream stream,
+  Offset position,
+) => showStreamAudioVolumePopover(
+  context,
+  stream: stream,
+  position: position,
+  onVolumeChanged: (v) =>
+      unawaited(controller.setStreamAudioVolume(stream.streamId, v)),
+  onMuteChanged: (m) =>
+      unawaited(controller.setStreamAudioMuted(stream.streamId, m)),
+);
+
+/// 状態 A: 配信はあるがメイン未選択（見たい配信を選んで視聴開始する画面）。
+class _StreamSelectorLayout extends ConsumerWidget {
+  const _StreamSelectorLayout({
+    required this.streams,
+    required this.participants,
+    required this.compact,
+  });
+
+  final List<VoiceVideoStream> streams;
+  final List<VoiceParticipant> participants;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final controller = ref.read(voiceControllerProvider);
+    final tileWidth = compact ? 240.0 : 300.0;
+    final tileHeight = compact ? 148.0 : 182.0;
+
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+            child: Text(
+              '配信中 (${streams.length}) — クリックして視聴',
+              style: MvText.user.copyWith(color: MvColors.textSoft),
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: SizedBox(
+            height: tileHeight,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              itemCount: streams.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: (context, i) {
+                final s = streams[i];
+                return SizedBox(
+                  width: tileWidth,
+                  child: VideoStreamTile(
+                    key: ValueKey(s.streamId),
+                    stream: s,
+                    showWatchLabel: true,
+                    videoBuilder: (_) => _buildLivekitVideo(controller, s),
+                    onSelect: () => controller.setFocusedStream(s.streamId),
+                    onOpenAudioMenu: (pos) =>
+                        unawaited(_openStreamAudioMenu(context, controller, s, pos)),
+                    onToggleAudioMute: s.hasAudio
+                        ? () => unawaited(
+                            controller.setStreamAudioMuted(
+                              s.streamId,
+                              !s.isAudioMuted,
+                            ),
+                          )
+                        : null,
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+            child: Text(
+              '参加者 (${participants.length})',
+              style: MvText.user.copyWith(color: MvColors.textSoft),
+            ),
+          ),
+        ),
+        SliverLayoutBuilder(
+          builder: (context, constraints) {
+            final cols = compact
+                ? 2
+                : (constraints.crossAxisExtent / 220).floor().clamp(2, 5);
+            return SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              sliver: SliverGrid(
+                delegate: SliverChildBuilderDelegate(
+                  (_, i) => ParticipantTile(
+                    key: ValueKey(participants[i].key),
+                    participant: participants[i],
+                    compact: compact,
+                  ),
+                  childCount: participants.length,
+                ),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: compact ? 1.0 : 1.15,
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// 状態 B: 選択中の配信をメインステージで大きく表示し、未選択の他配信を下部に小画面表示する。
+class _FocusedStreamLayout extends ConsumerStatefulWidget {
+  const _FocusedStreamLayout({
+    required this.focused,
+    required this.otherStreams,
+    required this.participants,
+    required this.compact,
+  });
+
+  final VoiceVideoStream focused;
+  final List<VoiceVideoStream> otherStreams;
+  final List<VoiceParticipant> participants;
+  final bool compact;
+
+  @override
+  ConsumerState<_FocusedStreamLayout> createState() =>
+      _FocusedStreamLayoutState();
+}
+
+class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
+  final _viewportKey = GlobalKey<ZoomableVideoViewportState>();
+  double _zoom = kMinVideoZoom;
+
+  @override
+  void didUpdateWidget(covariant _FocusedStreamLayout oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focused.streamId != widget.focused.streamId) {
+      _zoom = kMinVideoZoom;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = ref.read(voiceControllerProvider);
+    final focused = widget.focused;
+    final zoomed = _zoom > kMinVideoZoom + 0.01;
+    final stripHeight = widget.compact ? 104.0 : 120.0;
+    final smallStreamWidth = widget.compact ? 172.0 : 204.0;
+    final participantWidth = widget.compact ? 100.0 : 114.0;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: MvRadius.brXl,
+                border: Border.all(
+                  color: MvColors.accent.withValues(alpha: 0.75),
+                  width: 1.5,
+                ),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  GestureDetector(
+                    onSecondaryTapDown: (d) => unawaited(
+                      _openStreamAudioMenu(
+                        context,
+                        controller,
+                        focused,
+                        d.globalPosition,
+                      ),
+                    ),
+                    onLongPressStart: (d) => unawaited(
+                      _openStreamAudioMenu(
+                        context,
+                        controller,
+                        focused,
+                        d.globalPosition,
+                      ),
+                    ),
+                    child: ZoomableVideoViewport(
+                      key: _viewportKey,
+                      streamKey: focused.streamId,
+                      onZoomChanged: (z) => setState(() => _zoom = z),
+                      child: _buildLivekitVideo(controller, focused),
+                    ),
+                  ),
+                  // 上部オーバーレイ: 左（種別・配信者名）と右（ズームリセット・配信ミュート・閉じる）
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    top: 12,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: IgnorePointer(
+                              child: Container(
+                                padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
+                                decoration: BoxDecoration(
+                                  color: MvColors.background.withValues(
+                                    alpha: 0.86,
+                                  ),
+                                  borderRadius: MvRadius.brPill,
+                                  border: Border.all(color: MvColors.border),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: const BoxDecoration(
+                                        color: MvColors.accentSurface,
+                                        borderRadius: MvRadius.brPill,
+                                      ),
+                                      child: Text(
+                                        focused.sourceLabel,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: MvColors.accentText,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        focused.displayName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: MvText.user,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        if (zoomed) ...[
+                          Tooltip(
+                            message: 'ズームを等倍にリセット',
+                            child: Material(
+                              color: MvColors.accentSurface,
+                              shape: const StadiumBorder(
+                                side: BorderSide(color: MvColors.accentBright),
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () =>
+                                    _viewportKey.currentState?.resetZoom(),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        '${_zoom.toStringAsFixed(1)}x',
+                                        style: MvText.code.copyWith(
+                                          color: MvColors.accentText,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.refresh,
+                                        size: 14,
+                                        color: MvColors.accentText,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        if (focused.hasAudio) ...[
+                          StreamAudioMuteButton(
+                            muted: focused.isAudioMuted,
+                            onPressed: () => unawaited(
+                              controller.setStreamAudioMuted(
+                                focused.streamId,
+                                !focused.isAudioMuted,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Tooltip(
+                          message: '配信の拡大表示を閉じる',
+                          child: Material(
+                            color: MvColors.background.withValues(alpha: 0.86),
+                            shape: const CircleBorder(
+                              side: BorderSide(color: MvColors.borderStrong),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => controller.setFocusedStream(null),
+                              child: const SizedBox(
+                                width: 36,
+                                height: 36,
+                                child: Icon(
+                                  Icons.close,
+                                  size: 18,
+                                  color: MvColors.text,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // 左下: ズーム操作ヒント（ズーム中のみ）
+                  if (zoomed)
+                    Positioned(
+                      left: 12,
+                      right: 12,
+                      bottom: 12,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: IgnorePointer(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: MvColors.background.withValues(alpha: 0.74),
+                              borderRadius: MvRadius.brPill,
+                            ),
+                            child: const Text(
+                              'ドラッグで移動 ・ ダブルタップでリセット',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MvText.dim,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        // 下部ストリップ: 未選択の他配信（小画面）＋参加者コンパクトタイル
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+          child: Text(
+            widget.otherStreams.isNotEmpty
+                ? 'その他の配信 (${widget.otherStreams.length}) ・ 参加者 (${widget.participants.length})'
+                : '参加者 (${widget.participants.length})',
+            style: MvText.dim.copyWith(color: MvColors.textSoft),
+          ),
+        ),
+        SizedBox(
+          height: stripHeight,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            itemCount: widget.otherStreams.length + widget.participants.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              if (index < widget.otherStreams.length) {
+                final s = widget.otherStreams[index];
+                return SizedBox(
+                  width: smallStreamWidth,
+                  child: VideoStreamTile(
+                    key: ValueKey('small:${s.streamId}'),
+                    stream: s,
+                    compact: true,
+                    videoBuilder: (_) => _buildLivekitVideo(controller, s),
+                    onSelect: () => controller.setFocusedStream(s.streamId),
+                    onOpenAudioMenu: (pos) =>
+                        unawaited(_openStreamAudioMenu(context, controller, s, pos)),
+                    onToggleAudioMute: s.hasAudio
+                        ? () => unawaited(
+                            controller.setStreamAudioMuted(
+                              s.streamId,
+                              !s.isAudioMuted,
+                            ),
+                          )
+                        : null,
+                  ),
+                );
+              }
+              final p =
+                  widget.participants[index - widget.otherStreams.length];
+              return SizedBox(
+                width: participantWidth,
+                child: ParticipantTile(
+                  key: ValueKey('strip:${p.key}'),
+                  participant: p,
+                  compact: true,
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
   }
 }
 
