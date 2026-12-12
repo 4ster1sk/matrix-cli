@@ -6,11 +6,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../app/app.dart';
+import '../../app/session_reset.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/app_config.dart';
 import '../../core/client_manager.dart';
+import '../../core/logging.dart';
 import '../../platform/desktop_shell.dart';
 import '../../platform/notification_settings.dart';
 import '../chat/chat_settings.dart';
@@ -39,8 +42,23 @@ Future<void> confirmLogout(BuildContext context, Client client) async {
     ),
   );
   if (ok != true) return;
-  if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-  await client.logout();
+  if (!context.mounted) return;
+  final container = ProviderScope.containerOf(context, listen: false);
+  try {
+    await performLogout(
+      container: container,
+      client: client,
+      resetProviders: false,
+    );
+    if (!client.isLogged()) {
+      rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+    }
+  } catch (e, s) {
+    log('auth').warning('ログアウトに失敗しました', e, s);
+    rootMessengerKey.currentState?.showSnackBar(
+      SnackBar(content: Text('ログアウトできませんでした: $e')),
+    );
+  }
 }
 
 enum _Section { account, security, chat, voice, notifications, about }

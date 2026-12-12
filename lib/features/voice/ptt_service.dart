@@ -59,10 +59,14 @@ class PttService {
   bool _inAppHandlerAdded = false;
   bool _globalPressed = false;
   bool _localPressed = false;
+  bool _disposed = false;
+  int _configureGen = 0;
 
   /// [keyName] のキーを PTT に割り当てる。[enabled] が false なら解除する。
   Future<void> configure({required String keyName, required bool enabled}) async {
+    final gen = ++_configureGen;
     await _unbind();
+    if (_disposed || gen != _configureGen) return;
     if (!enabled || Platform.isAndroid) return;
     final key = PttKeys.fromName(keyName);
     if (key == null) {
@@ -83,6 +87,12 @@ class PttService {
           keyDownHandler: (_) => _setGlobal(true),
           keyUpHandler: (_) => _setGlobal(false),
         );
+        if (_disposed || gen != _configureGen) {
+          try {
+            await hotKeyManager.unregister(hk);
+          } catch (_) {}
+          return;
+        }
         _hotKey = hk;
       } catch (e) {
         log('ptt').warning('グローバルホットキーを登録できません。フォーカス時のみ動作します', e);
@@ -126,5 +136,9 @@ class PttService {
     }
   }
 
-  Future<void> dispose() => _unbind();
+  Future<void> dispose() {
+    _disposed = true;
+    _configureGen++;
+    return _unbind();
+  }
 }

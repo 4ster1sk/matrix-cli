@@ -1,0 +1,45 @@
+// ログアウト / アカウント切り替え時のセッション状態リセット。
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:matrix/matrix.dart';
+
+import '../core/logging.dart';
+import '../features/chat/composer_state.dart';
+import '../features/e2ee/bootstrap_wizard.dart';
+import '../features/e2ee/key_backup.dart';
+import '../features/voice/voice_providers.dart';
+import 'navigation.dart';
+
+/// ログアウト / アカウント切り替え時にセッション依存の Provider 状態をすべて初期化する。
+void resetSessionProviders(ProviderContainer container) {
+  container
+    ..invalidate(e2eeSetupSkippedProvider)
+    ..invalidate(cryptoSetupInfoProvider)
+    ..invalidate(cryptoSetupStatusProvider)
+    ..invalidate(navProvider)
+    ..invalidate(composerTargetProvider)
+    ..invalidate(voiceControllerProvider);
+}
+
+/// 通話中であれば先に退出してからログアウトし、必要に応じてセッション依存の状態を初期化する。
+Future<void> performLogout({
+  required ProviderContainer container,
+  required Client client,
+  bool resetProviders = true,
+}) async {
+  final voice = container.read(voiceControllerProvider);
+  if (voice.state.isActive) {
+    try {
+      await voice.leave();
+    } catch (e, s) {
+      log('voice').warning('ログアウト前の通話退出に失敗しました', e, s);
+    }
+  }
+  try {
+    await client.logout();
+  } finally {
+    if (resetProviders && !client.isLogged()) {
+      resetSessionProviders(container);
+    }
+  }
+}
