@@ -9,6 +9,8 @@ import 'package:matrix/matrix.dart';
 
 import '../app/navigation.dart';
 import '../core/client_manager.dart';
+import '../core/logging.dart';
+import '../features/voice/ptt_service.dart';
 import '../features/voice/voice_controller.dart';
 import '../features/voice/voice_models.dart';
 import '../features/voice/voice_providers.dart';
@@ -20,6 +22,46 @@ import 'notifications.dart';
 /// runApp の前に呼ぶ。
 Future<void> initPlatformBeforeRun() async {
   if (Platform.isAndroid) AndroidCallService.initBeforeRun();
+}
+
+/// デスクトップ終了時のクリーンアップ（通話退出・PTT 解除・通知停止・DB クローズ）。
+///
+/// 各処理は個別のタイムアウトと try/catch で保護し、通話退出が遅延・失敗しても
+/// DB クローズを確実に実行する。
+Future<void> performDesktopShutdown({
+  required VoiceController voice,
+  required Client client,
+  PttService? ptt,
+  NotificationService? notifications,
+  Duration voiceTimeout = const Duration(seconds: 6),
+  Duration pttTimeout = const Duration(seconds: 1),
+  Duration notificationsTimeout = const Duration(seconds: 1),
+  Duration dbTimeout = const Duration(seconds: 2),
+}) async {
+  try {
+    await voice.dispose().timeout(voiceTimeout);
+  } on Object catch (e, s) {
+    log('platform').warning('終了時の音声クリーンアップに失敗しました', e, s);
+  }
+  if (ptt != null) {
+    try {
+      await ptt.dispose().timeout(pttTimeout);
+    } on Object catch (e, s) {
+      log('platform').warning('終了時の PTT 解除に失敗しました', e, s);
+    }
+  }
+  if (notifications != null) {
+    try {
+      await notifications.dispose().timeout(notificationsTimeout);
+    } on Object catch (e, s) {
+      log('platform').warning('終了時の通知停止に失敗しました', e, s);
+    }
+  }
+  try {
+    await client.dispose(closeDatabase: true).timeout(dbTimeout);
+  } on Object catch (e, s) {
+    log('platform').warning('終了時の DB クローズに失敗しました', e, s);
+  }
 }
 
 /// アプリ全体を包み、OS との連携を受け持つ。
@@ -65,8 +107,12 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
         onDisconnect: disconnect,
         beforeQuit: () async {
           if (!mounted) return;
-          final voice = _voice;
-          if (voice.state.isActive) await voice.leave();
+          await performDesktopShutdown(
+            voice: _voice,
+            client: _client,
+            ptt: ref.read(pttServiceProvider),
+            notifications: _notifications,
+          );
         },
       );
       unawaited(desktop.start());
