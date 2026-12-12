@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix_voice/features/voice/ui/fullscreen_video_view.dart';
+import 'package:matrix_voice/features/voice/ui/zoomable_video_viewport.dart';
 import 'package:matrix_voice/features/voice/voice_controller.dart';
 import 'package:matrix_voice/features/voice/voice_models.dart';
 import 'package:matrix_voice/features/voice/voice_providers.dart';
@@ -92,6 +93,20 @@ void main() {
 
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pump();
+
+      expect(exits, 1);
+    });
+
+    testWidgets('動画領域のダブルタップで onExit が呼ばれる', (tester) async {
+      var exits = 0;
+      await tester.pumpWidget(_buildView(onExit: () => exits++));
+      await tester.pumpAndSettle();
+
+      final rect = tester.getRect(find.byType(ZoomableVideoViewport));
+      await tester.tapAt(rect.center);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(rect.center);
+      await tester.pumpAndSettle();
 
       expect(exits, 1);
     });

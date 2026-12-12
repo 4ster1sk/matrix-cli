@@ -404,6 +404,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                       key: _viewportKey,
                       streamKey: focused.streamId,
                       onZoomChanged: (z) => setState(() => _zoom = z),
+                      onDoubleTap: () => openFullscreen(focused),
                       child: buildLivekitVideo(controller, focused),
                     ),
                   ),

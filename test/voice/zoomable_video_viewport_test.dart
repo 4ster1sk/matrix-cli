@@ -230,6 +230,101 @@ void main() {
       expect(m.storage[12], greaterThanOrEqualTo(minTx - 1e-3));
       expect(m.storage[13], greaterThanOrEqualTo(minTy - 1e-3));
     });
+
+    testWidgets('等倍時のダブルタップで onDoubleTap が 1 回だけ呼ばれる', (tester) async {
+      var doubleTaps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 600,
+              height: 360,
+              child: ZoomableVideoViewport(
+                onDoubleTap: () => doubleTaps++,
+                child: const ColoredBox(color: Colors.black),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final rect = tester.getRect(find.byType(ZoomableVideoViewport));
+      await tester.tapAt(rect.center);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(rect.center);
+      await tester.pumpAndSettle();
+
+      expect(doubleTaps, 1);
+    });
+
+    testWidgets('マウスのダブルクリックでも onDoubleTap が呼ばれる', (tester) async {
+      var doubleTaps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 600,
+              height: 360,
+              child: ZoomableVideoViewport(
+                onDoubleTap: () => doubleTaps++,
+                child: const ColoredBox(color: Colors.black),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final rect = tester.getRect(find.byType(ZoomableVideoViewport));
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.hover(rect.center));
+      await tester.sendEventToBinding(
+        pointer.down(rect.center, buttons: kPrimaryMouseButton),
+      );
+      await tester.sendEventToBinding(pointer.up());
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.sendEventToBinding(
+        pointer.down(rect.center, buttons: kPrimaryMouseButton),
+      );
+      await tester.sendEventToBinding(pointer.up());
+      await tester.pumpAndSettle();
+
+      expect(doubleTaps, 1);
+    });
+
+    testWidgets('ズーム中のダブルタップは等倍に戻し、onDoubleTap は呼ばない', (tester) async {
+      final key = GlobalKey<ZoomableVideoViewportState>();
+      var doubleTaps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 600,
+              height: 360,
+              child: ZoomableVideoViewport(
+                key: key,
+                onDoubleTap: () => doubleTaps++,
+                child: const ColoredBox(color: Colors.black),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      final rect = tester.getRect(find.byType(ZoomableVideoViewport));
+      final pointer = TestPointer(1, PointerDeviceKind.mouse);
+      await tester.sendEventToBinding(pointer.hover(rect.center));
+      await tester.sendEventToBinding(pointer.scroll(const Offset(0, -100)));
+      await tester.pump();
+      expect(key.currentState!.scale, greaterThan(kMinVideoZoom + 0.01));
+
+      await tester.tapAt(rect.center);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tapAt(rect.center);
+      await tester.pumpAndSettle();
+
+      expect(key.currentState!.scale, closeTo(kMinVideoZoom, 1e-3));
+      expect(doubleTaps, 0);
+    });
   });
 
   group('VideoStreamTile', () {

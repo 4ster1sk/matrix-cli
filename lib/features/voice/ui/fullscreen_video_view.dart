@@ -75,6 +75,7 @@ class _FullscreenVideoViewState extends State<FullscreenVideoView> {
                   streamKey: stream.streamId,
                   borderRadius: BorderRadius.zero,
                   onZoomChanged: (z) => setState(() => _zoom = z),
+                  onDoubleTap: widget.onExit,
                   child: widget.video,
                 ),
                 Positioned.fill(
