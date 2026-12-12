@@ -253,7 +253,8 @@ class VoiceController {
     }
   }
 
-  // ---- ユーザー操作の状態（通話をまたいで保持） ----
+  // ---- ユーザー操作の状態 ----
+  // _selfMuted / _deafened は join() のたびに _settings の初期設定でリセットされる。
   bool _selfMuted = false;
   bool _deafened = false;
   bool _pttPressed = false;
@@ -290,6 +291,8 @@ class VoiceController {
     }
     final gen = ++_generation;
     _room = room;
+    _selfMuted = _settings.joinWithMicMuted;
+    _deafened = _settings.joinWithSpeakerMuted;
     _emit(
       VoiceCallState(
         roomId: room.id,
@@ -409,6 +412,16 @@ class VoiceController {
       }
       throw const _JoinCancelled();
     }
+    for (final p in lkRoom.remoteParticipants.values) {
+      for (final pub in p.audioTrackPublications) {
+        _checkGen(gen);
+        final t = pub.track;
+        if (t != null) {
+          await _applyRemoteAudio(p.identity, t, source: pub.source);
+        }
+      }
+    }
+    _checkGen(gen);
     final outputId = _settings.outputDeviceId;
     if (outputId != null) {
       final out = await _findDevice(outputId, input: false);
@@ -452,6 +465,11 @@ class VoiceController {
     if (gen != _generation) {
       await track.stop();
       throw const _JoinCancelled();
+    }
+    // 初期ミュート設定が有効な場合、publish 前にトラックを無効化して一瞬の音声漏れを防ぐ。
+    // LiveKit へのミュート通知は publish 直後の _applyTransmit() で track.mute() により行う。
+    if (_selfMuted || _deafened) {
+      track.mediaStreamTrack.enabled = false;
     }
     await lkRoom.localParticipant?.publishAudioTrack(
       track,
@@ -823,15 +841,6 @@ class VoiceController {
       }
       sub.retryCount = 0;
 
-      final outputId = _settings.outputDeviceId;
-      if (outputId != null) {
-        final out = await _findDevice(outputId, input: false);
-        if (gen != _generation || sub.disposed) return;
-        if (out != null) {
-          await lkRoom.setAudioOutputDevice(out);
-        }
-      }
-      if (gen != _generation || sub.disposed) return;
       for (final p in lkRoom.remoteParticipants.values) {
         for (final pub in p.audioTrackPublications) {
           if (gen != _generation || sub.disposed) return;
@@ -839,6 +848,15 @@ class VoiceController {
           if (t != null) {
             await _applyRemoteAudio(p.identity, t, source: pub.source);
           }
+        }
+      }
+      if (gen != _generation || sub.disposed) return;
+      final outputId = _settings.outputDeviceId;
+      if (outputId != null) {
+        final out = await _findDevice(outputId, input: false);
+        if (gen != _generation || sub.disposed) return;
+        if (out != null) {
+          await lkRoom.setAudioOutputDevice(out);
         }
       }
       if (gen != _generation || sub.disposed) return;
@@ -1549,7 +1567,7 @@ class VoiceController {
 
   Future<void> setDeafened(bool deafened) async {
     _deafened = deafened;
-    _emit(_state.copyWith(selfDeafened: deafened));
+    _emit(_state.copyWith(selfMuted: _selfMuted, selfDeafened: deafened));
     for (final r in _allLkRooms) {
       for (final p in r.remoteParticipants.values) {
         for (final pub in p.audioTrackPublications) {

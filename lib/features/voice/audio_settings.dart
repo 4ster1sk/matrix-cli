@@ -19,6 +19,8 @@ class AudioSettings {
     this.inputGainDb = kDefaultMicInputGainDb,
     this.echoCancellation = true,
     this.autoGainControl = true,
+    this.joinWithMicMuted = true,
+    this.joinWithSpeakerMuted = true,
   });
 
   /// null はシステムの既定デバイス。
@@ -41,6 +43,12 @@ class AudioSettings {
   final bool echoCancellation;
   final bool autoGainControl;
 
+  /// 部屋に入るときにマイクをミュートにする。
+  final bool joinWithMicMuted;
+
+  /// 部屋に入るときにスピーカーをミュートにする。
+  final bool joinWithSpeakerMuted;
+
   /// 後方互換用: ノイズ抑制（RNNoise）が有効かどうか。
   bool get noiseSuppression =>
       noiseSuppressionMode == NoiseSuppressionMode.rnnoise;
@@ -57,6 +65,8 @@ class AudioSettings {
     double? inputGainDb,
     bool? echoCancellation,
     bool? autoGainControl,
+    bool? joinWithMicMuted,
+    bool? joinWithSpeakerMuted,
   }) =>
       AudioSettings(
         inputDeviceId:
@@ -72,6 +82,8 @@ class AudioSettings {
             : this.inputGainDb,
         echoCancellation: echoCancellation ?? this.echoCancellation,
         autoGainControl: autoGainControl ?? this.autoGainControl,
+        joinWithMicMuted: joinWithMicMuted ?? this.joinWithMicMuted,
+        joinWithSpeakerMuted: joinWithSpeakerMuted ?? this.joinWithSpeakerMuted,
       );
 
   Map<String, Object?> toJson() => {
@@ -85,6 +97,8 @@ class AudioSettings {
         'inputGainDb': inputGainDb,
         'echoCancellation': echoCancellation,
         'autoGainControl': autoGainControl,
+        'joinWithMicMuted': joinWithMicMuted,
+        'joinWithSpeakerMuted': joinWithSpeakerMuted,
       };
 
   factory AudioSettings.fromJson(Map<String, Object?> json) {
@@ -118,6 +132,12 @@ class AudioSettings {
       ),
       echoCancellation: json['echoCancellation'] as bool? ?? d.echoCancellation,
       autoGainControl: json['autoGainControl'] as bool? ?? d.autoGainControl,
+      joinWithMicMuted: json['joinWithMicMuted'] is bool
+          ? json['joinWithMicMuted'] as bool
+          : d.joinWithMicMuted,
+      joinWithSpeakerMuted: json['joinWithSpeakerMuted'] is bool
+          ? json['joinWithSpeakerMuted'] as bool
+          : d.joinWithSpeakerMuted,
     );
   }
 

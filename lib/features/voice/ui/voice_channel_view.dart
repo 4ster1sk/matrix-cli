@@ -744,16 +744,17 @@ class _Controls extends ConsumerWidget {
         ),
       );
     }
+    final effectiveMuted = call.selfMuted || call.selfDeafened;
     return Padding(
       padding: const EdgeInsets.only(bottom: 18, top: 6),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         MvRoundButton(
-          icon: call.selfMuted || call.selfDeafened ? Icons.mic_off : Icons.mic_none,
-          tooltip: call.selfMuted ? 'ミュート解除' : 'ミュート',
-          active: call.selfMuted || call.selfDeafened,
+          icon: effectiveMuted ? Icons.mic_off : Icons.mic_none,
+          tooltip: effectiveMuted ? 'ミュート解除' : 'ミュート',
+          active: effectiveMuted,
           size: 48,
           iconSize: 22,
-          onPressed: () => unawaited(c.setMuted(!call.selfMuted)),
+          onPressed: () => unawaited(c.setMuted(!effectiveMuted)),
         ),
         const SizedBox(width: 14),
         MvRoundButton(
