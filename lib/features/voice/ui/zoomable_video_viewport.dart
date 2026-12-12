@@ -64,6 +64,7 @@ class ZoomableVideoViewport extends StatefulWidget {
     this.minScale = kMinVideoZoom,
     this.maxScale = kMaxVideoZoom,
     this.onZoomChanged,
+    this.borderRadius = MvRadius.brXl,
   });
 
   final Widget child;
@@ -73,6 +74,9 @@ class ZoomableVideoViewport extends StatefulWidget {
   final double minScale;
   final double maxScale;
   final ValueChanged<double>? onZoomChanged;
+
+  /// 映像表示枠の角丸。フルスクリーンでは [BorderRadius.zero] を渡す。
+  final BorderRadius borderRadius;
 
   @override
   State<ZoomableVideoViewport> createState() => ZoomableVideoViewportState();
@@ -201,7 +205,7 @@ class ZoomableVideoViewportState extends State<ZoomableVideoViewport> {
           key: _viewportKey,
           onDoubleTap: resetZoom,
           child: ClipRRect(
-            borderRadius: MvRadius.brXl,
+            borderRadius: widget.borderRadius,
             child: ColoredBox(
               color: MvColors.background,
               child: InteractiveViewer(
