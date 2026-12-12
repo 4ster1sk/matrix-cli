@@ -97,12 +97,20 @@ class ClientManager {
     return ClientManager._(client);
   }
 
+  @visibleForTesting
+  static Future<Directory> prepareFileStorageDir(
+      Directory appSupportDir) async {
+    final filesDir = Directory(p.join(appSupportDir.path, 'files'));
+    await filesDir.create(recursive: true);
+    return filesDir;
+  }
+
   static Future<DatabaseApi> _openDatabase(
       String name, SecureStore store) async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
     final path = p.join(dir.path, '$name.sqlite');
-    final filesDir = Directory(p.join(dir.path, 'files'));
+    final filesDir = await prepareFileStorageDir(dir);
 
     final sqflite.Database database;
     if (Platform.isAndroid) {

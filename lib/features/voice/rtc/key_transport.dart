@@ -328,6 +328,7 @@ class RtcEncryptionManager {
     required this.getMemberships,
     required this.transport,
     required this.onMediaKey,
+    this.onDistributionError,
     int Function()? nowMs,
     this.useKeyDelayMs = 1000,
     this.keyRotationGracePeriodMs = 10000,
@@ -344,6 +345,7 @@ class RtcEncryptionManager {
   final List<RtcCallMembership> Function() getMemberships;
   final ToDeviceKeyTransport transport;
   final void Function(RtcMediaKeyUpdate update) onMediaKey;
+  final void Function(Object error, StackTrace stackTrace)? onDistributionError;
 
   /// 新しい鍵を配ってから自分の送信に使い始めるまでの待ち時間
   /// （js-sdk の join() での既定値 1000ms）。
@@ -356,6 +358,7 @@ class RtcEncryptionManager {
   final Random _random;
 
   _OutboundSession? _outbound;
+  int _nextKeyId = 0;
   Future<void>? _distribution;
   bool _needAgain = false;
   bool _joined = false;
@@ -379,10 +382,13 @@ class RtcEncryptionManager {
 
   Future<void> leave() async {
     _joined = false;
+    _needAgain = false;
+    _outbound = null;
     await _sub?.cancel();
     _sub = null;
     _keyRings.clear();
     _pending.clear();
+    _tsBuffer.clear();
   }
 
   /// これまでに受け取った鍵をすべて返す（LiveKit の再接続時などに再投入する）。
@@ -450,7 +456,7 @@ class RtcEncryptionManager {
 
   Future<void> _rollout() async {
     if (_outbound == null) {
-      final first = _OutboundSession(_randomKey(), 0, _nowMs());
+      final first = _createNextOutbound();
       _outbound = first;
       _emitOwn(first);
     }
@@ -477,7 +483,7 @@ class RtcEncryptionManager {
     var changed = false;
     var distributeTo = <RtcKeyTarget>[];
     if (anyLeft.isNotEmpty) {
-      session = _newOutbound();
+      session = _createNextOutbound();
       changed = true;
       distributeTo = toShareWith;
     } else if (anyJoined.isNotEmpty) {
@@ -485,7 +491,7 @@ class RtcEncryptionManager {
       if (age < keyRotationGracePeriodMs) {
         distributeTo = anyJoined;
       } else {
-        session = _newOutbound();
+        session = _createNextOutbound();
         changed = true;
         distributeTo = toShareWith;
       }
@@ -497,26 +503,31 @@ class RtcEncryptionManager {
         session.keyId,
         distributeTo,
       );
-      session.sharedWith.addAll(distributeTo);
+      if (!_joined) return;
       if (changed) {
         // 鍵が届く前に使い始めないように少し待つ。
+        // 待機中に currentKeyIndex が未設定の新インデックスを返さないよう、
+        // _outbound 更新と _emitOwn は待機完了後にまとめて行う。
         await Future<void>.delayed(Duration(milliseconds: useKeyDelayMs));
-        if (_joined) _emitOwn(session);
+        if (!_joined) return;
+        session.sharedWith.addAll(distributeTo);
+        _outbound = session;
+        _emitOwn(session);
+      } else {
+        session.sharedWith
+          ..removeWhere((x) => distributeTo.any(x.sameDevice))
+          ..addAll(distributeTo);
       }
-    } on Object {
+    } on Object catch (e, s) {
+      onDistributionError?.call(e, s);
       // 失敗した配布は次のメンバーシップ更新で再試行される（js-sdk と同じ）。
     }
   }
 
-  _OutboundSession _newOutbound() {
-    final prev = _outbound;
-    final s = _OutboundSession(
-      _randomKey(),
-      prev == null ? 0 : (prev.keyId + 1) % 256,
-      _nowMs(),
-    );
-    _outbound = s;
-    return s;
+  _OutboundSession _createNextOutbound() {
+    final keyId = _nextKeyId;
+    _nextKeyId = (_nextKeyId + 1) % 256;
+    return _OutboundSession(_randomKey(), keyId, _nowMs());
   }
 
   void _onKeyReceived(RtcReceivedKey k) {

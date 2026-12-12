@@ -134,6 +134,10 @@ class NotificationService {
     if (_ready) await _plugin.cancel(id: _idFor(roomId));
   }
 
+  Future<void> cancelAll() async {
+    if (_ready) await _plugin.cancelAll();
+  }
+
   Future<void> dispose() async {
     await _sub?.cancel();
   }

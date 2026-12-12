@@ -95,11 +95,15 @@ final pttServiceProvider = Provider<PttService>((ref) {
   return service;
 });
 
-/// 音声まわりの常駐処理（設定の読み込みと PTT の登録）。
+/// 音声まわりの常駐処理（設定の読み込み・VoiceController への反映と PTT の登録）。
 final voiceRuntimeProvider = Provider<void>((ref) {
+  final voice = ref.watch(voiceControllerProvider);
   final service = ref.watch(pttServiceProvider);
   final settings = ref.watch(audioSettingsProvider).value;
   if (settings == null) return;
+  if (voice.settings != settings) {
+    unawaited(voice.updateSettings(settings));
+  }
   unawaited(service.configure(
     keyName: settings.pttKey,
     enabled: settings.inputMode == VoiceInputMode.pushToTalk,

@@ -9,6 +9,7 @@ import 'package:matrix/matrix.dart';
 
 import '../app/navigation.dart';
 import '../core/client_manager.dart';
+import '../features/voice/voice_controller.dart';
 import '../features/voice/voice_models.dart';
 import '../features/voice/voice_providers.dart';
 import 'android_call_service.dart';
@@ -38,15 +39,24 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
 
   Client get _client => ref.read(clientProvider);
 
+  VoiceController get _voice => ref.read(voiceControllerProvider);
+
   NotificationSettings get _settings => ref.read(notificationSettingsProvider).value ?? const NotificationSettings();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    final voice = ref.read(voiceControllerProvider);
-    void toggleMute() => unawaited(voice.setMuted(!voice.state.selfMuted));
-    void disconnect() => unawaited(voice.leave());
+    void toggleMute() {
+      if (!mounted) return;
+      final voice = _voice;
+      unawaited(voice.setMuted(!voice.state.selfMuted));
+    }
+
+    void disconnect() {
+      if (!mounted) return;
+      unawaited(_voice.leave());
+    }
 
     if (isDesktop) {
       final desktop = _desktop = DesktopShell(
@@ -54,6 +64,8 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
         onToggleMute: toggleMute,
         onDisconnect: disconnect,
         beforeQuit: () async {
+          if (!mounted) return;
+          final voice = _voice;
           if (voice.state.isActive) await voice.leave();
         },
       );
@@ -127,6 +139,11 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
       })
       // 設定を読み込んでおく（通知の判定で同期的に読むため）
       ..watch(notificationSettingsProvider);
+    ref.listen(loginStateProvider, (_, next) {
+      if (next.value == LoginState.loggedOut) {
+        unawaited(_notifications?.cancelAll());
+      }
+    });
     // 開いたルームの通知は消す
     ref.listen(navProvider.select((s) => s.roomId), (_, roomId) {
       if (roomId != null) unawaited(_notifications?.cancelRoom(roomId));
