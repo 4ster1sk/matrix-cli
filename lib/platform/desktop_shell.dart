@@ -40,12 +40,19 @@ class DesktopShell {
     required this.onToggleMute,
     required this.onDisconnect,
     required this.beforeQuit,
-  });
+    this.quitTimeout = defaultQuitTimeout,
+    @visibleForTesting void Function(int code)? exitFn,
+  }) : _exit = exitFn ?? exit;
+
+  /// 通話退出・PTT/通知停止・DB クローズの個別タイムアウト合計（10 秒）より長い全体の待機上限。
+  static const defaultQuitTimeout = Duration(seconds: 11);
 
   final bool Function() closeToTray;
   final VoidCallback onToggleMute;
   final VoidCallback onDisconnect;
   final Future<void> Function() beforeQuit;
+  final Duration quitTimeout;
+  final void Function(int code) _exit;
 
   Window? _window;
   ListenerId? _windowListener;
@@ -166,18 +173,55 @@ class DesktopShell {
     if (_quitting) return;
     _quitting = true;
     try {
-      await beforeQuit().timeout(const Duration(seconds: 3));
-    } on Object catch (e) {
-      _log.warning('終了前の処理に失敗: $e');
+      try {
+        _window?.hide();
+      } on Object catch (e) {
+        _log.fine('終了時のウィンドウ非表示に失敗: $e');
+      }
+      try {
+        await beforeQuit().timeout(quitTimeout);
+      } on Object catch (e) {
+        _log.warning('終了前の処理に失敗: $e');
+      }
+    } finally {
+      _cleanupNativeResources();
+      _exit(0);
     }
-    _tray
-      ?..setVisible(false)
-      ..dispose();
-    exit(0);
+  }
+
+  void _cleanupNativeResources() {
+    final id = _windowListener;
+    _windowListener = null;
+    if (id != null) {
+      try {
+        _window?.removeListener(id);
+      } on Object catch (e) {
+        _log.fine('ウィンドウリスナー解除に失敗: $e');
+      }
+    }
+    final menu = _menu;
+    _menu = null;
+    if (menu != null) {
+      try {
+        menu.dispose();
+      } on Object catch (e) {
+        _log.fine('トレイメニュー破棄に失敗: $e');
+      }
+    }
+    final tray = _tray;
+    _tray = null;
+    if (tray != null) {
+      try {
+        tray
+          ..setVisible(false)
+          ..dispose();
+      } on Object catch (e) {
+        _log.fine('トレイアイコン破棄に失敗: $e');
+      }
+    }
   }
 
   Future<void> dispose() async {
-    final id = _windowListener;
-    if (id != null) _window?.removeListener(id);
+    _cleanupNativeResources();
   }
 }
