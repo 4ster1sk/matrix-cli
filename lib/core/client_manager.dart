@@ -17,6 +17,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
+import '../features/voice/rtc/sticky_events.dart';
 import 'app_config.dart';
 import 'logging.dart';
 import 'secure_store.dart';
@@ -25,16 +26,23 @@ import 'secure_store.dart';
 /// サイドバーに「未参加のボイスチャンネルの参加者」を出すために必要。
 const extraImportantStateEvents = {
   'org.matrix.msc3401.call.member',
-  'm.rtc.member',
   EventTypes.RoomPowerLevels,
   EventTypes.RoomTopic,
   EventTypes.RoomJoinRules,
 };
 
 class ClientManager {
-  ClientManager._(this.client);
+  ClientManager._(this.client, this._stickyCollector) {
+    _loginSub = client.onLoginStateChanged.stream.listen((state) {
+      if (state == LoginState.loggedOut) {
+        _stickyCollector.clear();
+      }
+    });
+  }
 
   final Client client;
+  final StickySyncCollector _stickyCollector;
+  late final StreamSubscription<LoginState> _loginSub;
 
   static bool _vodozemacReady = false;
 
@@ -62,9 +70,11 @@ class ClientManager {
     final store = secureStore ?? SecureStore();
     final db = database ?? await _openDatabase(dbName, store);
 
+    final stickyCollector = StickySyncCollector();
     final client = Client(
       AppConfig.clientName,
       database: db,
+      httpClient: StickySyncHttpClient(collector: stickyCollector),
       importantStateEvents: {...extraImportantStateEvents},
       supportedLoginTypes: {
         AuthenticationTypes.password,
@@ -85,6 +95,8 @@ class ClientManager {
       requestHistoryOnLimitedTimeline: false,
     );
 
+    StickySyncCollector.attach(client, stickyCollector);
+
     // 復元に失敗してもログイン画面に戻れるよう、例外は記録だけする。
     try {
       await client.init(
@@ -94,7 +106,7 @@ class ClientManager {
     } catch (e, s) {
       log('client').severe('セッションの復元に失敗しました', e, s);
     }
-    return ClientManager._(client);
+    return ClientManager._(client, stickyCollector);
   }
 
   @visibleForTesting
@@ -129,7 +141,11 @@ class ClientManager {
     );
   }
 
-  Future<void> dispose() => client.dispose(closeDatabase: true);
+  Future<void> dispose() async {
+    await _loginSub.cancel();
+    await _stickyCollector.dispose();
+    await client.dispose(closeDatabase: true);
+  }
 }
 
 /// アプリ全体で 1 つの Client。main() で override する。
