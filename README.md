@@ -51,7 +51,7 @@ flutter build linux --release
 
 ### Android
 
-Android SDK（API 36）、JDK 17、NDK が必要です。Rust のターゲットも追加します:
+Android SDK Platform 37（`compileSdk`）、JDK 17、NDK が必要です。Rust のターゲットも追加します:
 `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`
 
 ```sh

@@ -2,7 +2,7 @@
 
 ## 目的
 
-Discord の UI/UX をベースにした Matrix クライアントを `/home/ast/dev/AntiGravity/matrix/` に新規作成する。
+Discord の UI/UX をベースにした Matrix クライアントをこのリポジトリに新規作成する。
 
 - **チャット**: スペース＝サーバー、ルーム＝チャンネルとして表示する Discord 風レイアウト。DM、返信・編集・削除・リアクション、添付ファイル、スレッド、E2EE に対応する
 - **音声**: MatrixRTC（MSC4143）＋ LiveKit SFU。**Element Call / Element X / Element Web と相互通話できる**ようにする。ボイスチャンネルの参加者は、自分が参加していなくてもサイドバーに常に表示する（Discord と同じ）
@@ -65,7 +65,7 @@ Discord の UI/UX をベースにした Matrix クライアントを `/home/ast/
 
 > [!IMPORTANT]
 > 1. **アプリ名とパッケージ ID**: 仮に表示名「Matrix Voice」（仮）、Dart パッケージ名 `matrix_voice`、Android の applicationId `dev.ast.matrixvoice` とします。希望があれば教えてください。
-> 2. **GitHub リポジトリ**: `matrix/` で `git init` します。リモート（GitHub リポジトリの URL）は決まっていますか？ CI のワークフローは作成しますが、push はリモートの指定があった場合だけ行います。
+> 2. **GitHub リポジトリ**: このリポジトリで `git init` します。リモート（GitHub リポジトリの URL）は決まっていますか？ CI のワークフローは作成しますが、push はリモートの指定があった場合だけ行います。
 > 3. **ボイスチャンネルの作成方法**: Element の「ビデオルーム」と同じルームタイプ `org.matrix.msc3417.call` で作成する案です。こうすると Element 側でも通話ルームとして表示されます。通常のテキストルームで通話している場合も、「通話中」として参加者を表示します。この方針でよいですか？
 
 ---
@@ -217,7 +217,7 @@ class VoiceParticipant {
 
 ## 変更内容
 
-すべて新規作成（`/home/ast/dev/AntiGravity/matrix/`）。依存関係の順に並べています。
+すべて新規作成（このリポジトリ）。依存関係の順に並べています。
 
 ### プロジェクト基盤
 
@@ -271,7 +271,7 @@ dev_dependencies:
 ### 認証・E2EE（`lib/features/auth/`, `lib/features/e2ee/`）
 
 #### [NEW] login_page.dart / homeserver_discovery.dart / oidc_login.dart
-ホームサーバーを入力すると、まず `/v1/auth_metadata` を確認する。OAuth 2.0 に対応していれば、MSC2966 の動的クライアント登録と PKCE を使ってログインする（デスクトップはループバックでリダイレクトを受け、Android はカスタムスキームで受ける）。OAuth に対応していなければ SSO、それもなければパスワードでログインする。
+ホームサーバーを入力すると、まず `/v1/auth_metadata` を確認する。OAuth 2.0 に対応していれば、MSC2966 の動的クライアント登録と PKCE を使ってログインする（デスクトップも Android も、`http://127.0.0.1:<port>` のループバックアドレスでリダイレクトを受ける）。OAuth に対応していなければ SSO、それもなければパスワードでログインする。
 
 #### [NEW] bootstrap_wizard.dart / verification_dialog.dart / key_backup.dart
 クロス署名と SSSS（リカバリーキー）の初期設定、絵文字 SAS による他デバイスの検証、鍵バックアップの復元を行う。
@@ -407,7 +407,7 @@ flowchart LR
 
 ### 自動テスト
 ```bash
-cd /home/ast/dev/AntiGravity/matrix
+# リポジトリのルートで実行
 flutter analyze
 flutter test                                   # ユニットテスト・ウィジェットテスト
 xvfb-run flutter test integration_test -d linux # スモークテスト
