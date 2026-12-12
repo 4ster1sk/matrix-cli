@@ -16,6 +16,32 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// Queues a resize on every leaf widget below |widget|.
+static void queue_resize_leaves(GtkWidget* widget, gpointer) {
+  if (GTK_IS_CONTAINER(widget)) {
+    gtk_container_forall(GTK_CONTAINER(widget), queue_resize_leaves, nullptr);
+  } else {
+    gtk_widget_queue_resize(widget);
+  }
+}
+
+// Workaround for https://github.com/flutter/flutter/issues/197519.
+// Flutter 3.50 on Wayland uses FlViewRendererSubsurface, which only relocates
+// its subsurface when it is resized or mapped. GTK 3 destroys the toplevel's
+// wl_surface when the window is hidden, and when the window is shown again at
+// the same size nothing reallocates the renderer, so the window stays blank.
+// The renderer's own map handler runs before GDK creates the toplevel's new
+// surface, so queue the resize from the toplevel's map-event, once the surface
+// exists. The renderer then runs size_allocate and allocates a subsurface on
+// the new parent surface.
+// Remove this once the Flutter SDK contains
+// https://github.com/flutter/flutter/pull/197829.
+static gboolean window_map_cb(GtkWidget* window, GdkEvent* event,
+                              FlView* view) {
+  queue_resize_leaves(GTK_WIDGET(view), nullptr);
+  return FALSE;
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -52,6 +78,10 @@ static void my_application_activate(GApplication* application) {
   // Requires the view to be realized so we can start rendering.
   g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
                            self);
+  // Workaround for https://github.com/flutter/flutter/issues/197519, see
+  // window_map_cb().
+  g_signal_connect_object(window, "map-event", G_CALLBACK(window_map_cb), view,
+                          (GConnectFlags)0);
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
