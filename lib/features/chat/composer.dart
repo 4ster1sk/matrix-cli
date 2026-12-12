@@ -1,6 +1,6 @@
 // メッセージ入力欄。
 //
-// - Enter で送信、Shift+Enter で改行（Markdown）
+// - 設定した送信キー（Enter / Ctrl+Enter / Shift+Enter）で送信（IME 変換中は送信しない）
 // - 返信・編集のプレビューバー
 // - 添付: ファイル選択 / ドラッグ＆ドロップ / クリップボードの画像を貼り付け（Ctrl+V）
 // - @ で始まる入力でメンバーを補完（@user:server を挿入し、SDK がピルに変換する）
@@ -20,6 +20,7 @@ import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../core/logging.dart';
 import 'attachments.dart';
+import 'chat_settings.dart';
 import 'composer_state.dart';
 import 'message_tile.dart';
 import 'reactions.dart';
@@ -77,9 +78,15 @@ class _ComposerState extends ConsumerState<Composer> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    // IME 変換中は変換確定 Enter や候補移動キーを横取りしない。
+    final isComposing = _controller.value.isComposingRangeValid &&
+        !_controller.value.composing.isCollapsed;
+    if (isComposing) return KeyEventResult.ignored;
+
     final shift = HardwareKeyboard.instance.isShiftPressed;
     final ctrl = HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
+    final alt = HardwareKeyboard.instance.isAltPressed;
 
     if (_mentionCandidates.isNotEmpty) {
       if (e.logicalKey == LogicalKeyboardKey.arrowDown) {
@@ -91,7 +98,12 @@ class _ComposerState extends ConsumerState<Composer> {
             (_mentionIndex - 1 + _mentionCandidates.length) % _mentionCandidates.length);
         return KeyEventResult.handled;
       }
-      if (e.logicalKey == LogicalKeyboardKey.enter || e.logicalKey == LogicalKeyboardKey.tab) {
+      if (!shift &&
+          !ctrl &&
+          !alt &&
+          (e.logicalKey == LogicalKeyboardKey.enter ||
+              e.logicalKey == LogicalKeyboardKey.numpadEnter ||
+              e.logicalKey == LogicalKeyboardKey.tab)) {
         _insertMention(_mentionCandidates[_mentionIndex]);
         return KeyEventResult.handled;
       }
@@ -101,8 +113,19 @@ class _ComposerState extends ConsumerState<Composer> {
       }
     }
 
-    if (e.logicalKey == LogicalKeyboardKey.enter && !shift) {
-      unawaited(_send());
+    final sendKeyMode =
+        (ref.read(chatSettingsProvider).value ?? const ChatSettings()).sendKeyMode;
+    if (matchesSendKeyEvent(
+      event: e,
+      mode: sendKeyMode,
+      isComposing: isComposing,
+      shift: shift,
+      ctrl: ctrl,
+      alt: alt,
+    )) {
+      if (e is KeyDownEvent) {
+        unawaited(_send());
+      }
       return KeyEventResult.handled;
     }
     if (e.logicalKey == LogicalKeyboardKey.escape) {
@@ -197,11 +220,30 @@ class _ComposerState extends ConsumerState<Composer> {
   // ---- 添付 ----
 
   Future<void> _pickFiles() async {
-    final files = await FilePicker.pickFiles(dialogTitle: '添付するファイルを選択');
-    for (final f in files) {
-      _pending.add(PendingFile(f.name, await f.xFile.readAsBytes()));
+    try {
+      final files = await FilePicker.pickFiles(dialogTitle: '添付するファイルを選択');
+      if (!mounted || files.isEmpty) return;
+      for (final f in files) {
+        try {
+          final bytes = await f.readAsBytes();
+          if (!mounted) return;
+          _pending.add(PendingFile(f.name, bytes));
+        } catch (e, s) {
+          log('chat').warning('選択したファイルを読めません: ${f.name}', e, s);
+          if (!mounted) return;
+          rootMessengerKey.currentState?.showSnackBar(
+            SnackBar(content: Text('ファイルを読み込めませんでした (${f.name}): $e')),
+          );
+        }
+      }
+      if (mounted) setState(() {});
+    } catch (e, s) {
+      log('chat').warning('ファイル選択に失敗しました', e, s);
+      if (!mounted) return;
+      rootMessengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text('ファイルを選択できませんでした: $e')),
+      );
     }
-    if (mounted) setState(() {});
   }
 
   Future<void> _pasteImage() async {
@@ -230,8 +272,10 @@ class _ComposerState extends ConsumerState<Composer> {
 
   Future<void> _send() async {
     if (_sending) return;
-    final text = _controller.text.trim();
-    final target = ref.read(composerTargetProvider(_key));
+    final sendKey = _key;
+    final rawText = _controller.text;
+    final text = rawText.trim();
+    final target = ref.read(composerTargetProvider(sendKey));
     if (text.isEmpty && _pending.isEmpty) return;
 
     final threadRoot = widget.threadRootId == null ? null : EventId(widget.threadRootId!);
@@ -244,8 +288,10 @@ class _ComposerState extends ConsumerState<Composer> {
     final files = List.of(_pending);
     _pending.clear();
     _controller.clear();
-    ref.read(composerTargetProvider(_key).notifier).clear();
+    ref.read(composerTargetProvider(sendKey).notifier).clear();
 
+    var sentFiles = 0;
+    var textSent = false;
     try {
       for (final f in files) {
         await widget.room.sendFileEvent(
@@ -254,6 +300,7 @@ class _ComposerState extends ConsumerState<Composer> {
           threadLastEventId: threadLast,
           shrinkImageMaxDimension: 1600,
         );
+        sentFiles++;
       }
       if (text.isNotEmpty) {
         await widget.room.sendTextEvent(
@@ -263,20 +310,53 @@ class _ComposerState extends ConsumerState<Composer> {
           threadRootEventId: threadRoot,
           threadLastEventId: threadLast,
         );
+        textSent = true;
       }
     } catch (e, s) {
       log('chat').warning('送信に失敗しました', e, s);
+      if (mounted && _key == sendKey) {
+        final remainingFiles = files.sublist(sentFiles);
+        final hasNewInput = _controller.text.isNotEmpty;
+        final currentTarget = ref.read(composerTargetProvider(sendKey));
+        final shouldRestoreText = !textSent &&
+            text.isNotEmpty &&
+            !hasNewInput &&
+            currentTarget.isEmpty;
+        if (shouldRestoreText && !target.isEmpty) {
+          final notifier = ref.read(composerTargetProvider(sendKey).notifier);
+          if (target.editing != null) {
+            notifier.edit(target.editing!);
+          } else if (target.replyTo != null) {
+            notifier.reply(target.replyTo!);
+          }
+        }
+        setState(() {
+          if (remainingFiles.isNotEmpty) {
+            _pending.insertAll(0, remainingFiles);
+          }
+          if (shouldRestoreText) {
+            _controller.value = TextEditingValue(
+              text: rawText,
+              selection: TextSelection.collapsed(offset: rawText.length),
+            );
+          }
+        });
+      }
       rootMessengerKey.currentState
           ?.showSnackBar(SnackBar(content: Text('送信できませんでした: $e')));
     } finally {
-      if (mounted) setState(() => _sending = false);
-      _focus.requestFocus();
+      if (mounted) {
+        setState(() => _sending = false);
+        _focus.requestFocus();
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final target = ref.watch(composerTargetProvider(_key));
+    final chatSettings =
+        ref.watch(chatSettingsProvider).value ?? const ChatSettings();
     // 編集を始めたら本文を入力欄に入れる。
     ref.listen(composerTargetProvider(_key), (prev, next) {
       final e = next.editing;
@@ -380,15 +460,19 @@ class _ComposerState extends ConsumerState<Composer> {
                 child: Text('MD', style: MvText.handle),
               ),
               const Spacer(),
-              FilledButton.icon(
-                key: const Key('composer.send'),
-                onPressed: canSend && !_sending ? _send : null,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                  visualDensity: VisualDensity.compact,
+              Tooltip(
+                message:
+                    '${target.editing != null ? '保存' : '送信'} (${chatSettings.sendKeyMode.shortcutLabel})',
+                child: FilledButton.icon(
+                  key: const Key('composer.send'),
+                  onPressed: canSend && !_sending ? _send : null,
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  icon: const Icon(Icons.send, size: 16),
+                  label: Text(target.editing != null ? '保存' : '送信'),
                 ),
-                icon: const Icon(Icons.send, size: 16),
-                label: Text(target.editing != null ? '保存' : '送信'),
               ),
             ]),
           ),

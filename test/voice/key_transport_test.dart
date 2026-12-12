@@ -1,5 +1,6 @@
 // key_transport.dart のテスト（to-device の鍵の形式とローテーション）。
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
@@ -17,12 +18,24 @@ class Sent {
 
 class FakeToDevice implements RtcToDeviceApi {
   final sent = <Sent>[];
+  int failRemaining = 0;
+  Completer<void>? blockNextSend;
+
   @override
   Future<void> sendEncryptedToDevice(
     String eventType,
     List<RtcKeyTarget> targets,
     Map<String, Object?> content,
   ) async {
+    final blocker = blockNextSend;
+    if (blocker != null) {
+      blockNextSend = null;
+      await blocker.future;
+    }
+    if (failRemaining > 0) {
+      failRemaining--;
+      throw Exception('simulated to-device failure');
+    }
     sent.add(Sent(eventType, List.of(targets), content));
   }
 }
@@ -333,6 +346,192 @@ void main() {
             computeHashedBackendIdentity('@erin:x', '@erin:x:E'),
           ],
         );
+      });
+    });
+    test('新規参加によるローテーションの sendKey 失敗後、10 秒以内の再配布でも新しい送信鍵が有効化される', () {
+      fakeAsync((async) {
+        setup(async);
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(mgr.currentKeyIndex, 0);
+        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
+
+        // 10 秒経過後に新規参加 → sendKey を 1 回失敗させる（keyId 1 を消費して失敗）
+        fa.elapse(const Duration(seconds: 11));
+        memberships.add(member('@dave:x', 'D'));
+        api.failRemaining = 1;
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+
+        // 失敗時は _outbound が進まず、送信鍵は index 0 のまま
+        expect(mgr.currentKeyIndex, 0);
+        expect(api.sent, hasLength(1));
+        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
+
+        // 10 秒以内（1 秒後）に再配布して成功する（部分失敗時の衝突防止で新 keyId 2 が使われる）
+        fa.elapse(const Duration(seconds: 1));
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+
+        expect(api.sent, hasLength(2));
+        final mk = api.sent[1].content['media_key']! as Map;
+        expect(mk['index'], 2);
+        expect(
+          api.sent[1].targets.map((t) => t.userId),
+          unorderedEquals(['@bob:x', '@dave:x']),
+        );
+        // useKeyDelayMs 待機中は currentKeyIndex も旧鍵 (0) のまま
+        expect(mgr.currentKeyIndex, 0);
+
+        // useKeyDelayMs 後に currentKeyIndex とローカル送信鍵が同時に index 2 へ切り替わる
+        fa.elapse(const Duration(milliseconds: 1000));
+        expect(mgr.currentKeyIndex, 2);
+        final locals = keys.where((k) => k.isLocal).toList();
+        expect(locals.map((k) => k.index), [0, 2]);
+        expect(locals.last.key, base64.decode(mk['key']! as String));
+      });
+    });
+
+    test('退出によるローテーションの sendKey 失敗後、10 秒以内の再配布でも新しい送信鍵が有効化される', () {
+      fakeAsync((async) {
+        setup(async);
+        memberships.add(member('@carol:x', 'C'));
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(mgr.currentKeyIndex, 0);
+
+        // 退出直後のローテーション配布が 2 回連続で失敗する
+        memberships.removeWhere((m) => m.userId == '@carol:x');
+        api.failRemaining = 2;
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(mgr.currentKeyIndex, 0);
+        expect(api.sent, hasLength(1));
+
+        fa.elapse(const Duration(seconds: 1));
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(mgr.currentKeyIndex, 0);
+        expect(api.sent, hasLength(1));
+
+        // 3 回目で成功する
+        fa.elapse(const Duration(seconds: 1));
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(api.sent, hasLength(2));
+        final mk = api.sent[1].content['media_key']! as Map;
+        expect(mk['index'], 3);
+        expect(api.sent[1].targets.single.userId, '@bob:x');
+        expect(mgr.currentKeyIndex, 0);
+
+        fa.elapse(const Duration(milliseconds: 1000));
+        expect(mgr.currentKeyIndex, 3);
+        final locals = keys.where((k) => k.isLocal).toList();
+        expect(locals.map((k) => k.index), [0, 3]);
+        expect(locals.last.key, base64.decode(mk['key']! as String));
+      });
+    });
+
+    test('初回鍵 (index 0) の sendKey 失敗後、10 秒以内は index 0 をそのまま配り、10 秒経過後はローテーションする',
+        () {
+      fakeAsync((async) {
+        setup(async);
+        api.failRemaining = 1;
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(api.sent, isEmpty);
+        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
+
+        fa.elapse(const Duration(seconds: 1));
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        fa.elapse(const Duration(milliseconds: 1000));
+
+        expect(api.sent, hasLength(1));
+        expect((api.sent.single.content['media_key']! as Map)['index'], 0);
+        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
+      });
+
+      fakeAsync((async) {
+        setup(async);
+        api.failRemaining = 1;
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(api.sent, isEmpty);
+
+        // 10 秒経過後の再配布では index 1 へローテーションされる
+        fa.elapse(const Duration(seconds: 11));
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        fa.elapse(const Duration(milliseconds: 1000));
+
+        expect(api.sent, hasLength(1));
+        expect((api.sent.single.content['media_key']! as Map)['index'], 1);
+        expect(mgr.currentKeyIndex, 1);
+        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0, 1]);
+      });
+    });
+
+    test('sendKey 待機中および useKeyDelayMs 待機中に leave() されると送信鍵を進めず _emitOwn しない', () {
+      fakeAsync((async) {
+        setup(async);
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+
+        // useKeyDelayMs 待機中に leave()
+        fa.elapse(const Duration(seconds: 11));
+        memberships.add(member('@dave:x', 'D'));
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(api.sent, hasLength(2));
+        expect(mgr.currentKeyIndex, 0);
+
+        unawaited(mgr.leave());
+        fa.elapse(const Duration(milliseconds: 1000));
+        expect(mgr.currentKeyIndex, isNull);
+        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
+      });
+
+      fakeAsync((async) {
+        setup(async);
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+
+        // sendKey 待機中に leave()
+        final blocker = Completer<void>();
+        api.blockNextSend = blocker;
+        fa.elapse(const Duration(seconds: 11));
+        memberships.add(member('@dave:x', 'D'));
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+
+        unawaited(mgr.leave());
+        blocker.complete();
+        fa.elapse(const Duration(milliseconds: 1000));
+        expect(mgr.currentKeyIndex, isNull);
+        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
+      });
+    });
+
+    test('同一デバイスが 10 秒以内に新しい membershipTs で再参加しても sharedWith が重複せず再配布される', () {
+      fakeAsync((async) {
+        setup(async);
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(api.sent, hasLength(1));
+
+        // 同じデバイスが新しい membershipTs で再参加
+        memberships = [member(me, myDevice), member('@bob:x', 'B', ts: 2000)];
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(api.sent, hasLength(2));
+        expect((api.sent[1].content['media_key']! as Map)['index'], 0);
+        expect(api.sent[1].targets.single.userId, '@bob:x');
+
+        // 変化なしなら再配布しない
+        mgr.onMembershipsUpdate();
+        fa.flushMicrotasks();
+        expect(api.sent, hasLength(2));
       });
     });
   });
