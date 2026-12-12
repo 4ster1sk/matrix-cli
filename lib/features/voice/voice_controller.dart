@@ -184,6 +184,22 @@ class VoiceController {
     _state = VoiceCallState(inputMode: settings.inputMode);
     sessions.start();
     _sessionsSub = sessions.onRoomChanged.listen(_roomChanged.add);
+    _roomMemberSub = client.onRoomState.stream.listen((update) {
+      if (update.state.type != EventTypes.RoomMember) return;
+      final userId = update.state.stateKey;
+      if (userId == null) return;
+      final isCallMember =
+          sessions.membershipsFor(update.roomId).any((m) => m.userId == userId);
+      if (_state.isActive && _state.roomId == update.roomId) {
+        if (isCallMember || _state.participants.any((p) => p.userId == userId)) {
+          _rebuildParticipants();
+        }
+        return;
+      }
+      if (isCallMember && !_roomChanged.isClosed) {
+        _roomChanged.add(update.roomId);
+      }
+    });
   }
 
   /// スピーカーミュートを共有する LiveKit の参加者属性のキー（このアプリ独自）。
@@ -214,6 +230,7 @@ class VoiceController {
 
   final _roomChanged = StreamController<String>.broadcast();
   StreamSubscription<String>? _sessionsSub;
+  StreamSubscription<Object?>? _roomMemberSub;
 
   /// 通話参加者が変わったルームの ID。
   Stream<String> get roomParticipantsChanged => _roomChanged.stream;
@@ -1943,10 +1960,11 @@ class VoiceController {
 
   Future<void> dispose() async {
     _generation++;
+    await _sessionsSub?.cancel();
+    await _roomMemberSub?.cancel();
     await _teardown(sendLeave: true);
     _micTest = false;
     await _stopMeter();
-    await _sessionsSub?.cancel();
     if (_ownsSessions) await sessions.dispose();
     await _stateController.close();
     await _roomChanged.close();

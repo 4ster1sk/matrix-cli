@@ -1,0 +1,468 @@
+// MxcImage 再試行・MvAvatar プロフィールフォールバック・音声参加者プロフィール更新（Issue #24）のテスト。
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+import 'package:matrix_voice/app/session_reset.dart';
+import 'package:matrix_voice/app/widgets/mv_avatar.dart';
+import 'package:matrix_voice/app/widgets/mxc_image.dart';
+import 'package:matrix_voice/core/client_manager.dart';
+import 'package:matrix_voice/features/voice/rtc/call_membership.dart';
+import 'package:matrix_voice/features/voice/rtc/matrix_rtc_session.dart';
+import 'package:matrix_voice/features/voice/voice_controller.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class _MockClient extends Mock implements Client {}
+
+void main() {
+  setUpAll(() {
+    sqfliteFfiInit();
+    registerFallbackValue(const UserId('@fallback:example.org'));
+  });
+
+  setUp(clearMxcThumbCache);
+
+  group('MxcImage', () {
+    testWidgets('サムネイル URI 解決の初回失敗はキャッシュされず、自動リトライで表示される', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+
+      var resolveCalls = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MxcImage(
+                uri: Uri.parse('mxc://example.org/abc'),
+                size: 40,
+                placeholder: const Text('FALLBACK'),
+                retryDelay: (_) => const Duration(milliseconds: 50),
+                resolveUri: (_, _, _) async {
+                  resolveCalls++;
+                  if (resolveCalls == 1) throw Exception('504');
+                  return Uri.parse('https://example.org/media/abc');
+                },
+                imageBuilder: (_, url, _, _, _, _) => Text('IMG:$url'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('FALLBACK'), findsOneWidget);
+      expect(resolveCalls, 1);
+
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pump();
+
+      expect(resolveCalls, 2);
+      expect(find.text('IMG:https://example.org/media/abc'), findsOneWidget);
+    });
+
+    testWidgets('画像取得エラー (401/404/504) 後に自動リトライし成功する', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+
+      var renderCount = 0;
+      final evicted = <String>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MxcImage(
+                uri: Uri.parse('mxc://example.org/xyz'),
+                size: 40,
+                placeholder: const Text('FALLBACK'),
+                retryDelay: (_) => const Duration(milliseconds: 50),
+                evictCache: (url, {cacheKey}) async => evicted.add(cacheKey ?? url),
+                resolveUri: (_, _, _) async =>
+                    Uri.parse('https://example.org/media/xyz'),
+                imageBuilder: (_, url, _, _, fallback, onError) {
+                  renderCount++;
+                  if (renderCount == 1) {
+                    onError();
+                    return fallback;
+                  }
+                  return Text('LOADED:$url');
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('FALLBACK'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pumpAndSettle();
+
+      expect(evicted, hasLength(1));
+      expect(renderCount, greaterThanOrEqualTo(2));
+      expect(find.text('LOADED:https://example.org/media/xyz'), findsOneWidget);
+    });
+
+    testWidgets('親の再ビルドではバックオフをバイパスせず maxRetries で停止する', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+
+      var resolveCalls = 0;
+      Widget buildTree(int tick) => ProviderScope(
+            overrides: [clientProvider.overrideWithValue(client)],
+            child: MaterialApp(
+              home: Scaffold(
+                body: Column(
+                  children: [
+                    Text('tick:$tick'),
+                    MxcImage(
+                      uri: Uri.parse('mxc://example.org/always_fail'),
+                      size: 40,
+                      placeholder: const Text('FALLBACK'),
+                      retryDelay: (_) => const Duration(milliseconds: 50),
+                      resolveUri: (_, _, _) async {
+                        resolveCalls++;
+                        throw Exception('fail');
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+
+      await tester.pumpWidget(buildTree(0));
+      await tester.pump();
+      expect(resolveCalls, 1);
+
+      // バックオフ待機中に親が再ビルドされても即座に再実行されない
+      await tester.pumpWidget(buildTree(1));
+      await tester.pump();
+      expect(resolveCalls, 1);
+
+      // maxRetries (3回) 分リトライして合計 4 回で停止する
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+        await tester.pump();
+      }
+      expect(resolveCalls, 1 + MxcImage.maxRetries);
+    });
+
+    testWidgets('accessToken が null から非 null に変わると即座に再試行される', (tester) async {
+      final client = _MockClient();
+      String? token;
+      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenAnswer((_) => token);
+
+      var renderCount = 0;
+      Widget buildTree() => ProviderScope(
+            overrides: [clientProvider.overrideWithValue(client)],
+            child: MaterialApp(
+              home: Scaffold(
+                body: MxcImage(
+                  uri: Uri.parse('mxc://example.org/auth_retry'),
+                  size: 40,
+                  placeholder: const Text('FALLBACK'),
+                  retryDelay: (_) => const Duration(seconds: 30),
+                  evictCache: (_, {cacheKey}) async {},
+                  resolveUri: (_, _, _) async =>
+                      Uri.parse('https://example.org/media/auth_retry'),
+                  imageBuilder: (_, url, _, headers, fallback, onError) {
+                    renderCount++;
+                    if (headers['authorization'] == null) {
+                      onError();
+                      return fallback;
+                    }
+                    return Text('OK:${headers['authorization']}');
+                  },
+                ),
+              ),
+            ),
+          );
+
+      await tester.pumpWidget(buildTree());
+      await tester.pump();
+      expect(find.text('FALLBACK'), findsOneWidget);
+      expect(renderCount, 1);
+
+      // トークンが設定されると 30 秒待たずに即座に再描画・成功する
+      token = 'fresh_token';
+      await tester.pumpWidget(buildTree());
+      await tester.pump();
+      expect(find.text('OK:Bearer fresh_token'), findsOneWidget);
+    });
+
+    testWidgets('空 URI が返った場合はキャッシュせずリトライで成功する', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+
+      var calls = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MxcImage(
+                uri: Uri.parse('mxc://example.org/empty_first'),
+                size: 40,
+                placeholder: const Text('FALLBACK'),
+                retryDelay: (_) => const Duration(milliseconds: 50),
+                resolveUri: (_, _, _) async {
+                  calls++;
+                  if (calls == 1) return Uri();
+                  return Uri.parse('https://example.org/media/ok');
+                },
+                imageBuilder: (_, url, _, _, _, _) => Text('IMG:$url'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('FALLBACK'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pump();
+      expect(calls, 2);
+      expect(find.text('IMG:https://example.org/media/ok'), findsOneWidget);
+    });
+  });
+
+  group('userAvatarFallbackProvider / MvAvatar', () {
+    test('プロフィール取得失敗は永続キャッシュされず次回再試行で成功する', () async {
+      final client = _MockClient();
+      var calls = 0;
+      when(() => client.getProfileFromUserId(const UserId('@alice:example.org')))
+          .thenAnswer((_) async {
+        calls++;
+        if (calls == 1) throw Exception('temporary error');
+        return Profile(
+          userId: const UserId('@alice:example.org'),
+          avatarUrl: Uri.parse('mxc://example.org/alice'),
+        );
+      });
+
+      final container = ProviderContainer(
+        overrides: [clientProvider.overrideWithValue(client)],
+      );
+      addTearDown(container.dispose);
+
+      // 1 回目失敗
+      await expectLater(
+        container.read(userAvatarFallbackProvider('@alice:example.org').future),
+        throwsA(isA<Exception>()),
+      );
+
+      // autoDispose により破棄されるため、再購読時に再試行して成功する
+      await Future<void>.delayed(Duration.zero);
+      final uri = await container
+          .read(userAvatarFallbackProvider('@alice:example.org').future);
+      expect(uri, Uri.parse('mxc://example.org/alice'));
+      expect(calls, 2);
+    });
+
+    testWidgets('roomId が seed の MvAvatar はプロフィール API を呼ばない', (tester) async {
+      final client = _MockClient();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: const MaterialApp(
+            home: Scaffold(
+              body: MvAvatar(
+                name: 'General',
+                seed: '!room:example.org',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      verifyNever(() => client.getProfileFromUserId(any()));
+      expect(find.text('G'), findsOneWidget);
+    });
+
+    test('resetSessionProviders が userAvatarFallbackProvider を invalidate する', () async {
+      final client = _MockClient();
+      var calls = 0;
+      when(() => client.getProfileFromUserId(const UserId('@alice:example.org')))
+          .thenAnswer((_) async {
+        calls++;
+        return Profile(
+          userId: const UserId('@alice:example.org'),
+          avatarUrl: Uri.parse('mxc://example.org/v$calls'),
+        );
+      });
+
+      final container = ProviderContainer(
+        overrides: [clientProvider.overrideWithValue(client)],
+      );
+      addTearDown(container.dispose);
+
+      expect(
+        await container.read(userAvatarFallbackProvider('@alice:example.org').future),
+        Uri.parse('mxc://example.org/v1'),
+      );
+      resetSessionProviders(container);
+      expect(
+        await container.read(userAvatarFallbackProvider('@alice:example.org').future),
+        Uri.parse('mxc://example.org/v2'),
+      );
+    });
+  });
+
+  test('VoiceController は m.room.member のプロフィール更新で roomParticipantsChanged を通知し新アバターを返す',
+      () async {
+    final client = Client(
+      'voice-avatar-test',
+      database: await MatrixSdkDatabase.init(
+        'voice_avatar_${DateTime.now().microsecondsSinceEpoch}',
+        database: await databaseFactoryFfi.openDatabase(
+          ':memory:',
+          options: OpenDatabaseOptions(singleInstance: false),
+        ),
+        sqfliteFactory: databaseFactoryFfi,
+      ),
+    );
+    addTearDown(() => client.dispose(closeDatabase: true));
+
+    const roomId = '!voice:example.org';
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final vc = VoiceController(client);
+    addTearDown(vc.dispose);
+
+    await client.handleSync(
+      SyncUpdate.fromJson({
+        'next_batch': '1',
+        'rooms': {
+          'join': {
+            roomId: {
+              'state': {
+                'events': [
+                  {
+                    'type': 'm.room.create',
+                    'state_key': '',
+                    'sender': '@alice:example.org',
+                    'event_id': r'$create',
+                    'origin_server_ts': 1,
+                    'content': {'type': kCallRoomType, 'room_version': '10'},
+                  },
+                  {
+                    'type': 'm.room.member',
+                    'state_key': '@alice:example.org',
+                    'sender': '@alice:example.org',
+                    'event_id': r'$m1',
+                    'origin_server_ts': 1,
+                    'content': {'membership': 'join', 'displayname': 'Alice'},
+                  },
+                  {
+                    'type': kCallMemberEventType,
+                    'state_key': '_@alice:example.org_DEV1_m.call',
+                    'sender': '@alice:example.org',
+                    'event_id': r'$c1',
+                    'origin_server_ts': now,
+                    'content': buildSessionMembershipContent(
+                      userId: '@alice:example.org',
+                      deviceId: 'DEV1',
+                      transports: [
+                        RtcTransport.livekit(
+                          livekitServiceUrl: 'https://livekit.example.org',
+                        ),
+                      ],
+                      expires: 600000,
+                    ),
+                  },
+                ],
+              },
+              'timeline': {'events': <Object?>[]},
+            },
+          },
+        },
+      }),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    final room = client.getRoomById(const RoomId(roomId))!;
+    expect(vc.roomParticipants(room).single.avatarUrl, isNull);
+    await Future<void>.delayed(Duration.zero);
+
+    final changed = <String>[];
+    final sub = vc.roomParticipantsChanged.listen(changed.add);
+    addTearDown(sub.cancel);
+
+    // 通話に参加していない別メンバーの m.room.member では通知されない
+    await client.handleSync(
+      SyncUpdate.fromJson({
+        'next_batch': '2',
+        'rooms': {
+          'join': {
+            roomId: {
+              'state': {
+                'events': [
+                  {
+                    'type': 'm.room.member',
+                    'state_key': '@bob:example.org',
+                    'sender': '@bob:example.org',
+                    'event_id': r'$m_bob',
+                    'origin_server_ts': now + 500,
+                    'content': {
+                      'membership': 'join',
+                      'displayname': 'Bob',
+                      'avatar_url': 'mxc://example.org/bob',
+                    },
+                  },
+                ],
+              },
+              'timeline': {'events': <Object?>[]},
+            },
+          },
+        },
+      }),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(changed, isEmpty);
+
+    // 通話参加中メンバーのプロフィール（avatar_url）が更新された m.room.member が届く
+    await client.handleSync(
+      SyncUpdate.fromJson({
+        'next_batch': '3',
+        'rooms': {
+          'join': {
+            roomId: {
+              'state': {
+                'events': [
+                  {
+                    'type': 'm.room.member',
+                    'state_key': '@alice:example.org',
+                    'sender': '@alice:example.org',
+                    'event_id': r'$m2',
+                    'origin_server_ts': now + 1000,
+                    'content': {
+                      'membership': 'join',
+                      'displayname': 'Alice New',
+                      'avatar_url': 'mxc://example.org/new_avatar',
+                    },
+                  },
+                ],
+              },
+              'timeline': {'events': <Object?>[]},
+            },
+          },
+        },
+      }),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(changed, contains(roomId));
+    final updated = vc.roomParticipants(room).single;
+    expect(updated.displayName, 'Alice New');
+    expect(updated.avatarUrl, Uri.parse('mxc://example.org/new_avatar'));
+  });
+}

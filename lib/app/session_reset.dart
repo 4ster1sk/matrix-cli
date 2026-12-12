@@ -9,15 +9,19 @@ import '../features/e2ee/bootstrap_wizard.dart';
 import '../features/e2ee/key_backup.dart';
 import '../features/voice/voice_providers.dart';
 import 'navigation.dart';
+import 'widgets/mv_avatar.dart';
+import 'widgets/mxc_image.dart';
 
 /// ログアウト / アカウント切り替え時にセッション依存の Provider 状態をすべて初期化する。
 void resetSessionProviders(ProviderContainer container) {
+  clearMxcThumbCache();
   container
     ..invalidate(e2eeSetupSkippedProvider)
     ..invalidate(cryptoSetupInfoProvider)
     ..invalidate(cryptoSetupStatusProvider)
     ..invalidate(navProvider)
     ..invalidate(composerTargetProvider)
+    ..invalidate(userAvatarFallbackProvider)
     ..invalidate(voiceControllerProvider);
 }
 
