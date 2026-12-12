@@ -1,4 +1,4 @@
-// Issue #48: 通話参加時の初期ミュート設定（AudioSettings / VoiceController / VoiceSettingsPage）のテスト。
+// Issue #48: 通話参加時の初期ミュート設定（VoiceJoinMuteMode / AudioSettings / VoiceController / VoiceSettingsPage）のテスト。
 
 import 'dart:async';
 
@@ -27,55 +27,73 @@ void main() {
     registerFallbackValue(_FakeAudioSettings());
   });
 
-  group('AudioSettings join mute defaults', () {
-    test('既定値はマイク・スピーカーともにミュート有効（true）', () {
+  group('AudioSettings joinMuteMode', () {
+    test('既定値はスピーカーミュート（マイク・スピーカーともにミュート有効）', () {
       const settings = AudioSettings();
+      expect(settings.joinMuteMode, VoiceJoinMuteMode.speakerMuted);
       expect(settings.joinWithMicMuted, isTrue);
       expect(settings.joinWithSpeakerMuted, isTrue);
     });
 
-    test('copyWith と toJson / fromJson のラウンドトリップが正しく動作する', () {
+    test('copyWith と toJson / fromJson のラウンドトリップが全 3 モードで動作する', () {
       const initial = AudioSettings();
-      final modified = initial.copyWith(
-        joinWithMicMuted: false,
-        joinWithSpeakerMuted: false,
+      for (final mode in VoiceJoinMuteMode.values) {
+        final modified = initial.copyWith(joinMuteMode: mode);
+        expect(modified.joinMuteMode, mode);
+        final roundTripped = AudioSettings.fromJson(modified.toJson());
+        expect(roundTripped, equals(modified));
+        expect(roundTripped.joinMuteMode, mode);
+      }
+
+      expect(
+        initial.copyWith(joinMuteMode: VoiceJoinMuteMode.none).joinWithMicMuted,
+        isFalse,
       );
-      expect(modified.joinWithMicMuted, isFalse);
-      expect(modified.joinWithSpeakerMuted, isFalse);
-
-      final roundTripped = AudioSettings.fromJson(modified.toJson());
-      expect(roundTripped, equals(modified));
-      expect(roundTripped.joinWithMicMuted, isFalse);
-      expect(roundTripped.joinWithSpeakerMuted, isFalse);
-
-      final partial = modified.copyWith(joinWithMicMuted: true);
-      expect(partial.joinWithMicMuted, isTrue);
-      expect(partial.joinWithSpeakerMuted, isFalse);
+      expect(
+        initial
+            .copyWith(joinMuteMode: VoiceJoinMuteMode.none)
+            .joinWithSpeakerMuted,
+        isFalse,
+      );
+      expect(
+        initial
+            .copyWith(joinMuteMode: VoiceJoinMuteMode.micMuted)
+            .joinWithMicMuted,
+        isTrue,
+      );
+      expect(
+        initial
+            .copyWith(joinMuteMode: VoiceJoinMuteMode.micMuted)
+            .joinWithSpeakerMuted,
+        isFalse,
+      );
     });
 
-    test('旧バージョン JSON（キー欠落）や不正型からは既定値 true にフォールバックする', () {
+    test('旧バージョン JSON（キー欠落）や不正値からは既定値 speakerMuted にフォールバックする', () {
       final restored = AudioSettings.fromJson(const {
         'inputMode': 'vad',
         'vadThresholdDb': -40,
       });
-      expect(restored.joinWithMicMuted, isTrue);
-      expect(restored.joinWithSpeakerMuted, isTrue);
+      expect(restored.joinMuteMode, VoiceJoinMuteMode.speakerMuted);
 
-      final invalidTypes = AudioSettings.fromJson(const {
-        'joinWithMicMuted': 'false',
-        'joinWithSpeakerMuted': 0,
+      final unknown = AudioSettings.fromJson(const {
+        'joinMuteMode': 'unknown_value',
       });
-      expect(invalidTypes.joinWithMicMuted, isTrue);
-      expect(invalidTypes.joinWithSpeakerMuted, isTrue);
+      expect(unknown.joinMuteMode, VoiceJoinMuteMode.speakerMuted);
+
+      final invalidType = AudioSettings.fromJson(const {
+        'joinMuteMode': 123,
+      });
+      expect(invalidType.joinMuteMode, VoiceJoinMuteMode.speakerMuted);
     });
 
-    test('joinWith* のみ異なる AudioSettings は等価にならない', () {
+    test('joinMuteMode のみ異なる AudioSettings は等価にならない', () {
       const base = AudioSettings();
-      final diffMic = base.copyWith(joinWithMicMuted: false);
-      final diffSpeaker = base.copyWith(joinWithSpeakerMuted: false);
-      expect(base == diffMic, isFalse);
-      expect(base == diffSpeaker, isFalse);
-      expect(diffMic == diffSpeaker, isFalse);
+      final mic = base.copyWith(joinMuteMode: VoiceJoinMuteMode.micMuted);
+      final none = base.copyWith(joinMuteMode: VoiceJoinMuteMode.none);
+      expect(base == mic, isFalse);
+      expect(base == none, isFalse);
+      expect(mic == none, isFalse);
     });
 
     test('AudioSettingsStore で保存・復元できる', () async {
@@ -83,19 +101,12 @@ void main() {
       final store = AudioSettingsStore();
 
       final initial = await store.load();
-      expect(initial.joinWithMicMuted, isTrue);
-      expect(initial.joinWithSpeakerMuted, isTrue);
+      expect(initial.joinMuteMode, VoiceJoinMuteMode.speakerMuted);
 
-      await store.save(
-        initial.copyWith(
-          joinWithMicMuted: false,
-          joinWithSpeakerMuted: true,
-        ),
-      );
+      await store.save(initial.copyWith(joinMuteMode: VoiceJoinMuteMode.micMuted));
 
       final loaded = await store.load();
-      expect(loaded.joinWithMicMuted, isFalse);
-      expect(loaded.joinWithSpeakerMuted, isTrue);
+      expect(loaded.joinMuteMode, VoiceJoinMuteMode.micMuted);
     });
   });
 
@@ -159,48 +170,38 @@ void main() {
       addTearDown(sub.cancel);
 
       await vc.join(room);
-      final connecting = states.firstWhere(
+      return states.firstWhere(
         (s) => s.status == VoiceConnectionStatus.connecting,
       );
-      return connecting;
     }
 
-    test('joinWithMicMuted / joinWithSpeakerMuted の 4 パターンが join 時に反映される',
-        () async {
-      for (final micMuted in [true, false]) {
-        for (final speakerMuted in [true, false]) {
-          final connecting = await joinAndCaptureConnecting(
-            AudioSettings(
-              joinWithMicMuted: micMuted,
-              joinWithSpeakerMuted: speakerMuted,
-            ),
-          );
-          expect(
-            connecting.selfMuted,
-            micMuted,
-            reason: 'micMuted=$micMuted speakerMuted=$speakerMuted',
-          );
-          expect(
-            connecting.selfDeafened,
-            speakerMuted,
-            reason: 'micMuted=$micMuted speakerMuted=$speakerMuted',
-          );
-        }
+    test('VoiceJoinMuteMode の全 3 パターンが join 時に正しく反映される', () async {
+      final cases = [
+        (VoiceJoinMuteMode.speakerMuted, true, true),
+        (VoiceJoinMuteMode.micMuted, true, false),
+        (VoiceJoinMuteMode.none, false, false),
+      ];
+      for (final (mode, expectedMic, expectedSpeaker) in cases) {
+        final connecting = await joinAndCaptureConnecting(
+          AudioSettings(joinMuteMode: mode),
+        );
+        expect(connecting.selfMuted, expectedMic, reason: 'mode=$mode');
+        expect(connecting.selfDeafened, expectedSpeaker, reason: 'mode=$mode');
       }
     });
 
-    test('通話中に手動でミュート解除したあと再入室すると設定の初期状態に戻る', () async {
+    test('手動でミュート解除したあと再入室すると設定の初期状態に戻り、設定変更は次の参加から反映される',
+        () async {
       final vc = VoiceController(
         client,
         settings: const AudioSettings(
-          joinWithMicMuted: true,
-          joinWithSpeakerMuted: true,
+          joinMuteMode: VoiceJoinMuteMode.speakerMuted,
         ),
         httpClient: MockClient((_) async => http.Response('', 500)),
       );
       addTearDown(vc.dispose);
 
-      // 1回目の参加（両方ミュート）
+      // 1回目の参加（スピーカー＋マイクミュート）
       await vc.join(room);
       expect(vc.state.selfMuted, isTrue);
       expect(vc.state.selfDeafened, isTrue);
@@ -224,10 +225,7 @@ void main() {
 
       // 設定を変更しても現在のミュート状態は即座には変わらず、次の参加から反映される
       await vc.updateSettings(
-        vc.settings.copyWith(
-          joinWithMicMuted: false,
-          joinWithSpeakerMuted: false,
-        ),
+        vc.settings.copyWith(joinMuteMode: VoiceJoinMuteMode.none),
       );
       expect(vc.state.selfMuted, isTrue);
       expect(vc.state.selfDeafened, isTrue);
@@ -241,46 +239,25 @@ void main() {
       expect(nextConnecting.selfDeafened, isFalse);
     });
 
-    test('true/true と false/true の入室後に setDeafened(false) したときの selfMuted 維持挙動',
+    test('speakerMuted で入室後に setDeafened(false) しても selfMuted は維持される',
         () async {
-      // true/true: スピーカーミュート解除後もマイクミュートは維持される
-      final vcBoth = VoiceController(
+      final vc = VoiceController(
         client,
         settings: const AudioSettings(
-          joinWithMicMuted: true,
-          joinWithSpeakerMuted: true,
+          joinMuteMode: VoiceJoinMuteMode.speakerMuted,
         ),
         httpClient: MockClient((_) async => http.Response('', 500)),
       );
-      addTearDown(vcBoth.dispose);
+      addTearDown(vc.dispose);
 
-      await vcBoth.join(room);
-      await vcBoth.setDeafened(false);
-      expect(vcBoth.state.selfMuted, isTrue);
-      expect(vcBoth.state.selfDeafened, isFalse);
-
-      // false/true: スピーカーミュート解除でマイクもミュート解除状態になる
-      final vcSpeakerOnly = VoiceController(
-        client,
-        settings: const AudioSettings(
-          joinWithMicMuted: false,
-          joinWithSpeakerMuted: true,
-        ),
-        httpClient: MockClient((_) async => http.Response('', 500)),
-      );
-      addTearDown(vcSpeakerOnly.dispose);
-
-      await vcSpeakerOnly.join(room);
-      expect(vcSpeakerOnly.state.selfMuted, isFalse);
-      expect(vcSpeakerOnly.state.selfDeafened, isTrue);
-
-      await vcSpeakerOnly.setDeafened(false);
-      expect(vcSpeakerOnly.state.selfMuted, isFalse);
-      expect(vcSpeakerOnly.state.selfDeafened, isFalse);
+      await vc.join(room);
+      await vc.setDeafened(false);
+      expect(vc.state.selfMuted, isTrue);
+      expect(vc.state.selfDeafened, isFalse);
     });
   });
 
-  group('VoiceSettingsPage join mute toggles', () {
+  group('VoiceSettingsPage joinMuteMode dropdown', () {
     late _MockVoiceController mockController;
 
     setUp(() {
@@ -297,7 +274,7 @@ void main() {
       when(() => mockController.updateSettings(any())).thenAnswer((_) async {});
     });
 
-    testWidgets('音声設定の最下部にマイクミュート・スピーカーミュートのトグルが表示され永続化される',
+    testWidgets('音声設定の最下部にコンボボックスが表示され、選択変更が永続化される',
         (tester) async {
       tester.view.physicalSize = const Size(900, 1200);
       tester.view.devicePixelRatio = 1.0;
@@ -323,106 +300,44 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final micCard = find.byKey(const Key('voiceSettings.joinWithMicMuted'));
-      final speakerCard =
-          find.byKey(const Key('voiceSettings.joinWithSpeakerMuted'));
-
+      final dropdownWrapper =
+          find.byKey(const Key('voiceSettings.joinMuteMode'));
       await tester.scrollUntilVisible(
-        micCard,
+        dropdownWrapper,
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.pumpAndSettle();
 
       expect(find.text('通話参加時の初期状態'), findsOneWidget);
-      expect(micCard, findsOneWidget);
-      expect(speakerCard, findsOneWidget);
+      expect(dropdownWrapper, findsOneWidget);
+      expect(find.text('スピーカーミュート（マイクもミュート）'), findsOneWidget);
 
-      final micSwitch = find.descendant(
-        of: micCard,
-        matching: find.byType(Switch),
-      );
-      final speakerSwitch = find.descendant(
-        of: speakerCard,
-        matching: find.byType(Switch),
-      );
-
-      expect(tester.widget<Switch>(micSwitch).value, isTrue);
-      expect(tester.widget<Switch>(speakerSwitch).value, isTrue);
-
-      await tester.tap(micSwitch);
+      // ドロップダウンを開いて「マイクミュート」を選択
+      await tester.tap(dropdownWrapper);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('マイクミュート').last);
       await tester.pumpAndSettle();
 
-      expect(tester.widget<Switch>(micSwitch).value, isFalse);
       expect(
-        container.read(audioSettingsProvider).value?.joinWithMicMuted,
-        isFalse,
-      );
-      expect(
-        container.read(audioSettingsProvider).value?.joinWithSpeakerMuted,
-        isTrue,
+        container.read(audioSettingsProvider).value?.joinMuteMode,
+        VoiceJoinMuteMode.micMuted,
       );
 
-      await tester.tap(speakerSwitch);
+      // ドロップダウンを開いて「ミュートなし」を選択
+      await tester.tap(dropdownWrapper);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ミュートなし').last);
       await tester.pumpAndSettle();
 
-      expect(tester.widget<Switch>(speakerSwitch).value, isFalse);
+      expect(
+        container.read(audioSettingsProvider).value?.joinMuteMode,
+        VoiceJoinMuteMode.none,
+      );
 
       // SharedPreferences に永続化されていることを確認
       final saved = await AudioSettingsStore().load();
-      expect(saved.joinWithMicMuted, isFalse);
-      expect(saved.joinWithSpeakerMuted, isFalse);
-    });
-
-    testWidgets('狭幅（520px 未満）でも縦並びレイアウトで表示・トグルできる', (tester) async {
-      tester.view.physicalSize = const Size(400, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      final container = ProviderContainer(
-        overrides: [
-          voiceControllerProvider.overrideWithValue(mockController),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(
-            home: Scaffold(
-              body: VoiceSettingsPage(),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final speakerCard =
-          find.byKey(const Key('voiceSettings.joinWithSpeakerMuted'));
-      await tester.scrollUntilVisible(
-        speakerCard,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-
-      final micCard = find.byKey(const Key('voiceSettings.joinWithMicMuted'));
-      expect(micCard, findsOneWidget);
-      expect(speakerCard, findsOneWidget);
-
-      final speakerSwitch = find.descendant(
-        of: speakerCard,
-        matching: find.byType(Switch),
-      );
-      await tester.tap(speakerSwitch);
-      await tester.pumpAndSettle();
-
-      expect(
-        container.read(audioSettingsProvider).value?.joinWithSpeakerMuted,
-        isFalse,
-      );
+      expect(saved.joinMuteMode, VoiceJoinMuteMode.none);
     });
   });
 }

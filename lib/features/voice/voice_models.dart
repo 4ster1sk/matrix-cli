@@ -43,6 +43,18 @@ enum VoiceConnectionStatus {
 /// 入力モード（音声検出 or プッシュトゥトーク）。
 enum VoiceInputMode { vad, pushToTalk }
 
+/// 通話ルーム参加時の初期ミュート状態。
+enum VoiceJoinMuteMode {
+  /// ミュートせずに参加する。
+  none,
+
+  /// マイクのみミュートして参加する。
+  micMuted,
+
+  /// スピーカー（およびマイク）をミュートして参加する。
+  speakerMuted,
+}
+
 /// ノイズ抑制の方式。
 enum NoiseSuppressionMode {
   /// ノイズ抑制なし。

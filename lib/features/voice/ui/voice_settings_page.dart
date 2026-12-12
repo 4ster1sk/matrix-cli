@@ -217,38 +217,34 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
       const SizedBox(height: 24),
       const Text('通話参加時の初期状態', style: MvText.dim),
       const SizedBox(height: 6),
-      LayoutBuilder(builder: (context, c) {
-        final cards = [
-          _ToggleCard(
-            key: const Key('voiceSettings.joinWithMicMuted'),
-            title: 'マイクミュート',
-            sub: '部屋に入るときにマイクをミュートにする',
-            value: settings.joinWithMicMuted,
-            onChanged: (v) =>
-                unawaited(_update((s) => s.copyWith(joinWithMicMuted: v))),
-          ),
-          _ToggleCard(
-            key: const Key('voiceSettings.joinWithSpeakerMuted'),
-            title: 'スピーカーミュート',
-            sub: '部屋に入るときにスピーカー（およびマイク）をミュートにする',
-            value: settings.joinWithSpeakerMuted,
-            onChanged: (v) =>
-                unawaited(_update((s) => s.copyWith(joinWithSpeakerMuted: v))),
-          ),
-        ];
-        if (c.maxWidth < 520) {
-          return Column(children: [
-            for (final w in cards)
-              Padding(padding: const EdgeInsets.only(bottom: 10), child: w),
-          ]);
-        }
-        return Row(children: [
-          for (final (i, w) in cards.indexed) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Expanded(child: w),
+      KeyedSubtree(
+        key: const Key('voiceSettings.joinMuteMode'),
+        child: DropdownButtonFormField<VoiceJoinMuteMode>(
+          key: ValueKey(settings.joinMuteMode),
+          initialValue: settings.joinMuteMode,
+          isExpanded: true,
+          dropdownColor: MvColors.cardRaised,
+          items: const [
+            DropdownMenuItem(
+              value: VoiceJoinMuteMode.speakerMuted,
+              child: Text('スピーカーミュート（マイクもミュート）', overflow: TextOverflow.ellipsis),
+            ),
+            DropdownMenuItem(
+              value: VoiceJoinMuteMode.micMuted,
+              child: Text('マイクミュート', overflow: TextOverflow.ellipsis),
+            ),
+            DropdownMenuItem(
+              value: VoiceJoinMuteMode.none,
+              child: Text('ミュートなし', overflow: TextOverflow.ellipsis),
+            ),
           ],
-        ]);
-      }),
+          onChanged: (v) {
+            if (v != null) {
+              unawaited(_update((s) => s.copyWith(joinMuteMode: v)));
+            }
+          },
+        ),
+      ),
     ]);
     return widget.embedded ? body : Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: body));
   }
@@ -622,7 +618,6 @@ class _InputGainCardState extends State<_InputGainCard> {
 
 class _ToggleCard extends StatelessWidget {
   const _ToggleCard({
-    super.key,
     required this.title,
     required this.sub,
     required this.value,
