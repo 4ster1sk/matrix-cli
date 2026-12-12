@@ -39,6 +39,11 @@
 // - VAD のレベルは、送信用とは別のメーター用トラックから測る（送信トラックを
 //   無効化している間もレベルを測れるようにするため）。設定画面のマイクテストも同じ
 //   メーターを使う。メーターが動かない環境では VAD は「常に開」になる。
+// - 送信トラックをすべて無効にすると WebRTC が録音ごと止め、同じ録音から音を
+//   受け取るメーターにも音が届かなくなる。デスクトップではメーターを常に
+//   カスタムキャプチャ（録音を通らない）にし、Android ではメーターを動かしている
+//   間は録音の継続を要求する（buildMeterCaptureOptions、android_recording.dart）。
+//   それでもレベルが途絶えたら「常に開」に切り替える。
 
 import 'dart:async';
 import 'dart:io';
@@ -50,6 +55,7 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:matrix/matrix.dart';
 
 import '../../core/logging.dart';
+import 'android_recording.dart';
 import 'audio_backend.dart';
 import 'audio_settings.dart';
 import 'rtc/call_membership.dart';
@@ -124,6 +130,39 @@ MvAudioCaptureOptions buildAudioCaptureOptions(
     typingNoiseDetection: useWebRtcNs,
     rnnoise: useRnnoise,
     inputGainDb: gainDb,
+  );
+}
+
+/// 入力レベル（VAD・マイクテスト）のメーター用キャプチャオプション。
+///
+/// デスクトップ（Linux / Windows）では、設定にかかわらず常にカスタムキャプチャ
+/// （RNNoise）を使う。WebRTC 標準の取り込みは、送信中の音声トラックがすべて無効に
+/// なると録音ごと止まる（webrtc-sdk の WebRtcVoiceEngine::OnChannelMuteStateChange）。
+/// メーターも同じ録音から音を受け取るので、VAD でゲートを閉じた途端にレベルが
+/// 届かなくなり、二度と開かなくなる。カスタムキャプチャはこの録音を通らない。
+/// メーターのトラックは送信しないので、RNNoise やエコー除去なしでも通話には影響しない。
+///
+/// Android ではカスタムキャプチャがないので、送信用と同じオプションを使い、
+/// 録音の継続をアプリ側から要求する（android_recording.dart）。
+MvAudioCaptureOptions buildMeterCaptureOptions(
+  AudioSettings settings, {
+  bool? rnnoiseAvailable,
+}) {
+  final opts = buildAudioCaptureOptions(
+    settings,
+    rnnoiseAvailable: rnnoiseAvailable,
+  );
+  final canCustom = rnnoiseAvailable ?? rnnoiseSupported;
+  if (!canCustom || opts.usesCustomCapturer) return opts;
+  return MvAudioCaptureOptions(
+    deviceId: opts.deviceId,
+    noiseSuppression: false,
+    echoCancellation: false,
+    autoGainControl: opts.autoGainControl,
+    voiceIsolation: false,
+    typingNoiseDetection: false,
+    rnnoise: true,
+    inputGainDb: opts.inputGainDb,
   );
 }
 
@@ -284,6 +323,12 @@ class VoiceController {
   bool _meterUnavailable = false;
   double _lastLevelDb = kSilenceDb;
   Timer? _meterWatchdog;
+
+  /// メーターのレベルが途中で途絶えた。メーターを作り直すまで VAD は「常に開」にする。
+  bool _meterStalled = false;
+
+  /// Android で録音の継続を要求しているか。
+  bool _keepingRecording = false;
 
   bool get micTestRunning => _micTest;
 
@@ -1916,9 +1961,12 @@ class VoiceController {
   }
 
   Future<void> _startMeter() async {
-    final meter = _MicLevelMeter(_captureOptions(), _onLevel);
+    final meter = _MicLevelMeter(buildMeterCaptureOptions(_settings), _onLevel);
     _meter = meter;
     _meterWatchdog?.cancel();
+    _meterStalled = false;
+    await _setKeepRecording(true);
+    if (!identical(_meter, meter)) return;
     try {
       await meter.start();
     } on Object {
@@ -1931,11 +1979,32 @@ class VoiceController {
       return;
     }
     // フレームが一定時間届かなければ、この環境ではメーターが使えないとみなす。
-    _meterWatchdog = Timer(const Duration(milliseconds: 1500), () {
-      if (identical(_meter, meter) && !meter.receivedFrame) {
+    // 届いたあとで途絶えた場合も同じ（ゲートが閉じたまま開かなくなるのを防ぐ）。
+    final startedMs = DateTime.now().millisecondsSinceEpoch;
+    _meterWatchdog = Timer.periodic(const Duration(milliseconds: 500), (timer) {
+      if (!identical(_meter, meter)) {
+        timer.cancel();
+        return;
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      if (!meter.receivedFrame) {
+        if (now - startedMs >= kMeterStallTimeoutMs) _setMeterUnavailable(true);
+        return;
+      }
+      if (!_meterStalled &&
+          meterStalled(lastFrameMs: meter.lastFrameMs, nowMs: now)) {
+        _meterStalled = true;
+        log('voice').warning('入力レベルが途絶えたため、入力感度の判定をやめて常に送信します');
         _setMeterUnavailable(true);
       }
     });
+  }
+
+  /// Android: メーターを動かしている間は録音を止めないよう WebRTC に頼む。
+  Future<void> _setKeepRecording(bool keep) async {
+    if (!Platform.isAndroid || _keepingRecording == keep) return;
+    _keepingRecording = keep;
+    await setAndroidKeepRecording(keep);
   }
 
   Future<void> _stopMeter() async {
@@ -1944,7 +2013,10 @@ class VoiceController {
     final m = _meter;
     _meter = null;
     _lastLevelDb = kSilenceDb;
+    _meterStalled = false;
     await m?.stop();
+    // 新しいメーターがすぐ作られていれば、録音の要求はそのまま続ける。
+    if (_meter == null) await _setKeepRecording(false);
   }
 
   void _setMeterUnavailable(bool v) {
@@ -1960,7 +2032,7 @@ class VoiceController {
     final wasAbove = _lastLevelDb >= _settings.vadThresholdDb;
     _lastLevelDb = db;
     final isAbove = db >= _settings.vadThresholdDb;
-    if (_meterUnavailable) _setMeterUnavailable(false);
+    if (_meterUnavailable && !_meterStalled) _setMeterUnavailable(false);
     final now = DateTime.now().millisecondsSinceEpoch;
     if (now - _lastLevelEmitMs >= 50 && !_level.isClosed) {
       _lastLevelEmitMs = now;
@@ -2020,6 +2092,9 @@ class _MicLevelMeter {
   lk.LocalAudioTrack? _track;
   lk.CancelListenFunc? _cancel;
   bool receivedFrame = false;
+
+  /// 最後にフレームが届いた時刻（ms）。
+  int? lastFrameMs;
   bool _stopped = false;
 
   Future<void> start() async {
@@ -2039,6 +2114,7 @@ class _MicLevelMeter {
       onFrame: (frame) {
         if (_stopped) return;
         receivedFrame = true;
+        lastFrameMs = DateTime.now().millisecondsSinceEpoch;
         onLevel(
           frame.format == lk.AudioFormat.Float32
               ? float32RmsDb(frame.data)
