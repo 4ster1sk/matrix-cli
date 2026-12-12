@@ -214,6 +214,37 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
           ],
         ]);
       }),
+      const SizedBox(height: 24),
+      const Text('通話参加時の初期状態', style: MvText.dim),
+      const SizedBox(height: 6),
+      KeyedSubtree(
+        key: const Key('voiceSettings.joinMuteMode'),
+        child: DropdownButtonFormField<VoiceJoinMuteMode>(
+          key: ValueKey(settings.joinMuteMode),
+          initialValue: settings.joinMuteMode,
+          isExpanded: true,
+          dropdownColor: MvColors.cardRaised,
+          items: const [
+            DropdownMenuItem(
+              value: VoiceJoinMuteMode.speakerMuted,
+              child: Text('スピーカーミュート（マイクもミュート）', overflow: TextOverflow.ellipsis),
+            ),
+            DropdownMenuItem(
+              value: VoiceJoinMuteMode.micMuted,
+              child: Text('マイクミュート', overflow: TextOverflow.ellipsis),
+            ),
+            DropdownMenuItem(
+              value: VoiceJoinMuteMode.none,
+              child: Text('ミュートなし', overflow: TextOverflow.ellipsis),
+            ),
+          ],
+          onChanged: (v) {
+            if (v != null) {
+              unawaited(_update((s) => s.copyWith(joinMuteMode: v)));
+            }
+          },
+        ),
+      ),
     ]);
     return widget.embedded ? body : Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: body));
   }
@@ -586,7 +617,12 @@ class _InputGainCardState extends State<_InputGainCard> {
 }
 
 class _ToggleCard extends StatelessWidget {
-  const _ToggleCard({required this.title, required this.sub, required this.value, required this.onChanged});
+  const _ToggleCard({
+    required this.title,
+    required this.sub,
+    required this.value,
+    required this.onChanged,
+  });
   final String title;
   final String sub;
   final bool value;

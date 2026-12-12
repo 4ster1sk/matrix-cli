@@ -98,11 +98,11 @@ class VoiceStatusBar extends ConsumerWidget {
           const Spacer(),
           MvRoundButton(
             icon: call.selfMuted || call.selfDeafened ? Icons.mic_off : Icons.mic_none,
-            tooltip: call.selfMuted ? 'ミュート解除' : 'ミュート',
+            tooltip: call.selfMuted || call.selfDeafened ? 'ミュート解除' : 'ミュート',
             active: call.selfMuted || call.selfDeafened,
             size: 30,
             iconSize: 16,
-            onPressed: () => unawaited(controller.setMuted(!call.selfMuted)),
+            onPressed: () => unawaited(controller.setMuted(!(call.selfMuted || call.selfDeafened))),
           ),
           const SizedBox(width: 6),
           MvRoundButton(

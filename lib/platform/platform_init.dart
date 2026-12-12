@@ -92,7 +92,8 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
     void toggleMute() {
       if (!mounted) return;
       final voice = _voice;
-      unawaited(voice.setMuted(!voice.state.selfMuted));
+      final effectiveMuted = voice.state.selfMuted || voice.state.selfDeafened;
+      unawaited(voice.setMuted(!effectiveMuted));
     }
 
     void disconnect() {
@@ -163,8 +164,9 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
     final inCall = call.isActive;
     final roomId = call.roomId;
     final roomName = roomId == null ? null : _client.getRoomById(RoomId(roomId))?.getLocalizedDisplayname();
-    unawaited(_desktop?.updateCall(TrayCallState(inCall: inCall, muted: call.selfMuted, roomName: roomName)));
-    unawaited(_android?.update(inCall: inCall, muted: call.selfMuted, roomName: roomName));
+    final effectiveMuted = call.selfMuted || call.selfDeafened;
+    unawaited(_desktop?.updateCall(TrayCallState(inCall: inCall, muted: effectiveMuted, roomName: roomName)));
+    unawaited(_android?.update(inCall: inCall, muted: effectiveMuted, roomName: roomName));
   }
 
   @override
