@@ -15,6 +15,7 @@ import '../features/e2ee/uia_handler.dart';
 import '../features/e2ee/verification_dialog.dart';
 import '../features/voice/voice_providers.dart';
 import 'responsive_shell.dart';
+import 'session_reset.dart';
 import 'theme.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -43,6 +44,16 @@ class _AuthGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(loginStateProvider, (prev, next) {
+      final wasLoggedIn = prev?.value == LoginState.loggedIn;
+      final nextState = next.value;
+      if (wasLoggedIn && nextState == LoginState.loggedOut) {
+        rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
+        resetSessionProviders(ref.container);
+      } else if (!wasLoggedIn && nextState == LoginState.loggedIn) {
+        ref.invalidate(cryptoSetupInfoProvider);
+      }
+    });
     final login = ref.watch(loginStateProvider);
     return switch (login) {
       AsyncData(value: LoginState.loggedIn) => const _ClientListeners(child: _E2eeGate()),
