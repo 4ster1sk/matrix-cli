@@ -673,6 +673,58 @@ void main() {
       await tester.pump();
       expect(selected, 2);
     });
+
+    testWidgets('compact プレースホルダ（172x96 / 204x112 / 240x148）でオーバーフローせずフルスクリーンボタンも独立して押せる', (
+      tester,
+    ) async {
+      var selected = 0;
+      var fullscreenTapped = 0;
+      const stream = VoiceVideoStream(
+        streamId: '@alice:example.org|DEV1|screenShare',
+        userId: '@alice:example.org',
+        deviceId: 'DEV1',
+        displayName: 'Alice',
+        source: VoiceVideoSource.screenShare,
+        hasAudio: true,
+      );
+
+      for (final size in const [
+        Size(172, 96),
+        Size(204, 112),
+        Size(240, 148),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: size.width,
+                  height: size.height,
+                  child: VideoStreamTile(
+                    stream: stream,
+                    compact: true,
+                    onSelect: () => selected++,
+                    onFullscreen: () => fullscreenTapped++,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: 'overflow at $size');
+        expect(find.text('視聴する'), findsOneWidget);
+        expect(find.byType(StreamAudioMuteButton), findsNothing);
+      }
+
+      // フルスクリーンボタンタップで onSelect が誤発火しないこと。
+      await tester.tap(find.byType(StreamFullscreenButton));
+      await tester.pump();
+      expect(fullscreenTapped, 1);
+      expect(selected, 0);
+    });
   });
 
   group('VoiceCallState videoStreams / focusedStreamId', () {

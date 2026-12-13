@@ -50,98 +50,104 @@ class VideoStreamTile extends StatelessWidget {
         side: const BorderSide(color: MvColors.borderStrong, width: 1.2),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Semantics(
-        button: isPlaceholder,
-        label: isPlaceholder
-            ? '${stream.displayName} ${context.l10n.voiceStreamWatch}'
-            : null,
-        child: InkWell(
-          onTap: onSelect,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if (videoBuilder != null)
-                videoBuilder!(context)
-              else
-                _StreamPlaceholderBody(stream: stream, compact: compact),
-              // 左上: 配信種別バッジ
-              Positioned(
-                left: 8,
-                top: 8,
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 8 : 10,
-                    vertical: compact ? 2 : 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: MvColors.background.withValues(alpha: 0.84),
-                    borderRadius: MvRadius.brPill,
-                  ),
-                  child: Text(
-                    stream.sourceLabel(context.l10n),
-                    style: TextStyle(
-                      fontSize: compact ? 10 : 11,
-                      fontWeight: FontWeight.w700,
-                      color: MvColors.accentText,
-                    ),
-                  ),
-                ),
-              ),
-              // 右上: 配信音声ミュート・フルスクリーン（視聴前プレースホルダではミュート非表示）
-              if (showAudioMute || onFullscreen != null)
-                Positioned(
-                  right: 8,
-                  top: 8,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (showAudioMute)
-                        StreamAudioMuteButton(
-                          muted: stream.isAudioMuted,
-                          compact: compact,
-                          onPressed: onToggleAudioMute!,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Semantics(
+            button: isPlaceholder,
+            label: isPlaceholder
+                ? '${stream.displayName} ${context.l10n.voiceStreamWatch}'
+                : null,
+            excludeSemantics: isPlaceholder,
+            child: InkWell(
+              onTap: onSelect,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (videoBuilder != null)
+                    videoBuilder!(context)
+                  else
+                    _StreamPlaceholderBody(stream: stream, compact: compact),
+                  // 左上: 配信種別バッジ
+                  Positioned(
+                    left: 8,
+                    top: 8,
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 8 : 10,
+                        vertical: compact ? 2 : 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: MvColors.background.withValues(alpha: 0.84),
+                        borderRadius: MvRadius.brPill,
+                      ),
+                      child: Text(
+                        stream.sourceLabel(context.l10n),
+                        style: TextStyle(
+                          fontSize: compact ? 10 : 11,
+                          fontWeight: FontWeight.w700,
+                          color: MvColors.accentText,
                         ),
-                      if (onFullscreen != null) ...[
-                        if (showAudioMute) const SizedBox(width: 6),
-                        StreamFullscreenButton(
-                          compact: compact,
-                          onPressed: onFullscreen!,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              // 下部: 配信者名
-              Positioned(
-                left: 8,
-                right: 8,
-                bottom: 8,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: compact ? 8 : 10,
-                      vertical: compact ? 2 : 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: MvColors.background.withValues(alpha: 0.86),
-                      borderRadius: MvRadius.brPill,
-                    ),
-                    child: Text(
-                      stream.displayName,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: compact ? 11 : 12,
-                        fontWeight: FontWeight.w700,
-                        color: MvColors.text,
                       ),
                     ),
                   ),
-                ),
+                  // 下部: 配信者名
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 8,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 8 : 10,
+                          vertical: compact ? 2 : 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: MvColors.background.withValues(alpha: 0.86),
+                          borderRadius: MvRadius.brPill,
+                        ),
+                        child: Text(
+                          stream.displayName,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: compact ? 11 : 12,
+                            fontWeight: FontWeight.w700,
+                            color: MvColors.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
+          // 右上: 配信音声ミュート・フルスクリーン（InkWell / Semantics の外に置き入れ子を避ける）
+          if (showAudioMute || onFullscreen != null)
+            Positioned(
+              right: 8,
+              top: 8,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showAudioMute)
+                    StreamAudioMuteButton(
+                      muted: stream.isAudioMuted,
+                      compact: compact,
+                      onPressed: onToggleAudioMute!,
+                    ),
+                  if (onFullscreen != null) ...[
+                    if (showAudioMute) const SizedBox(width: 6),
+                    StreamFullscreenButton(
+                      compact: compact,
+                      onPressed: onFullscreen!,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
       ),
     );
     if (onOpenAudioMenu == null) return card;
@@ -164,72 +170,79 @@ class _StreamPlaceholderBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatarSize = compact ? 32.0 : 48.0;
+    final avatarSize = compact ? 24.0 : 44.0;
     return Padding(
-      padding: EdgeInsets.only(
-        top: compact ? 20 : 24,
-        bottom: compact ? 22 : 28,
+      padding: EdgeInsets.fromLTRB(
+        8,
+        compact ? 16 : 24,
+        8,
+        compact ? 18 : 28,
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (stream.avatarUrl != null)
-            MvAvatar(
-              name: stream.displayName,
-              seed: stream.userId,
-              mxc: stream.avatarUrl,
-              size: avatarSize,
-            )
-          else
-            Container(
-              width: avatarSize,
-              height: avatarSize,
-              decoration: const BoxDecoration(
-                color: MvColors.background,
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                stream.source == VoiceVideoSource.screenShare
-                    ? Icons.screen_share_outlined
-                    : Icons.videocam_outlined,
-                size: compact ? 18 : 24,
-                color: MvColors.textSoft,
-              ),
-            ),
-          SizedBox(height: compact ? 6 : 10),
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: compact ? 10 : 12,
-              vertical: compact ? 3 : 5,
-            ),
-            decoration: BoxDecoration(
-              color: MvColors.accentSurface,
-              borderRadius: MvRadius.brPill,
-              border: Border.all(color: MvColors.accentBright),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.play_arrow_rounded,
-                  size: compact ? 14 : 16,
-                  color: MvColors.accentText,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  context.l10n.voiceStreamWatch,
-                  style: TextStyle(
-                    fontSize: compact ? 11 : 12,
-                    fontWeight: FontWeight.w700,
-                    color: MvColors.accentText,
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (stream.avatarUrl != null)
+                MvAvatar(
+                  name: stream.displayName,
+                  seed: stream.userId,
+                  mxc: stream.avatarUrl,
+                  size: avatarSize,
+                )
+              else
+                Container(
+                  width: avatarSize,
+                  height: avatarSize,
+                  decoration: const BoxDecoration(
+                    color: MvColors.background,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    stream.source == VoiceVideoSource.screenShare
+                        ? Icons.screen_share_outlined
+                        : Icons.videocam_outlined,
+                    size: compact ? 15 : 22,
+                    color: MvColors.textSoft,
                   ),
                 ),
-              ],
-            ),
+              SizedBox(height: compact ? 4 : 8),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 8 : 12,
+                  vertical: compact ? 2 : 4,
+                ),
+                decoration: BoxDecoration(
+                  color: MvColors.accentSurface,
+                  borderRadius: MvRadius.brPill,
+                  border: Border.all(color: MvColors.accentBright),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.play_arrow_rounded,
+                      size: compact ? 13 : 16,
+                      color: MvColors.accentText,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      context.l10n.voiceStreamWatch,
+                      style: TextStyle(
+                        fontSize: compact ? 10.5 : 12,
+                        fontWeight: FontWeight.w700,
+                        color: MvColors.accentText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

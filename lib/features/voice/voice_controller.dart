@@ -1094,6 +1094,9 @@ class VoiceController {
   ) {
     if (gen != _generation || sub.disposed) return;
     switch (event) {
+      case lk.RoomReconnectedEvent():
+        _clearPendingSubscribesForRoom(sub.room);
+        _syncTrackSubscriptions();
       case lk.RoomDisconnectedEvent(:final reason):
         // connect() 中の失敗による切断は _connectSubscriberSfu の catch 側でリトライする。
         if (reason != lk.DisconnectReason.clientInitiated && !sub.connecting) {
@@ -1121,10 +1124,15 @@ class VoiceController {
             }());
           }
         }
-      case lk.ParticipantConnectedEvent():
-      case lk.TrackPublishedEvent():
-        _syncTrackSubscriptions();
+      case lk.ParticipantConnectedEvent(:final participant):
+        _syncParticipantSubscriptions(sub.room, participant);
+      case lk.TrackPublishedEvent(:final participant, :final publication):
+        _syncPublicationSubscription(sub.room, participant, publication);
+      case lk.TrackUnpublishedEvent(:final publication):
+      case lk.TrackUnsubscribedEvent(:final publication):
+        _pendingSubscribeSids.remove(publication.sid);
       case lk.TrackSubscribedEvent(:final participant, :final publication, :final track):
+        _pendingSubscribeSids.remove(publication.sid);
         if (track is lk.RemoteAudioTrack) {
           log('voice').info(
             'リモート SFU (${sub.key}) の音声トラックを購読: '
@@ -1143,7 +1151,7 @@ class VoiceController {
             'identity=${participant.identity} source=${publication.source.name}',
           );
         }
-        _syncTrackSubscriptions();
+        _syncPublicationSubscription(sub.room, participant, publication);
       case lk.TrackE2EEStateEvent(:final participant, :final state):
         if (state != lk.E2EEState.kOk && state != lk.E2EEState.kNew) {
           log('voice').warning(
@@ -1275,6 +1283,7 @@ class VoiceController {
     _room = null;
     _localIdentity = null;
     _videoTracks.clear();
+    _pendingSubscribeSids.clear();
     // 配信音声の音量・ローカルミュートは通話をまたいで記憶するためクリアしない。
     _focusedStreamId = null;
     _gate.reset();
@@ -1298,6 +1307,7 @@ class VoiceController {
           _emit(_state.copyWith(status: VoiceConnectionStatus.connected));
         }
         unawaited(_publishDeafenedAttribute());
+        _clearPendingSubscribesForRoom(_lkRoom);
         _syncTrackSubscriptions();
       case lk.RoomDisconnectedEvent(:final reason):
         if (reason != lk.DisconnectReason.clientInitiated && _state.isActive) {
@@ -1306,10 +1316,15 @@ class VoiceController {
           );
           return;
         }
-      case lk.ParticipantConnectedEvent():
-      case lk.TrackPublishedEvent():
-        _syncTrackSubscriptions();
+      case lk.ParticipantConnectedEvent(:final participant):
+        _syncParticipantSubscriptions(_lkRoom, participant);
+      case lk.TrackPublishedEvent(:final participant, :final publication):
+        _syncPublicationSubscription(_lkRoom, participant, publication);
+      case lk.TrackUnpublishedEvent(:final publication):
+      case lk.TrackUnsubscribedEvent(:final publication):
+        _pendingSubscribeSids.remove(publication.sid);
       case lk.TrackSubscribedEvent(:final participant, :final publication, :final track):
+        _pendingSubscribeSids.remove(publication.sid);
         if (track is lk.RemoteAudioTrack) {
           log('voice').info(
             'プライマリ SFU の音声トラックを購読: '
@@ -1328,7 +1343,7 @@ class VoiceController {
             'identity=${participant.identity} source=${publication.source.name}',
           );
         }
-        _syncTrackSubscriptions();
+        _syncPublicationSubscription(_lkRoom, participant, publication);
       case lk.TrackE2EEStateEvent(:final participant, :final state):
         if (state != lk.E2EEState.kOk && state != lk.E2EEState.kNew) {
           log('voice').warning(
@@ -2008,54 +2023,107 @@ class VoiceController {
     required bool muted,
   }) => !deafened && !muted && streamId == focusedStreamId;
 
+  /// `subscribe()` 送信済みで `TrackSubscribedEvent` 待ちのトラック SID。
+  final Set<String> _pendingSubscribeSids = {};
+
+  void _clearPendingSubscribesForRoom(lk.Room? room) {
+    if (room == null) return;
+    for (final p in room.remoteParticipants.values) {
+      for (final pub in p.trackPublications.values) {
+        _pendingSubscribeSids.remove(pub.sid);
+      }
+    }
+  }
+
   /// 参加者マイクは常に購読し、配信映像・配信音声は視聴中のものだけ購読する。
   void _syncTrackSubscriptions() {
-    final focused = _focusedStreamId;
     for (final r in _allLkRooms) {
+      if (r.connectionState != lk.ConnectionState.connected) continue;
       for (final p in r.remoteParticipants.values) {
-        final key = _keyForIdentity(p.identity);
-
-        // 映像（画面共有・カメラ）: 視聴中の配信のみ購読する。
-        for (final pub in p.videoTrackPublications) {
-          final source = switch (pub.source) {
-            lk.TrackSource.screenShareVideo => VoiceVideoSource.screenShare,
-            lk.TrackSource.camera => VoiceVideoSource.camera,
-            _ => null,
-          };
-          if (source == null) continue;
-          final streamId = '$key|${source.name}';
-          final want = shouldSubscribeStreamVideo(
-            streamId: streamId,
-            focusedStreamId: focused,
-          );
-          if (want) {
-            if (!pub.subscribed) unawaited(pub.subscribe());
-          } else {
-            if (pub.subscribed) unawaited(pub.unsubscribe());
-          }
-        }
-
-        // 音声: マイク音声は常に購読、配信音声は視聴中かつ未ミュート・未 deafen 時のみ購読する。
-        final screenShareStreamId =
-            '$key|${VoiceVideoSource.screenShare.name}';
-        final wantStreamAudio = shouldSubscribeStreamAudio(
-          streamId: screenShareStreamId,
-          focusedStreamId: focused,
-          deafened: _deafened,
-          muted: _mutedStreamAudios.contains(screenShareStreamId),
-        );
-        for (final pub in p.audioTrackPublications) {
-          if (pub.source == lk.TrackSource.screenShareAudio) {
-            if (wantStreamAudio) {
-              if (!pub.subscribed) unawaited(pub.subscribe());
-            } else {
-              if (pub.subscribed) unawaited(pub.unsubscribe());
-            }
-          } else {
-            if (!pub.subscribed) unawaited(pub.subscribe());
-          }
-        }
+        _syncParticipantSubscriptions(r, p);
       }
+    }
+  }
+
+  void _syncParticipantSubscriptions(lk.Room? room, lk.RemoteParticipant p) {
+    if (room == null || room.connectionState != lk.ConnectionState.connected) {
+      return;
+    }
+    for (final pub in p.videoTrackPublications) {
+      _syncPublicationSubscription(room, p, pub);
+    }
+    for (final pub in p.audioTrackPublications) {
+      _syncPublicationSubscription(room, p, pub);
+    }
+  }
+
+  void _syncPublicationSubscription(
+    lk.Room? room,
+    lk.RemoteParticipant p,
+    lk.RemoteTrackPublication pub,
+  ) {
+    if (room == null || room.connectionState != lk.ConnectionState.connected) {
+      return;
+    }
+    final key = _keyForIdentity(p.identity);
+    final bool want;
+    if (pub.kind == lk.TrackType.VIDEO) {
+      final source = switch (pub.source) {
+        lk.TrackSource.screenShareVideo => VoiceVideoSource.screenShare,
+        lk.TrackSource.camera => VoiceVideoSource.camera,
+        _ => null,
+      };
+      if (source == null) return;
+      final streamId = '$key|${source.name}';
+      want = shouldSubscribeStreamVideo(
+        streamId: streamId,
+        focusedStreamId: _focusedStreamId,
+      );
+    } else if (pub.kind == lk.TrackType.AUDIO) {
+      if (pub.source == lk.TrackSource.screenShareAudio) {
+        final streamId = '$key|${VoiceVideoSource.screenShare.name}';
+        want = shouldSubscribeStreamAudio(
+          streamId: streamId,
+          focusedStreamId: _focusedStreamId,
+          deafened: _deafened,
+          muted: _mutedStreamAudios.contains(streamId),
+        );
+      } else {
+        // 参加者マイク音声は常に購読する。
+        want = true;
+      }
+    } else {
+      return;
+    }
+
+    if (want) {
+      if (!pub.subscribed &&
+          pub.subscriptionAllowed &&
+          _pendingSubscribeSids.add(pub.sid)) {
+        unawaited(_subscribePublication(pub));
+      }
+    } else {
+      _pendingSubscribeSids.remove(pub.sid);
+      if (pub.subscribed) {
+        unawaited(_unsubscribePublication(pub));
+      }
+    }
+  }
+
+  Future<void> _subscribePublication(lk.RemoteTrackPublication pub) async {
+    try {
+      await pub.subscribe();
+    } on Object catch (e) {
+      _pendingSubscribeSids.remove(pub.sid);
+      log('voice').fine('トラック購読要求をスキップ (sid=${pub.sid}): $e');
+    }
+  }
+
+  Future<void> _unsubscribePublication(lk.RemoteTrackPublication pub) async {
+    try {
+      await pub.unsubscribe();
+    } on Object catch (e) {
+      log('voice').fine('トラック購読解除をスキップ (sid=${pub.sid}): $e');
     }
   }
 

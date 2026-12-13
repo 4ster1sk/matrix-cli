@@ -240,6 +240,7 @@ class _StreamSelectorLayout extends ConsumerWidget {
                   child: VideoStreamTile(
                     key: ValueKey(s.streamId),
                     stream: s,
+                    compact: compact,
                     onSelect: () => controller.setFocusedStream(s.streamId),
                     onFullscreen: () => openFullscreen(s),
                     onOpenAudioMenu: (pos) => unawaited(
