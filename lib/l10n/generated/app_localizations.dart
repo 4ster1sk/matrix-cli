@@ -1993,12 +1993,6 @@ abstract class AppLocalizations {
   /// **'メンバー'**
   String get voiceMembers;
 
-  /// No description provided for @voiceOpenRoomChat.
-  ///
-  /// In ja, this message translates to:
-  /// **'この通話ルームのチャットを開く'**
-  String get voiceOpenRoomChat;
-
   /// 配信一覧の見出し
   ///
   /// In ja, this message translates to:

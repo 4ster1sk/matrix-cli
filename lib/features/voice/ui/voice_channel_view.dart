@@ -105,10 +105,7 @@ class VoiceChannelView extends ConsumerWidget {
         ),
       Expanded(
         child: participants.isEmpty && !joined
-            ? _EmptyCall(
-                onJoin: () =>
-                    unawaited(ref.read(voiceControllerProvider).join(room)),
-              )
+            ? const _EmptyCall()
             : streams.isEmpty
             ? _ParticipantGrid(participants: participants, compact: compact)
             : focusedStream != null
@@ -131,22 +128,6 @@ class VoiceChannelView extends ConsumerWidget {
                 compact: compact,
               ),
       ),
-      if (compact)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: Material(
-            color: MvColors.cardRaised,
-            shape: const RoundedRectangleBorder(
-                borderRadius: MvRadius.brXl, side: BorderSide(color: MvColors.border)),
-            child: ListTile(
-              shape: const RoundedRectangleBorder(borderRadius: MvRadius.brXl),
-              leading: const Icon(Icons.chat_bubble_outline, color: MvColors.accentBright),
-              title: Text(context.l10n.voiceOpenRoomChat, style: const TextStyle(fontSize: 13.5)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => ref.read(navProvider.notifier).setMainView(MainView.chat),
-            ),
-          ),
-        ),
       _Controls(room: room, call: call, joined: joined),
       if (joined && ptt && (compact || Platform.isAndroid))
         Padding(
@@ -754,8 +735,7 @@ class _VoiceChatButton extends ConsumerWidget {
 }
 
 class _EmptyCall extends StatelessWidget {
-  const _EmptyCall({required this.onJoin});
-  final VoidCallback onJoin;
+  const _EmptyCall();
 
   @override
   Widget build(BuildContext context) => Center(
@@ -768,8 +748,6 @@ class _EmptyCall extends StatelessWidget {
             Text(context.l10n.voiceEmptyTitle, style: MvText.header),
             const SizedBox(height: 4),
             Text(context.l10n.voiceEmptyBody, style: MvText.dim),
-            const SizedBox(height: 18),
-            FilledButton.icon(onPressed: onJoin, icon: const Icon(Icons.call), label: Text(context.l10n.voiceJoinCall)),
           ]),
         ),
       );
@@ -789,12 +767,8 @@ class _Controls extends ConsumerWidget {
         padding: const EdgeInsets.only(bottom: 18, top: 6),
         child: Center(
           child: FilledButton.icon(
-            onPressed: call.isActive && call.roomId != room.id
-                ? () async {
-                    await c.leave();
-                    await c.join(room);
-                  }
-                : () => unawaited(c.join(room)),
+            key: const Key('voiceChannelView.joinButton'),
+            onPressed: () => unawaited(c.join(room)),
             icon: const Icon(Icons.call),
             label: Text(call.isActive ? context.l10n.voiceMoveToCall : context.l10n.voiceJoinCall),
           ),
