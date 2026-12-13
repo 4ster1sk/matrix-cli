@@ -1311,4 +1311,73 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voicePttGlobalNote => '※ 他のアプリを使っていても動作します（グローバルホットキー）';
+
+  @override
+  String trayTooltipInCall(String appName, String roomName) {
+    return '$appName — 通話中: $roomName';
+  }
+
+  @override
+  String trayShowApp(String appName) {
+    return '$appName を表示';
+  }
+
+  @override
+  String trayInCall(String roomName) {
+    return '通話中: $roomName';
+  }
+
+  @override
+  String get trayMuteMic => 'マイクをミュート';
+
+  @override
+  String get trayDisconnect => '通話を切断';
+
+  @override
+  String get trayQuit => '終了';
+
+  @override
+  String get notificationLinuxOpenAction => '開く';
+
+  @override
+  String get notificationEncryptedBody => '暗号化されたメッセージ';
+
+  @override
+  String get notificationChannelDirect => 'ダイレクトメッセージ';
+
+  @override
+  String get notificationChannelMessages => 'メッセージ';
+
+  @override
+  String notificationGroupTitle(String sender, String roomName) {
+    return '$sender（#$roomName）';
+  }
+
+  @override
+  String get callNotificationTitle => '通話中';
+
+  @override
+  String get callNotificationChannelName => '通話';
+
+  @override
+  String get callNotificationChannelDescription => '通話中に表示されます';
+
+  @override
+  String get callNotificationUnmute => 'ミュート解除';
+
+  @override
+  String get callNotificationMute => 'ミュート';
+
+  @override
+  String get callNotificationDisconnect => '切断';
+
+  @override
+  String callNotificationRoom(String roomName) {
+    return '#$roomName';
+  }
+
+  @override
+  String callNotificationRoomMuted(String roomName) {
+    return '#$roomName（ミュート中）';
+  }
 }

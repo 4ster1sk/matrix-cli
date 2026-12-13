@@ -2,12 +2,16 @@
 // バックグラウンドでもマイクと接続を維持する。通知からミュート・切断できる。
 
 import 'dart:async';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import '../core/logging.dart';
+import '../l10n/generated/app_localizations.dart';
 
 final _log = log('android-fgs');
+
+AppLocalizations _defaultL10n() => lookupAppLocalizations(const Locale('ja'));
 
 const _btnMute = 'mute';
 const _btnDisconnect = 'disconnect';
@@ -45,14 +49,16 @@ abstract interface class CallServiceBackend {
 }
 
 class _ForegroundTaskBackend implements CallServiceBackend {
-  const _ForegroundTaskBackend();
+  const _ForegroundTaskBackend(this._l10n);
+
+  final AppLocalizations Function() _l10n;
 
   @override
   Future<ServiceRequestResult> start({required String text, required List<NotificationButton> buttons}) =>
       FlutterForegroundTask.startService(
         serviceId: 4143,
         serviceTypes: [ForegroundServiceTypes.microphone],
-        notificationTitle: '通話中',
+        notificationTitle: _l10n().callNotificationTitle,
         notificationText: text,
         notificationButtons: buttons,
         callback: callServiceEntryPoint,
@@ -61,7 +67,7 @@ class _ForegroundTaskBackend implements CallServiceBackend {
   @override
   Future<ServiceRequestResult> update({required String text, required List<NotificationButton> buttons}) =>
       FlutterForegroundTask.updateService(
-        notificationTitle: '通話中',
+        notificationTitle: _l10n().callNotificationTitle,
         notificationText: text,
         notificationButtons: buttons,
       );
@@ -74,12 +80,15 @@ class AndroidCallService {
   AndroidCallService({
     required this.onToggleMute,
     required this.onDisconnect,
-    this.backend = const _ForegroundTaskBackend(),
-  });
+    CallServiceBackend? backend,
+    AppLocalizations Function()? l10n,
+  }) : _l10n = l10n ?? _defaultL10n,
+       backend = backend ?? _ForegroundTaskBackend(l10n ?? _defaultL10n);
 
   final void Function() onToggleMute;
   final void Function() onDisconnect;
   final CallServiceBackend backend;
+  final AppLocalizations Function() _l10n;
 
   bool _running = false;
 
@@ -100,8 +109,8 @@ class AndroidCallService {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'voice_call',
-        channelName: '通話',
-        channelDescription: '通話中に表示されます',
+        channelName: _l10n().callNotificationChannelName,
+        channelDescription: _l10n().callNotificationChannelDescription,
         onlyAlertOnce: true,
       ),
       iosNotificationOptions: const IOSNotificationOptions(showNotification: false),
@@ -124,10 +133,13 @@ class AndroidCallService {
     }
   }
 
-  List<NotificationButton> _buttons(bool muted) => [
-    NotificationButton(id: _btnMute, text: muted ? 'ミュート解除' : 'ミュート'),
-    const NotificationButton(id: _btnDisconnect, text: '切断'),
-  ];
+  List<NotificationButton> _buttons(bool muted) {
+    final l10n = _l10n();
+    return [
+      NotificationButton(id: _btnMute, text: muted ? l10n.callNotificationUnmute : l10n.callNotificationMute),
+      NotificationButton(id: _btnDisconnect, text: l10n.callNotificationDisconnect),
+    ];
+  }
 
   /// 通話の状態に合わせてサービスを開始・更新・停止する。
   Future<void> update({required bool inCall, required bool muted, String? roomName}) =>
@@ -141,7 +153,9 @@ class AndroidCallService {
         if (_running || _maybeRunning) await _stop();
         return;
       }
-      final text = muted ? '#${roomName ?? ''}（ミュート中）' : '#${roomName ?? ''}';
+      final l10n = _l10n();
+      final room = roomName ?? '';
+      final text = muted ? l10n.callNotificationRoomMuted(room) : l10n.callNotificationRoom(room);
       if (!_running) {
         final result = await backend.start(text: text, buttons: _buttons(muted));
         if (result is ServiceRequestFailure) {

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../app/l10n.dart';
 import '../app/navigation.dart';
 import '../core/client_manager.dart';
 import '../core/logging.dart';
@@ -106,6 +107,7 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
         closeToTray: () => _settings.closeToTray,
         onToggleMute: toggleMute,
         onDisconnect: disconnect,
+        l10n: () => ref.read(appLocalizationsProvider),
         beforeQuit: () async {
           if (!mounted) return;
           await performDesktopShutdown(
@@ -119,7 +121,11 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
       unawaited(desktop.start());
     }
     if (Platform.isAndroid) {
-      _android = AndroidCallService(onToggleMute: toggleMute, onDisconnect: disconnect)..start();
+      _android = AndroidCallService(
+        onToggleMute: toggleMute,
+        onDisconnect: disconnect,
+        l10n: () => ref.read(appLocalizationsProvider),
+      )..start();
     }
 
     final notifications = _notifications = NotificationService(
@@ -127,6 +133,7 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
       settings: () => _settings,
       isRoomVisible: (roomId) => _windowFocused && ref.read(navProvider).roomId == roomId,
       onOpenRoom: _openRoomFromNotification,
+      l10n: () => ref.read(appLocalizationsProvider),
     );
     unawaited(notifications.start());
   }
@@ -136,6 +143,13 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appResumed = state == AppLifecycleState.resumed;
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    ref
+        .read(systemLocalesProvider.notifier)
+        .setLocales(locales ?? WidgetsBinding.instance.platformDispatcher.locales);
   }
 
   void _openRoomFromNotification(String roomId) {
@@ -195,6 +209,12 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
     // 開いたルームの通知は消す
     ref.listen(navProvider.select((s) => s.roomId), (_, roomId) {
       if (roomId != null) unawaited(_notifications?.cancelRoom(roomId));
+    });
+    // ロケール変更をトレイと通話中通知へ即時反映する
+    ref.listen(appLocalizationsProvider, (_, _) {
+      _desktop?.refreshLocalizations();
+      final call = ref.read(voiceCallStateProvider).value;
+      if (call != null && call.isActive) _onCallState(call);
     });
     return widget.child;
   }

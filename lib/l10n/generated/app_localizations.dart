@@ -2412,6 +2412,120 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'※ 他のアプリを使っていても動作します（グローバルホットキー）'**
   String get voicePttGlobalNote;
+
+  /// 通話中のトレイアイコンのツールチップ
+  ///
+  /// In ja, this message translates to:
+  /// **'{appName} — 通話中: {roomName}'**
+  String trayTooltipInCall(String appName, String roomName);
+
+  /// トレイメニューのウィンドウ表示項目
+  ///
+  /// In ja, this message translates to:
+  /// **'{appName} を表示'**
+  String trayShowApp(String appName);
+
+  /// トレイメニューに出す通話中のルーム名
+  ///
+  /// In ja, this message translates to:
+  /// **'通話中: {roomName}'**
+  String trayInCall(String roomName);
+
+  /// No description provided for @trayMuteMic.
+  ///
+  /// In ja, this message translates to:
+  /// **'マイクをミュート'**
+  String get trayMuteMic;
+
+  /// No description provided for @trayDisconnect.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話を切断'**
+  String get trayDisconnect;
+
+  /// No description provided for @trayQuit.
+  ///
+  /// In ja, this message translates to:
+  /// **'終了'**
+  String get trayQuit;
+
+  /// Linux 通知の既定アクション名
+  ///
+  /// In ja, this message translates to:
+  /// **'開く'**
+  String get notificationLinuxOpenAction;
+
+  /// 暗号化メッセージの通知本文
+  ///
+  /// In ja, this message translates to:
+  /// **'暗号化されたメッセージ'**
+  String get notificationEncryptedBody;
+
+  /// Android の DM 通知チャンネル名
+  ///
+  /// In ja, this message translates to:
+  /// **'ダイレクトメッセージ'**
+  String get notificationChannelDirect;
+
+  /// Android のグループ通知チャンネル名
+  ///
+  /// In ja, this message translates to:
+  /// **'メッセージ'**
+  String get notificationChannelMessages;
+
+  /// グループの通知タイトル
+  ///
+  /// In ja, this message translates to:
+  /// **'{sender}（#{roomName}）'**
+  String notificationGroupTitle(String sender, String roomName);
+
+  /// Android 通話中フォアグラウンドサービス通知のタイトル
+  ///
+  /// In ja, this message translates to:
+  /// **'通話中'**
+  String get callNotificationTitle;
+
+  /// Android 通話通知チャンネル名
+  ///
+  /// In ja, this message translates to:
+  /// **'通話'**
+  String get callNotificationChannelName;
+
+  /// Android 通話通知チャンネルの説明
+  ///
+  /// In ja, this message translates to:
+  /// **'通話中に表示されます'**
+  String get callNotificationChannelDescription;
+
+  /// No description provided for @callNotificationUnmute.
+  ///
+  /// In ja, this message translates to:
+  /// **'ミュート解除'**
+  String get callNotificationUnmute;
+
+  /// No description provided for @callNotificationMute.
+  ///
+  /// In ja, this message translates to:
+  /// **'ミュート'**
+  String get callNotificationMute;
+
+  /// No description provided for @callNotificationDisconnect.
+  ///
+  /// In ja, this message translates to:
+  /// **'切断'**
+  String get callNotificationDisconnect;
+
+  /// 通話通知の本文（ルーム名）
+  ///
+  /// In ja, this message translates to:
+  /// **'#{roomName}'**
+  String callNotificationRoom(String roomName);
+
+  /// 通話通知の本文（ルーム名・ミュート中）
+  ///
+  /// In ja, this message translates to:
+  /// **'#{roomName}（ミュート中）'**
+  String callNotificationRoomMuted(String roomName);
 }
 
 class _AppLocalizationsDelegate

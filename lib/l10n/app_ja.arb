@@ -919,5 +919,99 @@
   "voicePttPressKey": "キーを押してください…",
   "voicePttAndroidNote": "※ Android では通話画面の PTT ボタンを使います",
   "voicePttWaylandNote": "※ Wayland ではアプリにフォーカスがあるときのみ動作します",
-  "voicePttGlobalNote": "※ 他のアプリを使っていても動作します（グローバルホットキー）"
+  "voicePttGlobalNote": "※ 他のアプリを使っていても動作します（グローバルホットキー）",
+  "trayTooltipInCall": "{appName} — 通話中: {roomName}",
+  "@trayTooltipInCall": {
+    "description": "通話中のトレイアイコンのツールチップ",
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      },
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "trayShowApp": "{appName} を表示",
+  "@trayShowApp": {
+    "description": "トレイメニューのウィンドウ表示項目",
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "trayInCall": "通話中: {roomName}",
+  "@trayInCall": {
+    "description": "トレイメニューに出す通話中のルーム名",
+    "placeholders": {
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "trayMuteMic": "マイクをミュート",
+  "trayDisconnect": "通話を切断",
+  "trayQuit": "終了",
+  "notificationLinuxOpenAction": "開く",
+  "@notificationLinuxOpenAction": {
+    "description": "Linux 通知の既定アクション名"
+  },
+  "notificationEncryptedBody": "暗号化されたメッセージ",
+  "@notificationEncryptedBody": {
+    "description": "暗号化メッセージの通知本文"
+  },
+  "notificationChannelDirect": "ダイレクトメッセージ",
+  "@notificationChannelDirect": {
+    "description": "Android の DM 通知チャンネル名"
+  },
+  "notificationChannelMessages": "メッセージ",
+  "@notificationChannelMessages": {
+    "description": "Android のグループ通知チャンネル名"
+  },
+  "notificationGroupTitle": "{sender}（#{roomName}）",
+  "@notificationGroupTitle": {
+    "description": "グループの通知タイトル",
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "callNotificationTitle": "通話中",
+  "@callNotificationTitle": {
+    "description": "Android 通話中フォアグラウンドサービス通知のタイトル"
+  },
+  "callNotificationChannelName": "通話",
+  "@callNotificationChannelName": {
+    "description": "Android 通話通知チャンネル名"
+  },
+  "callNotificationChannelDescription": "通話中に表示されます",
+  "@callNotificationChannelDescription": {
+    "description": "Android 通話通知チャンネルの説明"
+  },
+  "callNotificationUnmute": "ミュート解除",
+  "callNotificationMute": "ミュート",
+  "callNotificationDisconnect": "切断",
+  "callNotificationRoom": "#{roomName}",
+  "@callNotificationRoom": {
+    "description": "通話通知の本文（ルーム名）",
+    "placeholders": {
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "callNotificationRoomMuted": "#{roomName}（ミュート中）",
+  "@callNotificationRoomMuted": {
+    "description": "通話通知の本文（ルーム名・ミュート中）",
+    "placeholders": {
+      "roomName": {
+        "type": "String"
+      }
+    }
+  }
 }
