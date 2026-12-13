@@ -518,8 +518,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: ab530b91e6b824a115b1fc9be5578831fb77c4d9
-      resolved-ref: ab530b91e6b824a115b1fc9be5578831fb77c4d9
+      ref: 43c993b33f39645b9ffaeac85e9e8bed7034a24f
+      resolved-ref: 43c993b33f39645b9ffaeac85e9e8bed7034a24f
       url: "https://github.com/4ster1sk/flutter-webrtc.git"
     source: git
     version: "1.7.0"
