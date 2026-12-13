@@ -2167,6 +2167,18 @@ abstract class AppLocalizations {
   /// **'ノイズ除去（RNNoise）'**
   String get voiceNoiseRemoval;
 
+  /// No description provided for @voiceStreamWatch.
+  ///
+  /// In ja, this message translates to:
+  /// **'視聴する'**
+  String get voiceStreamWatch;
+
+  /// No description provided for @voiceStreamStopWatching.
+  ///
+  /// In ja, this message translates to:
+  /// **'視聴を終了'**
+  String get voiceStreamStopWatching;
+
   /// No description provided for @voiceStreamAudioUnmute.
   ///
   /// In ja, this message translates to:

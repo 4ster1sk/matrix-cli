@@ -366,4 +366,78 @@ void main() {
       expect(store.saved[_streamId], const StreamAudioSettings(volume: 0.9));
     });
   });
+
+  group('VoiceController 配信購読判定', () {
+    test('shouldSubscribeStreamVideo は視聴中の配信（複数可）のみ true を返す', () {
+      expect(
+        VoiceController.shouldSubscribeStreamVideo(
+          streamId: _streamId,
+          watchedStreamIds: const {},
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamVideo(
+          streamId: _streamId,
+          watchedStreamIds: const {_otherStreamId},
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamVideo(
+          streamId: _streamId,
+          watchedStreamIds: const {_streamId, _otherStreamId},
+        ),
+        isTrue,
+      );
+    });
+
+    test('shouldSubscribeStreamAudio は視聴中かつ未ミュート・未 deafen のみ true を返す', () {
+      expect(
+        VoiceController.shouldSubscribeStreamAudio(
+          streamId: _streamId,
+          watchedStreamIds: const {},
+          deafened: false,
+          muted: false,
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamAudio(
+          streamId: _streamId,
+          watchedStreamIds: const {_otherStreamId},
+          deafened: false,
+          muted: false,
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamAudio(
+          streamId: _streamId,
+          watchedStreamIds: const {_streamId},
+          deafened: true,
+          muted: false,
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamAudio(
+          streamId: _streamId,
+          watchedStreamIds: const {_streamId},
+          deafened: false,
+          muted: true,
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamAudio(
+          streamId: _streamId,
+          watchedStreamIds: const {_streamId, _otherStreamId},
+          deafened: false,
+          muted: false,
+        ),
+        isTrue,
+      );
+    });
+  });
 }

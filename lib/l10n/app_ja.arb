@@ -879,6 +879,8 @@
   "voiceReset100": "100% にリセット",
   "voiceLocalMute": "ローカルミュート（自分だけ消音）",
   "voiceNoiseRemoval": "ノイズ除去（RNNoise）",
+  "voiceStreamWatch": "視聴する",
+  "voiceStreamStopWatching": "視聴を終了",
   "voiceStreamAudioUnmute": "配信音声のミュートを解除",
   "voiceStreamAudioMute": "この配信の音声だけミュート",
   "voiceExitFullscreen": "フルスクリーンを終了",

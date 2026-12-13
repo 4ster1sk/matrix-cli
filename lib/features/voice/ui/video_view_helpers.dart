@@ -10,12 +10,19 @@ import '../voice_controller.dart';
 import '../voice_models.dart';
 import 'video_stream_tile.dart';
 
-/// 配信の LiveKit 映像トラックを描画する。トラック未到着ならプレースホルダー。
+/// 配信の LiveKit 映像トラックを描画する。購読完了前はローディングを表示する。
 Widget buildLivekitVideo(VoiceController controller, VoiceVideoStream stream) {
   final track = controller.videoTrackFor(stream.streamId);
   if (track == null) {
     return const Center(
-      child: Icon(Icons.videocam_off_outlined, size: 32, color: MvColors.textDim),
+      child: SizedBox(
+        width: 28,
+        height: 28,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.5,
+          color: MvColors.textSoft,
+        ),
+      ),
     );
   }
   return lk.VideoTrackRenderer(

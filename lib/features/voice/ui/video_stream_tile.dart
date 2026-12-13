@@ -8,126 +8,159 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
+import '../../../app/widgets/mv_avatar.dart';
 import '../voice_models.dart';
 
 /// 未選択配信の一覧カード／小画面ストリップ用タイル。
+///
+/// [videoBuilder] が null の場合はライブ映像を描画せず、視聴開始用の
+/// プレースホルダ（「視聴する」ピル付き）を表示する。
 class VideoStreamTile extends StatelessWidget {
   const VideoStreamTile({
     super.key,
     required this.stream,
-    required this.videoBuilder,
+    this.videoBuilder,
     required this.onSelect,
     this.onToggleAudioMute,
     this.onOpenAudioMenu,
     this.onFullscreen,
+    this.onStopWatching,
     this.compact = false,
   });
 
   final VoiceVideoStream stream;
-  final WidgetBuilder videoBuilder;
+  final WidgetBuilder? videoBuilder;
   final VoidCallback onSelect;
   final VoidCallback? onToggleAudioMute;
   final ValueChanged<Offset>? onOpenAudioMenu;
 
   /// 右上のフルスクリーンボタンを押したときの動作。null ならボタンを出さない。
   final VoidCallback? onFullscreen;
+
+  /// 視聴中タイル右上の「視聴を終了（×）」ボタンを押したときの動作。null なら出さない。
+  final VoidCallback? onStopWatching;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final radius = compact ? MvRadius.brLg : MvRadius.brXl;
+    final isPlaceholder = videoBuilder == null;
+    final showAudioMute =
+        !isPlaceholder && stream.hasAudio && onToggleAudioMute != null;
+    final showStopWatching = !isPlaceholder && onStopWatching != null;
     final card = Material(
-      color: MvColors.background,
+      color: isPlaceholder ? MvColors.cardRaised : MvColors.background,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
         side: const BorderSide(color: MvColors.borderStrong, width: 1.2),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onSelect,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            videoBuilder(context),
-            // 左上: 配信種別バッジ
-            Positioned(
-              left: 8,
-              top: 8,
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 8 : 10,
-                  vertical: compact ? 2 : 3,
-                ),
-                decoration: BoxDecoration(
-                  color: MvColors.background.withValues(alpha: 0.84),
-                  borderRadius: MvRadius.brPill,
-                ),
-                child: Text(
-                  stream.sourceLabel(context.l10n),
-                  style: TextStyle(
-                    fontSize: compact ? 10 : 11,
-                    fontWeight: FontWeight.w700,
-                    color: MvColors.accentText,
-                  ),
-                ),
-              ),
-            ),
-            // 右上: 配信音声ミュート・フルスクリーン（音声なしでもフルスクリーンは出す）
-            if ((stream.hasAudio && onToggleAudioMute != null) ||
-                onFullscreen != null)
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (stream.hasAudio && onToggleAudioMute != null)
-                      StreamAudioMuteButton(
-                        muted: stream.isAudioMuted,
-                        compact: compact,
-                        onPressed: onToggleAudioMute!,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Semantics(
+            button: isPlaceholder,
+            label: isPlaceholder
+                ? '${stream.displayName} ${context.l10n.voiceStreamWatch}'
+                : null,
+            excludeSemantics: isPlaceholder,
+            child: InkWell(
+              onTap: onSelect,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (videoBuilder != null)
+                    videoBuilder!(context)
+                  else
+                    _StreamPlaceholderBody(stream: stream, compact: compact),
+                  // 左上: 配信種別バッジ
+                  Positioned(
+                    left: 8,
+                    top: 8,
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: compact ? 8 : 10,
+                        vertical: compact ? 2 : 3,
                       ),
-                    if (onFullscreen != null) ...[
-                      if (stream.hasAudio && onToggleAudioMute != null)
-                        const SizedBox(width: 6),
-                      StreamFullscreenButton(
-                        compact: compact,
-                        onPressed: onFullscreen!,
+                      decoration: BoxDecoration(
+                        color: MvColors.background.withValues(alpha: 0.84),
+                        borderRadius: MvRadius.brPill,
                       ),
-                    ],
-                  ],
-                ),
-              ),
-            // 下部: 配信者名
-            Positioned(
-              left: 8,
-              right: 8,
-              bottom: 8,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: compact ? 8 : 10,
-                    vertical: compact ? 2 : 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: MvColors.background.withValues(alpha: 0.86),
-                    borderRadius: MvRadius.brPill,
-                  ),
-                  child: Text(
-                    stream.displayName,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: compact ? 11 : 12,
-                      fontWeight: FontWeight.w700,
-                      color: MvColors.text,
+                      child: Text(
+                        stream.sourceLabel(context.l10n),
+                        style: TextStyle(
+                          fontSize: compact ? 10 : 11,
+                          fontWeight: FontWeight.w700,
+                          color: MvColors.accentText,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  // 下部: 配信者名
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 8,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 8 : 10,
+                          vertical: compact ? 2 : 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: MvColors.background.withValues(alpha: 0.86),
+                          borderRadius: MvRadius.brPill,
+                        ),
+                        child: Text(
+                          stream.displayName,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: compact ? 11 : 12,
+                            fontWeight: FontWeight.w700,
+                            color: MvColors.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+          // 右上: 配信音声ミュート・フルスクリーン・視聴終了（InkWell / Semantics の外に置き入れ子を避ける）
+          if (showAudioMute || onFullscreen != null || showStopWatching)
+            Positioned(
+              right: 8,
+              top: 8,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showAudioMute)
+                    StreamAudioMuteButton(
+                      muted: stream.isAudioMuted,
+                      compact: compact,
+                      onPressed: onToggleAudioMute!,
+                    ),
+                  if (onFullscreen != null) ...[
+                    if (showAudioMute) const SizedBox(width: 6),
+                    StreamFullscreenButton(
+                      compact: compact,
+                      onPressed: onFullscreen!,
+                    ),
+                  ],
+                  if (showStopWatching) ...[
+                    if (showAudioMute || onFullscreen != null)
+                      const SizedBox(width: 6),
+                    StreamStopWatchingButton(
+                      compact: compact,
+                      onPressed: onStopWatching!,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
       ),
     );
     if (onOpenAudioMenu == null) return card;
@@ -135,6 +168,95 @@ class VideoStreamTile extends StatelessWidget {
       onSecondaryTapDown: (d) => onOpenAudioMenu!(d.globalPosition),
       onLongPressStart: (d) => onOpenAudioMenu!(d.globalPosition),
       child: card,
+    );
+  }
+}
+
+class _StreamPlaceholderBody extends StatelessWidget {
+  const _StreamPlaceholderBody({
+    required this.stream,
+    required this.compact,
+  });
+
+  final VoiceVideoStream stream;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final avatarSize = compact ? 24.0 : 44.0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        8,
+        compact ? 16 : 24,
+        8,
+        compact ? 18 : 28,
+      ),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (stream.avatarUrl != null)
+                MvAvatar(
+                  name: stream.displayName,
+                  seed: stream.userId,
+                  mxc: stream.avatarUrl,
+                  size: avatarSize,
+                )
+              else
+                Container(
+                  width: avatarSize,
+                  height: avatarSize,
+                  decoration: const BoxDecoration(
+                    color: MvColors.background,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    stream.source == VoiceVideoSource.screenShare
+                        ? Icons.screen_share_outlined
+                        : Icons.videocam_outlined,
+                    size: compact ? 15 : 22,
+                    color: MvColors.textSoft,
+                  ),
+                ),
+              SizedBox(height: compact ? 4 : 8),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 8 : 12,
+                  vertical: compact ? 2 : 4,
+                ),
+                decoration: BoxDecoration(
+                  color: MvColors.accentSurface,
+                  borderRadius: MvRadius.brPill,
+                  border: Border.all(color: MvColors.accentBright),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.play_arrow_rounded,
+                      size: compact ? 13 : 16,
+                      color: MvColors.accentText,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      context.l10n.voiceStreamWatch,
+                      style: TextStyle(
+                        fontSize: compact ? 10.5 : 12,
+                        fontWeight: FontWeight.w700,
+                        color: MvColors.accentText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -232,6 +354,50 @@ class StreamFullscreenButton extends StatelessWidget {
               height: size,
               child: Icon(
                 fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+                size: compact ? 16 : 18,
+                color: MvColors.text,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 配信の視聴（購読）を終了する丸ボタン。
+class StreamStopWatchingButton extends StatelessWidget {
+  const StreamStopWatchingButton({
+    super.key,
+    required this.onPressed,
+    this.compact = false,
+  });
+
+  final VoidCallback onPressed;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 32.0 : 36.0;
+    final label = context.l10n.voiceStreamStopWatching;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: MvColors.background.withValues(alpha: 0.84),
+          shape: const CircleBorder(
+            side: BorderSide(color: MvColors.borderStrong),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Icon(
+                Icons.close,
                 size: compact ? 16 : 18,
                 color: MvColors.text,
               ),

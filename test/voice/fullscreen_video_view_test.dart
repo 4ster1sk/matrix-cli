@@ -165,7 +165,8 @@ void main() {
       );
 
       await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.byType(FullscreenVideoView), findsOneWidget);
       expect(find.text('Alice'), findsOneWidget);
@@ -225,7 +226,8 @@ void main() {
       );
 
       await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(FullscreenVideoView), findsOneWidget);
 
       // 配信者が配信を止めた（videoStreams から消えた）。
@@ -270,7 +272,8 @@ void main() {
       );
 
       await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(FullscreenVideoView), findsOneWidget);
 
       calls.add(call.copyWith(status: VoiceConnectionStatus.disconnected));
@@ -315,7 +318,8 @@ void main() {
       );
 
       await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(FullscreenVideoView), findsOneWidget);
 
       calls.add(call.copyWith(roomId: '!other:example.org'));
@@ -360,7 +364,8 @@ void main() {
       );
 
       await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(FullscreenVideoView), findsOneWidget);
 
       // Android の戻る操作などで pop を開始した直後に配信が終了する。

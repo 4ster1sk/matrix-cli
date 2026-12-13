@@ -378,6 +378,7 @@ class VoiceController {
   bool _streamAudioSavePending = false;
 
   final Map<String, lk.RemoteVideoTrack> _videoTracks = {};
+  final Set<String> _watchedStreamIds = {};
   String? _focusedStreamId;
 
   Iterable<lk.Room> get _allLkRooms sync* {
@@ -549,7 +550,11 @@ class VoiceController {
     final listener = lkRoom.createListener();
     _lkListener = listener;
     listener.listen((event) => _onLivekitEvent(gen, event));
-    await lkRoom.connect(sfu.url, sfu.jwt);
+    await lkRoom.connect(
+      sfu.url,
+      sfu.jwt,
+      connectOptions: const lk.ConnectOptions(autoSubscribe: false),
+    );
     if (gen != _generation) {
       // 接続中に退出・別ルームへの参加が要求された。
       try {
@@ -569,6 +574,7 @@ class VoiceController {
         }
       }
     }
+    _syncTrackSubscriptions();
     _checkGen(gen);
     final outputId = _settings.outputDeviceId;
     if (outputId != null) {
@@ -991,7 +997,11 @@ class VoiceController {
       sub.listener = listener;
       listener.listen((event) => _onSubscriberLivekitEvent(gen, sub, event));
 
-      await lkRoom.connect(sfu.url, sfu.jwt);
+      await lkRoom.connect(
+        sfu.url,
+        sfu.jwt,
+        connectOptions: const lk.ConnectOptions(autoSubscribe: false),
+      );
       if (gen != _generation || sub.disposed) {
         await _disposeSubscriberRoom(sub);
         await _disposeLivekitPair(localListener, localRoom);
@@ -1008,6 +1018,7 @@ class VoiceController {
           }
         }
       }
+      _syncTrackSubscriptions();
       if (gen != _generation || sub.disposed) return;
       final outputId = _settings.outputDeviceId;
       if (outputId != null) {
@@ -1084,6 +1095,9 @@ class VoiceController {
   ) {
     if (gen != _generation || sub.disposed) return;
     switch (event) {
+      case lk.RoomReconnectedEvent():
+        _clearPendingSubscribesForRoom(sub.room);
+        _syncTrackSubscriptions();
       case lk.RoomDisconnectedEvent(:final reason):
         // connect() 中の失敗による切断は _connectSubscriberSfu の catch 側でリトライする。
         if (reason != lk.DisconnectReason.clientInitiated && !sub.connecting) {
@@ -1111,7 +1125,15 @@ class VoiceController {
             }());
           }
         }
+      case lk.ParticipantConnectedEvent(:final participant):
+        _syncParticipantSubscriptions(sub.room, participant);
+      case lk.TrackPublishedEvent(:final participant, :final publication):
+        _syncPublicationSubscription(sub.room, participant, publication);
+      case lk.TrackUnpublishedEvent(:final publication):
+      case lk.TrackUnsubscribedEvent(:final publication):
+        _pendingSubscribeSids.remove(publication.sid);
       case lk.TrackSubscribedEvent(:final participant, :final publication, :final track):
+        _pendingSubscribeSids.remove(publication.sid);
         if (track is lk.RemoteAudioTrack) {
           log('voice').info(
             'リモート SFU (${sub.key}) の音声トラックを購読: '
@@ -1130,6 +1152,7 @@ class VoiceController {
             'identity=${participant.identity} source=${publication.source.name}',
           );
         }
+        _syncPublicationSubscription(sub.room, participant, publication);
       case lk.TrackE2EEStateEvent(:final participant, :final state):
         if (state != lk.E2EEState.kOk && state != lk.E2EEState.kNew) {
           log('voice').warning(
@@ -1261,7 +1284,9 @@ class VoiceController {
     _room = null;
     _localIdentity = null;
     _videoTracks.clear();
+    _pendingSubscribeSids.clear();
     // 配信音声の音量・ローカルミュートは通話をまたいで記憶するためクリアしない。
+    _watchedStreamIds.clear();
     _focusedStreamId = null;
     _gate.reset();
     await _updateMeter();
@@ -1284,6 +1309,8 @@ class VoiceController {
           _emit(_state.copyWith(status: VoiceConnectionStatus.connected));
         }
         unawaited(_publishDeafenedAttribute());
+        _clearPendingSubscribesForRoom(_lkRoom);
+        _syncTrackSubscriptions();
       case lk.RoomDisconnectedEvent(:final reason):
         if (reason != lk.DisconnectReason.clientInitiated && _state.isActive) {
           unawaited(
@@ -1291,7 +1318,15 @@ class VoiceController {
           );
           return;
         }
+      case lk.ParticipantConnectedEvent(:final participant):
+        _syncParticipantSubscriptions(_lkRoom, participant);
+      case lk.TrackPublishedEvent(:final participant, :final publication):
+        _syncPublicationSubscription(_lkRoom, participant, publication);
+      case lk.TrackUnpublishedEvent(:final publication):
+      case lk.TrackUnsubscribedEvent(:final publication):
+        _pendingSubscribeSids.remove(publication.sid);
       case lk.TrackSubscribedEvent(:final participant, :final publication, :final track):
+        _pendingSubscribeSids.remove(publication.sid);
         if (track is lk.RemoteAudioTrack) {
           log('voice').info(
             'プライマリ SFU の音声トラックを購読: '
@@ -1310,6 +1345,7 @@ class VoiceController {
             'identity=${participant.identity} source=${publication.source.name}',
           );
         }
+        _syncPublicationSubscription(_lkRoom, participant, publication);
       case lk.TrackE2EEStateEvent(:final participant, :final state):
         if (state != lk.E2EEState.kOk && state != lk.E2EEState.kNew) {
           log('voice').warning(
@@ -1332,8 +1368,11 @@ class VoiceController {
       if (source == lk.TrackSource.screenShareAudio) {
         final streamId =
             '$participantKey|${VoiceVideoSource.screenShare.name}';
-        if (_deafened || _mutedStreamAudios.contains(streamId)) {
+        if (_deafened ||
+            !_watchedStreamIds.contains(streamId) ||
+            _mutedStreamAudios.contains(streamId)) {
           await track.disable();
+          await rtc.Helper.setVolume(0, track.mediaStreamTrack);
         } else {
           await track.enable();
           final v = _streamAudioVolumes[streamId] ?? kDefaultParticipantVolume;
@@ -1468,11 +1507,21 @@ class VoiceController {
   void _rebuildParticipants() {
     final room = _room;
     if (room == null || !_state.isActive) return;
+    final prevWatched = Set<String>.of(_watchedStreamIds);
+    final prevFocused = _focusedStreamId;
     final memberships = _session?.memberships ?? const <RtcCallMembership>[];
     final identityMap = _buildIdentityKeyMap(memberships);
-    // メンバーシップ遅延到着でハッシュ化 ID が解決された場合、配信ミュート・音量・選択状態を引き継ぐ。
+    // メンバーシップ遅延到着でハッシュ化 ID が解決された場合、配信ミュート・音量・視聴・選択状態を引き継ぐ。
     if (identityMap.isNotEmpty) {
       migrateStreamAudioKeys(identityMap);
+      if (_watchedStreamIds.isNotEmpty) {
+        final migrated = {
+          for (final id in _watchedStreamIds) migrateStreamId(id, identityMap),
+        };
+        _watchedStreamIds
+          ..clear()
+          ..addAll(migrated);
+      }
       if (_focusedStreamId != null) {
         _focusedStreamId = migrateStreamId(_focusedStreamId!, identityMap);
       }
@@ -1493,15 +1542,12 @@ class VoiceController {
           remoteByKey[key] = p;
         }
         for (final pub in p.audioTrackPublications) {
-          if (pub.source == lk.TrackSource.screenShareAudio &&
-              !pub.muted &&
-              pub.track != null) {
+          if (pub.source == lk.TrackSource.screenShareAudio && !pub.muted) {
             screenShareAudioKeys.add(key);
           }
         }
         for (final pub in p.videoTrackPublications) {
-          final track = pub.track;
-          if (pub.muted || track == null) continue;
+          if (pub.muted) continue;
           final source = switch (pub.source) {
             lk.TrackSource.screenShareVideo => VoiceVideoSource.screenShare,
             lk.TrackSource.camera => VoiceVideoSource.camera,
@@ -1509,8 +1555,11 @@ class VoiceController {
           };
           if (source == null) continue;
           final streamId = '$key|${source.name}';
-          nextVideoTracks[streamId] = track;
           videoMetaByStreamId[streamId] = (participantKey: key, source: source);
+          final track = pub.track;
+          if (track != null) {
+            nextVideoTracks[streamId] = track;
+          }
         }
       }
     }
@@ -1585,8 +1634,8 @@ class VoiceController {
     ]) {
       for (final vp in out) {
         final streamId = '${vp.key}|${source.name}';
+        if (!videoMetaByStreamId.containsKey(streamId)) continue;
         final track = nextVideoTracks[streamId];
-        if (track == null) continue;
         final hasAudio =
             source == VoiceVideoSource.screenShare &&
             screenShareAudioKeys.contains(vp.key);
@@ -1598,7 +1647,9 @@ class VoiceController {
             displayName: vp.displayName,
             avatarUrl: vp.avatarUrl,
             source: source,
-            trackId: track.sid ?? '${identityHashCode(track)}',
+            trackId: track == null
+                ? null
+                : (track.sid ?? '${identityHashCode(track)}'),
             hasAudio: hasAudio,
             isAudioMuted: hasAudio && _mutedStreamAudios.contains(streamId),
             audioVolume:
@@ -1611,7 +1662,6 @@ class VoiceController {
     for (final e in videoMetaByStreamId.entries) {
       if (streams.any((s) => s.streamId == e.key)) continue;
       final track = nextVideoTracks[e.key];
-      if (track == null) continue;
       final meta = e.value;
       final vp = participantByKey[meta.participantKey];
       final parts = meta.participantKey.split('|');
@@ -1628,7 +1678,9 @@ class VoiceController {
           displayName: vp?.displayName ?? uid,
           avatarUrl: vp?.avatarUrl,
           source: meta.source,
-          trackId: track.sid ?? '${identityHashCode(track)}',
+          trackId: track == null
+              ? null
+              : (track.sid ?? '${identityHashCode(track)}'),
           hasAudio: hasAudio,
           isAudioMuted: hasAudio && _mutedStreamAudios.contains(e.key),
           audioVolume: _streamAudioVolumes[e.key] ?? kDefaultParticipantVolume,
@@ -1636,19 +1688,36 @@ class VoiceController {
       );
     }
 
+    final activeStreamIds = {for (final s in streams) s.streamId};
+    _watchedStreamIds.removeWhere((id) => !activeStreamIds.contains(id));
     if (_focusedStreamId != null &&
-        !streams.any((s) => s.streamId == _focusedStreamId)) {
+        (!activeStreamIds.contains(_focusedStreamId) ||
+            !_watchedStreamIds.contains(_focusedStreamId))) {
       _focusedStreamId = null;
+    }
+    if (!_setEquals(_watchedStreamIds, prevWatched) ||
+        _focusedStreamId != prevFocused) {
+      _syncTrackSubscriptions();
     }
 
     final participantsUnchanged = _listEquals(out, _state.participants);
     final streamsUnchanged = _listEquals(streams, _state.videoStreams);
+    final watchedUnchanged = _setEquals(
+      _watchedStreamIds,
+      _state.watchedStreamIds,
+    );
     final focusUnchanged = _focusedStreamId == _state.focusedStreamId;
-    if (participantsUnchanged && streamsUnchanged && focusUnchanged) return;
+    if (participantsUnchanged &&
+        streamsUnchanged &&
+        watchedUnchanged &&
+        focusUnchanged) {
+      return;
+    }
     _emit(
       _state.copyWith(
         participants: List.unmodifiable(out),
         videoStreams: List.unmodifiable(streams),
+        watchedStreamIds: Set.unmodifiable(_watchedStreamIds),
         focusedStreamId: _focusedStreamId,
         clearFocusedStreamId: _focusedStreamId == null,
       ),
@@ -1712,6 +1781,9 @@ class VoiceController {
     return true;
   }
 
+  static bool _setEquals<T>(Set<T> a, Set<T> b) =>
+      a.length == b.length && a.containsAll(b);
+
   /// サイドバー用: [room] の通話参加者。
   ///
   /// 自分が参加中のルームなら LiveKit の情報で補完した一覧、それ以外はルーム状態の
@@ -1768,6 +1840,7 @@ class VoiceController {
         }
       }
     }
+    _syncTrackSubscriptions();
     await _publishDeafenedAttribute();
     await _applyTransmit();
     await _updateMeter();
@@ -1962,20 +2035,173 @@ class VoiceController {
     }
   }
 
-  /// メインステージに表示する配信を選択する（null で未選択に戻す）。
+  /// 指定の配信映像トラックを購読すべきかを返す。
+  @visibleForTesting
+  static bool shouldSubscribeStreamVideo({
+    required String streamId,
+    required Set<String> watchedStreamIds,
+  }) => watchedStreamIds.contains(streamId);
+
+  /// 指定の配信音声トラック（`screenShareAudio`）を購読すべきかを返す。
+  @visibleForTesting
+  static bool shouldSubscribeStreamAudio({
+    required String streamId,
+    required Set<String> watchedStreamIds,
+    required bool deafened,
+    required bool muted,
+  }) => !deafened && !muted && watchedStreamIds.contains(streamId);
+
+  /// `subscribe()` 送信済みで `TrackSubscribedEvent` 待ちのトラック SID。
+  final Set<String> _pendingSubscribeSids = {};
+
+  void _clearPendingSubscribesForRoom(lk.Room? room) {
+    if (room == null) return;
+    for (final p in room.remoteParticipants.values) {
+      for (final pub in p.trackPublications.values) {
+        _pendingSubscribeSids.remove(pub.sid);
+      }
+    }
+  }
+
+  /// 参加者マイクは常に購読し、配信映像・配信音声は視聴中のものだけ購読する。
+  void _syncTrackSubscriptions() {
+    for (final r in _allLkRooms) {
+      if (r.connectionState != lk.ConnectionState.connected) continue;
+      for (final p in r.remoteParticipants.values) {
+        _syncParticipantSubscriptions(r, p);
+      }
+    }
+  }
+
+  void _syncParticipantSubscriptions(lk.Room? room, lk.RemoteParticipant p) {
+    if (room == null || room.connectionState != lk.ConnectionState.connected) {
+      return;
+    }
+    for (final pub in p.videoTrackPublications) {
+      _syncPublicationSubscription(room, p, pub);
+    }
+    for (final pub in p.audioTrackPublications) {
+      _syncPublicationSubscription(room, p, pub);
+    }
+  }
+
+  void _syncPublicationSubscription(
+    lk.Room? room,
+    lk.RemoteParticipant p,
+    lk.RemoteTrackPublication pub,
+  ) {
+    if (room == null || room.connectionState != lk.ConnectionState.connected) {
+      return;
+    }
+    final key = _keyForIdentity(p.identity);
+    final bool want;
+    if (pub.kind == lk.TrackType.VIDEO) {
+      final source = switch (pub.source) {
+        lk.TrackSource.screenShareVideo => VoiceVideoSource.screenShare,
+        lk.TrackSource.camera => VoiceVideoSource.camera,
+        _ => null,
+      };
+      if (source == null) return;
+      final streamId = '$key|${source.name}';
+      want = shouldSubscribeStreamVideo(
+        streamId: streamId,
+        watchedStreamIds: _watchedStreamIds,
+      );
+    } else if (pub.kind == lk.TrackType.AUDIO) {
+      if (pub.source == lk.TrackSource.screenShareAudio) {
+        final streamId = '$key|${VoiceVideoSource.screenShare.name}';
+        want = shouldSubscribeStreamAudio(
+          streamId: streamId,
+          watchedStreamIds: _watchedStreamIds,
+          deafened: _deafened,
+          muted: _mutedStreamAudios.contains(streamId),
+        );
+      } else {
+        // 参加者マイク音声は常に購読する。
+        want = true;
+      }
+    } else {
+      return;
+    }
+
+    if (want) {
+      if (!pub.subscribed &&
+          pub.subscriptionAllowed &&
+          _pendingSubscribeSids.add(pub.sid)) {
+        unawaited(_subscribePublication(pub));
+      }
+    } else {
+      _pendingSubscribeSids.remove(pub.sid);
+      if (pub.subscribed) {
+        unawaited(_unsubscribePublication(pub));
+      }
+    }
+  }
+
+  Future<void> _subscribePublication(lk.RemoteTrackPublication pub) async {
+    try {
+      await pub.subscribe();
+    } on Object catch (e) {
+      _pendingSubscribeSids.remove(pub.sid);
+      log('voice').fine('トラック購読要求をスキップ (sid=${pub.sid}): $e');
+    }
+  }
+
+  Future<void> _unsubscribePublication(lk.RemoteTrackPublication pub) async {
+    try {
+      await pub.unsubscribe();
+    } on Object catch (e) {
+      log('voice').fine('トラック購読解除をスキップ (sid=${pub.sid}): $e');
+    }
+  }
+
+  /// 指定した配信の視聴（購読）を開始する（拡大表示には切り替えない）。
+  void watchStream(String streamId) {
+    if (!_state.videoStreams.any((s) => s.streamId == streamId)) return;
+    if (!_watchedStreamIds.add(streamId)) return;
+    _emit(
+      _state.copyWith(watchedStreamIds: Set.unmodifiable(_watchedStreamIds)),
+    );
+    _syncTrackSubscriptions();
+  }
+
+  /// 指定した配信の視聴（購読）を終了する。拡大表示中だった場合は解除する。
+  void unwatchStream(String streamId) {
+    final removed = _watchedStreamIds.remove(streamId);
+    final clearedFocus = _focusedStreamId == streamId;
+    if (!removed && !clearedFocus) return;
+    if (clearedFocus) _focusedStreamId = null;
+    _emit(
+      _state.copyWith(
+        watchedStreamIds: Set.unmodifiable(_watchedStreamIds),
+        clearFocusedStreamId: clearedFocus,
+      ),
+    );
+    _syncTrackSubscriptions();
+  }
+
+  /// メインステージに拡大表示する配信を選択する（null で小画面モードへ戻す）。
+  ///
+  /// 未視聴の配信を指定した場合は自動的に視聴（購読）も開始する。
+  /// null を指定した場合は拡大表示のみ解除し、視聴（購読）は継続する。
   void setFocusedStream(String? streamId) {
     if (streamId != null &&
         !_state.videoStreams.any((s) => s.streamId == streamId)) {
       return;
     }
-    if (_focusedStreamId == streamId) return;
+    final addedWatch = streamId != null && _watchedStreamIds.add(streamId);
+    if (_focusedStreamId == streamId && !addedWatch) return;
     _focusedStreamId = streamId;
     _emit(
       _state.copyWith(
+        watchedStreamIds: addedWatch
+            ? Set.unmodifiable(_watchedStreamIds)
+            : null,
         focusedStreamId: streamId,
         clearFocusedStreamId: streamId == null,
       ),
     );
+    if (addedWatch) _syncTrackSubscriptions();
   }
 
   /// 配信 ID に対応する映像トラックを返す（UI の VideoTrackRenderer 用）。
@@ -2008,6 +2234,7 @@ class VoiceController {
       for (final streamId in saved.keys) {
         await _applyStreamAudioToRooms(streamId);
       }
+      _syncTrackSubscriptions();
       _rebuildParticipants();
     } finally {
       _streamAudioRestored = true;
@@ -2106,6 +2333,7 @@ class VoiceController {
       for (final streamId in migratedStreamIds) {
         unawaited(_applyStreamAudioToRooms(streamId));
       }
+      _syncTrackSubscriptions();
     }
   }
 
@@ -2161,6 +2389,7 @@ class VoiceController {
     }
     _scheduleStreamAudioSave();
     await _applyStreamAudioToRooms(streamId);
+    _syncTrackSubscriptions();
     _rebuildParticipants();
   }
 

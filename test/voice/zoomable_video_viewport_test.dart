@@ -625,6 +625,154 @@ void main() {
       expect(lastFullscreen, isFalse);
       expect(find.text('フルスクリーン'), findsNothing);
     });
+
+    testWidgets('videoBuilder が null のときは視聴前プレースホルダを表示し、ミュートボタンを出さない', (
+      tester,
+    ) async {
+      var selected = 0;
+      const screenWithAudio = VoiceVideoStream(
+        streamId: '@alice:example.org|DEV1|screenShare',
+        userId: '@alice:example.org',
+        deviceId: 'DEV1',
+        displayName: 'Alice',
+        source: VoiceVideoSource.screenShare,
+        hasAudio: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                height: 182,
+                child: VideoStreamTile(
+                  stream: screenWithAudio,
+                  onSelect: () => selected++,
+                  onToggleAudioMute: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('視聴する'), findsOneWidget);
+      expect(find.text('Alice'), findsOneWidget);
+      expect(find.byType(StreamAudioMuteButton), findsNothing);
+
+      // 「視聴する」ピルまたはカード全体タップで onSelect が呼ばれる。
+      await tester.tap(find.text('視聴する'));
+      await tester.pump();
+      expect(selected, 1);
+
+      await tester.tap(find.text('Alice'));
+      await tester.pump();
+      expect(selected, 2);
+    });
+
+    testWidgets('compact プレースホルダ（172x96 / 204x112 / 240x148）でオーバーフローせずフルスクリーンボタンも独立して押せる', (
+      tester,
+    ) async {
+      var selected = 0;
+      var fullscreenTapped = 0;
+      const stream = VoiceVideoStream(
+        streamId: '@alice:example.org|DEV1|screenShare',
+        userId: '@alice:example.org',
+        deviceId: 'DEV1',
+        displayName: 'Alice',
+        source: VoiceVideoSource.screenShare,
+        hasAudio: true,
+      );
+
+      for (final size in const [
+        Size(172, 96),
+        Size(204, 112),
+        Size(240, 148),
+      ]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: size.width,
+                  height: size.height,
+                  child: VideoStreamTile(
+                    stream: stream,
+                    compact: true,
+                    onSelect: () => selected++,
+                    onFullscreen: () => fullscreenTapped++,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull, reason: 'overflow at $size');
+        expect(find.text('視聴する'), findsOneWidget);
+        expect(find.byType(StreamAudioMuteButton), findsNothing);
+      }
+
+      // フルスクリーンボタンタップで onSelect が誤発火しないこと。
+      await tester.tap(find.byType(StreamFullscreenButton));
+      await tester.pump();
+      expect(fullscreenTapped, 1);
+      expect(selected, 0);
+      expect(find.byType(StreamStopWatchingButton), findsNothing);
+    });
+
+    testWidgets('視聴中タイルでは右上の視聴終了（×）ボタンで onStopWatching が呼ばれ onSelect は発火しない', (
+      tester,
+    ) async {
+      var selected = 0;
+      var stopped = 0;
+      const stream = VoiceVideoStream(
+        streamId: '@alice:example.org|DEV1|screenShare',
+        userId: '@alice:example.org',
+        deviceId: 'DEV1',
+        displayName: 'Alice',
+        source: VoiceVideoSource.screenShare,
+        hasAudio: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                height: 182,
+                child: VideoStreamTile(
+                  stream: stream,
+                  videoBuilder: (_) => const ColoredBox(color: Colors.black),
+                  onSelect: () => selected++,
+                  onStopWatching: () => stopped++,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(StreamStopWatchingButton), findsOneWidget);
+      await tester.tap(find.byType(StreamStopWatchingButton));
+      await tester.pump();
+      expect(stopped, 1);
+      expect(selected, 0);
+
+      await tester.tap(find.text('Alice'));
+      await tester.pump();
+      expect(selected, 1);
+    });
   });
 
   group('VoiceCallState videoStreams / focusedStreamId', () {
