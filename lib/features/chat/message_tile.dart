@@ -14,7 +14,9 @@ import '../../app/ui_action.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/logging.dart';
+import '../spaces/space_tree.dart';
 import 'attachments.dart';
+import 'call_presence.dart';
 import 'message_actions.dart';
 import 'message_grouping.dart';
 import 'reactions.dart';
@@ -533,13 +535,32 @@ class _SendError extends StatelessWidget {
 
 /// 入退室などのシステム表示。
 class SystemEventTile extends StatelessWidget {
-  const SystemEventTile({super.key, required this.event});
+  const SystemEventTile({super.key, required this.event, this.callPresence});
   final Event event;
+
+  /// 通話メンバーシップのイベントなら、その入退室（TimelineData.callPresence）。
+  final CallPresenceChange? callPresence;
 
   @override
   Widget build(BuildContext context) {
     final who = event.senderFromMemoryOrFallback.calcDisplayname();
-    final (icon, text) = switch (event.type) {
+    final call = callPresence;
+    final (icon, text) = call != null ? _call(who, call) : _other(who);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 6, 16, 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: MvColors.textDim),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: MvText.dim)),
+          Text(formatRelativeTime(event.originServerTs), style: MvText.time),
+        ],
+      ),
+    );
+  }
+
+  (IconData, String) _other(String who) {
+    return switch (event.type) {
       EventTypes.RoomCreate => (Icons.flag_outlined, '$who がルームを作成しました'),
       EventTypes.RoomName => (
         Icons.edit_outlined,
@@ -553,17 +574,21 @@ class SystemEventTile extends StatelessWidget {
       EventTypes.RoomMember => _member(who),
       _ => (Icons.info_outline, event.type),
     };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 6, 16, 6),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: MvColors.textDim),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: MvText.dim)),
-          Text(formatRelativeTime(event.originServerTs), style: MvText.time),
-        ],
+  }
+
+  (IconData, String) _call(String who, CallPresenceChange change) {
+    // ボイスチャンネルでは「ボイスチャット」、DM などの通話では「通話」と呼ぶ。
+    final name = isVoiceRoom(event.room) ? 'ボイスチャット' : '通話';
+    return switch (change) {
+      CallPresenceChange.joined => (
+        Icons.headset_mic_outlined,
+        '$who が$nameに参加しました',
       ),
-    );
+      CallPresenceChange.left => (
+        Icons.headset_off_outlined,
+        '$who が$nameから退出しました',
+      ),
+    };
   }
 
   (IconData, String) _member(String who) {
