@@ -290,6 +290,7 @@ class _TimelineListState extends ConsumerState<_TimelineList> {
   Widget _buildList(TimelineData data) {
     final rows = data.rows.reversed.toList();
     final threads = data.threadReplies;
+    final callPresence = data.callPresence;
     // 開いたら既読にする。
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && (!_scroll.hasClients || _scroll.position.pixels < 40)) {
@@ -327,7 +328,11 @@ class _TimelineListState extends ConsumerState<_TimelineList> {
                   threadReplies: threads[item.value.eventId] ?? const [],
                   onOpenThread: () => ref.read(navProvider.notifier).openThread(item.value.eventId),
                 )
-              : SystemEventTile(key: ValueKey(item.value.eventId), event: item.value),
+              : SystemEventTile(
+                  key: ValueKey(item.value.eventId),
+                  event: item.value,
+                  callPresence: callPresence[item.value.eventId],
+                ),
         };
       },
     );

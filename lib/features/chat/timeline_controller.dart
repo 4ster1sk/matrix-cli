@@ -8,6 +8,7 @@ import 'package:matrix/matrix.dart';
 import '../../core/client_manager.dart';
 import '../../core/logging.dart';
 import '../e2ee/key_backup.dart';
+import 'call_presence.dart';
 import 'message_grouping.dart';
 
 /// メインタイムラインに表示するイベントの種類。
@@ -37,6 +38,26 @@ bool isVisibleInMainTimeline(Event e) {
   return true;
 }
 
+CallMemberEventInfo _callMemberInfo(Event e) => CallMemberEventInfo(
+      eventId: e.eventId,
+      type: e.type,
+      content: e.content,
+      sender: e.senderId,
+      originServerTs: e.originServerTs.millisecondsSinceEpoch,
+      stateKey: e.stateKey,
+      prevContent: e.prevContent,
+    );
+
+/// タイムラインのイベント（古い順）のうち、通話の入退室として表示するもの。
+/// eventId → 入退室。期限を延ばすための送り直しなどは含まない。
+Map<String, CallPresenceChange> callPresenceChangesOf(
+        Iterable<Event> oldestFirst) =>
+    computeCallPresenceChanges([
+      for (final e in oldestFirst)
+        // 取り消されたメンバーシップは content が空になり、退出と区別できない。
+        if (isCallMemberEventType(e.type) && !e.redacted) _callMemberInfo(e),
+    ]);
+
 bool isMessageEvent(Event e) =>
     e.type == EventTypes.Message ||
     e.type == EventTypes.Sticker ||
@@ -65,11 +86,19 @@ class TimelineData {
 
   Room get room => timeline.room;
 
+  /// 通話の入退室として表示するイベント（eventId → 入退室）。
+  Map<String, CallPresenceChange> get callPresence =>
+      callPresenceChangesOf(timeline.events.reversed);
+
   /// 表示する行（古い順）。
-  List<TimelineRow<Event>> get rows => groupMessages([
-        for (final e in timeline.events.reversed)
-          if (isVisibleInMainTimeline(e)) toGroupable(e),
-      ]);
+  List<TimelineRow<Event>> get rows {
+    final presence = callPresence;
+    return groupMessages([
+      for (final e in timeline.events.reversed)
+        if (isVisibleInMainTimeline(e) || presence.containsKey(e.eventId))
+          toGroupable(e),
+    ]);
+  }
 
   /// スレッドの返信（root の eventId → 返信の一覧、古い順）。
   Map<String, List<Event>> get threadReplies {
