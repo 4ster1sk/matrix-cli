@@ -27,6 +27,41 @@ void main() {
         const Locale('ja'),
       );
     });
+
+    test('地域付きロケールでも言語コードで対応ロケールに解決する', () {
+      expect(
+        resolveEffectiveLocale(const Locale('ja', 'JP'), const [Locale('ja')]),
+        const Locale('ja'),
+      );
+    });
+  });
+
+  group('localeFromTag', () {
+    test('言語コードだけのタグを解釈する', () {
+      expect(localeFromTag('ja'), const Locale('ja'));
+    });
+
+    test('地域付きのタグを Locale.fromSubtags で解釈する', () {
+      expect(
+        localeFromTag('ja-JP'),
+        const Locale.fromSubtags(languageCode: 'ja', countryCode: 'JP'),
+      );
+      expect(
+        localeFromTag('zh_Hant_TW'),
+        const Locale.fromSubtags(
+          languageCode: 'zh',
+          scriptCode: 'Hant',
+          countryCode: 'TW',
+        ),
+      );
+    });
+
+    test('保存したタグを往復できる', () {
+      const settings = LocaleSettings(localeTag: 'ja-JP');
+      final restored = LocaleSettings.fromJson(settings.toJson());
+      expect(restored.localeTag, 'ja-JP');
+      expect(restored.locale, const Locale.fromSubtags(languageCode: 'ja', countryCode: 'JP'));
+    });
   });
 
   group('localeNativeName', () {

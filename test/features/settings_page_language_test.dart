@@ -63,8 +63,8 @@ void main() {
     expect(find.text('システムに従う'), findsOneWidget);
     expect(find.text('システムの言語設定に従います'), findsOneWidget);
 
-    // supportedLocales は現状 ja のみなので、システム + 日本語の 2 択になる。
-    expect(AppLocalizations.supportedLocales, hasLength(1));
+    // 対応ロケールを追加すると選択肢も自動で増える。
+    expect(AppLocalizations.supportedLocales, isNotEmpty);
     for (final locale in AppLocalizations.supportedLocales) {
       expect(
         find.byKey(Key('settings.language.${locale.toLanguageTag()}')),
@@ -72,7 +72,6 @@ void main() {
       );
       expect(find.text(localeNativeName(locale)), findsOneWidget);
     }
-    expect(find.text('English'), findsNothing);
   });
 
   testWidgets('言語を選ぶと localeSettingsProvider が更新され、システムに戻せる', (tester) async {

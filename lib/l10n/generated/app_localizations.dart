@@ -577,11 +577,11 @@ abstract class AppLocalizations {
   /// **'ホームサーバーを入力してください'**
   String get authHomeserverRequired;
 
-  /// No description provided for @authHomeserverInvalidUrl.
+  /// ホームサーバーの入力が URL として解釈できないときのエラー
   ///
   /// In ja, this message translates to:
-  /// **'URL として解釈できません'**
-  String get authHomeserverInvalidUrl;
+  /// **'URL として解釈できません: {input}'**
+  String authHomeserverInvalidUrl(String input);
 
   /// No description provided for @authPageSuccessTitle.
   ///
@@ -1914,6 +1914,12 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'音声デバイスが見つかりません（PulseAudio / PipeWire またはサウンドカードが必要です）'**
   String get voiceErrorNoAudioBackend;
+
+  /// No description provided for @voiceErrorNotLoggedIn.
+  ///
+  /// In ja, this message translates to:
+  /// **'ログインしていません'**
+  String get voiceErrorNotLoggedIn;
 
   /// 通話メンバーシップの維持失敗
   ///

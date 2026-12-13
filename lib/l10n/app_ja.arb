@@ -108,7 +108,15 @@
   "authErrorUserDeactivated": "このアカウントは無効化されています",
   "authErrorLimitExceeded": "試行回数が多すぎます。しばらく待ってからやり直してください",
   "authHomeserverRequired": "ホームサーバーを入力してください",
-  "authHomeserverInvalidUrl": "URL として解釈できません",
+  "authHomeserverInvalidUrl": "URL として解釈できません: {input}",
+  "@authHomeserverInvalidUrl": {
+    "description": "ホームサーバーの入力が URL として解釈できないときのエラー",
+    "placeholders": {
+      "input": {
+        "type": "String"
+      }
+    }
+  },
   "authPageSuccessTitle": "ログインしました",
   "authPageSuccessBody": "{appName} に戻ってください。このタブは閉じてかまいません。",
   "@authPageSuccessBody": {
@@ -746,6 +754,7 @@
   },
   "voiceErrorNoTransport": "通話サーバー（LiveKit）が見つかりませんでした",
   "voiceErrorNoAudioBackend": "音声デバイスが見つかりません（PulseAudio / PipeWire またはサウンドカードが必要です）",
+  "voiceErrorNotLoggedIn": "ログインしていません",
   "voiceErrorMembershipLost": "メンバーシップを維持できませんでした: {error}",
   "@voiceErrorMembershipLost": {
     "description": "通話メンバーシップの維持失敗",

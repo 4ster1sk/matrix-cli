@@ -109,6 +109,7 @@ class AndroidCallService {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'voice_call',
+        // 通知チャンネル名は OS 側で作成後に変更できないため、初期化時点の言語を使う。
         channelName: _l10n().callNotificationChannelName,
         channelDescription: _l10n().callNotificationChannelDescription,
         onlyAlertOnce: true,

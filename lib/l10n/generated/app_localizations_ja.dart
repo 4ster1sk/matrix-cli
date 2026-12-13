@@ -265,7 +265,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authHomeserverRequired => 'ホームサーバーを入力してください';
 
   @override
-  String get authHomeserverInvalidUrl => 'URL として解釈できません';
+  String authHomeserverInvalidUrl(String input) {
+    return 'URL として解釈できません: $input';
+  }
 
   @override
   String get authPageSuccessTitle => 'ログインしました';
@@ -1035,6 +1037,9 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get voiceErrorNoAudioBackend =>
       '音声デバイスが見つかりません（PulseAudio / PipeWire またはサウンドカードが必要です）';
+
+  @override
+  String get voiceErrorNotLoggedIn => 'ログインしていません';
 
   @override
   String voiceErrorMembershipLost(String error) {

@@ -58,7 +58,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     } on HomeserverFormatException catch (e) {
       _error = switch (e.reason) {
         HomeserverFormatError.empty => l10n.authHomeserverRequired,
-        HomeserverFormatError.invalidUrl => l10n.authHomeserverInvalidUrl,
+        HomeserverFormatError.invalidUrl =>
+          l10n.authHomeserverInvalidUrl(e.input ?? ''),
       };
     } on MatrixException catch (e) {
       _error = _describeMatrixError(e, l10n);

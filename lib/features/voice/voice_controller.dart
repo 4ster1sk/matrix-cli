@@ -460,7 +460,7 @@ class VoiceController {
     final deviceId = client.deviceID;
     final homeserver = client.homeserver;
     if (userId == null || deviceId == null || homeserver == null) {
-      throw StateError('ログインしていません');
+      throw const VoiceNotLoggedInException();
     }
     final memberId = '$userId:$deviceId';
 

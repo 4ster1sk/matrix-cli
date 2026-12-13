@@ -5,6 +5,14 @@ import 'audio_backend.dart';
 import 'rtc/livekit_token.dart';
 import 'rtc/transport_discovery.dart';
 
+/// ログイン情報（userID / deviceID / homeserver）が揃っておらず通話を開始できない。
+class VoiceNotLoggedInException implements Exception {
+  const VoiceNotLoggedInException();
+
+  @override
+  String toString() => 'VoiceNotLoggedInException';
+}
+
 /// [error] を [l10n] の文言にする。未知の例外はそのまま文字列化する。
 String formatVoiceError(Object error, AppLocalizations l10n) {
   if (error is LivekitTokenException) {
@@ -23,10 +31,16 @@ String formatVoiceError(Object error, AppLocalizations l10n) {
     };
   }
   if (error is RtcTransportDiscoveryException) {
-    return l10n.voiceErrorNoTransport;
+    return switch (error.code) {
+      RtcTransportDiscoveryErrorCode.noLivekitTransport =>
+        l10n.voiceErrorNoTransport,
+    };
   }
   if (error is NoAudioBackendException) {
     return l10n.voiceErrorNoAudioBackend;
+  }
+  if (error is VoiceNotLoggedInException) {
+    return l10n.voiceErrorNotLoggedIn;
   }
   return error.toString();
 }

@@ -15,6 +15,33 @@ extension L10nContext on BuildContext {
   AppLocalizations get l10n => AppLocalizations.of(this);
 }
 
+/// BCP 47 のタグ（`ja-JP`, `zh-Hant-TW` など）を [Locale] に変換する。
+///
+/// `Locale('ja-JP')` は言語コードが `ja-JP` になってしまうため、
+/// 保存したタグを復元するときは必ずこれを使う。
+Locale localeFromTag(String tag) {
+  final parts = tag
+      .replaceAll('_', '-')
+      .split('-')
+      .where((p) => p.isNotEmpty)
+      .toList();
+  if (parts.isEmpty) return const Locale('ja');
+  String? script;
+  String? country;
+  for (final part in parts.skip(1)) {
+    if (script == null && part.length == 4) {
+      script = part[0].toUpperCase() + part.substring(1).toLowerCase();
+    } else if (part.length == 2 || part.length == 3) {
+      country ??= part.toUpperCase();
+    }
+  }
+  return Locale.fromSubtags(
+    languageCode: parts.first.toLowerCase(),
+    scriptCode: script,
+    countryCode: country,
+  );
+}
+
 /// ロケールの自称表記（言語選択の一覧に出す）。
 String localeNativeName(Locale locale) => switch (locale.languageCode) {
       'ja' => '日本語',
@@ -39,7 +66,7 @@ class LocaleSettings {
   final String? localeTag;
 
   /// 保存されたタグから復元したロケール（null はシステム既定）。
-  Locale? get locale => localeTag == null ? null : Locale(localeTag!);
+  Locale? get locale => localeTag == null ? null : localeFromTag(localeTag!);
 
   Map<String, Object?> toJson() => {'localeTag': localeTag};
 }
@@ -63,14 +90,24 @@ class LocaleSettingsNotifier extends AsyncNotifier<LocaleSettings> {
 
   /// null を渡すとシステム既定に戻す。
   Future<void> setLocale(String? tag) async {
-    final next = LocaleSettings(localeTag: tag);
+    // 初期ロードが終わる前に更新すると、あとから完了する build() に上書きされる。
+    try {
+      await future;
+    } catch (_) {
+      // 読み込みに失敗していても、ユーザーの選択は受け付ける。
+    }
     if (!ref.mounted) return;
+    final next = LocaleSettings(localeTag: tag);
+    final previous = state;
     state = AsyncData(next);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_prefsKey, jsonEncode(next.toJson()));
+      final saved = await prefs.setString(_prefsKey, jsonEncode(next.toJson()));
+      if (!saved) throw StateError('failed to persist locale settings');
     } catch (e, s) {
       log('l10n').warning('ロケール設定の保存に失敗しました', e, s);
+      // 保存できていないのに選択済みに見せない。
+      if (ref.mounted) state = previous;
     }
   }
 }
