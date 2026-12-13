@@ -37,6 +37,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          # ビルド番号（main のコミット数）を数えるため、履歴をすべて取る。
+          fetch-depth: 0
+      - name: ビルド番号を決める
+        shell: bash
+        run: echo "MV_BUILD_NUMBER=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
       - name: Linux の依存パッケージを導入
         run: |
@@ -48,7 +54,7 @@ jobs:
         with:
           flutter-version-file: .fvmrc
           cache: true
-      - run: flutter build linux --release
+      - run: flutter build linux --release --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
       - name: tar.gz を作成
         run: tar -C build/linux/x64/release/bundle -czf matrix-voice-linux-x64.tar.gz .
       - uses: actions/upload-artifact@v4
@@ -65,6 +71,12 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          # ビルド番号（main のコミット数）を数えるため、履歴をすべて取る。
+          fetch-depth: 0
+      - name: ビルド番号を決める
+        shell: bash
+        run: echo "MV_BUILD_NUMBER=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -100,7 +112,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/release.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
       - name: APK をビルド
-        run: flutter build apk --release --split-per-abi
+        run: flutter build apk --release --split-per-abi --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -157,12 +169,18 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # ビルド番号（main のコミット数）を数えるため、履歴をすべて取る。
+          fetch-depth: 0
+      - name: ビルド番号を決める
+        shell: bash
+        run: echo "MV_BUILD_NUMBER=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .fvmrc
           cache: true
-      - run: flutter build windows --release
+      - run: flutter build windows --release --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
       - name: zip を作成
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath matrix-voice-windows-x64.zip
@@ -174,3 +192,75 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         with:
           files: matrix-voice-windows-x64.zip
+
+  # main に push されたら、ビルドした成果物で Releases の `nightly`（プレリリース）を差し替える。
+  # アプリのアップデーターは `nightly` の nightly.json を見て新しいビルドを知らせる。
+  publish-nightly:
+    needs: [build-linux, build-android, build-windows]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    # 続けて push されたら、待っている古い方は取りやめる。
+    concurrency:
+      group: nightly
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: いまの nightly より新しいか確かめる
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          previous="$(gh api "repos/$REPO/git/ref/tags/nightly" --jq .object.sha 2>/dev/null || true)"
+          # まだ nightly が無いとき（404）などは空にする。
+          [[ "$previous" =~ ^[0-9a-f]{40}$ ]] || previous=""
+          echo "previous=$previous" >> "$GITHUB_OUTPUT"
+          # 古いコミットのビルドが後から終わっても、新しい nightly を上書きしない。
+          if [ -n "$previous" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$previous"; then
+            echo "nightly は既に $previous（このコミット以降）なので差し替えません。"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.decide.outputs.publish == 'true'
+        with:
+          path: dist
+          merge-multiple: true
+      - name: nightly.json とリリースノートを作る
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          PREVIOUS: ${{ steps.decide.outputs.previous }}
+        run: |
+          number="$(git rev-list --count HEAD)"
+          echo "NUMBER=$number" >> "$GITHUB_ENV"
+          jq -n \
+            --argjson build "$number" \
+            --arg commit "$GITHUB_SHA" \
+            --arg title "$(git log -1 --format=%s)" \
+            --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{build: $build, commit: $commit, title: $title, created_at: $created_at}' \
+            > dist/nightly.json
+          {
+            echo "main の最新のコミットから自動で作るテスト版です（ビルド $number、\`${GITHUB_SHA::7}\`）。"
+            echo
+            if [ -n "$PREVIOUS" ] && git merge-base --is-ancestor "$PREVIOUS" HEAD; then
+              echo "## 前回の Nightly からの変更"
+              echo
+              git log --no-merges --format='- %s (%h)' "$PREVIOUS..HEAD" | head -n 50
+            fi
+          } > notes.md
+          ls -l dist
+      - name: Releases の nightly を差し替える
+        if: steps.decide.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete nightly --cleanup-tag --yes 2>/dev/null || true
+          gh release create nightly dist/* \
+            --target "$GITHUB_SHA" \
+            --prerelease \
+            --title "Nightly（ビルド $NUMBER）" \
+            --notes-file notes.md

@@ -20,6 +20,7 @@ Flutter で書かれ、Linux・Windows・Android で動きます。
 | 通話 | ボイスチャンネル（`org.matrix.msc3417.call`）と通常ルームでの通話、メディアの E2EE、発話中の表示、参加者ごとの音量 |
 | 音声 | 入出力デバイスの選択、VAD（入力感度のゲート）、Push-to-Talk（グローバルホットキー）、ノイズ抑制・エコー抑制・自動ゲイン |
 | OS 連携 | トレイ常駐（ミュート・切断・終了）、デスクトップ通知、Android のフォアグラウンドサービス（通知からミュート・切断） |
+| 更新 | 新しい Nightly ビルドがあれば画面上部で知らせる（[下記](#nightly-ビルドと更新の通知)） |
 
 ## ビルド
 
@@ -113,6 +114,22 @@ flutter run -d linux -t integration_test/demo_main.dart
 - **Linux / キーストア:** Secret Service（GNOME Keyring / KWallet）がない環境では、トークンを OS のキーストアに保存しません。
 - **Linux / 音声:** PulseAudio または PipeWire が必要です。音声デバイスがない環境では通話に参加できず、エラーが表示されます。
 - **Android:** バックグラウンドで通話を続けるため、通話中は通知を常に表示します（フォアグラウンドサービス）。メッセージ通知はアプリが動いている間だけ届きます。プッシュ通知（UnifiedPush / FCM）には未対応です。
+
+## Nightly ビルドと更新の通知
+
+main に push されるたびに、CI（[`build.yaml`](.github/workflows/build.yaml) の `publish-nightly`）が Linux・Android・Windows 向けにビルドし、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）を差し替えます。ダウンロードに GitHub のログインは要りません。
+
+- ビルド番号は main のコミット数です（Android の versionCode にも使います）。
+- 続けて push されたときは、新しい方で差し替えます。古いコミットのビルドが後から終わっても、`nightly` を古いもので上書きしません。
+- リリースには成果物と一緒に `nightly.json`（ビルド番号・コミット・コミットの 1 行目・作った時刻）を置きます。
+
+アプリは、起動して 20 秒後と、そのあと 6 時間ごとに `nightly.json` を読みます。
+
+- 動いているものよりビルド番号が大きく、コミットが違えば、画面の上部にバナーを出します。「ダウンロードページを開く」で `nightly` のリリースを開きます。
+- バナーを閉じると、そのビルドでは知らせません。もっと新しいビルドが出たら、また知らせます。
+- 設定の「このアプリについて」で、いまのビルド番号を確かめられます。確認をやめたり、すぐに確かめたりもできます。
+
+ビルド番号は、CI が `--dart-define` で埋め込みます（`MV_BUILD_NUMBER`・`MV_BUILD_SHA`・`MV_BUILD_REPO`）。手元で `flutter build` / `flutter run` したものは「開発ビルド」になり、確認しません。フォークの CI でビルドしたものは、フォーク側のリポジトリを見ます。
 
 ## 入力感度（VAD）の動作
 

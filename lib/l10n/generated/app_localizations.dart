@@ -2586,6 +2586,126 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'バッテリー設定を開く'**
   String get voiceSettingsOpenBatterySettings;
+
+  /// No description provided for @updateBuildDev.
+  ///
+  /// In ja, this message translates to:
+  /// **'開発ビルド'**
+  String get updateBuildDev;
+
+  /// CI ビルド番号のみの表示
+  ///
+  /// In ja, this message translates to:
+  /// **'ビルド {number}'**
+  String updateBuildNumber(int number);
+
+  /// CI ビルド番号と短縮コミットハッシュの表示
+  ///
+  /// In ja, this message translates to:
+  /// **'ビルド {number}（{sha}）'**
+  String updateBuildNumberWithSha(int number, String sha);
+
+  /// 画面上部のアップデート通知バナーの本文
+  ///
+  /// In ja, this message translates to:
+  /// **'新しい Nightly ビルドがあります: {buildNumber}'**
+  String updateBannerAvailable(int buildNumber);
+
+  /// No description provided for @updateBannerOpenCompact.
+  ///
+  /// In ja, this message translates to:
+  /// **'開く'**
+  String get updateBannerOpenCompact;
+
+  /// No description provided for @updateOpenDownloadPage.
+  ///
+  /// In ja, this message translates to:
+  /// **'ダウンロードページを開く'**
+  String get updateOpenDownloadPage;
+
+  /// No description provided for @updateBannerDismissTooltip.
+  ///
+  /// In ja, this message translates to:
+  /// **'このビルドの通知を閉じる'**
+  String get updateBannerDismissTooltip;
+
+  /// No description provided for @settingsUpdateDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'GitHub Releases の Nightly ビルドを確かめて、新しければ知らせます'**
+  String get settingsUpdateDescription;
+
+  /// No description provided for @settingsUpdateStatusDevBuild.
+  ///
+  /// In ja, this message translates to:
+  /// **'手元でビルドしたアプリなので、新しいビルドは確かめません。'**
+  String get settingsUpdateStatusDevBuild;
+
+  /// No description provided for @settingsUpdateStatusDisabled.
+  ///
+  /// In ja, this message translates to:
+  /// **'新しいビルドを確かめない設定になっています。'**
+  String get settingsUpdateStatusDisabled;
+
+  /// No description provided for @settingsUpdateStatusChecking.
+  ///
+  /// In ja, this message translates to:
+  /// **'確かめています…'**
+  String get settingsUpdateStatusChecking;
+
+  /// 設定画面でのアップデート確認失敗メッセージ
+  ///
+  /// In ja, this message translates to:
+  /// **'確かめられませんでした: {error}'**
+  String settingsUpdateStatusFailed(String error);
+
+  /// No description provided for @settingsUpdateStatusUnchecked.
+  ///
+  /// In ja, this message translates to:
+  /// **'まだ確かめていません。'**
+  String get settingsUpdateStatusUnchecked;
+
+  /// 設定画面で新しい Nightly ビルドが見つかったときのメッセージ
+  ///
+  /// In ja, this message translates to:
+  /// **'新しい Nightly ビルドがあります: {buildNumber}（{sha}）'**
+  String settingsUpdateStatusAvailable(int buildNumber, String sha);
+
+  /// No description provided for @settingsUpdateStatusUpToDate.
+  ///
+  /// In ja, this message translates to:
+  /// **'最新のビルドです。'**
+  String get settingsUpdateStatusUpToDate;
+
+  /// No description provided for @settingsUpdateCheckNow.
+  ///
+  /// In ja, this message translates to:
+  /// **'今すぐ確認'**
+  String get settingsUpdateCheckNow;
+
+  /// No description provided for @updateErrorRateLimited.
+  ///
+  /// In ja, this message translates to:
+  /// **'GitHub の利用制限に達しました。しばらくしてから確かめてください'**
+  String get updateErrorRateLimited;
+
+  /// Nightly マニフェスト取得時の HTTP エラー
+  ///
+  /// In ja, this message translates to:
+  /// **'GitHub から応答がありません（HTTP {statusCode}）'**
+  String updateErrorHttp(int statusCode);
+
+  /// No description provided for @updateErrorInvalidManifest.
+  ///
+  /// In ja, this message translates to:
+  /// **'Nightly の情報を読めません'**
+  String get updateErrorInvalidManifest;
+
+  /// No description provided for @updateErrorConnectionFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'GitHub に接続できません'**
+  String get updateErrorConnectionFailed;
 }
 
 class _AppLocalizationsDelegate

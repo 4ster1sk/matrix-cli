@@ -1421,4 +1421,77 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceSettingsOpenBatterySettings => 'バッテリー設定を開く';
+
+  @override
+  String get updateBuildDev => '開発ビルド';
+
+  @override
+  String updateBuildNumber(int number) {
+    return 'ビルド $number';
+  }
+
+  @override
+  String updateBuildNumberWithSha(int number, String sha) {
+    return 'ビルド $number（$sha）';
+  }
+
+  @override
+  String updateBannerAvailable(int buildNumber) {
+    return '新しい Nightly ビルドがあります: $buildNumber';
+  }
+
+  @override
+  String get updateBannerOpenCompact => '開く';
+
+  @override
+  String get updateOpenDownloadPage => 'ダウンロードページを開く';
+
+  @override
+  String get updateBannerDismissTooltip => 'このビルドの通知を閉じる';
+
+  @override
+  String get settingsUpdateDescription =>
+      'GitHub Releases の Nightly ビルドを確かめて、新しければ知らせます';
+
+  @override
+  String get settingsUpdateStatusDevBuild => '手元でビルドしたアプリなので、新しいビルドは確かめません。';
+
+  @override
+  String get settingsUpdateStatusDisabled => '新しいビルドを確かめない設定になっています。';
+
+  @override
+  String get settingsUpdateStatusChecking => '確かめています…';
+
+  @override
+  String settingsUpdateStatusFailed(String error) {
+    return '確かめられませんでした: $error';
+  }
+
+  @override
+  String get settingsUpdateStatusUnchecked => 'まだ確かめていません。';
+
+  @override
+  String settingsUpdateStatusAvailable(int buildNumber, String sha) {
+    return '新しい Nightly ビルドがあります: $buildNumber（$sha）';
+  }
+
+  @override
+  String get settingsUpdateStatusUpToDate => '最新のビルドです。';
+
+  @override
+  String get settingsUpdateCheckNow => '今すぐ確認';
+
+  @override
+  String get updateErrorRateLimited => 'GitHub の利用制限に達しました。しばらくしてから確かめてください';
+
+  @override
+  String updateErrorHttp(int statusCode) {
+    return 'GitHub から応答がありません（HTTP $statusCode）';
+  }
+
+  @override
+  String get updateErrorInvalidManifest => 'Nightly の情報を読めません';
+
+  @override
+  String get updateErrorConnectionFailed => 'GitHub に接続できません';
 }

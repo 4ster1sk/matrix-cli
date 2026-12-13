@@ -1063,5 +1063,79 @@
   "voiceSettingsBatteryExempt": "バッテリーの最適化は除外されています（スリープ中も通話が安定します）",
   "voiceSettingsBatteryNotExempt": "バッテリーの最適化が有効です。長時間のスリープ中に通話が切れる場合は「制限なし」に設定してください",
   "voiceSettingsBatteryChecking": "確認中…",
-  "voiceSettingsOpenBatterySettings": "バッテリー設定を開く"
+  "voiceSettingsOpenBatterySettings": "バッテリー設定を開く",
+  "updateBuildDev": "開発ビルド",
+  "updateBuildNumber": "ビルド {number}",
+  "@updateBuildNumber": {
+    "description": "CI ビルド番号のみの表示",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "updateBuildNumberWithSha": "ビルド {number}（{sha}）",
+  "@updateBuildNumberWithSha": {
+    "description": "CI ビルド番号と短縮コミットハッシュの表示",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
+  "updateBannerAvailable": "新しい Nightly ビルドがあります: {buildNumber}",
+  "@updateBannerAvailable": {
+    "description": "画面上部のアップデート通知バナーの本文",
+    "placeholders": {
+      "buildNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "updateBannerOpenCompact": "開く",
+  "updateOpenDownloadPage": "ダウンロードページを開く",
+  "updateBannerDismissTooltip": "このビルドの通知を閉じる",
+  "settingsUpdateDescription": "GitHub Releases の Nightly ビルドを確かめて、新しければ知らせます",
+  "settingsUpdateStatusDevBuild": "手元でビルドしたアプリなので、新しいビルドは確かめません。",
+  "settingsUpdateStatusDisabled": "新しいビルドを確かめない設定になっています。",
+  "settingsUpdateStatusChecking": "確かめています…",
+  "settingsUpdateStatusFailed": "確かめられませんでした: {error}",
+  "@settingsUpdateStatusFailed": {
+    "description": "設定画面でのアップデート確認失敗メッセージ",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsUpdateStatusUnchecked": "まだ確かめていません。",
+  "settingsUpdateStatusAvailable": "新しい Nightly ビルドがあります: {buildNumber}（{sha}）",
+  "@settingsUpdateStatusAvailable": {
+    "description": "設定画面で新しい Nightly ビルドが見つかったときのメッセージ",
+    "placeholders": {
+      "buildNumber": {
+        "type": "int"
+      },
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsUpdateStatusUpToDate": "最新のビルドです。",
+  "settingsUpdateCheckNow": "今すぐ確認",
+  "updateErrorRateLimited": "GitHub の利用制限に達しました。しばらくしてから確かめてください",
+  "updateErrorHttp": "GitHub から応答がありません（HTTP {statusCode}）",
+  "@updateErrorHttp": {
+    "description": "Nightly マニフェスト取得時の HTTP エラー",
+    "placeholders": {
+      "statusCode": {
+        "type": "int"
+      }
+    }
+  },
+  "updateErrorInvalidManifest": "Nightly の情報を読めません",
+  "updateErrorConnectionFailed": "GitHub に接続できません"
 }
