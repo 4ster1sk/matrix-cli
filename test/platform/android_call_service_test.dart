@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix_voice/features/voice/voice_models.dart';
 import 'package:matrix_voice/platform/android_call_service.dart';
 
 class _FakeBackend implements CallServiceBackend {
@@ -13,6 +14,8 @@ class _FakeBackend implements CallServiceBackend {
   final updateResults = <ServiceRequestResult>[];
   final stopResults = <ServiceRequestResult>[];
   Completer<void>? startGate;
+  bool running = false;
+  Object? isRunningError;
 
   ServiceRequestResult _next(List<ServiceRequestResult> results) =>
       results.isEmpty ? const ServiceRequestSuccess() : results.removeAt(0);
@@ -36,6 +39,14 @@ class _FakeBackend implements CallServiceBackend {
   Future<ServiceRequestResult> stop() async {
     calls.add('stop');
     return _next(stopResults);
+  }
+
+  @override
+  Future<bool> isRunning() async {
+    calls.add('isRunning');
+    final error = isRunningError;
+    if (error != null) throw error;
+    return running;
   }
 }
 
@@ -155,5 +166,76 @@ void main() {
     gate.complete();
     await Future.wait([first, second]);
     expect(backend.calls, ['start', 'update']);
+  });
+
+  test('buildCallForegroundTaskOptions は stopWithTask を指定せずロックを有効にする', () {
+    final options = buildCallForegroundTaskOptions();
+    expect(options.stopWithTask, isNull);
+    expect(options.allowWakeLock, isTrue);
+    expect(options.allowWifiLock, isTrue);
+    expect(options.allowAutoRestart, isFalse);
+  });
+
+  test('syncIfInCall: 通話中でサービスが止まっていれば開始する', () async {
+    backend.running = false;
+
+    await service.syncIfInCall(inCall: true, muted: false, roomName: 'a');
+    expect(backend.calls, ['isRunning', 'start']);
+    expect(service.isRunning, isTrue);
+  });
+
+  test('syncIfInCall: 稼働扱いでも実際に止まっていれば開始し直す（OS 停止からの復帰）', () async {
+    await service.update(inCall: true, muted: false, roomName: 'a');
+    backend.running = false;
+
+    await service.syncIfInCall(inCall: true, muted: false, roomName: 'a');
+    expect(backend.calls, ['start', 'isRunning', 'start']);
+    expect(service.isRunning, isTrue);
+  });
+
+  test('syncIfInCall: 稼働中なら開始も更新もせず、二重に通知を作らない', () async {
+    await service.update(inCall: true, muted: false, roomName: 'a');
+    backend.running = true;
+
+    await service.syncIfInCall(inCall: true, muted: false, roomName: 'a');
+    expect(backend.calls, ['start', 'isRunning']);
+    expect(service.isRunning, isTrue);
+  });
+
+  test('syncIfInCall: 通話外では何もしない', () async {
+    await service.syncIfInCall(inCall: false, muted: false);
+    expect(backend.calls, isEmpty);
+  });
+
+  test('syncIfInCall: タイムアウト後でも実際に稼働していれば稼働扱いにして通知を更新する', () async {
+    backend.startResults.add(ServiceRequestFailure(error: ServiceTimeoutException()));
+
+    await service.update(inCall: true, muted: false, roomName: 'a');
+    expect(service.isRunning, isFalse);
+
+    backend.running = true;
+    await service.syncIfInCall(inCall: true, muted: true, roomName: 'a');
+    expect(backend.calls, ['start', 'isRunning', 'update']);
+    expect(backend.texts.last, '#a（ミュート中）');
+    expect(service.isRunning, isTrue);
+  });
+
+  test('syncIfInCall: isRunning 確認で例外が出たら現在状態を維持して何もしない', () async {
+    await service.update(inCall: true, muted: false, roomName: 'a');
+    backend.isRunningError = Exception('channel error');
+
+    await service.syncIfInCall(inCall: true, muted: false, roomName: 'a');
+    expect(backend.calls, ['start', 'isRunning']);
+    expect(service.isRunning, isTrue);
+  });
+
+  test('shouldRunAndroidCallService は接続確立後だけ true', () {
+    bool run(VoiceConnectionStatus status) => shouldRunAndroidCallService(VoiceCallState(status: status));
+
+    expect(run(VoiceConnectionStatus.disconnected), isFalse);
+    expect(run(VoiceConnectionStatus.connecting), isFalse);
+    expect(run(VoiceConnectionStatus.failed), isFalse);
+    expect(run(VoiceConnectionStatus.connected), isTrue);
+    expect(run(VoiceConnectionStatus.reconnecting), isTrue);
   });
 }

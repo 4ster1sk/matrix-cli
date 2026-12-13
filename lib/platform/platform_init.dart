@@ -136,6 +136,24 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appResumed = state == AppLifecycleState.resumed;
+    // 復帰時にサービスが止まっていれば通話中でも開始し直す（OS による停止対策）。
+    final android = _android;
+    if (state == AppLifecycleState.resumed && android != null && mounted) {
+      final call = _voice.state;
+      if (shouldRunAndroidCallService(call)) {
+        unawaited(android.syncIfInCall(
+          inCall: true,
+          muted: call.selfMuted || call.selfDeafened,
+          roomName: _roomNameOf(call),
+        ));
+      }
+    }
+  }
+
+  /// 通話ルームの表示名（未参加・不明なら null）。
+  String? _roomNameOf(VoiceCallState call) {
+    final roomId = call.roomId;
+    return roomId == null ? null : _client.getRoomById(RoomId(roomId))?.getLocalizedDisplayname();
   }
 
   void _openRoomFromNotification(String roomId) {
@@ -162,11 +180,15 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
 
   void _onCallState(VoiceCallState call) {
     final inCall = call.isActive;
-    final roomId = call.roomId;
-    final roomName = roomId == null ? null : _client.getRoomById(RoomId(roomId))?.getLocalizedDisplayname();
+    final roomName = _roomNameOf(call);
     final effectiveMuted = call.selfMuted || call.selfDeafened;
     unawaited(_desktop?.updateCall(TrayCallState(inCall: inCall, muted: effectiveMuted, roomName: roomName)));
-    unawaited(_android?.update(inCall: inCall, muted: effectiveMuted, roomName: roomName));
+    // Android はマイク権限が確定してから（connected / reconnecting）サービスを動かす。
+    unawaited(_android?.update(
+      inCall: shouldRunAndroidCallService(call),
+      muted: effectiveMuted,
+      roomName: roomName,
+    ));
   }
 
   @override

@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
+import '../../../platform/android_call_service.dart';
 import '../audio_backend.dart';
 import '../audio_settings.dart';
 import '../ptt_service.dart';
@@ -39,26 +40,52 @@ class VoiceSettingsPage extends ConsumerStatefulWidget {
   ConsumerState<VoiceSettingsPage> createState() => _VoiceSettingsPageState();
 }
 
-class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
+class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with WidgetsBindingObserver {
   List<VoiceAudioDevice> _devices = const [];
   StreamSubscription<void>? _devSub;
   late final VoiceController _controller;
+
+  /// バッテリー最適化の除外状態（Android のみ。読み込み中は null）。
+  bool? _ignoringBatteryOptimizations;
 
   @override
   void initState() {
     super.initState();
     _controller = ref.read(voiceControllerProvider);
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_loadDevices());
     _devSub = _controller.audioDevicesChanged.listen((_) => unawaited(_loadDevices()));
     // 設定画面を開いている間はマイクのレベルを測る（通話中でなくても使える）。
     unawaited(_controller.startMicTest());
+    if (Platform.isAndroid) unawaited(_loadBatteryOptimizations());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_devSub?.cancel());
     unawaited(_controller.stopMicTest());
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // OS の設定画面から戻ったときに除外状態を読み直す。
+    if (state == AppLifecycleState.resumed && Platform.isAndroid) {
+      unawaited(_loadBatteryOptimizations());
+    }
+  }
+
+  Future<void> _loadBatteryOptimizations() async {
+    final ignoring = await AndroidCallService.isIgnoringBatteryOptimizations();
+    if (mounted) setState(() => _ignoringBatteryOptimizations = ignoring);
+  }
+
+  Future<void> _openBatteryOptimizationSettings() async {
+    final ignoring = await AndroidCallService.openBatteryOptimizationSettings();
+    if (ignoring != null && mounted) {
+      setState(() => _ignoringBatteryOptimizations = ignoring);
+    }
   }
 
   Future<void> _loadDevices() async {
@@ -258,6 +285,15 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
           },
         ),
       ),
+      if (Platform.isAndroid) ...[
+        const SizedBox(height: 24),
+        const Text('バックグラウンド・スリープ中の通話', style: MvText.dim),
+        const SizedBox(height: 6),
+        _BatteryOptimizationCard(
+          ignoring: _ignoringBatteryOptimizations,
+          onOpenSettings: () => unawaited(_openBatteryOptimizationSettings()),
+        ),
+      ],
     ]);
     return widget.embedded ? body : Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: body));
   }
@@ -656,4 +692,62 @@ class _ToggleCard extends StatelessWidget {
           Switch(value: value, onChanged: onChanged),
         ]),
       );
+}
+
+/// Android のバッテリー最適化（Doze）除外状態と設定画面への導線。
+class _BatteryOptimizationCard extends StatelessWidget {
+  const _BatteryOptimizationCard({required this.ignoring, required this.onOpenSettings});
+
+  /// 除外済みなら true、未除外なら false、読み込み中は null。
+  final bool? ignoring;
+  final VoidCallback onOpenSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, color, message) = switch (ignoring) {
+      true => (
+          Icons.battery_saver_rounded,
+          MvColors.online,
+          'バッテリーの最適化は除外されています（スリープ中も通話が安定します）',
+        ),
+      false => (
+          Icons.battery_alert_rounded,
+          MvColors.warning,
+          'バッテリーの最適化が有効です。長時間のスリープ中に通話が切れる場合は「制限なし」に設定してください',
+        ),
+      null => (Icons.battery_unknown_rounded, MvColors.textDim, '確認中…'),
+    };
+    return MvCard(
+      shadow: false,
+      color: MvColors.cardRaised,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: color, size: 18),
+          const SizedBox(width: 8),
+          Expanded(child: Text(message, style: const TextStyle(fontSize: 12.5))),
+        ]),
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerRight,
+          child: InkWell(
+            borderRadius: MvRadius.brPill,
+            onTap: onOpenSettings,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              decoration: BoxDecoration(
+                color: MvColors.accentSurface,
+                borderRadius: MvRadius.brPill,
+                border: Border.all(color: MvColors.accentBright),
+              ),
+              child: const Text(
+                'バッテリー設定を開く',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MvColors.accentText),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
 }
