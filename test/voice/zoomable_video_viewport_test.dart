@@ -625,6 +625,54 @@ void main() {
       expect(lastFullscreen, isFalse);
       expect(find.text('フルスクリーン'), findsNothing);
     });
+
+    testWidgets('videoBuilder が null のときは視聴前プレースホルダを表示し、ミュートボタンを出さない', (
+      tester,
+    ) async {
+      var selected = 0;
+      const screenWithAudio = VoiceVideoStream(
+        streamId: '@alice:example.org|DEV1|screenShare',
+        userId: '@alice:example.org',
+        deviceId: 'DEV1',
+        displayName: 'Alice',
+        source: VoiceVideoSource.screenShare,
+        hasAudio: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                height: 182,
+                child: VideoStreamTile(
+                  stream: screenWithAudio,
+                  onSelect: () => selected++,
+                  onToggleAudioMute: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('視聴する'), findsOneWidget);
+      expect(find.text('Alice'), findsOneWidget);
+      expect(find.byType(StreamAudioMuteButton), findsNothing);
+
+      // 「視聴する」ピルまたはカード全体タップで onSelect が呼ばれる。
+      await tester.tap(find.text('視聴する'));
+      await tester.pump();
+      expect(selected, 1);
+
+      await tester.tap(find.text('Alice'));
+      await tester.pump();
+      expect(selected, 2);
+    });
   });
 
   group('VoiceCallState videoStreams / focusedStreamId', () {

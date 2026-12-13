@@ -240,7 +240,6 @@ class _StreamSelectorLayout extends ConsumerWidget {
                   child: VideoStreamTile(
                     key: ValueKey(s.streamId),
                     stream: s,
-                    videoBuilder: (_) => buildLivekitVideo(controller, s),
                     onSelect: () => controller.setFocusedStream(s.streamId),
                     onFullscreen: () => openFullscreen(s),
                     onOpenAudioMenu: (pos) => unawaited(
@@ -254,14 +253,6 @@ class _StreamSelectorLayout extends ConsumerWidget {
                         },
                       ),
                     ),
-                    onToggleAudioMute: s.hasAudio
-                        ? () => unawaited(
-                            controller.setStreamAudioMuted(
-                              s.streamId,
-                              !s.isAudioMuted,
-                            ),
-                          )
-                        : null,
                   ),
                 );
               },
@@ -613,7 +604,6 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                     key: ValueKey('small:${s.streamId}'),
                     stream: s,
                     compact: true,
-                    videoBuilder: (_) => buildLivekitVideo(controller, s),
                     onSelect: () => controller.setFocusedStream(s.streamId),
                     onOpenAudioMenu: (pos) => unawaited(
                       openStreamAudioMenu(
@@ -626,14 +616,6 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                         },
                       ),
                     ),
-                    onToggleAudioMute: s.hasAudio
-                        ? () => unawaited(
-                            controller.setStreamAudioMuted(
-                              s.streamId,
-                              !s.isAudioMuted,
-                            ),
-                          )
-                        : null,
                   ),
                 );
               }

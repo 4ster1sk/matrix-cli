@@ -366,4 +366,78 @@ void main() {
       expect(store.saved[_streamId], const StreamAudioSettings(volume: 0.9));
     });
   });
+
+  group('VoiceController 配信購読判定', () {
+    test('shouldSubscribeStreamVideo はフォーカス中の配信のみ true を返す', () {
+      expect(
+        VoiceController.shouldSubscribeStreamVideo(
+          streamId: _streamId,
+          focusedStreamId: null,
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamVideo(
+          streamId: _streamId,
+          focusedStreamId: _otherStreamId,
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamVideo(
+          streamId: _streamId,
+          focusedStreamId: _streamId,
+        ),
+        isTrue,
+      );
+    });
+
+    test('shouldSubscribeStreamAudio はフォーカス中かつ未ミュート・未 deafen のみ true を返す', () {
+      expect(
+        VoiceController.shouldSubscribeStreamAudio(
+          streamId: _streamId,
+          focusedStreamId: null,
+          deafened: false,
+          muted: false,
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamAudio(
+          streamId: _streamId,
+          focusedStreamId: _otherStreamId,
+          deafened: false,
+          muted: false,
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamAudio(
+          streamId: _streamId,
+          focusedStreamId: _streamId,
+          deafened: true,
+          muted: false,
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamAudio(
+          streamId: _streamId,
+          focusedStreamId: _streamId,
+          deafened: false,
+          muted: true,
+        ),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeStreamAudio(
+          streamId: _streamId,
+          focusedStreamId: _streamId,
+          deafened: false,
+          muted: false,
+        ),
+        isTrue,
+      );
+    });
+  });
 }
