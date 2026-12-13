@@ -21,6 +21,9 @@ import '../chat/chat_settings.dart';
 import '../e2ee/bootstrap_wizard.dart';
 import '../e2ee/key_backup.dart';
 import '../e2ee/verification_dialog.dart';
+import '../update/update_banner.dart';
+import '../update/update_checker.dart';
+import '../update/update_providers.dart';
 import '../voice/ui/voice_settings_page.dart';
 
 Future<void> openSettings(BuildContext context) =>
@@ -452,6 +455,8 @@ class _AboutSection extends StatelessWidget {
       const SizedBox(height: 8),
       const Text('Discord 風の Matrix クライアント（チャット・音声通話）。', style: MvText.dim),
       const SizedBox(height: 16),
+      const _UpdateCard(),
+      const SizedBox(height: 16),
       const Text('ライセンス: AGPL-3.0-or-later', style: TextStyle(fontSize: 13)),
       const SizedBox(height: 4),
       const Text('matrix Dart SDK（AGPL-3.0）、livekit_client（Apache-2.0）ほかを使用しています。', style: MvText.dim),
@@ -462,6 +467,84 @@ class _AboutSection extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// このアプリのビルドと、新しいビルドの確認。
+class _UpdateCard extends ConsumerWidget {
+  const _UpdateCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final info = ref.watch(buildInfoProvider);
+    final settings = ref.watch(updateSettingsProvider).value ?? const UpdateSettings();
+    final status = ref.watch(updateCheckProvider);
+    final latest = status.latest;
+    final newer = latest != null && isNewerBuild(info, latest) ? latest : null;
+
+    String statusText() {
+      if (!info.isCiBuild) return '手元でビルドしたアプリなので、新しいビルドは確かめません。';
+      if (!settings.enabled) return '新しいビルドを確かめない設定になっています。';
+      if (status.checking) return '確かめています…';
+      if (status.error != null) return '確かめられませんでした: ${status.error}';
+      if (status.checkedAt == null) return 'まだ確かめていません。';
+      if (newer != null) return '新しい Nightly ビルドがあります: ${newer.buildNumber}（${newer.shortSha}）';
+      return '最新のビルドです。';
+    }
+
+    return MvCard(
+      shadow: false,
+      color: MvColors.cardRaised,
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(info.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    Text('GitHub Releases の Nightly ビルドを確かめて、新しければ知らせます', style: MvText.handle),
+                  ],
+                ),
+              ),
+              Switch(
+                value: settings.enabled,
+                onChanged: info.isCiBuild
+                    ? (v) => unawaited(
+                          ref.read(updateSettingsProvider.notifier).change((s) => s.copyWith(enabled: v)),
+                        )
+                    : null,
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(statusText(), style: MvText.dim),
+          if (info.isCiBuild && settings.enabled) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: status.checking
+                      ? null
+                      : () => unawaited(ref.read(updateCheckProvider.notifier).check()),
+                  child: const Text('今すぐ確認'),
+                ),
+                if (newer != null)
+                  FilledButton(
+                    onPressed: () => unawaited(openBuildPage(newer)),
+                    child: const Text('ダウンロードページを開く'),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 class _NotificationSection extends ConsumerWidget {

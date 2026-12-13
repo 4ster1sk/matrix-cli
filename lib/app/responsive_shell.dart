@@ -12,6 +12,7 @@ import '../features/chat/timeline_view.dart';
 import '../features/shell/channel_sidebar.dart';
 import '../features/shell/member_list.dart';
 import '../features/shell/server_rail.dart';
+import '../features/update/update_banner.dart';
 import '../features/voice/ui/voice_channel_view.dart';
 import '../features/voice/ui/voice_chat_side_pane.dart';
 import 'navigation.dart';
@@ -24,7 +25,9 @@ class ResponsiveShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return isCompactLayout(context) ? const _MobileShell() : const _DesktopShell();
+    return UpdateBannerHost(
+      child: isCompactLayout(context) ? const _MobileShell() : const _DesktopShell(),
+    );
   }
 }
 
