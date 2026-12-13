@@ -1860,6 +1860,558 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'パスワード'**
   String get e2eeUiaPasswordHint;
+
+  /// No description provided for @voiceErrorOpenIdFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話の認証情報を取得できませんでした'**
+  String get voiceErrorOpenIdFailed;
+
+  /// No description provided for @voiceErrorJwtUnavailable.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話サーバーの認証トークンを取得できませんでした'**
+  String get voiceErrorJwtUnavailable;
+
+  /// No description provided for @voiceErrorHomeserverUrlMissing.
+  ///
+  /// In ja, this message translates to:
+  /// **'ホームサーバーの URL が設定されていません'**
+  String get voiceErrorHomeserverUrlMissing;
+
+  /// No description provided for @voiceErrorInvalidResponse.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話サーバーの応答を解釈できませんでした'**
+  String get voiceErrorInvalidResponse;
+
+  /// No description provided for @voiceErrorRequestFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話サーバーへの接続に失敗しました'**
+  String get voiceErrorRequestFailed;
+
+  /// No description provided for @voiceErrorEndpointUnsupported.
+  ///
+  /// In ja, this message translates to:
+  /// **'このホームサーバーは通話に対応していません'**
+  String get voiceErrorEndpointUnsupported;
+
+  /// 通話サーバーの HTTP エラー
+  ///
+  /// In ja, this message translates to:
+  /// **'通話サーバーがエラーを返しました (HTTP {status})'**
+  String voiceErrorHttp(int status);
+
+  /// No description provided for @voiceErrorNoTransport.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話サーバー（LiveKit）が見つかりませんでした'**
+  String get voiceErrorNoTransport;
+
+  /// No description provided for @voiceErrorNoAudioBackend.
+  ///
+  /// In ja, this message translates to:
+  /// **'音声デバイスが見つかりません（PulseAudio / PipeWire またはサウンドカードが必要です）'**
+  String get voiceErrorNoAudioBackend;
+
+  /// 通話メンバーシップの維持失敗
+  ///
+  /// In ja, this message translates to:
+  /// **'メンバーシップを維持できませんでした: {error}'**
+  String voiceErrorMembershipLost(String error);
+
+  /// SFU からの予期しない切断
+  ///
+  /// In ja, this message translates to:
+  /// **'SFU から切断されました（{reason}）'**
+  String voiceErrorSfuDisconnected(String reason);
+
+  /// No description provided for @voiceSourceScreenShare.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面共有'**
+  String get voiceSourceScreenShare;
+
+  /// No description provided for @voiceSourceCamera.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラ'**
+  String get voiceSourceCamera;
+
+  /// No description provided for @voiceStatusConnected.
+  ///
+  /// In ja, this message translates to:
+  /// **'接続済み'**
+  String get voiceStatusConnected;
+
+  /// No description provided for @voiceStatusReconnecting.
+  ///
+  /// In ja, this message translates to:
+  /// **'再接続中'**
+  String get voiceStatusReconnecting;
+
+  /// No description provided for @voiceStatusConnecting.
+  ///
+  /// In ja, this message translates to:
+  /// **'接続中'**
+  String get voiceStatusConnecting;
+
+  /// 通話の参加人数
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}人'**
+  String voiceParticipantCount(int count);
+
+  /// 受信中の映像配信数
+  ///
+  /// In ja, this message translates to:
+  /// **'配信 {count}件'**
+  String voiceStreamCount(int count);
+
+  /// No description provided for @voiceNoParticipants.
+  ///
+  /// In ja, this message translates to:
+  /// **'誰も参加していません'**
+  String get voiceNoParticipants;
+
+  /// 通話に参加中の人数
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}人が参加中'**
+  String voiceParticipantsActive(int count);
+
+  /// No description provided for @voiceMembers.
+  ///
+  /// In ja, this message translates to:
+  /// **'メンバー'**
+  String get voiceMembers;
+
+  /// No description provided for @voiceOpenRoomChat.
+  ///
+  /// In ja, this message translates to:
+  /// **'この通話ルームのチャットを開く'**
+  String get voiceOpenRoomChat;
+
+  /// 配信一覧の見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'配信中 ({count})'**
+  String voiceStreamsTitle(int count);
+
+  /// 参加者一覧の見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'参加者 ({count})'**
+  String voiceParticipantsTitle(int count);
+
+  /// 拡大表示中の他の配信と参加者の見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'その他の配信 ({streams}) ・ 参加者 ({participants})'**
+  String voiceOthersAndParticipants(int streams, int participants);
+
+  /// No description provided for @voiceZoomReset.
+  ///
+  /// In ja, this message translates to:
+  /// **'ズームを等倍にリセット'**
+  String get voiceZoomReset;
+
+  /// No description provided for @voiceZoomHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'ドラッグで移動 ・ ダブルタップでリセット'**
+  String get voiceZoomHint;
+
+  /// No description provided for @voiceCloseFocusedStream.
+  ///
+  /// In ja, this message translates to:
+  /// **'配信の拡大表示を閉じる'**
+  String get voiceCloseFocusedStream;
+
+  /// No description provided for @voiceChatTooltip.
+  ///
+  /// In ja, this message translates to:
+  /// **'この通話ルームのチャット'**
+  String get voiceChatTooltip;
+
+  /// No description provided for @voiceChatSidePaneClose.
+  ///
+  /// In ja, this message translates to:
+  /// **'チャットサイドペインを閉じる'**
+  String get voiceChatSidePaneClose;
+
+  /// No description provided for @voiceChatSidePaneOpen.
+  ///
+  /// In ja, this message translates to:
+  /// **'チャットサイドペインを開く'**
+  String get voiceChatSidePaneOpen;
+
+  /// No description provided for @voiceEmptyTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'まだ誰も通話していません'**
+  String get voiceEmptyTitle;
+
+  /// No description provided for @voiceEmptyBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'参加すると、Element Call / Element X からも同じ通話に入れます。'**
+  String get voiceEmptyBody;
+
+  /// No description provided for @voiceJoinCall.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話に参加'**
+  String get voiceJoinCall;
+
+  /// No description provided for @voiceMoveToCall.
+  ///
+  /// In ja, this message translates to:
+  /// **'この通話に移動'**
+  String get voiceMoveToCall;
+
+  /// No description provided for @voiceMute.
+  ///
+  /// In ja, this message translates to:
+  /// **'ミュート'**
+  String get voiceMute;
+
+  /// No description provided for @voiceUnmute.
+  ///
+  /// In ja, this message translates to:
+  /// **'ミュート解除'**
+  String get voiceUnmute;
+
+  /// No description provided for @voiceDeafen.
+  ///
+  /// In ja, this message translates to:
+  /// **'スピーカーミュート'**
+  String get voiceDeafen;
+
+  /// No description provided for @voiceUndeafen.
+  ///
+  /// In ja, this message translates to:
+  /// **'スピーカーミュート解除'**
+  String get voiceUndeafen;
+
+  /// No description provided for @voiceSettings.
+  ///
+  /// In ja, this message translates to:
+  /// **'音声設定'**
+  String get voiceSettings;
+
+  /// No description provided for @voiceDisconnect.
+  ///
+  /// In ja, this message translates to:
+  /// **'切断'**
+  String get voiceDisconnect;
+
+  /// No description provided for @voicePttSending.
+  ///
+  /// In ja, this message translates to:
+  /// **'送信中…'**
+  String get voicePttSending;
+
+  /// No description provided for @voicePttHoldToTalk.
+  ///
+  /// In ja, this message translates to:
+  /// **'長押しで話す (Push-to-Talk)'**
+  String get voicePttHoldToTalk;
+
+  /// No description provided for @voiceBackToChat.
+  ///
+  /// In ja, this message translates to:
+  /// **'チャットに戻る'**
+  String get voiceBackToChat;
+
+  /// 自分自身の参加者名
+  ///
+  /// In ja, this message translates to:
+  /// **'{name} (自分)'**
+  String voiceSelfName(String name);
+
+  /// No description provided for @voicePoorConnection.
+  ///
+  /// In ja, this message translates to:
+  /// **'接続品質が低下しています'**
+  String get voicePoorConnection;
+
+  /// 参加者ごとの音量ポップオーバーの見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'{name} — ユーザー音量'**
+  String voiceUserVolume(String name);
+
+  /// No description provided for @voiceReset100.
+  ///
+  /// In ja, this message translates to:
+  /// **'100% にリセット'**
+  String get voiceReset100;
+
+  /// No description provided for @voiceLocalMute.
+  ///
+  /// In ja, this message translates to:
+  /// **'ローカルミュート（自分だけ消音）'**
+  String get voiceLocalMute;
+
+  /// No description provided for @voiceNoiseRemoval.
+  ///
+  /// In ja, this message translates to:
+  /// **'ノイズ除去（RNNoise）'**
+  String get voiceNoiseRemoval;
+
+  /// No description provided for @voiceStreamAudioUnmute.
+  ///
+  /// In ja, this message translates to:
+  /// **'配信音声のミュートを解除'**
+  String get voiceStreamAudioUnmute;
+
+  /// No description provided for @voiceStreamAudioMute.
+  ///
+  /// In ja, this message translates to:
+  /// **'この配信の音声だけミュート'**
+  String get voiceStreamAudioMute;
+
+  /// No description provided for @voiceExitFullscreen.
+  ///
+  /// In ja, this message translates to:
+  /// **'フルスクリーンを終了'**
+  String get voiceExitFullscreen;
+
+  /// No description provided for @voiceEnterFullscreen.
+  ///
+  /// In ja, this message translates to:
+  /// **'フルスクリーンで表示'**
+  String get voiceEnterFullscreen;
+
+  /// 配信音声の音量ポップオーバーの見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'{name} — 配信音量'**
+  String voiceStreamVolume(String name);
+
+  /// No description provided for @voiceNoStreamAudio.
+  ///
+  /// In ja, this message translates to:
+  /// **'この配信には独立した音声トラックがありません（マイク音声は参加者タイルから調整できます）。'**
+  String get voiceNoStreamAudio;
+
+  /// No description provided for @voiceFullscreen.
+  ///
+  /// In ja, this message translates to:
+  /// **'フルスクリーン'**
+  String get voiceFullscreen;
+
+  /// No description provided for @voiceSettingsDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'入出力デバイス ・ VAD 入力感度 ・ Push-to-Talk ・ ノイズ抑制・入力ゲイン'**
+  String get voiceSettingsDescription;
+
+  /// No description provided for @voiceDefaultDevice.
+  ///
+  /// In ja, this message translates to:
+  /// **'既定のデバイス'**
+  String get voiceDefaultDevice;
+
+  /// No description provided for @voiceInputDevice.
+  ///
+  /// In ja, this message translates to:
+  /// **'入力デバイス（マイク）'**
+  String get voiceInputDevice;
+
+  /// No description provided for @voiceOutputDevice.
+  ///
+  /// In ja, this message translates to:
+  /// **'出力デバイス（スピーカー）'**
+  String get voiceOutputDevice;
+
+  /// No description provided for @voiceInputMode.
+  ///
+  /// In ja, this message translates to:
+  /// **'入力モード'**
+  String get voiceInputMode;
+
+  /// No description provided for @voiceInputSensitivityPrefix.
+  ///
+  /// In ja, this message translates to:
+  /// **'入力感度（'**
+  String get voiceInputSensitivityPrefix;
+
+  /// No description provided for @voiceVadThresholdLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'VAD ゲートしきい値'**
+  String get voiceVadThresholdLabel;
+
+  /// No description provided for @voiceInputSensitivitySuffix.
+  ///
+  /// In ja, this message translates to:
+  /// **' / ヒステリシス 300ms）'**
+  String get voiceInputSensitivitySuffix;
+
+  /// No description provided for @voiceVadBelowThreshold.
+  ///
+  /// In ja, this message translates to:
+  /// **'しきい値未満は送信しません（バーの色: ライム = 送信 / 黄 → 赤 = 大きすぎ）'**
+  String get voiceVadBelowThreshold;
+
+  /// No description provided for @voiceNoiseSuppression.
+  ///
+  /// In ja, this message translates to:
+  /// **'ノイズ抑制'**
+  String get voiceNoiseSuppression;
+
+  /// No description provided for @voiceRnnoiseNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'※ マイク入力直後に RNNoise（48kHz / 10ms）を適用します（ヘッドセット推奨 ・ WebRTC AEC 無効）'**
+  String get voiceRnnoiseNote;
+
+  /// No description provided for @voiceEchoCancellation.
+  ///
+  /// In ja, this message translates to:
+  /// **'エコー抑制'**
+  String get voiceEchoCancellation;
+
+  /// No description provided for @voiceRnnoiseGainDisablesAec.
+  ///
+  /// In ja, this message translates to:
+  /// **'RNNoise / 入力ゲイン使用時は無効'**
+  String get voiceRnnoiseGainDisablesAec;
+
+  /// No description provided for @voiceWebrtcAec.
+  ///
+  /// In ja, this message translates to:
+  /// **'WebRTC AEC'**
+  String get voiceWebrtcAec;
+
+  /// No description provided for @voiceAutoGain.
+  ///
+  /// In ja, this message translates to:
+  /// **'自動ゲイン'**
+  String get voiceAutoGain;
+
+  /// No description provided for @voiceWebrtcAgc.
+  ///
+  /// In ja, this message translates to:
+  /// **'WebRTC AGC'**
+  String get voiceWebrtcAgc;
+
+  /// No description provided for @voiceOtherUsersNoiseDefault.
+  ///
+  /// In ja, this message translates to:
+  /// **'他ユーザーのノイズ除去（既定）'**
+  String get voiceOtherUsersNoiseDefault;
+
+  /// No description provided for @voiceOtherUsersNoiseDefaultSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'RNNoise（通話中の右クリックでユーザーごとに変更可）'**
+  String get voiceOtherUsersNoiseDefaultSub;
+
+  /// No description provided for @voiceJoinInitialState.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話参加時の初期状態'**
+  String get voiceJoinInitialState;
+
+  /// No description provided for @voiceJoinSpeakerMuted.
+  ///
+  /// In ja, this message translates to:
+  /// **'スピーカーミュート（マイクもミュート）'**
+  String get voiceJoinSpeakerMuted;
+
+  /// No description provided for @voiceJoinMicMuted.
+  ///
+  /// In ja, this message translates to:
+  /// **'マイクミュート'**
+  String get voiceJoinMicMuted;
+
+  /// No description provided for @voiceJoinNone.
+  ///
+  /// In ja, this message translates to:
+  /// **'ミュートなし'**
+  String get voiceJoinNone;
+
+  /// No description provided for @voiceInputModeVad.
+  ///
+  /// In ja, this message translates to:
+  /// **'音声検出 (VAD)'**
+  String get voiceInputModeVad;
+
+  /// No description provided for @voiceInputModePtt.
+  ///
+  /// In ja, this message translates to:
+  /// **'プッシュトゥトーク (PTT)'**
+  String get voiceInputModePtt;
+
+  /// No description provided for @voiceRnnoiseNotSupported.
+  ///
+  /// In ja, this message translates to:
+  /// **'RNNoise は Linux のみ対応しています'**
+  String get voiceRnnoiseNotSupported;
+
+  /// No description provided for @voiceOff.
+  ///
+  /// In ja, this message translates to:
+  /// **'オフ'**
+  String get voiceOff;
+
+  /// No description provided for @voiceNoiseSuppressionWebrtc.
+  ///
+  /// In ja, this message translates to:
+  /// **'ノイズ抑制 (WebRTC)'**
+  String get voiceNoiseSuppressionWebrtc;
+
+  /// No description provided for @voiceMicGain.
+  ///
+  /// In ja, this message translates to:
+  /// **'マイク入力ゲイン'**
+  String get voiceMicGain;
+
+  /// No description provided for @voiceResetGain.
+  ///
+  /// In ja, this message translates to:
+  /// **'0.0 dB にリセット'**
+  String get voiceResetGain;
+
+  /// No description provided for @voiceMicGainUnsupported.
+  ///
+  /// In ja, this message translates to:
+  /// **'※ マイク入力ゲインは現在 Linux / Windows のみ対応しています'**
+  String get voiceMicGainUnsupported;
+
+  /// No description provided for @voicePttShortcut.
+  ///
+  /// In ja, this message translates to:
+  /// **'PTT ショートカット'**
+  String get voicePttShortcut;
+
+  /// No description provided for @voicePttPressKey.
+  ///
+  /// In ja, this message translates to:
+  /// **'キーを押してください…'**
+  String get voicePttPressKey;
+
+  /// No description provided for @voicePttAndroidNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'※ Android では通話画面の PTT ボタンを使います'**
+  String get voicePttAndroidNote;
+
+  /// No description provided for @voicePttWaylandNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'※ Wayland ではアプリにフォーカスがあるときのみ動作します'**
+  String get voicePttWaylandNote;
+
+  /// No description provided for @voicePttGlobalNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'※ 他のアプリを使っていても動作します（グローバルホットキー）'**
+  String get voicePttGlobalNote;
 }
 
 class _AppLocalizationsDelegate

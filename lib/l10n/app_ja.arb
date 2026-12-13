@@ -728,5 +728,196 @@
   "e2eeUiaContinue": "続行",
   "e2eeUiaPasswordTitle": "パスワードの確認",
   "e2eeUiaPasswordBody": "続けるにはアカウントのパスワードを入力してください。",
-  "e2eeUiaPasswordHint": "パスワード"
+  "e2eeUiaPasswordHint": "パスワード",
+  "voiceErrorOpenIdFailed": "通話の認証情報を取得できませんでした",
+  "voiceErrorJwtUnavailable": "通話サーバーの認証トークンを取得できませんでした",
+  "voiceErrorHomeserverUrlMissing": "ホームサーバーの URL が設定されていません",
+  "voiceErrorInvalidResponse": "通話サーバーの応答を解釈できませんでした",
+  "voiceErrorRequestFailed": "通話サーバーへの接続に失敗しました",
+  "voiceErrorEndpointUnsupported": "このホームサーバーは通話に対応していません",
+  "voiceErrorHttp": "通話サーバーがエラーを返しました (HTTP {status})",
+  "@voiceErrorHttp": {
+    "description": "通話サーバーの HTTP エラー",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceErrorNoTransport": "通話サーバー（LiveKit）が見つかりませんでした",
+  "voiceErrorNoAudioBackend": "音声デバイスが見つかりません（PulseAudio / PipeWire またはサウンドカードが必要です）",
+  "voiceErrorMembershipLost": "メンバーシップを維持できませんでした: {error}",
+  "@voiceErrorMembershipLost": {
+    "description": "通話メンバーシップの維持失敗",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceErrorSfuDisconnected": "SFU から切断されました（{reason}）",
+  "@voiceErrorSfuDisconnected": {
+    "description": "SFU からの予期しない切断",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceSourceScreenShare": "画面共有",
+  "voiceSourceCamera": "カメラ",
+  "voiceStatusConnected": "接続済み",
+  "voiceStatusReconnecting": "再接続中",
+  "voiceStatusConnecting": "接続中",
+  "voiceParticipantCount": "{count}人",
+  "@voiceParticipantCount": {
+    "description": "通話の参加人数",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceStreamCount": "配信 {count}件",
+  "@voiceStreamCount": {
+    "description": "受信中の映像配信数",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceNoParticipants": "誰も参加していません",
+  "voiceParticipantsActive": "{count}人が参加中",
+  "@voiceParticipantsActive": {
+    "description": "通話に参加中の人数",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceMembers": "メンバー",
+  "voiceOpenRoomChat": "この通話ルームのチャットを開く",
+  "voiceStreamsTitle": "配信中 ({count})",
+  "@voiceStreamsTitle": {
+    "description": "配信一覧の見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceParticipantsTitle": "参加者 ({count})",
+  "@voiceParticipantsTitle": {
+    "description": "参加者一覧の見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceOthersAndParticipants": "その他の配信 ({streams}) ・ 参加者 ({participants})",
+  "@voiceOthersAndParticipants": {
+    "description": "拡大表示中の他の配信と参加者の見出し",
+    "placeholders": {
+      "streams": {
+        "type": "int"
+      },
+      "participants": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceZoomReset": "ズームを等倍にリセット",
+  "voiceZoomHint": "ドラッグで移動 ・ ダブルタップでリセット",
+  "voiceCloseFocusedStream": "配信の拡大表示を閉じる",
+  "voiceChatTooltip": "この通話ルームのチャット",
+  "voiceChatSidePaneClose": "チャットサイドペインを閉じる",
+  "voiceChatSidePaneOpen": "チャットサイドペインを開く",
+  "voiceEmptyTitle": "まだ誰も通話していません",
+  "voiceEmptyBody": "参加すると、Element Call / Element X からも同じ通話に入れます。",
+  "voiceJoinCall": "通話に参加",
+  "voiceMoveToCall": "この通話に移動",
+  "voiceMute": "ミュート",
+  "voiceUnmute": "ミュート解除",
+  "voiceDeafen": "スピーカーミュート",
+  "voiceUndeafen": "スピーカーミュート解除",
+  "voiceSettings": "音声設定",
+  "voiceDisconnect": "切断",
+  "voicePttSending": "送信中…",
+  "voicePttHoldToTalk": "長押しで話す (Push-to-Talk)",
+  "voiceBackToChat": "チャットに戻る",
+  "voiceSelfName": "{name} (自分)",
+  "@voiceSelfName": {
+    "description": "自分自身の参加者名",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voicePoorConnection": "接続品質が低下しています",
+  "voiceUserVolume": "{name} — ユーザー音量",
+  "@voiceUserVolume": {
+    "description": "参加者ごとの音量ポップオーバーの見出し",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceReset100": "100% にリセット",
+  "voiceLocalMute": "ローカルミュート（自分だけ消音）",
+  "voiceNoiseRemoval": "ノイズ除去（RNNoise）",
+  "voiceStreamAudioUnmute": "配信音声のミュートを解除",
+  "voiceStreamAudioMute": "この配信の音声だけミュート",
+  "voiceExitFullscreen": "フルスクリーンを終了",
+  "voiceEnterFullscreen": "フルスクリーンで表示",
+  "voiceStreamVolume": "{name} — 配信音量",
+  "@voiceStreamVolume": {
+    "description": "配信音声の音量ポップオーバーの見出し",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceNoStreamAudio": "この配信には独立した音声トラックがありません（マイク音声は参加者タイルから調整できます）。",
+  "voiceFullscreen": "フルスクリーン",
+  "voiceSettingsDescription": "入出力デバイス ・ VAD 入力感度 ・ Push-to-Talk ・ ノイズ抑制・入力ゲイン",
+  "voiceDefaultDevice": "既定のデバイス",
+  "voiceInputDevice": "入力デバイス（マイク）",
+  "voiceOutputDevice": "出力デバイス（スピーカー）",
+  "voiceInputMode": "入力モード",
+  "voiceInputSensitivityPrefix": "入力感度（",
+  "voiceVadThresholdLabel": "VAD ゲートしきい値",
+  "voiceInputSensitivitySuffix": " / ヒステリシス 300ms）",
+  "voiceVadBelowThreshold": "しきい値未満は送信しません（バーの色: ライム = 送信 / 黄 → 赤 = 大きすぎ）",
+  "voiceNoiseSuppression": "ノイズ抑制",
+  "voiceRnnoiseNote": "※ マイク入力直後に RNNoise（48kHz / 10ms）を適用します（ヘッドセット推奨 ・ WebRTC AEC 無効）",
+  "voiceEchoCancellation": "エコー抑制",
+  "voiceRnnoiseGainDisablesAec": "RNNoise / 入力ゲイン使用時は無効",
+  "voiceWebrtcAec": "WebRTC AEC",
+  "voiceAutoGain": "自動ゲイン",
+  "voiceWebrtcAgc": "WebRTC AGC",
+  "voiceOtherUsersNoiseDefault": "他ユーザーのノイズ除去（既定）",
+  "voiceOtherUsersNoiseDefaultSub": "RNNoise（通話中の右クリックでユーザーごとに変更可）",
+  "voiceJoinInitialState": "通話参加時の初期状態",
+  "voiceJoinSpeakerMuted": "スピーカーミュート（マイクもミュート）",
+  "voiceJoinMicMuted": "マイクミュート",
+  "voiceJoinNone": "ミュートなし",
+  "voiceInputModeVad": "音声検出 (VAD)",
+  "voiceInputModePtt": "プッシュトゥトーク (PTT)",
+  "voiceRnnoiseNotSupported": "RNNoise は Linux のみ対応しています",
+  "voiceOff": "オフ",
+  "voiceNoiseSuppressionWebrtc": "ノイズ抑制 (WebRTC)",
+  "voiceMicGain": "マイク入力ゲイン",
+  "voiceResetGain": "0.0 dB にリセット",
+  "voiceMicGainUnsupported": "※ マイク入力ゲインは現在 Linux / Windows のみ対応しています",
+  "voicePttShortcut": "PTT ショートカット",
+  "voicePttPressKey": "キーを押してください…",
+  "voicePttAndroidNote": "※ Android では通話画面の PTT ボタンを使います",
+  "voicePttWaylandNote": "※ Wayland ではアプリにフォーカスがあるときのみ動作します",
+  "voicePttGlobalNote": "※ 他のアプリを使っていても動作します（グローバルホットキー）"
 }

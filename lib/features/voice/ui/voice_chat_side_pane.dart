@@ -3,6 +3,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/l10n.dart';
 import '../../../app/navigation.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
@@ -124,7 +125,7 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
                             children: [
                               MvRoundButton(
                                 icon: Icons.arrow_back,
-                                tooltip: 'チャットに戻る',
+                                tooltip: context.l10n.voiceBackToChat,
                                 size: 32,
                                 iconSize: 16,
                                 onPressed: () => ref
@@ -138,9 +139,9 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
                                 color: MvColors.info,
                               ),
                               const SizedBox(width: 6),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'スレッド',
+                                  context.l10n.chatThreads,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: MvText.header,
@@ -148,7 +149,7 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
                               ),
                               MvRoundButton(
                                 icon: Icons.close,
-                                tooltip: 'チャットサイドペインを閉じる',
+                                tooltip: context.l10n.voiceChatSidePaneClose,
                                 size: 32,
                                 iconSize: 16,
                                 onPressed: () => ref

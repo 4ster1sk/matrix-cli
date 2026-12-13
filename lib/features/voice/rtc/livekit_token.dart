@@ -83,9 +83,43 @@ class LivekitSfuConfig {
   final LivekitTokenEndpoint? endpoint;
 }
 
+/// [LivekitTokenException] の失敗理由（UI 側で文言に変換する）。
+enum LivekitTokenErrorCode {
+  /// OpenID トークンを取得できなかった。
+  openIdFailed,
+
+  /// JWT を取得できなかった。
+  jwtUnavailable,
+
+  /// ホームサーバーの URL が設定されていない。
+  homeserverUrlMissing,
+
+  /// サーバーの応答が想定の形式ではない。
+  invalidResponse,
+
+  /// サーバーへのリクエストに失敗した。
+  requestFailed,
+
+  /// 利用できるエンドポイントがなかった。
+  endpointUnsupported,
+
+  /// HTTP エラーが返った。
+  httpError,
+}
+
 class LivekitTokenException implements Exception {
-  LivekitTokenException(this.message, {this.statusCode, this.errcode});
+  LivekitTokenException(
+    this.message, {
+    this.code = LivekitTokenErrorCode.requestFailed,
+    this.detail,
+    this.statusCode,
+    this.errcode,
+  });
   final String message;
+  final LivekitTokenErrorCode code;
+
+  /// 診断用の補足（例外の文字列など）。ログ・デバッグ用で UI には出さない。
+  final String? detail;
   final int? statusCode;
   final String? errcode;
   @override
@@ -154,7 +188,11 @@ class LivekitTokenProvider {
     try {
       token = await openIdToken();
     } on Object catch (e) {
-      throw LivekitTokenException('OpenID トークンの取得に失敗しました: $e');
+      throw LivekitTokenException(
+        'OpenID トークンの取得に失敗しました: $e',
+        code: LivekitTokenErrorCode.openIdFailed,
+        detail: '$e',
+      );
     }
     final base = serviceUrl.endsWith('/')
         ? serviceUrl.substring(0, serviceUrl.length - 1)
@@ -190,9 +228,14 @@ class LivekitTokenProvider {
     }
     final last = errors.isNotEmpty
         ? errors.last
-        : LivekitTokenException('JWT を取得できませんでした');
+        : LivekitTokenException(
+            'JWT を取得できませんでした',
+            code: LivekitTokenErrorCode.jwtUnavailable,
+          );
     throw LivekitTokenException(
       errors.map((e) => e.message).join(' / '),
+      code: last.code,
+      detail: last.detail,
       statusCode: last.statusCode,
       errcode: last.errcode,
     );
@@ -208,7 +251,10 @@ class LivekitTokenProvider {
   }) async {
     final hs = homeserver;
     if (hs == null) {
-      throw LivekitTokenException('ホームサーバーの URL が設定されていません');
+      throw LivekitTokenException(
+        'ホームサーバーの URL が設定されていません',
+        code: LivekitTokenErrorCode.homeserverUrlMissing,
+      );
     }
     final body = {
       'url': sfuUrl,
@@ -241,16 +287,28 @@ class LivekitTokenProvider {
         }
         final json = jsonDecode(utf8.decode(res.bodyBytes));
         if (json is! Map || json['jwt'] is! String) {
-          throw LivekitTokenException('get_token の応答が不正です');
+          throw LivekitTokenException(
+            'get_token の応答が不正です',
+            code: LivekitTokenErrorCode.invalidResponse,
+            detail: 'missing jwt',
+          );
         }
         return _configFrom(sfuUrl, json['jwt']! as String, null);
       } on LivekitTokenException {
         rethrow;
       } on Object catch (e) {
-        throw LivekitTokenException('get_token の呼び出しに失敗しました: $e');
+        throw LivekitTokenException(
+          'get_token の呼び出しに失敗しました: $e',
+          code: LivekitTokenErrorCode.requestFailed,
+          detail: '$e',
+        );
       }
     }
-    throw lastError ?? LivekitTokenException('get_token に対応していません');
+    throw lastError ??
+        LivekitTokenException(
+          'get_token に対応していません',
+          code: LivekitTokenErrorCode.endpointUnsupported,
+        );
   }
 
   Future<LivekitSfuConfig> _post(
@@ -268,7 +326,11 @@ class LivekitTokenProvider {
           )
           .timeout(timeout);
     } on Object catch (e) {
-      throw LivekitTokenException('${uri.path}: $e');
+      throw LivekitTokenException(
+        '${uri.path}: $e',
+        code: LivekitTokenErrorCode.requestFailed,
+        detail: '$e',
+      );
     }
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw _errorFrom(res, uri.path);
@@ -277,10 +339,18 @@ class LivekitTokenProvider {
     try {
       json = jsonDecode(utf8.decode(res.bodyBytes));
     } on FormatException {
-      throw LivekitTokenException('${uri.path}: 応答が JSON ではありません');
+      throw LivekitTokenException(
+        '${uri.path}: 応答が JSON ではありません',
+        code: LivekitTokenErrorCode.invalidResponse,
+        detail: 'not json',
+      );
     }
     if (json is! Map || json['url'] is! String || json['jwt'] is! String) {
-      throw LivekitTokenException('${uri.path}: 応答に url / jwt がありません');
+      throw LivekitTokenException(
+        '${uri.path}: 応答に url / jwt がありません',
+        code: LivekitTokenErrorCode.invalidResponse,
+        detail: 'missing url/jwt',
+      );
     }
     return _configFrom(
       json['url']! as String,
@@ -326,6 +396,8 @@ class LivekitTokenProvider {
     }
     return LivekitTokenException(
       message,
+      code: LivekitTokenErrorCode.httpError,
+      detail: errcode,
       statusCode: res.statusCode,
       errcode: errcode,
     );

@@ -1005,4 +1005,310 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get e2eeUiaPasswordHint => 'パスワード';
+
+  @override
+  String get voiceErrorOpenIdFailed => '通話の認証情報を取得できませんでした';
+
+  @override
+  String get voiceErrorJwtUnavailable => '通話サーバーの認証トークンを取得できませんでした';
+
+  @override
+  String get voiceErrorHomeserverUrlMissing => 'ホームサーバーの URL が設定されていません';
+
+  @override
+  String get voiceErrorInvalidResponse => '通話サーバーの応答を解釈できませんでした';
+
+  @override
+  String get voiceErrorRequestFailed => '通話サーバーへの接続に失敗しました';
+
+  @override
+  String get voiceErrorEndpointUnsupported => 'このホームサーバーは通話に対応していません';
+
+  @override
+  String voiceErrorHttp(int status) {
+    return '通話サーバーがエラーを返しました (HTTP $status)';
+  }
+
+  @override
+  String get voiceErrorNoTransport => '通話サーバー（LiveKit）が見つかりませんでした';
+
+  @override
+  String get voiceErrorNoAudioBackend =>
+      '音声デバイスが見つかりません（PulseAudio / PipeWire またはサウンドカードが必要です）';
+
+  @override
+  String voiceErrorMembershipLost(String error) {
+    return 'メンバーシップを維持できませんでした: $error';
+  }
+
+  @override
+  String voiceErrorSfuDisconnected(String reason) {
+    return 'SFU から切断されました（$reason）';
+  }
+
+  @override
+  String get voiceSourceScreenShare => '画面共有';
+
+  @override
+  String get voiceSourceCamera => 'カメラ';
+
+  @override
+  String get voiceStatusConnected => '接続済み';
+
+  @override
+  String get voiceStatusReconnecting => '再接続中';
+
+  @override
+  String get voiceStatusConnecting => '接続中';
+
+  @override
+  String voiceParticipantCount(int count) {
+    return '$count人';
+  }
+
+  @override
+  String voiceStreamCount(int count) {
+    return '配信 $count件';
+  }
+
+  @override
+  String get voiceNoParticipants => '誰も参加していません';
+
+  @override
+  String voiceParticipantsActive(int count) {
+    return '$count人が参加中';
+  }
+
+  @override
+  String get voiceMembers => 'メンバー';
+
+  @override
+  String get voiceOpenRoomChat => 'この通話ルームのチャットを開く';
+
+  @override
+  String voiceStreamsTitle(int count) {
+    return '配信中 ($count)';
+  }
+
+  @override
+  String voiceParticipantsTitle(int count) {
+    return '参加者 ($count)';
+  }
+
+  @override
+  String voiceOthersAndParticipants(int streams, int participants) {
+    return 'その他の配信 ($streams) ・ 参加者 ($participants)';
+  }
+
+  @override
+  String get voiceZoomReset => 'ズームを等倍にリセット';
+
+  @override
+  String get voiceZoomHint => 'ドラッグで移動 ・ ダブルタップでリセット';
+
+  @override
+  String get voiceCloseFocusedStream => '配信の拡大表示を閉じる';
+
+  @override
+  String get voiceChatTooltip => 'この通話ルームのチャット';
+
+  @override
+  String get voiceChatSidePaneClose => 'チャットサイドペインを閉じる';
+
+  @override
+  String get voiceChatSidePaneOpen => 'チャットサイドペインを開く';
+
+  @override
+  String get voiceEmptyTitle => 'まだ誰も通話していません';
+
+  @override
+  String get voiceEmptyBody => '参加すると、Element Call / Element X からも同じ通話に入れます。';
+
+  @override
+  String get voiceJoinCall => '通話に参加';
+
+  @override
+  String get voiceMoveToCall => 'この通話に移動';
+
+  @override
+  String get voiceMute => 'ミュート';
+
+  @override
+  String get voiceUnmute => 'ミュート解除';
+
+  @override
+  String get voiceDeafen => 'スピーカーミュート';
+
+  @override
+  String get voiceUndeafen => 'スピーカーミュート解除';
+
+  @override
+  String get voiceSettings => '音声設定';
+
+  @override
+  String get voiceDisconnect => '切断';
+
+  @override
+  String get voicePttSending => '送信中…';
+
+  @override
+  String get voicePttHoldToTalk => '長押しで話す (Push-to-Talk)';
+
+  @override
+  String get voiceBackToChat => 'チャットに戻る';
+
+  @override
+  String voiceSelfName(String name) {
+    return '$name (自分)';
+  }
+
+  @override
+  String get voicePoorConnection => '接続品質が低下しています';
+
+  @override
+  String voiceUserVolume(String name) {
+    return '$name — ユーザー音量';
+  }
+
+  @override
+  String get voiceReset100 => '100% にリセット';
+
+  @override
+  String get voiceLocalMute => 'ローカルミュート（自分だけ消音）';
+
+  @override
+  String get voiceNoiseRemoval => 'ノイズ除去（RNNoise）';
+
+  @override
+  String get voiceStreamAudioUnmute => '配信音声のミュートを解除';
+
+  @override
+  String get voiceStreamAudioMute => 'この配信の音声だけミュート';
+
+  @override
+  String get voiceExitFullscreen => 'フルスクリーンを終了';
+
+  @override
+  String get voiceEnterFullscreen => 'フルスクリーンで表示';
+
+  @override
+  String voiceStreamVolume(String name) {
+    return '$name — 配信音量';
+  }
+
+  @override
+  String get voiceNoStreamAudio =>
+      'この配信には独立した音声トラックがありません（マイク音声は参加者タイルから調整できます）。';
+
+  @override
+  String get voiceFullscreen => 'フルスクリーン';
+
+  @override
+  String get voiceSettingsDescription =>
+      '入出力デバイス ・ VAD 入力感度 ・ Push-to-Talk ・ ノイズ抑制・入力ゲイン';
+
+  @override
+  String get voiceDefaultDevice => '既定のデバイス';
+
+  @override
+  String get voiceInputDevice => '入力デバイス（マイク）';
+
+  @override
+  String get voiceOutputDevice => '出力デバイス（スピーカー）';
+
+  @override
+  String get voiceInputMode => '入力モード';
+
+  @override
+  String get voiceInputSensitivityPrefix => '入力感度（';
+
+  @override
+  String get voiceVadThresholdLabel => 'VAD ゲートしきい値';
+
+  @override
+  String get voiceInputSensitivitySuffix => ' / ヒステリシス 300ms）';
+
+  @override
+  String get voiceVadBelowThreshold =>
+      'しきい値未満は送信しません（バーの色: ライム = 送信 / 黄 → 赤 = 大きすぎ）';
+
+  @override
+  String get voiceNoiseSuppression => 'ノイズ抑制';
+
+  @override
+  String get voiceRnnoiseNote =>
+      '※ マイク入力直後に RNNoise（48kHz / 10ms）を適用します（ヘッドセット推奨 ・ WebRTC AEC 無効）';
+
+  @override
+  String get voiceEchoCancellation => 'エコー抑制';
+
+  @override
+  String get voiceRnnoiseGainDisablesAec => 'RNNoise / 入力ゲイン使用時は無効';
+
+  @override
+  String get voiceWebrtcAec => 'WebRTC AEC';
+
+  @override
+  String get voiceAutoGain => '自動ゲイン';
+
+  @override
+  String get voiceWebrtcAgc => 'WebRTC AGC';
+
+  @override
+  String get voiceOtherUsersNoiseDefault => '他ユーザーのノイズ除去（既定）';
+
+  @override
+  String get voiceOtherUsersNoiseDefaultSub => 'RNNoise（通話中の右クリックでユーザーごとに変更可）';
+
+  @override
+  String get voiceJoinInitialState => '通話参加時の初期状態';
+
+  @override
+  String get voiceJoinSpeakerMuted => 'スピーカーミュート（マイクもミュート）';
+
+  @override
+  String get voiceJoinMicMuted => 'マイクミュート';
+
+  @override
+  String get voiceJoinNone => 'ミュートなし';
+
+  @override
+  String get voiceInputModeVad => '音声検出 (VAD)';
+
+  @override
+  String get voiceInputModePtt => 'プッシュトゥトーク (PTT)';
+
+  @override
+  String get voiceRnnoiseNotSupported => 'RNNoise は Linux のみ対応しています';
+
+  @override
+  String get voiceOff => 'オフ';
+
+  @override
+  String get voiceNoiseSuppressionWebrtc => 'ノイズ抑制 (WebRTC)';
+
+  @override
+  String get voiceMicGain => 'マイク入力ゲイン';
+
+  @override
+  String get voiceResetGain => '0.0 dB にリセット';
+
+  @override
+  String get voiceMicGainUnsupported =>
+      '※ マイク入力ゲインは現在 Linux / Windows のみ対応しています';
+
+  @override
+  String get voicePttShortcut => 'PTT ショートカット';
+
+  @override
+  String get voicePttPressKey => 'キーを押してください…';
+
+  @override
+  String get voicePttAndroidNote => '※ Android では通話画面の PTT ボタンを使います';
+
+  @override
+  String get voicePttWaylandNote => '※ Wayland ではアプリにフォーカスがあるときのみ動作します';
+
+  @override
+  String get voicePttGlobalNote => '※ 他のアプリを使っていても動作します（グローバルホットキー）';
 }

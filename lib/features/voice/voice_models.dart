@@ -5,6 +5,8 @@
 
 import 'package:meta/meta.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 /// 参加者ごとの再生音量の最小値（0% = 無音）。
 const double kMinParticipantVolume = 0.0;
 
@@ -219,9 +221,9 @@ class VoiceVideoStream {
   /// 配信者の参加者キー（`VoiceParticipant.key` と同じ書式）。
   String get participantKey => '$userId|$deviceId';
 
-  String get sourceLabel => switch (source) {
-    VoiceVideoSource.screenShare => '画面共有',
-    VoiceVideoSource.camera => 'カメラ',
+  String sourceLabel(AppLocalizations l10n) => switch (source) {
+    VoiceVideoSource.screenShare => l10n.voiceSourceScreenShare,
+    VoiceVideoSource.camera => l10n.voiceSourceCamera,
   };
 
   VoiceVideoStream copyWith({

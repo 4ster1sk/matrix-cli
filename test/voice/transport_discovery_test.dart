@@ -138,7 +138,13 @@ void main() {
     expect((await d.discover()).isEmpty, isTrue);
     await expectLater(
       d.discoverPreferredLivekit(),
-      throwsA(isA<RtcTransportDiscoveryException>()),
+      throwsA(
+        isA<RtcTransportDiscoveryException>().having(
+          (e) => e.code,
+          'code',
+          RtcTransportDiscoveryErrorCode.noLivekitTransport,
+        ),
+      ),
     );
   });
 }
