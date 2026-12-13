@@ -9,8 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../app/app.dart';
+import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../core/logging.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 final _memCache = <String, Future<Uint8List>>{};
 
@@ -94,63 +96,66 @@ void _openLightbox(BuildContext context, Event event) {
   unawaited(showDialog<void>(
     context: context,
     barrierColor: const Color(0xE6000000),
-    builder: (context) => Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            onTap: () => Navigator.pop(context),
-            child: InteractiveViewer(
-              maxScale: 6,
-              child: Center(
-                child: FutureBuilder<Uint8List>(
-                  future: _loadBytes(event, thumbnail: false),
-                  builder: (context, snap) => snap.hasData
-                      ? Image.memory(snap.data!)
-                      : const CircularProgressIndicator(),
+    builder: (context) {
+      final l10n = context.l10n;
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              onTap: () => Navigator.pop(context),
+              child: InteractiveViewer(
+                maxScale: 6,
+                child: Center(
+                  child: FutureBuilder<Uint8List>(
+                    future: _loadBytes(event, thumbnail: false),
+                    builder: (context, snap) => snap.hasData
+                        ? Image.memory(snap.data!)
+                        : const CircularProgressIndicator(),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        Positioned(
-          top: 16,
-          right: 16,
-          child: Row(children: [
-            IconButton.filledTonal(
-              tooltip: '保存',
-              onPressed: () => unawaited(saveAttachment(event)),
-              icon: const Icon(Icons.download),
-            ),
-            const SizedBox(width: 8),
-            IconButton.filledTonal(
-              tooltip: '閉じる',
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.close),
-            ),
-          ]),
-        ),
-      ],
-    ),
+          Positioned(
+            top: 16,
+            right: 16,
+            child: Row(children: [
+              IconButton.filledTonal(
+                tooltip: l10n.commonSave,
+                onPressed: () => unawaited(saveAttachment(event, l10n)),
+                icon: const Icon(Icons.download),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: l10n.commonClose,
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close),
+              ),
+            ]),
+          ),
+        ],
+      );
+    },
   ));
 }
 
 /// 添付を保存する（保存先はダイアログで選ぶ）。
-Future<void> saveAttachment(Event event) async {
+Future<void> saveAttachment(Event event, AppLocalizations l10n) async {
   try {
     final file = await event.downloadAndDecryptAttachment();
     final saved = await FilePicker.saveFile(
-      dialogTitle: '保存先を選択',
+      dialogTitle: l10n.chatChooseSaveLocation,
       fileName: file.name,
       bytes: file.bytes,
       mimeType: file.mimeType,
     );
     if (saved == null) return;
     rootMessengerKey.currentState
-        ?.showSnackBar(SnackBar(content: Text('保存しました: ${file.name}')));
+        ?.showSnackBar(SnackBar(content: Text(l10n.chatSavedFile(file.name))));
   } catch (e, s) {
     log('chat').warning('添付を保存できません', e, s);
     rootMessengerKey.currentState
-        ?.showSnackBar(SnackBar(content: Text('保存できませんでした: $e')));
+        ?.showSnackBar(SnackBar(content: Text(l10n.chatSaveFileFailed('$e'))));
   }
 }
 
@@ -161,6 +166,7 @@ class FileAttachmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final name = event.content.tryGet<String>('filename') ?? event.body;
     final size = formatBytes(event.infoMap['size'] as int?);
     final dims = (event.infoMap['w'] != null && event.infoMap['h'] != null)
@@ -169,7 +175,7 @@ class FileAttachmentCard extends StatelessWidget {
     final meta = [
       ?dims,
       if (size.isNotEmpty) size,
-      if (event.isAttachmentEncrypted) '暗号化',
+      if (event.isAttachmentEncrypted) l10n.chatEncrypted,
     ].join(' ・ ');
     final icon = switch (event.messageType) {
       MessageTypes.Image => Icons.image_outlined,
@@ -216,8 +222,8 @@ class FileAttachmentCard extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           IconButton(
-            tooltip: 'ダウンロード',
-            onPressed: () => unawaited(saveAttachment(event)),
+            tooltip: l10n.chatDownload,
+            onPressed: () => unawaited(saveAttachment(event, l10n)),
             icon: const Icon(Icons.download, size: 18),
           ),
         ],

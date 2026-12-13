@@ -15,6 +15,7 @@ import '../features/shell/server_rail.dart';
 import '../features/update/update_banner.dart';
 import '../features/voice/ui/voice_channel_view.dart';
 import '../features/voice/ui/voice_chat_side_pane.dart';
+import 'l10n.dart';
 import 'navigation.dart';
 import 'responsive.dart';
 import 'theme.dart';
@@ -198,13 +199,13 @@ class _Welcome extends StatelessWidget {
             top: 8,
             child: IconButton(onPressed: onOpenDrawer, icon: const Icon(Icons.menu)),
           ),
-        const Center(
+        Center(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.forum_outlined, size: 48, color: MvColors.accentBright),
-            SizedBox(height: 12),
-            Text('チャンネルを選んでください', style: MvText.header),
-            SizedBox(height: 4),
-            Text('左のサイドバーからチャンネルまたは DM を開きます', style: MvText.dim),
+            const Icon(Icons.forum_outlined, size: 48, color: MvColors.accentBright),
+            const SizedBox(height: 12),
+            Text(context.l10n.shellWelcomeTitle, style: MvText.header),
+            const SizedBox(height: 4),
+            Text(context.l10n.shellWelcomeBody, style: MvText.dim),
           ]),
         ),
       ]);

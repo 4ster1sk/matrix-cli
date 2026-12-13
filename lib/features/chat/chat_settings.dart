@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/logging.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 /// メッセージ送信に使うキー操作。
 enum SendKeyMode {
@@ -15,16 +16,16 @@ enum SendKeyMode {
   ctrlEnter,
   shiftEnter;
 
-  String get label => switch (this) {
-        SendKeyMode.enter => 'Enter で送信',
-        SendKeyMode.ctrlEnter => 'Ctrl+Enter で送信',
-        SendKeyMode.shiftEnter => 'Shift+Enter で送信',
+  String label(AppLocalizations l10n) => switch (this) {
+        SendKeyMode.enter => l10n.sendKeyEnterLabel,
+        SendKeyMode.ctrlEnter => l10n.sendKeyCtrlEnterLabel,
+        SendKeyMode.shiftEnter => l10n.sendKeyShiftEnterLabel,
       };
 
-  String get description => switch (this) {
-        SendKeyMode.enter => 'Enter で送信、Shift+Enter で改行（既定）',
-        SendKeyMode.ctrlEnter => 'Ctrl+Enter（macOS では Cmd+Enter）で送信、Enter で改行',
-        SendKeyMode.shiftEnter => 'Shift+Enter で送信、Enter で改行',
+  String description(AppLocalizations l10n) => switch (this) {
+        SendKeyMode.enter => l10n.sendKeyEnterDescription,
+        SendKeyMode.ctrlEnter => l10n.sendKeyCtrlEnterDescription,
+        SendKeyMode.shiftEnter => l10n.sendKeyShiftEnterDescription,
       };
 
   String get shortcutLabel => switch (this) {

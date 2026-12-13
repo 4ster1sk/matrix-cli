@@ -6,7 +6,7 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show Size;
+import 'dart:ui' show Locale, Size;
 
 import 'package:flutter/foundation.dart';
 import 'package:tray_manager/tray_manager.dart';
@@ -14,6 +14,7 @@ import 'package:window_manager/window_manager.dart';
 
 import '../core/app_config.dart';
 import '../core/logging.dart';
+import '../l10n/generated/app_localizations.dart';
 
 final _log = log('desktop');
 
@@ -41,8 +42,10 @@ class DesktopShell {
     required this.onDisconnect,
     required this.beforeQuit,
     this.quitTimeout = defaultQuitTimeout,
+    AppLocalizations Function()? l10n,
     @visibleForTesting void Function(int code)? exitFn,
-  }) : _exit = exitFn ?? exit;
+  }) : _l10n = l10n ?? (() => lookupAppLocalizations(const Locale('ja'))),
+       _exit = exitFn ?? exit;
 
   /// 通話退出・PTT/通知停止・DB クローズの個別タイムアウト合計（10 秒）より長い全体の待機上限。
   static const defaultQuitTimeout = Duration(seconds: 11);
@@ -53,6 +56,7 @@ class DesktopShell {
   final Future<void> Function() beforeQuit;
   final Duration quitTimeout;
   final void Function(int code) _exit;
+  final AppLocalizations Function() _l10n;
 
   Window? _window;
   ListenerId? _windowListener;
@@ -94,7 +98,7 @@ class DesktopShell {
       if (tray == null) throw StateError('TrayIcon.create() が null を返しました');
       tray
         ..icon = ImageAsset.fromAsset(_iconPath(muted: false))
-        ..setTooltip(AppConfig.appName)
+        ..setTooltip(_tooltipFor(_call))
         ..setContextMenuTrigger(ContextMenuTrigger.rightClicked)
         ..addListener((event) {
           if (event is TrayIconClickedEvent) unawaited(showWindow());
@@ -111,6 +115,10 @@ class DesktopShell {
 
   String _iconPath({required bool muted}) => muted ? 'assets/icons/tray_muted.png' : 'assets/icons/tray.png';
 
+  String _tooltipFor(TrayCallState state) => state.inCall
+      ? _l10n().trayTooltipInCall(AppConfig.appName, state.roomName ?? '')
+      : AppConfig.appName;
+
   Future<void> updateCall(TrayCallState state) async {
     if (state == _call) return;
     final iconChanged = state.muted != _call.muted || state.inCall != _call.inCall;
@@ -119,7 +127,19 @@ class DesktopShell {
     if (tray == null) return;
     try {
       if (iconChanged) tray.icon = ImageAsset.fromAsset(_iconPath(muted: state.inCall && state.muted));
-      tray.setTooltip(state.inCall ? '${AppConfig.appName} — 通話中: ${state.roomName ?? ''}' : AppConfig.appName);
+      tray.setTooltip(_tooltipFor(state));
+      _rebuildMenu();
+    } on Object catch (e) {
+      _log.fine('トレイの更新に失敗: $e');
+    }
+  }
+
+  /// ロケール変更時にトレイのツールチップとメニューを今の言語で作り直す。
+  void refreshLocalizations() {
+    final tray = _tray;
+    if (tray == null) return;
+    try {
+      tray.setTooltip(_tooltipFor(_call));
       _rebuildMenu();
     } on Object catch (e) {
       _log.fine('トレイの更新に失敗: $e');
@@ -130,6 +150,7 @@ class DesktopShell {
     final tray = _tray;
     final menu = Menu.create();
     if (tray == null || menu == null) return;
+    final l10n = _l10n();
     void item(
       String label,
       VoidCallback onClick, {
@@ -147,15 +168,15 @@ class DesktopShell {
       menu.addItem(i);
     }
 
-    item('${AppConfig.appName} を表示', () => unawaited(showWindow()));
+    item(l10n.trayShowApp(AppConfig.appName), () => unawaited(showWindow()));
     menu.addSeparator();
     if (_call.inCall) {
-      item('通話中: ${_call.roomName ?? ''}', () {}, enabled: false);
-      item('マイクをミュート', onToggleMute, type: MenuItemType.checkbox, checked: _call.muted);
-      item('通話を切断', onDisconnect);
+      item(l10n.trayInCall(_call.roomName ?? ''), () {}, enabled: false);
+      item(l10n.trayMuteMic, onToggleMute, type: MenuItemType.checkbox, checked: _call.muted);
+      item(l10n.trayDisconnect, onDisconnect);
       menu.addSeparator();
     }
-    item('終了', () => unawaited(quit()));
+    item(l10n.trayQuit, () => unawaited(quit()));
 
     final old = _menu;
     tray.setContextMenu(menu);

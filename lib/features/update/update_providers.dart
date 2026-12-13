@@ -9,8 +9,18 @@ import 'package:meta/meta.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/logging.dart';
+import '../../l10n/generated/app_localizations.dart';
 import 'build_info.dart';
 import 'update_checker.dart';
+
+/// [UpdateCheckFailure] をユーザー向けの文言へ変換する。
+String formatUpdateError(UpdateCheckFailure error, AppLocalizations l10n) =>
+    switch (error.code) {
+      UpdateCheckErrorCode.rateLimited => l10n.updateErrorRateLimited,
+      UpdateCheckErrorCode.httpError => l10n.updateErrorHttp(error.statusCode ?? 0),
+      UpdateCheckErrorCode.invalidManifest => l10n.updateErrorInvalidManifest,
+      UpdateCheckErrorCode.connectionFailed => l10n.updateErrorConnectionFailed,
+    };
 
 /// 起動してから最初に確かめるまでの時間（起動直後の通信と重ならないように少し待つ）。
 const kUpdateCheckInitialDelay = Duration(seconds: 20);
@@ -114,13 +124,13 @@ class UpdateStatus {
   final DateTime? checkedAt;
 
   /// 最後の確認が失敗したときの理由。
-  final String? error;
+  final UpdateCheckFailure? error;
   final bool checking;
 
   UpdateStatus copyWith({
     RemoteBuild? latest,
     DateTime? checkedAt,
-    String? error,
+    UpdateCheckFailure? error,
     bool clearError = false,
     bool? checking,
   }) =>
@@ -189,7 +199,9 @@ class UpdateCheckNotifier extends Notifier<UpdateStatus> {
       state = state.copyWith(
         checking: false,
         checkedAt: DateTime.now(),
-        error: e is UpdateCheckException ? e.message : 'GitHub に接続できません',
+        error: e is UpdateCheckException
+            ? e.toFailure()
+            : const UpdateCheckFailure(UpdateCheckErrorCode.connectionFailed),
       );
     }
   }

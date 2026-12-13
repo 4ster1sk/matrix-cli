@@ -12,6 +12,7 @@ import 'package:matrix_voice/features/voice/ui/participant_tile.dart';
 import 'package:matrix_voice/features/voice/voice_controller.dart';
 import 'package:matrix_voice/features/voice/voice_models.dart';
 import 'package:matrix_voice/features/voice/voice_providers.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -57,6 +58,9 @@ Widget _wrapPopoverTest({
   overrides: [voiceControllerProvider.overrideWithValue(controller)],
   child: MaterialApp(
     theme: buildMvTheme(),
+    locale: const Locale('ja'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
       body: Center(
         child: SizedBox(

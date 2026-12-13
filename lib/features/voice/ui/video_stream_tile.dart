@@ -6,6 +6,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
 import '../voice_models.dart';
 
@@ -62,7 +63,7 @@ class VideoStreamTile extends StatelessWidget {
                   borderRadius: MvRadius.brPill,
                 ),
                 child: Text(
-                  stream.sourceLabel,
+                  stream.sourceLabel(context.l10n),
                   style: TextStyle(
                     fontSize: compact ? 10 : 11,
                     fontWeight: FontWeight.w700,
@@ -154,7 +155,9 @@ class StreamAudioMuteButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = compact ? 32.0 : 36.0;
-    final label = muted ? '配信音声のミュートを解除' : 'この配信の音声だけミュート';
+    final label = muted
+        ? context.l10n.voiceStreamAudioUnmute
+        : context.l10n.voiceStreamAudioMute;
     return Semantics(
       button: true,
       toggled: muted,
@@ -207,7 +210,9 @@ class StreamFullscreenButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = compact ? 32.0 : 36.0;
-    final label = fullscreen ? 'フルスクリーンを終了' : 'フルスクリーンで表示';
+    final label = fullscreen
+        ? context.l10n.voiceExitFullscreen
+        : context.l10n.voiceEnterFullscreen;
     return Semantics(
       button: true,
       toggled: fullscreen,
@@ -337,7 +342,7 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
               children: [
                 Expanded(
                   child: Text(
-                    '${widget.stream.displayName} — 配信音量',
+                    context.l10n.voiceStreamVolume(widget.stream.displayName),
                     overflow: TextOverflow.ellipsis,
                     style: MvText.user,
                   ),
@@ -353,8 +358,8 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
             ),
             if (!widget.stream.hasAudio) ...[
               const SizedBox(height: 8),
-              const Text(
-                'この配信には独立した音声トラックがありません（マイク音声は参加者タイルから調整できます）。',
+              Text(
+                context.l10n.voiceNoStreamAudio,
                 style: MvText.dim,
               ),
             ] else ...[
@@ -377,7 +382,7 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
                           ? null
                           : () => _setVolume(kDefaultParticipantVolume),
                       child: Tooltip(
-                        message: '100% にリセット',
+                        message: context.l10n.voiceReset100,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 6,
@@ -408,9 +413,9 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
                   setState(() => _muted = next);
                   widget.onMuteChanged(next);
                 },
-                title: const Text(
-                  'この配信の音声だけミュート',
-                  style: TextStyle(fontSize: 12.5),
+                title: Text(
+                  context.l10n.voiceStreamAudioMute,
+                  style: const TextStyle(fontSize: 12.5),
                 ),
               ),
             ],
@@ -429,9 +434,9 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
                     (_) => callback?.call(next),
                   );
                 },
-                title: const Text(
-                  'フルスクリーン',
-                  style: TextStyle(fontSize: 12.5),
+                title: Text(
+                  context.l10n.voiceFullscreen,
+                  style: const TextStyle(fontSize: 12.5),
                 ),
               ),
           ],

@@ -8,12 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/l10n.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/ui_action.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/logging.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../spaces/space_tree.dart';
 import 'attachments.dart';
 import 'call_presence.dart';
@@ -68,6 +70,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final display = event.getDisplayEvent(widget.timeline);
     final actions = MessageActionsHandler(
       ref,
@@ -103,8 +106,8 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 if (powerTagOf(event.room, event.senderId) case final tag?)
                   MvTag(tag),
                 Text(
-                  formatRelativeTime(event.originServerTs) +
-                      (edited ? ' ・ 編集済' : ''),
+                  formatRelativeTime(event.originServerTs, l10n) +
+                      (edited ? ' ${l10n.chatEditedSuffix}' : ''),
                   style: MvText.time,
                 ),
               ],
@@ -118,7 +121,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           ),
         _Body(event: event, display: display),
         if (!widget.isGroupStart && edited)
-          const Text('（編集済）', style: MvText.time),
+          Text(l10n.chatEditedMarker, style: MvText.time),
         if (reactions.isNotEmpty) ...[
           const SizedBox(height: 6),
           ReactionChips(
@@ -200,6 +203,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
   }
 
   Widget _threadSummary() {
+    final l10n = context.l10n;
     final replies = widget.threadReplies;
     final serverCount = event.unsigned
         ?.tryGetMap<String, Object?>('m.relations')
@@ -234,7 +238,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '$count件の返信',
+                  l10n.chatThreadReplyCount(count),
                   style: const TextStyle(
                     color: MvColors.info,
                     fontWeight: FontWeight.w700,
@@ -243,7 +247,12 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 ),
                 if (last != null) ...[
                   const SizedBox(width: 12),
-                  Text('最終更新 ${formatRelativeTime(last)}', style: MvText.time),
+                  Text(
+                    l10n.chatThreadLastUpdated(
+                      formatRelativeTime(last, l10n),
+                    ),
+                    style: MvText.time,
+                  ),
                 ],
                 const SizedBox(width: 24),
                 const Icon(
@@ -273,11 +282,14 @@ class _Body extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (event.redacted) {
-      return const _Italic('メッセージは削除されました', icon: Icons.delete_outline);
+      return _Italic(
+        context.l10n.chatMessageRedacted,
+        icon: Icons.delete_outline,
+      );
     }
     if (event.type == EventTypes.Encrypted || display.isUnableToDecrypt) {
-      return const _Italic(
-        'このメッセージを復号できません（鍵を待っています）',
+      return _Italic(
+        context.l10n.chatMessageUndecryptable,
         icon: Icons.lock_clock_outlined,
       );
     }
@@ -507,30 +519,33 @@ class _SendError extends StatelessWidget {
   final Event event;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 4),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.error_outline, size: 14, color: MvColors.danger),
-        const SizedBox(width: 6),
-        const Text(
-          '送信できませんでした',
-          style: TextStyle(color: MvColors.danger, fontSize: 12),
-        ),
-        TextButton(
-          onPressed: () => unawaited(runUiAction(context, () => event.sendAgain(),
-              errorMessage: '再送できませんでした')),
-          child: const Text('再送'),
-        ),
-        TextButton(
-          onPressed: () => unawaited(runUiAction(context, () => event.cancelSend(),
-              errorMessage: '破棄できませんでした')),
-          child: const Text('破棄'),
-        ),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.error_outline, size: 14, color: MvColors.danger),
+          const SizedBox(width: 6),
+          Text(
+            l10n.chatSendFailed,
+            style: const TextStyle(color: MvColors.danger, fontSize: 12),
+          ),
+          TextButton(
+            onPressed: () => unawaited(runUiAction(context, () => event.sendAgain(),
+                errorMessage: l10n.chatResendFailed)),
+            child: Text(l10n.chatResend),
+          ),
+          TextButton(
+            onPressed: () => unawaited(runUiAction(context, () => event.cancelSend(),
+                errorMessage: l10n.chatDiscardFailed)),
+            child: Text(l10n.chatDiscard),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 入退室などのシステム表示。
@@ -543,9 +558,10 @@ class SystemEventTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final who = event.senderFromMemoryOrFallback.calcDisplayname();
     final call = callPresence;
-    final (icon, text) = call != null ? _call(who, call) : _other(who);
+    final (icon, text) = call != null ? _call(who, call, l10n) : _other(who, l10n);
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 6, 16, 6),
       child: Row(
@@ -553,63 +569,85 @@ class SystemEventTile extends StatelessWidget {
           Icon(icon, size: 14, color: MvColors.textDim),
           const SizedBox(width: 12),
           Expanded(child: Text(text, style: MvText.dim)),
-          Text(formatRelativeTime(event.originServerTs), style: MvText.time),
+          Text(
+            formatRelativeTime(event.originServerTs, l10n),
+            style: MvText.time,
+          ),
         ],
       ),
     );
   }
 
-  (IconData, String) _other(String who) {
+  (IconData, String) _other(String who, AppLocalizations l10n) {
     return switch (event.type) {
-      EventTypes.RoomCreate => (Icons.flag_outlined, '$who がルームを作成しました'),
+      EventTypes.RoomCreate => (
+        Icons.flag_outlined,
+        l10n.chatSystemRoomCreated(who),
+      ),
       EventTypes.RoomName => (
         Icons.edit_outlined,
-        '$who がルーム名を「${event.content.tryGet<String>('name') ?? ''}」に変更しました',
+        l10n.chatSystemRoomNameChanged(
+          who,
+          event.content.tryGet<String>('name') ?? '',
+        ),
       ),
-      EventTypes.RoomTopic => (Icons.edit_outlined, '$who がトピックを変更しました'),
+      EventTypes.RoomTopic => (
+        Icons.edit_outlined,
+        l10n.chatSystemRoomTopicChanged(who),
+      ),
       EventTypes.Encryption => (
         Icons.lock_outline,
-        '$who がエンドツーエンド暗号化を有効にしました',
+        l10n.chatSystemEncryptionEnabled(who),
       ),
-      EventTypes.RoomMember => _member(who),
+      EventTypes.RoomMember => _member(who, l10n),
       _ => (Icons.info_outline, event.type),
     };
   }
 
-  (IconData, String) _call(String who, CallPresenceChange change) {
+  (IconData, String) _call(
+    String who,
+    CallPresenceChange change,
+    AppLocalizations l10n,
+  ) {
     // ボイスチャンネルでは「ボイスチャット」、DM などの通話では「通話」と呼ぶ。
-    final name = isVoiceRoom(event.room) ? 'ボイスチャット' : '通話';
+    final voiceRoom = isVoiceRoom(event.room);
     return switch (change) {
       CallPresenceChange.joined => (
         Icons.headset_mic_outlined,
-        '$who が$nameに参加しました',
+        voiceRoom ? l10n.chatVoiceChatJoined(who) : l10n.chatCallJoined(who),
       ),
       CallPresenceChange.left => (
         Icons.headset_off_outlined,
-        '$who が$nameから退出しました',
+        voiceRoom ? l10n.chatVoiceChatLeft(who) : l10n.chatCallLeft(who),
       ),
     };
   }
 
-  (IconData, String) _member(String who) {
+  (IconData, String) _member(String who, AppLocalizations l10n) {
     final target =
         event.stateKeyUser?.calcDisplayname() ?? event.stateKey ?? '';
     final m = event.content.tryGet<String>('membership');
     final prev = event.prevContent?['membership'];
     return switch (m) {
-      'join' => (Icons.login, '$target が参加しました'),
+      'join' => (Icons.login, l10n.chatSystemJoined(target)),
       'leave' when prev == 'invite' && event.senderId == event.stateKey => (
         Icons.block,
-        '$target が招待を辞退しました',
+        l10n.chatSystemDeclinedInvite(target),
       ),
       'leave' when event.senderId != event.stateKey => (
         Icons.logout,
-        '$who が $target を退出させました',
+        l10n.chatSystemKicked(who, target),
       ),
-      'leave' => (Icons.logout, '$target が退出しました'),
-      'invite' => (Icons.person_add_alt, '$who が $target を招待しました'),
-      'ban' => (Icons.gavel, '$who が $target をBANしました'),
-      _ => (Icons.person_outline, '$target のメンバー状態が変わりました'),
+      'leave' => (Icons.logout, l10n.chatSystemLeft(target)),
+      'invite' => (
+        Icons.person_add_alt,
+        l10n.chatSystemInvited(who, target),
+      ),
+      'ban' => (Icons.gavel, l10n.chatSystemBanned(who, target)),
+      _ => (
+        Icons.person_outline,
+        l10n.chatSystemMembershipChanged(target),
+      ),
     };
   }
 }

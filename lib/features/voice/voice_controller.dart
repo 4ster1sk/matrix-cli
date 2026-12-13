@@ -49,6 +49,7 @@ import 'dart:async';
 import 'dart:io';
 
 // flutter_webrtc は livekit_client 経由の推移的依存（Helper.setVolume に使う）。
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:http/http.dart' as http;
 import 'package:livekit_client/livekit_client.dart' as lk;
@@ -56,6 +57,7 @@ import 'package:matrix/matrix.dart';
 import 'package:meta/meta.dart';
 
 import '../../core/logging.dart';
+import '../../l10n/generated/app_localizations.dart';
 import 'android_recording.dart';
 import 'audio_backend.dart';
 import 'audio_settings.dart';
@@ -70,6 +72,7 @@ import 'rtc/membership_manager.dart';
 import 'rtc/transport_discovery.dart';
 import 'stream_audio_settings.dart';
 import 'vad_gate.dart';
+import 'voice_error_format.dart';
 import 'voice_models.dart';
 
 /// デスクトップ（Linux / Windows）で RNNoise・入力ゲインのカスタムキャプチャが利用可能かどうか。
@@ -234,7 +237,9 @@ class VoiceController {
     ParticipantNoiseSuppressionStore? participantNoiseSuppressionStore,
     RemoteAudioVolumeApplier? applyRemoteVolume,
     RemoteAudioNoiseSuppressionApplier? applyRemoteNoiseSuppression,
+    AppLocalizations Function()? l10n,
   }) : _settings = settings,
+       _l10n = l10n ?? (() => lookupAppLocalizations(const Locale('ja'))),
        _http = httpClient ?? http.Client(),
        _ownsHttp = httpClient == null,
        _streamAudioSettingsStore =
@@ -274,6 +279,9 @@ class VoiceController {
   static const deafenedAttribute = 'matrix_voice.deafened';
 
   final Client client;
+
+  /// ユーザー向け文言の取得（ロケールは呼び出し時点のもの）。
+  final AppLocalizations Function() _l10n;
 
   /// 全ルームの通話メンバーシップ。
   final MatrixRtcSessionManager sessions;
@@ -440,7 +448,7 @@ class VoiceController {
           selfDeafened: _deafened,
           inputMode: _settings.inputMode,
           e2ee: room.encrypted,
-          error: e.toString(),
+          error: formatVoiceError(e, _l10n()),
         ),
       );
     }
@@ -452,7 +460,7 @@ class VoiceController {
     final deviceId = client.deviceID;
     final homeserver = client.homeserver;
     if (userId == null || deviceId == null || homeserver == null) {
-      throw StateError('ログインしていません');
+      throw const VoiceNotLoggedInException();
     }
     final memberId = '$userId:$deviceId';
 
@@ -630,7 +638,10 @@ class VoiceController {
     _checkGen(gen);
     _membershipErrorSub = membership.errors.listen((e) {
       if (gen != _generation) return;
-      unawaited(_failCall('メンバーシップを維持できませんでした: $e'));
+      final l10n = _l10n();
+      unawaited(
+        _failCall(l10n.voiceErrorMembershipLost(formatVoiceError(e, l10n))),
+      );
     });
     await membership.join();
     _checkGen(gen);
@@ -885,7 +896,11 @@ class VoiceController {
         }
       }
     }
-    throw lastError ?? LivekitTokenException('リモート SFU の JWT を取得できませんでした');
+    throw lastError ??
+        LivekitTokenException(
+          'リモート SFU の JWT を取得できませんでした',
+          code: LivekitTokenErrorCode.jwtUnavailable,
+        );
   }
 
   Future<void> _connectSubscriberSfu(
@@ -1252,7 +1267,9 @@ class VoiceController {
         unawaited(_publishDeafenedAttribute());
       case lk.RoomDisconnectedEvent(:final reason):
         if (reason != lk.DisconnectReason.clientInitiated && _state.isActive) {
-          unawaited(_failCall('SFU から切断されました（${reason?.name}）'));
+          unawaited(
+            _failCall(_l10n().voiceErrorSfuDisconnected('${reason?.name}')),
+          );
           return;
         }
       case lk.TrackSubscribedEvent(:final participant, :final publication, :final track):

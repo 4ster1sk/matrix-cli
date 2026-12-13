@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../app/ui_action.dart';
@@ -44,30 +45,35 @@ class MessageActionsHandler {
   Future<void> react(BuildContext context) => runUiAction(context, () async {
         final emoji = await pickEmoji(context);
         if (emoji != null) await toggleReaction(event, timeline, emoji);
-      }, errorMessage: 'リアクションを送れませんでした');
+      }, errorMessage: context.l10n.chatReactionFailed);
 
   Future<void> quickReact(BuildContext context, String emoji) => runUiAction(
       context, () => toggleReaction(event, timeline, emoji),
-      errorMessage: 'リアクションを送れませんでした');
+      errorMessage: context.l10n.chatReactionFailed);
 
   Future<void> copyText() =>
       Clipboard.setData(ClipboardData(text: event.getDisplayEvent(timeline).body));
 
-  Future<void> delete(BuildContext context) =>
-      runUiAction(context, () => _confirmAndDelete(context), errorMessage: 'メッセージを削除できませんでした');
+  Future<void> delete(BuildContext context) => runUiAction(
+      context, () => _confirmAndDelete(context),
+      errorMessage: context.l10n.chatDeleteMessageFailed);
 
   Future<void> _confirmAndDelete(BuildContext context) async {
+    final l10n = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('メッセージを削除しますか？'),
-        content: const Text('削除したメッセージは元に戻せません。'),
+        title: Text(l10n.chatDeleteConfirmTitle),
+        content: Text(l10n.chatDeleteConfirmBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.commonCancel),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: MvColors.danger, foregroundColor: Colors.white),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('削除'),
+            child: Text(l10n.chatDelete),
           ),
         ],
       ),
@@ -104,12 +110,17 @@ class HoverToolbar extends StatelessWidget {
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         if (actions.canReact)
-          btn(Icons.add_reaction_outlined, 'リアクション', () => unawaited(actions.react(context))),
-        if (actions.canReply) btn(Icons.reply, '返信', actions.reply),
-        if (actions.canThread) btn(Icons.forum_outlined, 'スレッドを作成', actions.openThread),
-        if (actions.canEdit) btn(Icons.edit_outlined, '編集', actions.edit),
+          btn(Icons.add_reaction_outlined, context.l10n.chatReaction,
+              () => unawaited(actions.react(context))),
+        if (actions.canReply)
+          btn(Icons.reply, context.l10n.chatReply, actions.reply),
+        if (actions.canThread)
+          btn(Icons.forum_outlined, context.l10n.chatCreateThread, actions.openThread),
+        if (actions.canEdit)
+          btn(Icons.edit_outlined, context.l10n.chatEdit, actions.edit),
         if (actions.canDelete)
-          btn(Icons.delete_outline, '削除', () => unawaited(actions.delete(context)),
+          btn(Icons.delete_outline, context.l10n.chatDelete,
+              () => unawaited(actions.delete(context)),
               color: MvColors.danger),
       ]),
     );
@@ -124,6 +135,7 @@ Future<void> showMessageActionSheet(BuildContext context, MessageActionsHandler 
     showDragHandle: true,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: MvRadius.card)),
     builder: (context) {
+      final l10n = context.l10n;
       void run(FutureOr<void> Function() f) {
         Navigator.pop(context);
         unawaited(Future.sync(f));
@@ -156,25 +168,34 @@ Future<void> showMessageActionSheet(BuildContext context, MessageActionsHandler 
           if (a.canReact)
             ListTile(
                 leading: const Icon(Icons.add_reaction_outlined),
-                title: const Text('リアクションを選ぶ'),
+                title: Text(l10n.chatChooseReaction),
                 onTap: () {
                   Navigator.pop(context);
                   unawaited(a.react(context));
                 }),
           if (a.canReply)
-            ListTile(leading: const Icon(Icons.reply), title: const Text('返信'), onTap: () => run(a.reply)),
+            ListTile(
+                leading: const Icon(Icons.reply),
+                title: Text(l10n.chatReply),
+                onTap: () => run(a.reply)),
           if (a.canThread)
             ListTile(
                 leading: const Icon(Icons.forum_outlined),
-                title: const Text('スレッドを作成'),
+                title: Text(l10n.chatCreateThread),
                 onTap: () => run(a.openThread)),
           if (a.canEdit)
-            ListTile(leading: const Icon(Icons.edit_outlined), title: const Text('編集'), onTap: () => run(a.edit)),
-          ListTile(leading: const Icon(Icons.copy), title: const Text('テキストをコピー'), onTap: () => run(a.copyText)),
+            ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(l10n.chatEdit),
+                onTap: () => run(a.edit)),
+          ListTile(
+              leading: const Icon(Icons.copy),
+              title: Text(l10n.chatCopyText),
+              onTap: () => run(a.copyText)),
           if (a.canDelete)
             ListTile(
               leading: const Icon(Icons.delete_outline, color: MvColors.danger),
-              title: const Text('削除', style: TextStyle(color: MvColors.danger)),
+              title: Text(l10n.chatDelete, style: const TextStyle(color: MvColors.danger)),
               onTap: () {
                 Navigator.pop(context);
                 unawaited(a.delete(context));

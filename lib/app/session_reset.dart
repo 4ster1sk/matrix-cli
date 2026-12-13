@@ -13,6 +13,9 @@ import 'widgets/mv_avatar.dart';
 import 'widgets/mxc_image.dart';
 
 /// ログアウト / アカウント切り替え時にセッション依存の Provider 状態をすべて初期化する。
+///
+/// 言語設定（localeSettingsProvider）はアカウントではなく端末の設定なので、
+/// ここではリセットしない（別アカウントでログインし直しても表示言語を維持する）。
 void resetSessionProviders(ProviderContainer container) {
   clearMxcThumbCache();
   container

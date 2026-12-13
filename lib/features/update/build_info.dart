@@ -9,6 +9,8 @@
 
 import 'package:meta/meta.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 @immutable
 class BuildInfo {
   const BuildInfo({this.buildNumber, this.commitSha, this.repository});
@@ -39,11 +41,13 @@ class BuildInfo {
       commitSha == null || commitSha!.length < 7 ? commitSha : commitSha!.substring(0, 7);
 
   /// 「ビルド 123（abc1234）」「開発ビルド」。
-  String get label {
+  String label(AppLocalizations l10n) {
     final number = buildNumber;
-    if (number == null) return '開発ビルド';
+    if (number == null) return l10n.updateBuildDev;
     final sha = shortSha;
-    return sha == null ? 'ビルド $number' : 'ビルド $number（$sha）';
+    return sha == null
+        ? l10n.updateBuildNumber(number)
+        : l10n.updateBuildNumberWithSha(number, sha);
   }
 
   static final _repoPattern = RegExp(r'^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$');

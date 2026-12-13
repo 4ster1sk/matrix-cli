@@ -7,6 +7,7 @@ import 'package:matrix_voice/features/voice/ui/video_stream_tile.dart';
 import 'package:matrix_voice/features/voice/ui/zoomable_video_viewport.dart';
 import 'package:matrix_voice/features/voice/voice_controller.dart';
 import 'package:matrix_voice/features/voice/voice_models.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 
 void main() {
   group('computeWheelZoomMatrix', () {
@@ -352,6 +353,9 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Row(
               children: [
@@ -414,6 +418,9 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: SizedBox(
               width: 260,
@@ -465,6 +472,9 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => Row(
@@ -571,6 +581,9 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: Builder(
               builder: (context) => Center(

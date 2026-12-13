@@ -12,6 +12,7 @@ import 'package:matrix_voice/features/voice/ui/zoomable_video_viewport.dart';
 import 'package:matrix_voice/features/voice/voice_controller.dart';
 import 'package:matrix_voice/features/voice/voice_models.dart';
 import 'package:matrix_voice/features/voice/voice_providers.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:matrix_voice/platform/video_fullscreen.dart';
 
 const _stream = VoiceVideoStream(
@@ -24,6 +25,9 @@ const _stream = VoiceVideoStream(
 );
 
 Widget _buildView({required VoidCallback onExit}) => MaterialApp(
+  locale: const Locale('ja'),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
   home: FullscreenVideoView(
     stream: _stream,
     video: const ColoredBox(color: Colors.black),
@@ -56,6 +60,9 @@ Widget _buildOpenApp({
     voiceCallStateProvider.overrideWith((ref) => states),
   ],
   child: MaterialApp(
+    locale: const Locale('ja'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
       body: Builder(
         builder: (context) => Column(
@@ -134,6 +141,9 @@ void main() {
             voiceCallStateProvider.overrideWith((ref) => Stream.value(call)),
           ],
           child: MaterialApp(
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
@@ -191,6 +201,9 @@ void main() {
             voiceCallStateProvider.overrideWith((ref) => calls.stream),
           ],
           child: MaterialApp(
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(

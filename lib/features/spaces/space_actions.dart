@@ -6,6 +6,7 @@ import 'package:matrix/matrix.dart' hide Visibility;
 import 'package:matrix/matrix.dart' as mx show Visibility;
 
 import '../../app/app.dart';
+import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/app_config.dart';
@@ -77,6 +78,7 @@ Future<void> showCreateChannelDialog(
   required Room parent,
   ChannelKind kind = ChannelKind.text,
 }) async {
+  final l10n = context.l10n;
   final name = TextEditingController();
   var selected = kind;
   var encrypted = true;
@@ -84,14 +86,14 @@ Future<void> showCreateChannelDialog(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: Text('「${parent.getLocalizedDisplayname()}」にチャンネルを作成'),
+        title: Text(l10n.spacesCreateChannelTitle(parent.getLocalizedDisplayname())),
         content: SizedBox(
           width: 400,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             SegmentedButton<ChannelKind>(
-              segments: const [
-                ButtonSegment(value: ChannelKind.text, icon: Icon(Icons.tag), label: Text('テキスト')),
-                ButtonSegment(value: ChannelKind.voice, icon: Icon(Icons.volume_up_outlined), label: Text('ボイス')),
+              segments: [
+                ButtonSegment(value: ChannelKind.text, icon: const Icon(Icons.tag), label: Text(l10n.spacesChannelKindText)),
+                ButtonSegment(value: ChannelKind.voice, icon: const Icon(Icons.volume_up_outlined), label: Text(l10n.spacesChannelKindVoice)),
               ],
               selected: {selected},
               onSelectionChanged: (s) => setState(() => selected = s.first),
@@ -100,7 +102,7 @@ Future<void> showCreateChannelDialog(
             TextField(
               controller: name,
               autofocus: true,
-              decoration: const InputDecoration(hintText: 'チャンネル名'),
+              decoration: InputDecoration(hintText: l10n.spacesChannelNameHint),
               onSubmitted: (_) => Navigator.pop(context, true),
             ),
             const SizedBox(height: 8),
@@ -108,14 +110,14 @@ Future<void> showCreateChannelDialog(
               contentPadding: EdgeInsets.zero,
               value: encrypted,
               onChanged: (v) => setState(() => encrypted = v),
-              title: const Text('エンドツーエンド暗号化', style: TextStyle(fontSize: 13)),
-              subtitle: const Text('あとから無効にはできません', style: MvText.dim),
+              title: Text(l10n.spacesChannelEncrypted, style: const TextStyle(fontSize: 13)),
+              subtitle: Text(l10n.spacesChannelEncryptionIrreversible, style: MvText.dim),
             ),
           ]),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('作成')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.spacesCreate)),
         ],
       ),
     ),
@@ -131,12 +133,13 @@ Future<void> showCreateChannelDialog(
     ref.read(navProvider.notifier).openRoom(id,
         view: selected == ChannelKind.voice ? MainView.voice : MainView.chat);
   } catch (e) {
-    _toast('チャンネルを作成できませんでした: $e');
+    _toast(l10n.spacesCreateChannelFailed('$e'));
   }
 }
 
 /// スペースの作成・参加。
 Future<void> showAddSpaceDialog(BuildContext context, WidgetRef ref) async {
+  final l10n = context.l10n;
   final create = TextEditingController();
   final join = TextEditingController();
   final result = await showDialog<(bool, String)>(
@@ -144,24 +147,24 @@ Future<void> showAddSpaceDialog(BuildContext context, WidgetRef ref) async {
     builder: (context) => DefaultTabController(
       length: 2,
       child: AlertDialog(
-        title: const Text('スペース'),
+        title: Text(l10n.spacesTitle),
         content: SizedBox(
           width: 420,
           height: 170,
           child: Column(children: [
-            const TabBar(tabs: [Tab(text: '作成する'), Tab(text: '参加する')]),
+            TabBar(tabs: [Tab(text: l10n.spacesTabCreate), Tab(text: l10n.spacesTabJoin)]),
             const SizedBox(height: 16),
             Expanded(
               child: TabBarView(children: [
                 Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TextField(controller: create, decoration: const InputDecoration(hintText: 'スペースの名前（例: 開発チーム）')),
+                  TextField(controller: create, decoration: InputDecoration(hintText: l10n.spacesNameHint)),
                   const SizedBox(height: 12),
-                  FilledButton(onPressed: () => Navigator.pop(context, (true, create.text)), child: const Text('作成')),
+                  FilledButton(onPressed: () => Navigator.pop(context, (true, create.text)), child: Text(l10n.spacesCreate)),
                 ]),
                 Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TextField(controller: join, decoration: const InputDecoration(hintText: '#space:matrix.org または https://matrix.to/#/…')),
+                  TextField(controller: join, decoration: InputDecoration(hintText: l10n.spacesJoinHint)),
                   const SizedBox(height: 12),
-                  FilledButton(onPressed: () => Navigator.pop(context, (false, join.text)), child: const Text('参加')),
+                  FilledButton(onPressed: () => Navigator.pop(context, (false, join.text)), child: Text(l10n.spacesJoin)),
                 ]),
               ]),
             ),
@@ -183,7 +186,7 @@ Future<void> showAddSpaceDialog(BuildContext context, WidgetRef ref) async {
     }
     ref.read(navProvider.notifier).selectSpace(id);
   } catch (e) {
-    _toast('できませんでした: $e');
+    _toast(l10n.spacesActionFailed('$e'));
   }
 }
 
@@ -204,11 +207,12 @@ Future<RoomId> joinByAddress(Client client, String input) async {
 
 /// DM を開始する（既にあればそれを開く）。
 Future<void> showStartDirectChatDialog(BuildContext context, WidgetRef ref) async {
+  final l10n = context.l10n;
   final c = TextEditingController();
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('ダイレクトメッセージ'),
+      title: Text(l10n.spacesDmTitle),
       content: SizedBox(
         width: 380,
         child: TextField(
@@ -219,15 +223,15 @@ Future<void> showStartDirectChatDialog(BuildContext context, WidgetRef ref) asyn
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('開始')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.spacesDmStart)),
       ],
     ),
   );
   final mxid = c.text.trim();
   c.dispose();
   if (ok != true || !mxid.isValidMatrixIdStrict() || !mxid.startsWith('@')) {
-    if (ok == true) _toast('ユーザー ID は @user:server の形式で入力してください');
+    if (ok == true) _toast(l10n.spacesDmInvalidUserId);
     return;
   }
   try {
@@ -237,7 +241,7 @@ Future<void> showStartDirectChatDialog(BuildContext context, WidgetRef ref) asyn
       ..selectSpace(null)
       ..openRoom(id);
   } catch (e) {
-    _toast('DM を開始できませんでした: $e');
+    _toast(l10n.spacesDmStartFailed('$e'));
   }
 }
 

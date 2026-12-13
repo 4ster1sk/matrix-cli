@@ -12,6 +12,7 @@ import 'package:matrix_voice/features/update/build_info.dart';
 import 'package:matrix_voice/features/update/update_banner.dart';
 import 'package:matrix_voice/features/update/update_checker.dart';
 import 'package:matrix_voice/features/update/update_providers.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _current = BuildInfo(buildNumber: 100, commitSha: 'aaaaaaa', repository: 'o/r');
@@ -39,6 +40,9 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: const MaterialApp(
+          locale: Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: UpdateBannerHost(child: Scaffold(body: Text('本体'))),
         ),
       ),

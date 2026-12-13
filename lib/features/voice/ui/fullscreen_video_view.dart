@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
 import '../../../platform/video_fullscreen.dart';
 import '../voice_models.dart';
@@ -121,7 +122,7 @@ class _FullscreenVideoViewState extends State<FullscreenVideoView> {
                                               borderRadius: MvRadius.brPill,
                                             ),
                                             child: Text(
-                                              stream.sourceLabel,
+                                              stream.sourceLabel(context.l10n),
                                               style: const TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w700,
@@ -186,8 +187,8 @@ class _FullscreenVideoViewState extends State<FullscreenVideoView> {
                                     ),
                                     borderRadius: MvRadius.brPill,
                                   ),
-                                  child: const Text(
-                                    'ドラッグで移動 ・ ダブルタップでリセット',
+                                  child: Text(
+                                    context.l10n.voiceZoomHint,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: MvText.dim,
@@ -217,7 +218,7 @@ class _ZoomResetPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: 'ズームを等倍にリセット',
+    message: context.l10n.voiceZoomReset,
     child: Material(
       color: MvColors.accentSurface,
       shape: const StadiumBorder(

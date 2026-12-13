@@ -95,13 +95,48 @@ bool isNewerBuild(BuildInfo current, RemoteBuild latest) {
   return latest.commitSha != current.commitSha;
 }
 
-/// 確かめられなかったとき。
-class UpdateCheckException implements Exception {
-  const UpdateCheckException(this.message);
-  final String message;
+/// 確認に失敗した理由（UI 側で文言に変換する）。
+enum UpdateCheckErrorCode {
+  rateLimited,
+  httpError,
+  invalidManifest,
+  connectionFailed,
+}
+
+/// 確認に失敗したときの情報（ロケール非依存で状態に保持する）。
+@immutable
+class UpdateCheckFailure {
+  const UpdateCheckFailure(this.code, {this.statusCode});
+
+  final UpdateCheckErrorCode code;
+  final int? statusCode;
 
   @override
-  String toString() => message;
+  bool operator ==(Object other) =>
+      other is UpdateCheckFailure &&
+      other.code == code &&
+      other.statusCode == statusCode;
+
+  @override
+  int get hashCode => Object.hash(code, statusCode);
+
+  @override
+  String toString() =>
+      statusCode == null ? 'UpdateCheckFailure(${code.name})' : 'UpdateCheckFailure(${code.name}, HTTP $statusCode)';
+}
+
+/// 確かめられなかったとき。
+class UpdateCheckException implements Exception {
+  const UpdateCheckException(this.code, {this.statusCode});
+
+  final UpdateCheckErrorCode code;
+  final int? statusCode;
+
+  UpdateCheckFailure toFailure() => UpdateCheckFailure(code, statusCode: statusCode);
+
+  @override
+  String toString() =>
+      statusCode == null ? 'UpdateCheckException(${code.name})' : 'UpdateCheckException(${code.name}, HTTP $statusCode)';
 }
 
 /// Nightly の最新のビルドを取る。まだ Nightly が無ければ null。
@@ -122,22 +157,29 @@ Future<RemoteBuild?> fetchLatestNightly(
   // Nightly をまだ出していない（差し替えの途中も一瞬無くなる）。
   if (res.statusCode == 404) return null;
   if (res.statusCode == 403 || res.statusCode == 429) {
-    throw const UpdateCheckException('GitHub の利用制限に達しました。しばらくしてから確かめてください');
+    throw const UpdateCheckException(UpdateCheckErrorCode.rateLimited);
   }
   if (res.statusCode != 200) {
-    throw UpdateCheckException('GitHub から応答がありません（HTTP ${res.statusCode}）');
+    throw UpdateCheckException(
+      UpdateCheckErrorCode.httpError,
+      statusCode: res.statusCode,
+    );
   }
   final Object? body;
   try {
     body = jsonDecode(utf8.decode(res.bodyBytes));
   } on FormatException {
-    throw const UpdateCheckException('Nightly の情報を読めません');
+    throw const UpdateCheckException(UpdateCheckErrorCode.invalidManifest);
   }
-  if (body is! Map) throw const UpdateCheckException('Nightly の情報を読めません');
+  if (body is! Map) {
+    throw const UpdateCheckException(UpdateCheckErrorCode.invalidManifest);
+  }
   final build = RemoteBuild.fromManifest(
     body.cast<String, Object?>(),
     repository: repository,
   );
-  if (build == null) throw const UpdateCheckException('Nightly の情報を読めません');
+  if (build == null) {
+    throw const UpdateCheckException(UpdateCheckErrorCode.invalidManifest);
+  }
   return build;
 }

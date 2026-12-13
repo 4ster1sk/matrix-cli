@@ -1,6 +1,7 @@
 // 新しいビルドの確認（Releases の nightly の nightly.json）。
 
 import 'dart:convert';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:matrix_voice/features/update/build_info.dart';
 import 'package:matrix_voice/features/update/update_checker.dart';
 import 'package:matrix_voice/features/update/update_providers.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _repo = 'shiroha-a/niboshi';
@@ -35,13 +37,37 @@ RemoteBuild _remote({int build = 120, String commit = 'bbbbbbb2222'}) =>
     RemoteBuild.fromManifest(_manifest(build: build, commit: commit), repository: _repo)!;
 
 void main() {
+  final l10n = lookupAppLocalizations(const Locale('ja'));
+
   group('BuildInfo', () {
     test('ビルド番号とリポジトリがあれば CI のビルド', () {
       expect(_current.isCiBuild, isTrue);
-      expect(_current.label, 'ビルド 100（aaaaaaa）');
+      expect(_current.label(l10n), 'ビルド 100（aaaaaaa）');
       expect(const BuildInfo().isCiBuild, isFalse);
-      expect(const BuildInfo().label, '開発ビルド');
+      expect(const BuildInfo().label(l10n), '開発ビルド');
       expect(const BuildInfo(buildNumber: 1).isCiBuild, isFalse);
+      expect(const BuildInfo(buildNumber: 1).label(l10n), 'ビルド 1');
+    });
+  });
+
+  group('formatUpdateError', () {
+    test('すべてのエラーコードをユーザー向け文言に変換する', () {
+      expect(
+        formatUpdateError(const UpdateCheckFailure(UpdateCheckErrorCode.rateLimited), l10n),
+        l10n.updateErrorRateLimited,
+      );
+      expect(
+        formatUpdateError(const UpdateCheckFailure(UpdateCheckErrorCode.httpError, statusCode: 502), l10n),
+        l10n.updateErrorHttp(502),
+      );
+      expect(
+        formatUpdateError(const UpdateCheckFailure(UpdateCheckErrorCode.invalidManifest), l10n),
+        l10n.updateErrorInvalidManifest,
+      );
+      expect(
+        formatUpdateError(const UpdateCheckFailure(UpdateCheckErrorCode.connectionFailed), l10n),
+        l10n.updateErrorConnectionFailed,
+      );
     });
   });
 
@@ -194,7 +220,8 @@ void main() {
       status = 500;
       await c.read(updateCheckProvider.notifier).check();
       final s = c.read(updateCheckProvider);
-      expect(s.error, contains('HTTP 500'));
+      expect(s.error, const UpdateCheckFailure(UpdateCheckErrorCode.httpError, statusCode: 500));
+      expect(formatUpdateError(s.error!, l10n), contains('HTTP 500'));
       expect(s.checking, isFalse);
       expect(c.read(availableUpdateProvider)?.buildNumber, 120);
 

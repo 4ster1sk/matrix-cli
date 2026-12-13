@@ -51,3 +51,25 @@ Linux のビルドが CMake のキャッシュ（`Permission denied: /usr/local/
 - MatrixRTC 層は matrix SDK の VoIP モジュール（`com.famedly.call.member`）を**使わない**。
   Element Call と互換のある `org.matrix.msc3401.call.member` を使う。
 - テストしやすいように、ロジック（ツリー変換、メッセージのグループ化、VAD、メンバーシップ解析）は純粋関数またはクラスに切り出す。
+
+## 多言語化（l10n）
+
+UI に表示する文言はハードコードせず、`flutter_localizations` + `gen-l10n`（ARB）で管理する。
+
+- テンプレートは `lib/l10n/app_ja.arb`。生成コードは `lib/l10n/generated/` に出力し、**コミットする**。生成物は手編集しない。
+  - 設定は `l10n.yaml`（`output-dir: lib/l10n/generated`、non-synthetic）。Flutter 3.50 では `synthetic-package` は使わない。
+- Widget では `context.l10n.<key>`（`lib/app/l10n.dart` の拡張）を使う。
+- 純粋関数・モデルは `AppLocalizations` を引数に取る。状態ホルダや OS 連携層（トレイ・通知・Android FGS）は `AppLocalizations Function()` を受け取り、MaterialApp の外からは `appLocalizationsProvider` を使う。
+- キーは lowerCamelCase の `<domain><Component><Role>`（例: `commonCancel`, `settingsLanguageTitle`, `voiceStatusConnected`）。プレースホルダを持つキーには `@key` の `description` と `placeholders`（`type`）を必ず書く。
+- 文言を追加・変更したら `flutter gen-l10n` を実行し、`lib/l10n/generated/` と `lib/l10n/untranslated.json` の差分もコミットする。
+- デバッグログ（`log(...).info/warning/fine`）、コメント、開発者向けの診断用 `StateError` は翻訳しない。
+- Matrix SDK のシステムイベント文言（`MatrixDefaultLocalizations`）は置き換えない。
+- `lib/features/voice/rtc/` は Flutter 非依存を保つため、ユーザー向け文言を直接持たせない。例外にエラーコードを持たせ、`formatVoiceError` など UI 側で `AppLocalizations` に変換する。
+- 言語を追加するときは `lib/l10n/app_xx.arb` を追加して `flutter gen-l10n` する。設定画面の言語一覧は `AppLocalizations.supportedLocales` から自動で増える。
+- Widget テストで l10n が必要な場合は、`MaterialApp` に `localizationsDelegates` / `supportedLocales` / `locale` を渡し、文言は `lookupAppLocalizations(const Locale('ja'))` で取得する。
+
+```bash
+flutter gen-l10n
+flutter analyze
+flutter test
+```

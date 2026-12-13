@@ -10,6 +10,7 @@ import 'package:matrix_voice/core/client_manager.dart';
 import 'package:matrix_voice/features/chat/chat_settings.dart';
 import 'package:matrix_voice/features/chat/composer.dart';
 import 'package:matrix_voice/features/settings/settings_page.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -46,6 +47,9 @@ void main() {
         container: container,
         child: MaterialApp(
           scaffoldMessengerKey: rootMessengerKey,
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: Composer(room: room)),
         ),
       );
@@ -242,7 +246,12 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: SettingsPage()),
+        child: const MaterialApp(
+          locale: Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsPage(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -284,7 +293,12 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const MaterialApp(home: SettingsPage()),
+        child: const MaterialApp(
+          locale: Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsPage(),
+        ),
       ),
     );
     await tester.pumpAndSettle();

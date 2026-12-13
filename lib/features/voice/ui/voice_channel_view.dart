@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../../app/l10n.dart';
 import '../../../app/navigation.dart';
 import '../../../app/responsive.dart';
 import '../../../app/theme.dart';
@@ -41,6 +42,7 @@ class VoiceChannelView extends ConsumerWidget {
     final compact = isCompactLayout(context);
     final settings = ref.watch(audioSettingsProvider).value ?? const AudioSettings();
     final ptt = settings.inputMode == VoiceInputMode.pushToTalk;
+    final l10n = context.l10n;
 
     final streams = joined ? call.videoStreams : const <VoiceVideoStream>[];
     final focusedStream = joined && call.focusedStreamId != null
@@ -52,17 +54,17 @@ class VoiceChannelView extends ConsumerWidget {
     final statusLine = joined
         ? [
             switch (call.status) {
-              VoiceConnectionStatus.connected => '接続済み',
-              VoiceConnectionStatus.reconnecting => '再接続中',
-              _ => '接続中',
+              VoiceConnectionStatus.connected => l10n.voiceStatusConnected,
+              VoiceConnectionStatus.reconnecting => l10n.voiceStatusReconnecting,
+              _ => l10n.voiceStatusConnecting,
             },
             if (call.e2ee) 'E2EE',
-            '${participants.length}人',
-            if (streams.isNotEmpty) '配信 ${streams.length}件',
+            l10n.voiceParticipantCount(participants.length),
+            if (streams.isNotEmpty) l10n.voiceStreamCount(streams.length),
           ].join(' ・ ')
         : participants.isEmpty
-            ? '誰も参加していません'
-            : '${participants.length}人が参加中';
+            ? l10n.voiceNoParticipants
+            : l10n.voiceParticipantsActive(participants.length);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       SizedBox(
@@ -88,7 +90,7 @@ class VoiceChannelView extends ConsumerWidget {
             _VoiceChatButton(room: room, compact: compact),
             if (onOpenMembers != null) ...[
               const SizedBox(width: 6),
-              MvRoundButton(icon: Icons.group_outlined, tooltip: 'メンバー', onPressed: onOpenMembers),
+              MvRoundButton(icon: Icons.group_outlined, tooltip: l10n.voiceMembers, onPressed: onOpenMembers),
             ],
           ]),
         ),
@@ -137,7 +139,7 @@ class VoiceChannelView extends ConsumerWidget {
             child: ListTile(
               shape: const RoundedRectangleBorder(borderRadius: MvRadius.brXl),
               leading: const Icon(Icons.chat_bubble_outline, color: MvColors.accentBright),
-              title: const Text('この通話ルームのチャットを開く', style: TextStyle(fontSize: 13.5)),
+              title: Text(context.l10n.voiceOpenRoomChat, style: const TextStyle(fontSize: 13.5)),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => ref.read(navProvider.notifier).setMainView(MainView.chat),
             ),
@@ -218,7 +220,7 @@ class _StreamSelectorLayout extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Text(
-              '配信中 (${streams.length})',
+              context.l10n.voiceStreamsTitle(streams.length),
               style: MvText.user.copyWith(color: MvColors.textSoft),
             ),
           ),
@@ -270,7 +272,7 @@ class _StreamSelectorLayout extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
             child: Text(
-              '参加者 (${participants.length})',
+              context.l10n.voiceParticipantsTitle(participants.length),
               style: MvText.user.copyWith(color: MvColors.textSoft),
             ),
           ),
@@ -441,7 +443,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                                         borderRadius: MvRadius.brPill,
                                       ),
                                       child: Text(
-                                        focused.sourceLabel,
+                                        focused.sourceLabel(context.l10n),
                                         style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
@@ -467,7 +469,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                         const SizedBox(width: 8),
                         if (zoomed) ...[
                           Tooltip(
-                            message: 'ズームを等倍にリセット',
+                            message: context.l10n.voiceZoomReset,
                             child: Material(
                               color: MvColors.accentSurface,
                               shape: const StadiumBorder(
@@ -523,7 +525,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                         ),
                         const SizedBox(width: 8),
                         Tooltip(
-                          message: '配信の拡大表示を閉じる',
+                          message: context.l10n.voiceCloseFocusedStream,
                           child: Material(
                             color: MvColors.background.withValues(alpha: 0.86),
                             shape: const CircleBorder(
@@ -565,8 +567,8 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                               color: MvColors.background.withValues(alpha: 0.74),
                               borderRadius: MvRadius.brPill,
                             ),
-                            child: const Text(
-                              'ドラッグで移動 ・ ダブルタップでリセット',
+                            child: Text(
+                              context.l10n.voiceZoomHint,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: MvText.dim,
@@ -585,8 +587,13 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
           padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
           child: Text(
             widget.otherStreams.isNotEmpty
-                ? 'その他の配信 (${widget.otherStreams.length}) ・ 参加者 (${widget.participants.length})'
-                : '参加者 (${widget.participants.length})',
+                ? context.l10n.voiceOthersAndParticipants(
+                    widget.otherStreams.length,
+                    widget.participants.length,
+                  )
+                : context.l10n.voiceParticipantsTitle(
+                    widget.participants.length,
+                  ),
             style: MvText.dim.copyWith(color: MvColors.textSoft),
           ),
         ),
@@ -661,10 +668,10 @@ class _VoiceChatButton extends ConsumerWidget {
         !compact && ref.watch(navProvider.select((s) => s.showVoiceChatPane));
     final hasUnread = !sidePaneOpen && unreadOf(room).unread;
     final tooltip = compact
-        ? 'この通話ルームのチャット'
+        ? context.l10n.voiceChatTooltip
         : sidePaneOpen
-        ? 'チャットサイドペインを閉じる'
-        : 'チャットサイドペインを開く';
+        ? context.l10n.voiceChatSidePaneClose
+        : context.l10n.voiceChatSidePaneOpen;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -735,11 +742,11 @@ class _EmptyCall extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.headset_mic_outlined, size: 44, color: MvColors.accentBright),
             const SizedBox(height: 12),
-            const Text('まだ誰も通話していません', style: MvText.header),
+            Text(context.l10n.voiceEmptyTitle, style: MvText.header),
             const SizedBox(height: 4),
-            const Text('参加すると、Element Call / Element X からも同じ通話に入れます。', style: MvText.dim),
+            Text(context.l10n.voiceEmptyBody, style: MvText.dim),
             const SizedBox(height: 18),
-            FilledButton.icon(onPressed: onJoin, icon: const Icon(Icons.call), label: const Text('通話に参加')),
+            FilledButton.icon(onPressed: onJoin, icon: const Icon(Icons.call), label: Text(context.l10n.voiceJoinCall)),
           ]),
         ),
       );
@@ -766,7 +773,7 @@ class _Controls extends ConsumerWidget {
                   }
                 : () => unawaited(c.join(room)),
             icon: const Icon(Icons.call),
-            label: Text(call.isActive ? 'この通話に移動' : '通話に参加'),
+            label: Text(call.isActive ? context.l10n.voiceMoveToCall : context.l10n.voiceJoinCall),
           ),
         ),
       );
@@ -777,7 +784,7 @@ class _Controls extends ConsumerWidget {
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         MvRoundButton(
           icon: effectiveMuted ? Icons.mic_off : Icons.mic_none,
-          tooltip: effectiveMuted ? 'ミュート解除' : 'ミュート',
+          tooltip: effectiveMuted ? context.l10n.voiceUnmute : context.l10n.voiceMute,
           active: effectiveMuted,
           size: 48,
           iconSize: 22,
@@ -786,7 +793,7 @@ class _Controls extends ConsumerWidget {
         const SizedBox(width: 14),
         MvRoundButton(
           icon: call.selfDeafened ? Icons.headset_off : Icons.headset_outlined,
-          tooltip: call.selfDeafened ? 'スピーカーミュート解除' : 'スピーカーミュート',
+          tooltip: call.selfDeafened ? context.l10n.voiceUndeafen : context.l10n.voiceDeafen,
           active: call.selfDeafened,
           size: 48,
           iconSize: 22,
@@ -795,7 +802,7 @@ class _Controls extends ConsumerWidget {
         const SizedBox(width: 14),
         MvRoundButton(
           icon: Icons.settings_outlined,
-          tooltip: '音声設定',
+          tooltip: context.l10n.voiceSettings,
           size: 48,
           iconSize: 22,
           onPressed: () => unawaited(openVoiceSettings(context)),
@@ -804,7 +811,7 @@ class _Controls extends ConsumerWidget {
         const SizedBox(width: 14),
         MvRoundButton(
           icon: Icons.call_end,
-          tooltip: '切断',
+          tooltip: context.l10n.voiceDisconnect,
           size: 48,
           iconSize: 22,
           background: MvColors.danger,
@@ -843,7 +850,7 @@ class _PttButton extends ConsumerWidget {
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.mic, color: MvColors.onAccent),
           const SizedBox(width: 8),
-          Text(pressed ? '送信中…' : '長押しで話す (Push-to-Talk)',
+          Text(pressed ? context.l10n.voicePttSending : context.l10n.voicePttHoldToTalk,
               style: const TextStyle(color: MvColors.onAccent, fontWeight: FontWeight.w800, fontSize: 15)),
         ]),
       ),

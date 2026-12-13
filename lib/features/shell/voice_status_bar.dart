@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_card.dart';
@@ -26,14 +27,15 @@ class VoiceStatusBar extends ConsumerWidget {
     final settings = ref.watch(audioSettingsProvider).value ?? const AudioSettings();
     final controller = ref.read(voiceControllerProvider);
     final client = ref.watch(clientProvider);
+    final l10n = context.l10n;
     final room = call.roomId == null ? null : client.getRoomById(RoomId(call.roomId!));
 
     final (statusText, statusColor) = switch (call.status) {
-      VoiceConnectionStatus.connected => ('音声接続済み', MvColors.accentBright),
-      VoiceConnectionStatus.connecting => ('接続しています…', MvColors.warning),
-      VoiceConnectionStatus.reconnecting => ('再接続しています…', MvColors.warning),
-      VoiceConnectionStatus.failed => ('接続に失敗しました', MvColors.danger),
-      VoiceConnectionStatus.disconnected => ('未接続', MvColors.textMuted),
+      VoiceConnectionStatus.connected => (l10n.shellVoiceConnected, MvColors.accentBright),
+      VoiceConnectionStatus.connecting => (l10n.shellVoiceConnecting, MvColors.warning),
+      VoiceConnectionStatus.reconnecting => (l10n.shellVoiceReconnecting, MvColors.warning),
+      VoiceConnectionStatus.failed => (l10n.shellVoiceFailed, MvColors.danger),
+      VoiceConnectionStatus.disconnected => (l10n.shellVoiceDisconnected, MvColors.textMuted),
     };
     final latency = call.latencyMs == null ? '' : ' ${call.latencyMs}ms';
 
@@ -72,7 +74,7 @@ class VoiceStatusBar extends ConsumerWidget {
           ),
           MvRoundButton(
             icon: Icons.call_end,
-            tooltip: '切断',
+            tooltip: l10n.shellVoiceDisconnect,
             background: MvColors.dangerSurface,
             foreground: MvColors.danger,
             onPressed: () => unawaited(controller.leave()),
@@ -98,7 +100,7 @@ class VoiceStatusBar extends ConsumerWidget {
           const Spacer(),
           MvRoundButton(
             icon: call.selfMuted || call.selfDeafened ? Icons.mic_off : Icons.mic_none,
-            tooltip: call.selfMuted || call.selfDeafened ? 'ミュート解除' : 'ミュート',
+            tooltip: call.selfMuted || call.selfDeafened ? l10n.shellVoiceUnmute : l10n.shellVoiceMute,
             active: call.selfMuted || call.selfDeafened,
             size: 30,
             iconSize: 16,
@@ -107,7 +109,7 @@ class VoiceStatusBar extends ConsumerWidget {
           const SizedBox(width: 6),
           MvRoundButton(
             icon: call.selfDeafened ? Icons.headset_off : Icons.headset_outlined,
-            tooltip: call.selfDeafened ? 'スピーカーミュート解除' : 'スピーカーミュート',
+            tooltip: call.selfDeafened ? l10n.shellVoiceUndeafen : l10n.shellVoiceDeafen,
             active: call.selfDeafened,
             size: 30,
             iconSize: 16,
@@ -116,7 +118,7 @@ class VoiceStatusBar extends ConsumerWidget {
           const SizedBox(width: 6),
           MvRoundButton(
             icon: Icons.settings_outlined,
-            tooltip: '音声設定',
+            tooltip: l10n.shellVoiceSettings,
             size: 30,
             iconSize: 16,
             onPressed: () => unawaited(openVoiceSettings(context)),

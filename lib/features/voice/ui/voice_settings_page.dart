@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
 import '../../../platform/android_call_service.dart';
@@ -14,14 +15,15 @@ import '../audio_backend.dart';
 import '../audio_settings.dart';
 import '../ptt_service.dart';
 import '../voice_controller.dart';
+import '../voice_error_format.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
 
 Future<void> openVoiceSettings(BuildContext context) => Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
+        builder: (context) => Scaffold(
           backgroundColor: MvColors.base,
-          appBar: AppBar(title: const Text('音声設定'), backgroundColor: MvColors.base),
+          appBar: AppBar(title: Text(context.l10n.voiceSettings), backgroundColor: MvColors.base),
           // AppBar があるため上は詰めず、ナビゲーションバー分の下余白だけ確保する。
           body: const SafeArea(top: false, child: VoiceSettingsPage()),
         ),
@@ -116,7 +118,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
             isExpanded: true,
             dropdownColor: MvColors.cardRaised,
             items: [
-              const DropdownMenuItem(value: null, child: Text('既定のデバイス')),
+              DropdownMenuItem(value: null, child: Text(context.l10n.voiceDefaultDevice)),
               for (final d in list)
                 DropdownMenuItem(value: d.id, child: Text(d.label, overflow: TextOverflow.ellipsis)),
             ],
@@ -124,15 +126,15 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
           ),
         ]);
 
-    final inDev = deviceBox('入力デバイス（マイク）', inputs, settings.inputDeviceId,
+    final inDev = deviceBox(context.l10n.voiceInputDevice, inputs, settings.inputDeviceId,
         (v) => unawaited(_update((s) => s.copyWith(inputDeviceId: v, clearInputDevice: v == null))));
-    final outDev = deviceBox('出力デバイス（スピーカー）', outputs, settings.outputDeviceId,
+    final outDev = deviceBox(context.l10n.voiceOutputDevice, outputs, settings.outputDeviceId,
         (v) => unawaited(_update((s) => s.copyWith(outputDeviceId: v, clearOutputDevice: v == null))));
 
     final body = ListView(padding: const EdgeInsets.all(24), children: [
-      const Text('音声設定', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+      Text(context.l10n.voiceSettings, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
       const SizedBox(height: 2),
-      const Text('入出力デバイス ・ VAD 入力感度 ・ Push-to-Talk ・ ノイズ抑制・入力ゲイン', style: MvText.dim),
+      Text(context.l10n.voiceSettingsDescription, style: MvText.dim),
       const SizedBox(height: 20),
       if (!audioBackendAvailable) ...[
         MvCard(
@@ -142,7 +144,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
           child: Row(children: [
             const Icon(Icons.warning_amber_rounded, color: MvColors.warning, size: 18),
             const SizedBox(width: 8),
-            Expanded(child: Text(const NoAudioBackendException().toString(), style: const TextStyle(fontSize: 12.5))),
+            Expanded(child: Text(formatVoiceError(const NoAudioBackendException(), context.l10n), style: const TextStyle(fontSize: 12.5))),
           ]),
         ),
         const SizedBox(height: 16),
@@ -155,7 +157,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
         ])
       else ...[inDev, const SizedBox(height: 14), outDev],
       const SizedBox(height: 22),
-      const Text('入力モード', style: MvText.dim),
+      Text(context.l10n.voiceInputMode, style: MvText.dim),
       const SizedBox(height: 6),
       _ModeSwitch(
         value: settings.inputMode,
@@ -164,11 +166,11 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
       const SizedBox(height: 22),
       if (settings.inputMode == VoiceInputMode.vad) ...[
         Row(children: [
-          const Expanded(
+          Expanded(
             child: Text.rich(TextSpan(children: [
-              TextSpan(text: '入力感度（', style: MvText.dim),
-              TextSpan(text: 'VAD ゲートしきい値', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-              TextSpan(text: ' / ヒステリシス 300ms）', style: MvText.dim),
+              TextSpan(text: context.l10n.voiceInputSensitivityPrefix, style: MvText.dim),
+              TextSpan(text: context.l10n.voiceVadThresholdLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+              TextSpan(text: context.l10n.voiceInputSensitivitySuffix, style: MvText.dim),
             ])),
           ),
           Text('${settings.vadThresholdDb.round()} dB', style: MvText.code),
@@ -180,14 +182,14 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
           onChanged: (v) => unawaited(_update((s) => s.copyWith(vadThresholdDb: v))),
         ),
         const SizedBox(height: 4),
-        const Text('しきい値未満は送信しません（バーの色: ライム = 送信 / 黄 → 赤 = 大きすぎ）', style: MvText.dim),
+        Text(context.l10n.voiceVadBelowThreshold, style: MvText.dim),
       ] else
         _PttKeyBox(
           keyName: settings.pttKey,
           onChanged: (k) => unawaited(_update((s) => s.copyWith(pttKey: k))),
         ),
       const SizedBox(height: 24),
-      const Text('ノイズ抑制', style: MvText.dim),
+      Text(context.l10n.voiceNoiseSuppression, style: MvText.dim),
       const SizedBox(height: 6),
       _NoiseSuppressionSwitch(
         value: settings.noiseSuppressionMode,
@@ -196,9 +198,9 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
       ),
       if (settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise && rnnoiseSupported) ...[
         const SizedBox(height: 6),
-        const Text(
-          '※ マイク入力直後に RNNoise（48kHz / 10ms）を適用します（ヘッドセット推奨 ・ WebRTC AEC 無効）',
-          style: TextStyle(fontSize: 11, color: MvColors.warning),
+        Text(
+          context.l10n.voiceRnnoiseNote,
+          style: const TextStyle(fontSize: 11, color: MvColors.warning),
         ),
       ],
       const SizedBox(height: 16),
@@ -218,16 +220,16 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
                 settings.inputGainDb.abs() > 0.05);
         final cards = [
           _ToggleCard(
-            title: 'エコー抑制',
-            sub: customCapturerActive ? 'RNNoise / 入力ゲイン使用時は無効' : 'WebRTC AEC',
+            title: context.l10n.voiceEchoCancellation,
+            sub: customCapturerActive ? context.l10n.voiceRnnoiseGainDisablesAec : context.l10n.voiceWebrtcAec,
             value: customCapturerActive ? false : settings.echoCancellation,
             onChanged: customCapturerActive
                 ? null
                 : (v) => unawaited(_update((s) => s.copyWith(echoCancellation: v))),
           ),
           _ToggleCard(
-            title: '自動ゲイン',
-            sub: 'WebRTC AGC',
+            title: context.l10n.voiceAutoGain,
+            sub: context.l10n.voiceWebrtcAgc,
             value: settings.autoGainControl,
             onChanged: (v) => unawaited(_update((s) => s.copyWith(autoGainControl: v))),
           ),
@@ -246,8 +248,8 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
       KeyedSubtree(
         key: const Key('voiceSettings.defaultRemoteNoiseSuppression'),
         child: _ToggleCard(
-          title: '他ユーザーのノイズ除去（既定）',
-          sub: 'RNNoise（通話中の右クリックでユーザーごとに変更可）',
+          title: context.l10n.voiceOtherUsersNoiseDefault,
+          sub: context.l10n.voiceOtherUsersNoiseDefaultSub,
           value: settings.defaultRemoteNoiseSuppression,
           onChanged: (v) => unawaited(
             _update((s) => s.copyWith(defaultRemoteNoiseSuppression: v)),
@@ -255,7 +257,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
         ),
       ),
       const SizedBox(height: 24),
-      const Text('通話参加時の初期状態', style: MvText.dim),
+      Text(context.l10n.voiceJoinInitialState, style: MvText.dim),
       const SizedBox(height: 6),
       KeyedSubtree(
         key: const Key('voiceSettings.joinMuteMode'),
@@ -264,18 +266,18 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
           initialValue: settings.joinMuteMode,
           isExpanded: true,
           dropdownColor: MvColors.cardRaised,
-          items: const [
+          items: [
             DropdownMenuItem(
               value: VoiceJoinMuteMode.speakerMuted,
-              child: Text('スピーカーミュート（マイクもミュート）', overflow: TextOverflow.ellipsis),
+              child: Text(context.l10n.voiceJoinSpeakerMuted, overflow: TextOverflow.ellipsis),
             ),
             DropdownMenuItem(
               value: VoiceJoinMuteMode.micMuted,
-              child: Text('マイクミュート', overflow: TextOverflow.ellipsis),
+              child: Text(context.l10n.voiceJoinMicMuted, overflow: TextOverflow.ellipsis),
             ),
             DropdownMenuItem(
               value: VoiceJoinMuteMode.none,
-              child: Text('ミュートなし', overflow: TextOverflow.ellipsis),
+              child: Text(context.l10n.voiceJoinNone, overflow: TextOverflow.ellipsis),
             ),
           ],
           onChanged: (v) {
@@ -287,7 +289,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
       ),
       if (Platform.isAndroid) ...[
         const SizedBox(height: 24),
-        const Text('バックグラウンド・スリープ中の通話', style: MvText.dim),
+        Text(context.l10n.voiceSettingsBackgroundCallTitle, style: MvText.dim),
         const SizedBox(height: 6),
         _BatteryOptimizationCard(
           ignoring: _ignoringBatteryOptimizations,
@@ -338,8 +340,8 @@ class _ModeSwitch extends StatelessWidget {
         border: Border.all(color: MvColors.border),
       ),
       child: Row(children: [
-        seg(VoiceInputMode.vad, '音声検出 (VAD)'),
-        seg(VoiceInputMode.pushToTalk, 'プッシュトゥトーク (PTT)'),
+        seg(VoiceInputMode.vad, context.l10n.voiceInputModeVad),
+        seg(VoiceInputMode.pushToTalk, context.l10n.voiceInputModePtt),
       ]),
     );
   }
@@ -441,10 +443,10 @@ class _PttKeyBoxState extends State<_PttKeyBox> {
   @override
   Widget build(BuildContext context) {
     final note = Platform.isAndroid
-        ? '※ Android では通話画面の PTT ボタンを使います'
+        ? context.l10n.voicePttAndroidNote
         : isWayland
-            ? '※ Wayland ではアプリにフォーカスがあるときのみ動作します'
-            : '※ 他のアプリを使っていても動作します（グローバルホットキー）';
+            ? context.l10n.voicePttWaylandNote
+            : context.l10n.voicePttGlobalNote;
     return MvCard(
       shadow: false,
       color: MvColors.cardRaised,
@@ -458,7 +460,7 @@ class _PttKeyBoxState extends State<_PttKeyBox> {
           return KeyEventResult.handled;
         },
         child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8, children: [
-          const Text('PTT ショートカット', style: TextStyle(fontSize: 13)),
+          Text(context.l10n.voicePttShortcut, style: const TextStyle(fontSize: 13)),
           InkWell(
             borderRadius: MvRadius.brPill,
             onTap: () {
@@ -472,7 +474,7 @@ class _PttKeyBoxState extends State<_PttKeyBox> {
                 borderRadius: MvRadius.brPill,
                 border: Border.all(color: _recording ? MvColors.warning : MvColors.accentBright),
               ),
-              child: Text(_recording ? 'キーを押してください…' : PttKeys.label(widget.keyName),
+              child: Text(_recording ? context.l10n.voicePttPressKey : PttKeys.label(widget.keyName),
                   style: MvText.code.copyWith(fontSize: 12, fontWeight: FontWeight.w700)),
             ),
           ),
@@ -500,7 +502,7 @@ class _NoiseSuppressionSwitch extends StatelessWidget {
       final on = m == value;
       return Expanded(
         child: Tooltip(
-          message: enabled ? '' : 'RNNoise は Linux のみ対応しています',
+          message: enabled ? '' : context.l10n.voiceRnnoiseNotSupported,
           child: GestureDetector(
             onTap: enabled ? () => onChanged(m) : null,
             child: AnimatedContainer(
@@ -537,10 +539,10 @@ class _NoiseSuppressionSwitch extends StatelessWidget {
         border: Border.all(color: MvColors.border),
       ),
       child: Row(children: [
-        seg(NoiseSuppressionMode.off, 'オフ'),
+        seg(NoiseSuppressionMode.off, context.l10n.voiceOff),
         seg(
           NoiseSuppressionMode.rnnoise,
-          rnnoiseEnabled ? 'RNNoise' : 'ノイズ抑制 (WebRTC)',
+          rnnoiseEnabled ? 'RNNoise' : context.l10n.voiceNoiseSuppressionWebrtc,
         ),
       ]),
     );
@@ -590,8 +592,8 @@ class _InputGainCardState extends State<_InputGainCard> {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
-          const Expanded(
-            child: Text('マイク入力ゲイン', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+          Expanded(
+            child: Text(context.l10n.voiceMicGain, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           ),
           Text(
             _formatDb(clamped),
@@ -637,7 +639,7 @@ class _InputGainCardState extends State<_InputGainCard> {
                       }
                     : null,
                 child: Tooltip(
-                  message: '0.0 dB にリセット',
+                  message: context.l10n.voiceResetGain,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     child: Text(
@@ -655,9 +657,9 @@ class _InputGainCardState extends State<_InputGainCard> {
         ),
         if (!widget.enabled) ...[
           const SizedBox(height: 6),
-          const Text(
-            '※ マイク入力ゲインは現在 Linux / Windows のみ対応しています',
-            style: TextStyle(fontSize: 11, color: MvColors.textDim),
+          Text(
+            context.l10n.voiceMicGainUnsupported,
+            style: const TextStyle(fontSize: 11, color: MvColors.textDim),
           ),
         ],
       ]),
@@ -704,18 +706,23 @@ class _BatteryOptimizationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final (icon, color, message) = switch (ignoring) {
       true => (
           Icons.battery_saver_rounded,
           MvColors.online,
-          'バッテリーの最適化は除外されています（スリープ中も通話が安定します）',
+          l10n.voiceSettingsBatteryExempt,
         ),
       false => (
           Icons.battery_alert_rounded,
           MvColors.warning,
-          'バッテリーの最適化が有効です。長時間のスリープ中に通話が切れる場合は「制限なし」に設定してください',
+          l10n.voiceSettingsBatteryNotExempt,
         ),
-      null => (Icons.battery_unknown_rounded, MvColors.textDim, '確認中…'),
+      null => (
+          Icons.battery_unknown_rounded,
+          MvColors.textDim,
+          l10n.voiceSettingsBatteryChecking,
+        ),
     };
     return MvCard(
       shadow: false,
@@ -740,9 +747,9 @@ class _BatteryOptimizationCard extends StatelessWidget {
                 borderRadius: MvRadius.brPill,
                 border: Border.all(color: MvColors.accentBright),
               ),
-              child: const Text(
-                'バッテリー設定を開く',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MvColors.accentText),
+              child: Text(
+                l10n.voiceSettingsOpenBatterySettings,
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MvColors.accentText),
               ),
             ),
           ),

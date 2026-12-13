@@ -1,7 +1,11 @@
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix_voice/features/spaces/space_tree.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 
 void main() {
+  final l10n = lookupAppLocalizations(const Locale('ja'));
+
   SpaceRoomInfo room(String id, String name, {bool voice = false, bool joined = true}) =>
       SpaceRoomInfo(id: id, name: name, isVoice: voice, joined: joined);
 
@@ -18,8 +22,9 @@ void main() {
         isSpace: true,
         children: [SpaceChildRef('!a'), SpaceChildRef('!b'), SpaceChildRef('!c')],
       );
-      final tree = buildChannelTree(space, (id) => rooms[id]);
+      final tree = buildChannelTree(space, (id) => rooms[id], l10n: l10n);
       expect(tree.map((c) => c.id), ['default:text', 'default:voice']);
+      expect(tree.map((c) => c.name), ['テキストチャンネル', 'ボイスチャンネル']);
       expect(tree[0].channels.map((c) => c.name), ['一般', '雑談']);
       expect(tree[1].channels.single.kind, ChannelKind.voice);
     });
@@ -35,7 +40,8 @@ void main() {
         SpaceChildRef('!3'),
         SpaceChildRef('!4', order: 'a'),
       ]);
-      final names = buildChannelTree(space, (id) => rooms[id])[0].channels.map((c) => c.name);
+      final names =
+          buildChannelTree(space, (id) => rooms[id], l10n: l10n)[0].channels.map((c) => c.name);
       expect(names, ['gamma', 'zeta', 'alpha', 'Beta']);
     });
 
@@ -45,7 +51,8 @@ void main() {
         SpaceChildRef('!1', order: 'x' * 51),
         const SpaceChildRef('!2', order: '\n'),
       ]);
-      final names = buildChannelTree(space, (id) => rooms[id])[0].channels.map((c) => c.name);
+      final names =
+          buildChannelTree(space, (id) => rooms[id], l10n: l10n)[0].channels.map((c) => c.name);
       expect(names, ['a', 'b']);
     });
 
@@ -62,7 +69,7 @@ void main() {
         '!deep': room('!deep', 'deep'),
       };
       const space = SpaceRoomInfo(id: '!s', name: 's', isSpace: true, children: [SpaceChildRef('!sub')]);
-      final tree = buildChannelTree(space, (id) => rooms[id]);
+      final tree = buildChannelTree(space, (id) => rooms[id], l10n: l10n);
       final sub = tree.firstWhere((c) => c.id == '!sub');
       expect(sub.name, 'バックエンド');
       expect(sub.channels.map((c) => c.name), ['api']);
@@ -77,9 +84,14 @@ void main() {
         SpaceChildRef('!missing'),
         SpaceChildRef('!u'),
       ]);
-      expect(buildChannelTree(space, (id) => rooms[id])[0].channels.map((c) => c.roomId), ['!a', '!u']);
       expect(
-        buildChannelTree(space, (id) => rooms[id], includeUnjoined: false)[0].channels.map((c) => c.roomId),
+        buildChannelTree(space, (id) => rooms[id], l10n: l10n)[0].channels.map((c) => c.roomId),
+        ['!a', '!u'],
+      );
+      expect(
+        buildChannelTree(space, (id) => rooms[id], includeUnjoined: false, l10n: l10n)[0]
+            .channels
+            .map((c) => c.roomId),
         ['!a'],
       );
     });

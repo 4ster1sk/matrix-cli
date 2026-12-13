@@ -5,12 +5,14 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:matrix/matrix.dart';
 
 import '../core/app_config.dart';
 import '../core/logging.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'notification_settings.dart';
 
 final _log = log('notifications');
@@ -34,7 +36,8 @@ class NotificationService {
     required this.settings,
     required this.isRoomVisible,
     required this.onOpenRoom,
-  });
+    AppLocalizations Function()? l10n,
+  }) : _l10n = l10n ?? (() => lookupAppLocalizations(const Locale('ja')));
 
   final Client client;
   final NotificationSettings Function() settings;
@@ -42,6 +45,7 @@ class NotificationService {
   /// そのルームを開いていて、かつウィンドウにフォーカスがあるか。
   final bool Function(String roomId) isRoomVisible;
   final void Function(String roomId) onOpenRoom;
+  final AppLocalizations Function() _l10n;
 
   final _plugin = FlutterLocalNotificationsPlugin();
   StreamSubscription<Event>? _sub;
@@ -57,7 +61,7 @@ class NotificationService {
             settings: InitializationSettings(
               android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
               linux: LinuxInitializationSettings(
-                defaultActionName: '開く',
+                defaultActionName: _l10n().notificationLinuxOpenAction,
                 defaultIcon: AssetsLinuxIcon('assets/icons/app_icon.png'),
               ),
               windows: const WindowsInitializationSettings(
@@ -100,9 +104,10 @@ class NotificationService {
 
     final sender = event.senderFromMemoryOrFallback.calcDisplayname();
     final roomName = room.getLocalizedDisplayname();
-    final title = room.isDirectChat ? sender : '$sender（#$roomName）';
+    final l10n = _l10n();
+    final title = room.isDirectChat ? sender : l10n.notificationGroupTitle(sender, roomName);
     final body = event.type == EventTypes.Encrypted
-        ? '暗号化されたメッセージ'
+        ? l10n.notificationEncryptedBody
         : event.calcLocalizedBody(const MatrixDefaultLocalizations(), hideReply: true, plaintextBody: true);
     final sound = settings().playSound;
 
@@ -115,7 +120,7 @@ class NotificationService {
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             room.isDirectChat ? 'dm' : 'messages',
-            room.isDirectChat ? 'ダイレクトメッセージ' : 'メッセージ',
+            room.isDirectChat ? l10n.notificationChannelDirect : l10n.notificationChannelMessages,
             importance: Importance.high,
             priority: Priority.high,
             playSound: sound,

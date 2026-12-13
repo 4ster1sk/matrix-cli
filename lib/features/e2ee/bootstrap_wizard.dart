@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/client_manager.dart';
@@ -94,11 +95,11 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(children: [
-            Icon(Icons.lock_outline, color: MvColors.accentBright),
-            SizedBox(width: 10),
-            Text('エンドツーエンド暗号化',
-                style: TextStyle(
+          Row(children: [
+            const Icon(Icons.lock_outline, color: MvColors.accentBright),
+            const SizedBox(width: 10),
+            Text(context.l10n.e2eeTitle,
+                style: const TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                     color: MvColors.textStrong)),
@@ -130,14 +131,13 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
 
   List<Widget> _body() {
     final client = ref.read(clientProvider);
+    final l10n = context.l10n;
 
     if (_recoveryKey != null) {
       return [
-        const Text('リカバリーキーを保存してください', style: MvText.section),
+        Text(l10n.e2eeRecoveryKeySaveTitle, style: MvText.section),
         const SizedBox(height: 8),
-        const Text(
-            '新しいデバイスで過去の暗号化メッセージを読むときに必要です。パスワードマネージャーなど安全な場所に保存してください。',
-            style: MvText.dim),
+        Text(l10n.e2eeRecoveryKeySaveBody, style: MvText.dim),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(14),
@@ -154,38 +154,39 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
               await Clipboard.setData(ClipboardData(text: _recoveryKey!));
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('コピーしました')));
+                    SnackBar(content: Text(l10n.e2eeRecoveryKeyCopied)));
               }
             },
             icon: const Icon(Icons.copy, size: 16),
-            label: const Text('コピー'),
+            label: Text(l10n.e2eeRecoveryKeyCopy),
           ),
         ),
         CheckboxListTile(
           contentPadding: EdgeInsets.zero,
           value: _savedConfirmed,
           onChanged: (v) => setState(() => _savedConfirmed = v ?? false),
-          title: const Text('安全な場所に保存しました', style: TextStyle(fontSize: 13)),
+          title: Text(l10n.e2eeSavedConfirm,
+              style: const TextStyle(fontSize: 13)),
           controlAffinity: ListTileControlAffinity.leading,
         ),
         FilledButton(
             onPressed: _savedConfirmed ? _finish : null,
-            child: const Text('完了')),
+            child: Text(l10n.commonDone)),
       ];
     }
 
     switch (widget.info.status) {
       case CryptoSetupStatus.unavailable:
         return [
-          const Text('暗号化ライブラリを読み込めなかったため、暗号化ルームは利用できません。'),
+          Text(l10n.e2eeUnavailableBody),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _skip, child: const Text('続ける')),
+          FilledButton(onPressed: _skip, child: Text(l10n.e2eeContinue)),
         ];
       case CryptoSetupStatus.ready:
         return [
-          const Text('このデバイスは設定済みです。'),
+          Text(l10n.e2eeReadyBody),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _finish, child: const Text('閉じる')),
+          FilledButton(onPressed: _finish, child: Text(l10n.commonClose)),
         ];
       case CryptoSetupStatus.notInitialized:
         // クロス署名も SSSS もないアカウントでは、他のデバイスで検証しても
@@ -193,9 +194,8 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
         return [
           Text(
             widget.info.hasOtherDevices
-                ? 'このアカウントにはまだクロス署名の鍵がありません（他のデバイスでも未設定です）。'
-                    'ここで鍵を作成すると、他のデバイスはあとでこのデバイスから検証できます。'
-                : 'このアカウントにはまだ暗号化の鍵がありません。鍵を作成し、バックアップ用のリカバリーキーを発行します。',
+                ? l10n.e2eeNotInitializedOtherDevices
+                : l10n.e2eeNotInitializedBody,
             style: const TextStyle(height: 1.5),
           ),
           const SizedBox(height: 20),
@@ -206,33 +206,33 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
                       final key = await createCryptoIdentity(client);
                       setState(() => _recoveryKey = key);
                     }),
-            child: Text(_busy ? '作成しています…' : '暗号化を設定する'),
+            child: Text(_busy ? l10n.e2eeCreating : l10n.e2eeSetupAction),
           ),
           const SizedBox(height: 8),
-          TextButton(onPressed: _busy ? null : _skip, child: const Text('あとで')),
+          TextButton(onPressed: _busy ? null : _skip, child: Text(l10n.e2eeLater)),
         ];
       case CryptoSetupStatus.needsRestore:
         return [
           Text(
             widget.info.hasSsss
-                ? 'このデバイスで暗号化メッセージを読むには、他のデバイスで検証するか、リカバリーキーを入力してください。'
-                : 'このデバイスで暗号化メッセージを読むには、ログイン済みの他のデバイスで検証してください。',
+                ? l10n.e2eeNeedsRestoreWithSsss
+                : l10n.e2eeNeedsRestoreOtherDevice,
             style: const TextStyle(height: 1.5),
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: _busy ? null : _verifyWithOtherDevice,
             icon: const Icon(Icons.devices, size: 18),
-            label: const Text('他のデバイスで検証'),
+            label: Text(l10n.e2eeVerifyWithOtherDevice),
           ),
           if (widget.info.hasSsss) ...[
             const SizedBox(height: 16),
             TextField(
               controller: _keyInput,
               enabled: !_busy,
-              decoration: const InputDecoration(
-                hintText: 'リカバリーキー（EsT… の 48 文字）またはパスフレーズ',
-                prefixIcon: Icon(Icons.key, size: 18),
+              decoration: InputDecoration(
+                hintText: l10n.e2eeRecoveryKeyHint,
+                prefixIcon: const Icon(Icons.key, size: 18),
               ),
             ),
             const SizedBox(height: 10),
@@ -240,15 +240,17 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
               onPressed: _busy
                   ? null
                   : () => _run(() async {
-                        await restoreWithRecoveryKey(client, _keyInput.text);
+                        await restoreWithRecoveryKey(
+                            client, _keyInput.text, l10n);
                         _finish();
                       }),
-              child: Text(_busy ? '復元しています…' : 'リカバリーキーで復元'),
+              child: Text(
+                  _busy ? l10n.e2eeRestoring : l10n.e2eeRestoreAction),
             ),
           ] else ...[
             const SizedBox(height: 12),
-            const Text(
-              'このアカウントにはリカバリーキーが設定されていません。',
+            Text(
+              l10n.e2eeNoRecoveryKey,
               style: MvText.dim,
             ),
           ],
@@ -259,9 +261,9 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
               TextButton(
                 onPressed: _busy ? null : _confirmReset,
                 style: TextButton.styleFrom(foregroundColor: MvColors.danger),
-                child: const Text('キーを失くした（リセット）'),
+                child: Text(l10n.e2eeResetKey),
               ),
-              TextButton(onPressed: _busy ? null : _skip, child: const Text('あとで')),
+              TextButton(onPressed: _busy ? null : _skip, child: Text(l10n.e2eeLater)),
             ],
           ),
         ];
@@ -274,20 +276,20 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
   }
 
   Future<void> _confirmReset() async {
+    final l10n = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('暗号化をリセットしますか？'),
-        content: const Text(
-            '新しい鍵を作り直します。過去の暗号化メッセージは読めなくなり、他のユーザーには再検証が必要になります。'),
+        title: Text(l10n.e2eeResetConfirmTitle),
+        content: Text(l10n.e2eeResetConfirmBody),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('キャンセル')),
+              child: Text(l10n.commonCancel)),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: MvColors.danger),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('リセット'),
+            child: Text(l10n.e2eeResetConfirmAction),
           ),
         ],
       ),

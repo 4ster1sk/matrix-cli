@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/client_manager.dart';
@@ -70,6 +71,7 @@ class ThreadPanel extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final data = ref.watch(timelineProvider(roomId)).value;
     final history = ref.watch(threadHistoryProvider((roomId: roomId, rootId: rootId)));
     if (data == null) {
@@ -101,9 +103,9 @@ class ThreadPanel extends ConsumerWidget {
             child: Row(children: [
               const Icon(Icons.forum_outlined, size: 18, color: MvColors.info),
               const SizedBox(width: 8),
-              const Expanded(child: Text('スレッド', style: MvText.header)),
+              Expanded(child: Text(l10n.chatThreads, style: MvText.header)),
               IconButton(
-                tooltip: '閉じる',
+                tooltip: l10n.commonClose,
                 onPressed: () => ref.read(navProvider.notifier).closeThread(),
                 icon: const Icon(Icons.close, size: 18),
               ),
@@ -130,7 +132,7 @@ class ThreadPanel extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(children: [
-                  Text('${replies.length}件の返信', style: MvText.dim),
+                  Text(l10n.chatThreadReplyCount(replies.length), style: MvText.dim),
                   const SizedBox(width: 8),
                   const Expanded(child: Divider()),
                 ]),
@@ -160,7 +162,7 @@ class ThreadPanel extends ConsumerWidget {
             room: data.room,
             threadRootId: rootId,
             threadLastEventId: () => replies.isEmpty ? null : replies.last.eventId,
-            hint: 'スレッドに返信…',
+            hint: l10n.chatThreadReplyHint,
           ),
         ),
       ],

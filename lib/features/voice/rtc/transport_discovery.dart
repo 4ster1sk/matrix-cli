@@ -22,11 +22,20 @@ import 'call_membership.dart';
 const kWellKnownRtcFociKey = 'org.matrix.msc4143.rtc_foci';
 
 class RtcTransportDiscoveryException implements Exception {
-  RtcTransportDiscoveryException(this.message);
+  RtcTransportDiscoveryException(
+    this.message, {
+    this.code = RtcTransportDiscoveryErrorCode.noLivekitTransport,
+    this.detail,
+  });
   final String message;
+  final RtcTransportDiscoveryErrorCode code;
+  final String? detail;
   @override
   String toString() => 'RtcTransportDiscoveryException: $message';
 }
+
+/// [RtcTransportDiscoveryException] の失敗理由（UI 側で文言に変換する）。
+enum RtcTransportDiscoveryErrorCode { noLivekitTransport }
 
 /// トランスポートの探索結果。
 class RtcTransportDiscoveryResult {

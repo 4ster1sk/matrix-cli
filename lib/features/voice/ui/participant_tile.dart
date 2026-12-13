@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_avatar.dart';
 import '../voice_models.dart';
@@ -54,7 +55,9 @@ class ParticipantTile extends ConsumerWidget {
                 borderRadius: MvRadius.brPill,
               ),
               child: Text(
-                p.isLocal ? '${p.displayName} (自分)' : p.displayName,
+                p.isLocal
+                    ? context.l10n.voiceSelfName(p.displayName)
+                    : p.displayName,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 12,
@@ -71,12 +74,12 @@ class ParticipantTile extends ConsumerWidget {
           child: _StatusIcon(p: p),
         ),
         if (p.quality == VoiceQuality.poor)
-          const Positioned(
+          Positioned(
             right: 10,
             top: 10,
             child: Tooltip(
-              message: '接続品質が低下しています',
-              child: Icon(Icons.network_check, size: 16, color: MvColors.warning),
+              message: context.l10n.voicePoorConnection,
+              child: const Icon(Icons.network_check, size: 16, color: MvColors.warning),
             ),
           ),
         if (speaking)
@@ -197,7 +200,8 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text('${widget.participant.displayName} — ユーザー音量',
+              child: Text(
+                  context.l10n.voiceUserVolume(widget.participant.displayName),
                   overflow: TextOverflow.ellipsis, style: MvText.user),
             ),
             Text(
@@ -222,7 +226,7 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
                   borderRadius: MvRadius.brSm,
                   onTap: _muted ? null : () => _setVolume(kDefaultParticipantVolume),
                   child: Tooltip(
-                    message: '100% にリセット',
+                    message: context.l10n.voiceReset100,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       child: Text(
@@ -245,7 +249,7 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
               setState(() => _muted = v ?? false);
               unawaited(_apply());
             },
-            title: const Text('ローカルミュート（自分だけ消音）', style: TextStyle(fontSize: 12.5)),
+            title: Text(context.l10n.voiceLocalMute, style: const TextStyle(fontSize: 12.5)),
           ),
           CheckboxListTile(
             key: const Key('participantPopover.noiseSuppression'),
@@ -258,7 +262,7 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
               setState(() => _noiseSuppression = next);
               unawaited(_applyNoiseSuppression(next));
             },
-            title: const Text('ノイズ除去（RNNoise）', style: TextStyle(fontSize: 12.5)),
+            title: Text(context.l10n.voiceNoiseRemoval, style: const TextStyle(fontSize: 12.5)),
           ),
         ]),
       ),

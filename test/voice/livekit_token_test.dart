@@ -161,6 +161,11 @@ void main() {
         isA<LivekitTokenException>()
             .having((e) => e.statusCode, 'statusCode', 502)
             .having((e) => e.errcode, 'errcode', 'M_UNKNOWN')
+            .having(
+              (e) => e.code,
+              'code',
+              LivekitTokenErrorCode.httpError,
+            )
             .having((e) => e.message, 'message', contains('/get_token')),
       ),
     );
@@ -204,7 +209,16 @@ void main() {
       openIdToken: () async => throw Exception('no openid'),
       httpClient: MockClient((_) async => http.Response('', 200)),
     );
-    await expectLater(get(p), throwsA(isA<LivekitTokenException>()));
+    await expectLater(
+      get(p),
+      throwsA(
+        isA<LivekitTokenException>().having(
+          (e) => e.code,
+          'code',
+          LivekitTokenErrorCode.openIdFailed,
+        ),
+      ),
+    );
   });
 
   test('ネットワークエラーでも次のエンドポイントを試す', () async {

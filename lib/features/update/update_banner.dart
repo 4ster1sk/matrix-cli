@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/l10n.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import 'update_checker.dart';
@@ -49,6 +50,7 @@ class UpdateBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final title = update.title;
     final compact = isCompactLayout(context);
     return Material(
@@ -65,7 +67,7 @@ class UpdateBanner extends ConsumerWidget {
                 child: Text.rich(
                   TextSpan(children: [
                     TextSpan(
-                      text: '新しい Nightly ビルドがあります: ${update.buildNumber}',
+                      text: l10n.updateBannerAvailable(update.buildNumber),
                       style: const TextStyle(fontWeight: FontWeight.w700, color: MvColors.textStrong),
                     ),
                     if (title != null && !compact)
@@ -79,10 +81,10 @@ class UpdateBanner extends ConsumerWidget {
               const SizedBox(width: 8),
               TextButton(
                 onPressed: () => unawaited(openBuildPage(update)),
-                child: Text(compact ? '開く' : 'ダウンロードページを開く'),
+                child: Text(compact ? l10n.updateBannerOpenCompact : l10n.updateOpenDownloadPage),
               ),
               IconButton(
-                tooltip: 'このビルドの通知を閉じる',
+                tooltip: l10n.updateBannerDismissTooltip,
                 iconSize: 18,
                 icon: const Icon(Icons.close),
                 onPressed: () => unawaited(

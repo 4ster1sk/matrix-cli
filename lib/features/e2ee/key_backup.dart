@@ -5,6 +5,7 @@ import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../core/client_manager.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 enum CryptoSetupStatus {
   /// E2EE が使えない（vodozemac の読み込みに失敗した等）。
@@ -170,10 +171,14 @@ Future<String> createCryptoIdentity(Client client, {String? passphrase}) =>
 
 /// リカバリーキー（またはパスフレーズ）で鍵を復元し、このデバイスを自己署名する。
 /// クロス署名のみ・バックアップ未設定など部分構成の SSSS にも対応する。
-Future<void> restoreWithRecoveryKey(Client client, String keyOrPassphrase) async {
+Future<void> restoreWithRecoveryKey(
+  Client client,
+  String keyOrPassphrase,
+  AppLocalizations l10n,
+) async {
   final trimmed = keyOrPassphrase.trim();
   if (trimmed.isEmpty) {
-    throw Exception('リカバリーキーまたはパスフレーズを入力してください');
+    throw Exception(l10n.e2eeRecoveryKeyRequired);
   }
   final s = await client.getCryptoIdentityState();
   if (s.initialized) {
@@ -181,7 +186,7 @@ Future<void> restoreWithRecoveryKey(Client client, String keyOrPassphrase) async
   } else {
     final encryption = client.encryption;
     if (encryption == null) {
-      throw Exception('暗号化が利用できません');
+      throw Exception(l10n.e2eeEncryptionUnavailable);
     }
     final handle = encryption.ssss.open();
     await handle.unlock(keyOrPassphrase: trimmed, postUnlock: true);
