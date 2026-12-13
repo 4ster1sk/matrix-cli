@@ -11,7 +11,7 @@
 
 ## ビルド環境
 
-- Flutter: `.fvmrc` で固定したバージョン（3.50.2）を使う。FVM があれば `fvm install`（SDK は FVM のキャッシュに入り、`.fvm/flutter_sdk` はそこへの symlink）、なければ `~/sdk/flutter` に同じバージョンを置く
+- Flutter: `.fvmrc` で固定したバージョン（3.50.3）を使う。FVM があれば `fvm install`（SDK は FVM のキャッシュに入り、`.fvm/flutter_sdk` はそこへの symlink）、なければ `~/sdk/flutter` に同じバージョンを置く
 - Rust: rustup（`flutter_vodozemac` のビルドに必要）
 - Android SDK: `~/sdk/android`
 
