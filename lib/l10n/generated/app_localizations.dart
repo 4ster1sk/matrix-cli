@@ -1476,6 +1476,390 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'スレッドに返信…'**
   String get chatThreadReplyHint;
+
+  /// No description provided for @e2eeTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'エンドツーエンド暗号化'**
+  String get e2eeTitle;
+
+  /// No description provided for @e2eeRecoveryKeySaveTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'リカバリーキーを保存してください'**
+  String get e2eeRecoveryKeySaveTitle;
+
+  /// No description provided for @e2eeRecoveryKeySaveBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'新しいデバイスで過去の暗号化メッセージを読むときに必要です。パスワードマネージャーなど安全な場所に保存してください。'**
+  String get e2eeRecoveryKeySaveBody;
+
+  /// No description provided for @e2eeRecoveryKeyCopied.
+  ///
+  /// In ja, this message translates to:
+  /// **'コピーしました'**
+  String get e2eeRecoveryKeyCopied;
+
+  /// No description provided for @e2eeRecoveryKeyCopy.
+  ///
+  /// In ja, this message translates to:
+  /// **'コピー'**
+  String get e2eeRecoveryKeyCopy;
+
+  /// No description provided for @e2eeSavedConfirm.
+  ///
+  /// In ja, this message translates to:
+  /// **'安全な場所に保存しました'**
+  String get e2eeSavedConfirm;
+
+  /// No description provided for @e2eeUnavailableBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'暗号化ライブラリを読み込めなかったため、暗号化ルームは利用できません。'**
+  String get e2eeUnavailableBody;
+
+  /// No description provided for @e2eeContinue.
+  ///
+  /// In ja, this message translates to:
+  /// **'続ける'**
+  String get e2eeContinue;
+
+  /// No description provided for @e2eeReadyBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'このデバイスは設定済みです。'**
+  String get e2eeReadyBody;
+
+  /// No description provided for @e2eeNotInitializedOtherDevices.
+  ///
+  /// In ja, this message translates to:
+  /// **'このアカウントにはまだクロス署名の鍵がありません（他のデバイスでも未設定です）。ここで鍵を作成すると、他のデバイスはあとでこのデバイスから検証できます。'**
+  String get e2eeNotInitializedOtherDevices;
+
+  /// No description provided for @e2eeNotInitializedBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'このアカウントにはまだ暗号化の鍵がありません。鍵を作成し、バックアップ用のリカバリーキーを発行します。'**
+  String get e2eeNotInitializedBody;
+
+  /// No description provided for @e2eeCreating.
+  ///
+  /// In ja, this message translates to:
+  /// **'作成しています…'**
+  String get e2eeCreating;
+
+  /// No description provided for @e2eeSetupAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'暗号化を設定する'**
+  String get e2eeSetupAction;
+
+  /// No description provided for @e2eeLater.
+  ///
+  /// In ja, this message translates to:
+  /// **'あとで'**
+  String get e2eeLater;
+
+  /// No description provided for @e2eeNeedsRestoreWithSsss.
+  ///
+  /// In ja, this message translates to:
+  /// **'このデバイスで暗号化メッセージを読むには、他のデバイスで検証するか、リカバリーキーを入力してください。'**
+  String get e2eeNeedsRestoreWithSsss;
+
+  /// No description provided for @e2eeNeedsRestoreOtherDevice.
+  ///
+  /// In ja, this message translates to:
+  /// **'このデバイスで暗号化メッセージを読むには、ログイン済みの他のデバイスで検証してください。'**
+  String get e2eeNeedsRestoreOtherDevice;
+
+  /// No description provided for @e2eeVerifyWithOtherDevice.
+  ///
+  /// In ja, this message translates to:
+  /// **'他のデバイスで検証'**
+  String get e2eeVerifyWithOtherDevice;
+
+  /// No description provided for @e2eeRecoveryKeyHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'リカバリーキー（EsT… の 48 文字）またはパスフレーズ'**
+  String get e2eeRecoveryKeyHint;
+
+  /// No description provided for @e2eeRestoring.
+  ///
+  /// In ja, this message translates to:
+  /// **'復元しています…'**
+  String get e2eeRestoring;
+
+  /// No description provided for @e2eeRestoreAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'リカバリーキーで復元'**
+  String get e2eeRestoreAction;
+
+  /// No description provided for @e2eeNoRecoveryKey.
+  ///
+  /// In ja, this message translates to:
+  /// **'このアカウントにはリカバリーキーが設定されていません。'**
+  String get e2eeNoRecoveryKey;
+
+  /// No description provided for @e2eeResetKey.
+  ///
+  /// In ja, this message translates to:
+  /// **'キーを失くした（リセット）'**
+  String get e2eeResetKey;
+
+  /// No description provided for @e2eeResetConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'暗号化をリセットしますか？'**
+  String get e2eeResetConfirmTitle;
+
+  /// No description provided for @e2eeResetConfirmBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'新しい鍵を作り直します。過去の暗号化メッセージは読めなくなり、他のユーザーには再検証が必要になります。'**
+  String get e2eeResetConfirmBody;
+
+  /// No description provided for @e2eeResetConfirmAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'リセット'**
+  String get e2eeResetConfirmAction;
+
+  /// No description provided for @e2eeRecoveryKeyRequired.
+  ///
+  /// In ja, this message translates to:
+  /// **'リカバリーキーまたはパスフレーズを入力してください'**
+  String get e2eeRecoveryKeyRequired;
+
+  /// No description provided for @e2eeEncryptionUnavailable.
+  ///
+  /// In ja, this message translates to:
+  /// **'暗号化が利用できません'**
+  String get e2eeEncryptionUnavailable;
+
+  /// No description provided for @e2eeVerifyNoLoginInfo.
+  ///
+  /// In ja, this message translates to:
+  /// **'ログイン情報が取得できません'**
+  String get e2eeVerifyNoLoginInfo;
+
+  /// No description provided for @e2eeVerifyDeviceKeysFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'デバイス鍵の取得に失敗しました。少し待ってからもう一度お試しください'**
+  String get e2eeVerifyDeviceKeysFailed;
+
+  /// No description provided for @e2eeVerifyNoOtherDevice.
+  ///
+  /// In ja, this message translates to:
+  /// **'検証できる他のデバイスが見つかりません'**
+  String get e2eeVerifyNoOtherDevice;
+
+  /// No description provided for @e2eeVerifyCanceledTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'検証を中止しました'**
+  String get e2eeVerifyCanceledTitle;
+
+  /// 検証の中止理由
+  ///
+  /// In ja, this message translates to:
+  /// **'理由: {reason}'**
+  String e2eeVerifyCanceledReason(String reason);
+
+  /// No description provided for @e2eeVerifyUnknownReason.
+  ///
+  /// In ja, this message translates to:
+  /// **'不明'**
+  String get e2eeVerifyUnknownReason;
+
+  /// No description provided for @e2eeVerifyRequestTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'検証のリクエスト'**
+  String get e2eeVerifyRequestTitle;
+
+  /// 他デバイスからの検証リクエストの説明
+  ///
+  /// In ja, this message translates to:
+  /// **'{userId}（{deviceId}）から検証を求められています。'**
+  String e2eeVerifyRequestBody(String userId, String deviceId);
+
+  /// No description provided for @e2eeVerifyNewDevice.
+  ///
+  /// In ja, this message translates to:
+  /// **'新しいデバイス'**
+  String get e2eeVerifyNewDevice;
+
+  /// No description provided for @e2eeVerifyReject.
+  ///
+  /// In ja, this message translates to:
+  /// **'拒否'**
+  String get e2eeVerifyReject;
+
+  /// No description provided for @e2eeVerifyAccept.
+  ///
+  /// In ja, this message translates to:
+  /// **'受け入れる'**
+  String get e2eeVerifyAccept;
+
+  /// No description provided for @e2eeVerifyChooseMethodTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'検証方法の選択'**
+  String get e2eeVerifyChooseMethodTitle;
+
+  /// No description provided for @e2eeVerifyEmojiChoiceBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'絵文字を比べて検証します。'**
+  String get e2eeVerifyEmojiChoiceBody;
+
+  /// No description provided for @e2eeVerifyEmojiAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'絵文字で検証'**
+  String get e2eeVerifyEmojiAction;
+
+  /// No description provided for @e2eeVerifyRecoveryKeyTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'リカバリーキーの確認'**
+  String get e2eeVerifyRecoveryKeyTitle;
+
+  /// No description provided for @e2eeVerifyRecoveryKeyBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'クロス署名鍵をロック解除するにはリカバリーキーまたはパスフレーズを入力してください。入力せずにスキップして続行することもできます。'**
+  String get e2eeVerifyRecoveryKeyBody;
+
+  /// No description provided for @e2eeVerifyRecoveryKeyHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'リカバリーキーまたはパスフレーズ'**
+  String get e2eeVerifyRecoveryKeyHint;
+
+  /// No description provided for @e2eeVerifySkip.
+  ///
+  /// In ja, this message translates to:
+  /// **'スキップ'**
+  String get e2eeVerifySkip;
+
+  /// No description provided for @e2eeVerifyUnlock.
+  ///
+  /// In ja, this message translates to:
+  /// **'ロック解除'**
+  String get e2eeVerifyUnlock;
+
+  /// No description provided for @e2eeVerifyEmojiTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'絵文字を比べてください'**
+  String get e2eeVerifyEmojiTitle;
+
+  /// No description provided for @e2eeVerifyEmojiBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'相手の画面に同じ絵文字が同じ順番で表示されているか確認してください。'**
+  String get e2eeVerifyEmojiBody;
+
+  /// No description provided for @e2eeVerifyMismatch.
+  ///
+  /// In ja, this message translates to:
+  /// **'一致しない'**
+  String get e2eeVerifyMismatch;
+
+  /// No description provided for @e2eeVerifyMatch.
+  ///
+  /// In ja, this message translates to:
+  /// **'一致する'**
+  String get e2eeVerifyMatch;
+
+  /// No description provided for @e2eeVerifyDoneTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'検証しました'**
+  String get e2eeVerifyDoneTitle;
+
+  /// No description provided for @e2eeVerifyDoneBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'このデバイスは信頼済みになりました。'**
+  String get e2eeVerifyDoneBody;
+
+  /// No description provided for @e2eeVerifyFailedTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'検証に失敗しました'**
+  String get e2eeVerifyFailedTitle;
+
+  /// No description provided for @e2eeVerifyFailedBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一度やり直してください。'**
+  String get e2eeVerifyFailedBody;
+
+  /// No description provided for @e2eeVerifyWaitingTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'相手の操作を待っています'**
+  String get e2eeVerifyWaitingTitle;
+
+  /// No description provided for @e2eeVerifyWaitingBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一方のデバイスで検証を受け入れてください。'**
+  String get e2eeVerifyWaitingBody;
+
+  /// No description provided for @e2eeUiaCanceled.
+  ///
+  /// In ja, this message translates to:
+  /// **'キャンセルしました'**
+  String get e2eeUiaCanceled;
+
+  /// 対応していない UIA ステージ
+  ///
+  /// In ja, this message translates to:
+  /// **'この認証方式には対応していません: {stage}'**
+  String e2eeUiaUnsupportedStage(String stage);
+
+  /// No description provided for @e2eeUiaBrowserTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ブラウザで承認してください'**
+  String get e2eeUiaBrowserTitle;
+
+  /// No description provided for @e2eeUiaBrowserBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'この操作にはアカウントの確認が必要です。ブラウザで開いたページで承認してから「続行」を押してください。'**
+  String get e2eeUiaBrowserBody;
+
+  /// No description provided for @e2eeUiaContinue.
+  ///
+  /// In ja, this message translates to:
+  /// **'続行'**
+  String get e2eeUiaContinue;
+
+  /// No description provided for @e2eeUiaPasswordTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'パスワードの確認'**
+  String get e2eeUiaPasswordTitle;
+
+  /// No description provided for @e2eeUiaPasswordBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'続けるにはアカウントのパスワードを入力してください。'**
+  String get e2eeUiaPasswordBody;
+
+  /// No description provided for @e2eeUiaPasswordHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'パスワード'**
+  String get e2eeUiaPasswordHint;
 }
 
 class _AppLocalizationsDelegate

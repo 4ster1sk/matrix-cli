@@ -637,5 +637,96 @@
   "chatEdit": "編集",
   "chatChooseReaction": "リアクションを選ぶ",
   "chatCopyText": "テキストをコピー",
-  "chatThreadReplyHint": "スレッドに返信…"
+  "chatThreadReplyHint": "スレッドに返信…",
+  "e2eeTitle": "エンドツーエンド暗号化",
+  "e2eeRecoveryKeySaveTitle": "リカバリーキーを保存してください",
+  "e2eeRecoveryKeySaveBody": "新しいデバイスで過去の暗号化メッセージを読むときに必要です。パスワードマネージャーなど安全な場所に保存してください。",
+  "e2eeRecoveryKeyCopied": "コピーしました",
+  "e2eeRecoveryKeyCopy": "コピー",
+  "e2eeSavedConfirm": "安全な場所に保存しました",
+  "e2eeUnavailableBody": "暗号化ライブラリを読み込めなかったため、暗号化ルームは利用できません。",
+  "e2eeContinue": "続ける",
+  "e2eeReadyBody": "このデバイスは設定済みです。",
+  "e2eeNotInitializedOtherDevices": "このアカウントにはまだクロス署名の鍵がありません（他のデバイスでも未設定です）。ここで鍵を作成すると、他のデバイスはあとでこのデバイスから検証できます。",
+  "e2eeNotInitializedBody": "このアカウントにはまだ暗号化の鍵がありません。鍵を作成し、バックアップ用のリカバリーキーを発行します。",
+  "e2eeCreating": "作成しています…",
+  "e2eeSetupAction": "暗号化を設定する",
+  "e2eeLater": "あとで",
+  "e2eeNeedsRestoreWithSsss": "このデバイスで暗号化メッセージを読むには、他のデバイスで検証するか、リカバリーキーを入力してください。",
+  "e2eeNeedsRestoreOtherDevice": "このデバイスで暗号化メッセージを読むには、ログイン済みの他のデバイスで検証してください。",
+  "e2eeVerifyWithOtherDevice": "他のデバイスで検証",
+  "e2eeRecoveryKeyHint": "リカバリーキー（EsT… の 48 文字）またはパスフレーズ",
+  "e2eeRestoring": "復元しています…",
+  "e2eeRestoreAction": "リカバリーキーで復元",
+  "e2eeNoRecoveryKey": "このアカウントにはリカバリーキーが設定されていません。",
+  "e2eeResetKey": "キーを失くした（リセット）",
+  "e2eeResetConfirmTitle": "暗号化をリセットしますか？",
+  "e2eeResetConfirmBody": "新しい鍵を作り直します。過去の暗号化メッセージは読めなくなり、他のユーザーには再検証が必要になります。",
+  "e2eeResetConfirmAction": "リセット",
+  "e2eeRecoveryKeyRequired": "リカバリーキーまたはパスフレーズを入力してください",
+  "e2eeEncryptionUnavailable": "暗号化が利用できません",
+  "e2eeVerifyNoLoginInfo": "ログイン情報が取得できません",
+  "e2eeVerifyDeviceKeysFailed": "デバイス鍵の取得に失敗しました。少し待ってからもう一度お試しください",
+  "e2eeVerifyNoOtherDevice": "検証できる他のデバイスが見つかりません",
+  "e2eeVerifyCanceledTitle": "検証を中止しました",
+  "e2eeVerifyCanceledReason": "理由: {reason}",
+  "@e2eeVerifyCanceledReason": {
+    "description": "検証の中止理由",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "e2eeVerifyUnknownReason": "不明",
+  "e2eeVerifyRequestTitle": "検証のリクエスト",
+  "e2eeVerifyRequestBody": "{userId}（{deviceId}）から検証を求められています。",
+  "@e2eeVerifyRequestBody": {
+    "description": "他デバイスからの検証リクエストの説明",
+    "placeholders": {
+      "userId": {
+        "type": "String"
+      },
+      "deviceId": {
+        "type": "String"
+      }
+    }
+  },
+  "e2eeVerifyNewDevice": "新しいデバイス",
+  "e2eeVerifyReject": "拒否",
+  "e2eeVerifyAccept": "受け入れる",
+  "e2eeVerifyChooseMethodTitle": "検証方法の選択",
+  "e2eeVerifyEmojiChoiceBody": "絵文字を比べて検証します。",
+  "e2eeVerifyEmojiAction": "絵文字で検証",
+  "e2eeVerifyRecoveryKeyTitle": "リカバリーキーの確認",
+  "e2eeVerifyRecoveryKeyBody": "クロス署名鍵をロック解除するにはリカバリーキーまたはパスフレーズを入力してください。入力せずにスキップして続行することもできます。",
+  "e2eeVerifyRecoveryKeyHint": "リカバリーキーまたはパスフレーズ",
+  "e2eeVerifySkip": "スキップ",
+  "e2eeVerifyUnlock": "ロック解除",
+  "e2eeVerifyEmojiTitle": "絵文字を比べてください",
+  "e2eeVerifyEmojiBody": "相手の画面に同じ絵文字が同じ順番で表示されているか確認してください。",
+  "e2eeVerifyMismatch": "一致しない",
+  "e2eeVerifyMatch": "一致する",
+  "e2eeVerifyDoneTitle": "検証しました",
+  "e2eeVerifyDoneBody": "このデバイスは信頼済みになりました。",
+  "e2eeVerifyFailedTitle": "検証に失敗しました",
+  "e2eeVerifyFailedBody": "もう一度やり直してください。",
+  "e2eeVerifyWaitingTitle": "相手の操作を待っています",
+  "e2eeVerifyWaitingBody": "もう一方のデバイスで検証を受け入れてください。",
+  "e2eeUiaCanceled": "キャンセルしました",
+  "e2eeUiaUnsupportedStage": "この認証方式には対応していません: {stage}",
+  "@e2eeUiaUnsupportedStage": {
+    "description": "対応していない UIA ステージ",
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "e2eeUiaBrowserTitle": "ブラウザで承認してください",
+  "e2eeUiaBrowserBody": "この操作にはアカウントの確認が必要です。ブラウザで開いたページで承認してから「続行」を押してください。",
+  "e2eeUiaContinue": "続行",
+  "e2eeUiaPasswordTitle": "パスワードの確認",
+  "e2eeUiaPasswordBody": "続けるにはアカウントのパスワードを入力してください。",
+  "e2eeUiaPasswordHint": "パスワード"
 }

@@ -799,4 +799,210 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatThreadReplyHint => 'スレッドに返信…';
+
+  @override
+  String get e2eeTitle => 'エンドツーエンド暗号化';
+
+  @override
+  String get e2eeRecoveryKeySaveTitle => 'リカバリーキーを保存してください';
+
+  @override
+  String get e2eeRecoveryKeySaveBody =>
+      '新しいデバイスで過去の暗号化メッセージを読むときに必要です。パスワードマネージャーなど安全な場所に保存してください。';
+
+  @override
+  String get e2eeRecoveryKeyCopied => 'コピーしました';
+
+  @override
+  String get e2eeRecoveryKeyCopy => 'コピー';
+
+  @override
+  String get e2eeSavedConfirm => '安全な場所に保存しました';
+
+  @override
+  String get e2eeUnavailableBody => '暗号化ライブラリを読み込めなかったため、暗号化ルームは利用できません。';
+
+  @override
+  String get e2eeContinue => '続ける';
+
+  @override
+  String get e2eeReadyBody => 'このデバイスは設定済みです。';
+
+  @override
+  String get e2eeNotInitializedOtherDevices =>
+      'このアカウントにはまだクロス署名の鍵がありません（他のデバイスでも未設定です）。ここで鍵を作成すると、他のデバイスはあとでこのデバイスから検証できます。';
+
+  @override
+  String get e2eeNotInitializedBody =>
+      'このアカウントにはまだ暗号化の鍵がありません。鍵を作成し、バックアップ用のリカバリーキーを発行します。';
+
+  @override
+  String get e2eeCreating => '作成しています…';
+
+  @override
+  String get e2eeSetupAction => '暗号化を設定する';
+
+  @override
+  String get e2eeLater => 'あとで';
+
+  @override
+  String get e2eeNeedsRestoreWithSsss =>
+      'このデバイスで暗号化メッセージを読むには、他のデバイスで検証するか、リカバリーキーを入力してください。';
+
+  @override
+  String get e2eeNeedsRestoreOtherDevice =>
+      'このデバイスで暗号化メッセージを読むには、ログイン済みの他のデバイスで検証してください。';
+
+  @override
+  String get e2eeVerifyWithOtherDevice => '他のデバイスで検証';
+
+  @override
+  String get e2eeRecoveryKeyHint => 'リカバリーキー（EsT… の 48 文字）またはパスフレーズ';
+
+  @override
+  String get e2eeRestoring => '復元しています…';
+
+  @override
+  String get e2eeRestoreAction => 'リカバリーキーで復元';
+
+  @override
+  String get e2eeNoRecoveryKey => 'このアカウントにはリカバリーキーが設定されていません。';
+
+  @override
+  String get e2eeResetKey => 'キーを失くした（リセット）';
+
+  @override
+  String get e2eeResetConfirmTitle => '暗号化をリセットしますか？';
+
+  @override
+  String get e2eeResetConfirmBody =>
+      '新しい鍵を作り直します。過去の暗号化メッセージは読めなくなり、他のユーザーには再検証が必要になります。';
+
+  @override
+  String get e2eeResetConfirmAction => 'リセット';
+
+  @override
+  String get e2eeRecoveryKeyRequired => 'リカバリーキーまたはパスフレーズを入力してください';
+
+  @override
+  String get e2eeEncryptionUnavailable => '暗号化が利用できません';
+
+  @override
+  String get e2eeVerifyNoLoginInfo => 'ログイン情報が取得できません';
+
+  @override
+  String get e2eeVerifyDeviceKeysFailed => 'デバイス鍵の取得に失敗しました。少し待ってからもう一度お試しください';
+
+  @override
+  String get e2eeVerifyNoOtherDevice => '検証できる他のデバイスが見つかりません';
+
+  @override
+  String get e2eeVerifyCanceledTitle => '検証を中止しました';
+
+  @override
+  String e2eeVerifyCanceledReason(String reason) {
+    return '理由: $reason';
+  }
+
+  @override
+  String get e2eeVerifyUnknownReason => '不明';
+
+  @override
+  String get e2eeVerifyRequestTitle => '検証のリクエスト';
+
+  @override
+  String e2eeVerifyRequestBody(String userId, String deviceId) {
+    return '$userId（$deviceId）から検証を求められています。';
+  }
+
+  @override
+  String get e2eeVerifyNewDevice => '新しいデバイス';
+
+  @override
+  String get e2eeVerifyReject => '拒否';
+
+  @override
+  String get e2eeVerifyAccept => '受け入れる';
+
+  @override
+  String get e2eeVerifyChooseMethodTitle => '検証方法の選択';
+
+  @override
+  String get e2eeVerifyEmojiChoiceBody => '絵文字を比べて検証します。';
+
+  @override
+  String get e2eeVerifyEmojiAction => '絵文字で検証';
+
+  @override
+  String get e2eeVerifyRecoveryKeyTitle => 'リカバリーキーの確認';
+
+  @override
+  String get e2eeVerifyRecoveryKeyBody =>
+      'クロス署名鍵をロック解除するにはリカバリーキーまたはパスフレーズを入力してください。入力せずにスキップして続行することもできます。';
+
+  @override
+  String get e2eeVerifyRecoveryKeyHint => 'リカバリーキーまたはパスフレーズ';
+
+  @override
+  String get e2eeVerifySkip => 'スキップ';
+
+  @override
+  String get e2eeVerifyUnlock => 'ロック解除';
+
+  @override
+  String get e2eeVerifyEmojiTitle => '絵文字を比べてください';
+
+  @override
+  String get e2eeVerifyEmojiBody => '相手の画面に同じ絵文字が同じ順番で表示されているか確認してください。';
+
+  @override
+  String get e2eeVerifyMismatch => '一致しない';
+
+  @override
+  String get e2eeVerifyMatch => '一致する';
+
+  @override
+  String get e2eeVerifyDoneTitle => '検証しました';
+
+  @override
+  String get e2eeVerifyDoneBody => 'このデバイスは信頼済みになりました。';
+
+  @override
+  String get e2eeVerifyFailedTitle => '検証に失敗しました';
+
+  @override
+  String get e2eeVerifyFailedBody => 'もう一度やり直してください。';
+
+  @override
+  String get e2eeVerifyWaitingTitle => '相手の操作を待っています';
+
+  @override
+  String get e2eeVerifyWaitingBody => 'もう一方のデバイスで検証を受け入れてください。';
+
+  @override
+  String get e2eeUiaCanceled => 'キャンセルしました';
+
+  @override
+  String e2eeUiaUnsupportedStage(String stage) {
+    return 'この認証方式には対応していません: $stage';
+  }
+
+  @override
+  String get e2eeUiaBrowserTitle => 'ブラウザで承認してください';
+
+  @override
+  String get e2eeUiaBrowserBody =>
+      'この操作にはアカウントの確認が必要です。ブラウザで開いたページで承認してから「続行」を押してください。';
+
+  @override
+  String get e2eeUiaContinue => '続行';
+
+  @override
+  String get e2eeUiaPasswordTitle => 'パスワードの確認';
+
+  @override
+  String get e2eeUiaPasswordBody => '続けるにはアカウントのパスワードを入力してください。';
+
+  @override
+  String get e2eeUiaPasswordHint => 'パスワード';
 }
