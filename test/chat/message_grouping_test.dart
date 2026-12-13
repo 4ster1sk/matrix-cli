@@ -1,7 +1,11 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix_voice/features/chat/message_grouping.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 
 void main() {
+  final l10n = lookupAppLocalizations(const Locale('ja'));
   final base = DateTime(2026, 12, 10, 12);
   GroupableItem<String> m(String id, String sender, int minutes,
           {bool reply = false, bool message = true, DateTime? at}) =>
@@ -45,12 +49,12 @@ void main() {
 
   test('相対時刻の表示', () {
     final now = DateTime(2026, 12, 10, 15, 0);
-    expect(formatRelativeTime(now.subtract(const Duration(seconds: 20)), now: now), 'たった今');
-    expect(formatRelativeTime(now.subtract(const Duration(minutes: 5)), now: now), '5分前');
-    expect(formatRelativeTime(DateTime(2026, 12, 10, 9, 5), now: now), '09:05');
-    expect(formatRelativeTime(DateTime(2026, 12, 9, 22, 30), now: now), '昨日 22:30');
-    expect(formatRelativeTime(DateTime(2026, 3, 1, 8, 0), now: now), '3/1 08:00');
-    expect(formatRelativeTime(DateTime(2025, 3, 1, 8, 0), now: now), '2025/3/1 08:00');
-    expect(formatDateSeparator(DateTime(2026, 12, 10)), '2026年12月10日');
+    expect(formatRelativeTime(now.subtract(const Duration(seconds: 20)), l10n, now: now), 'たった今');
+    expect(formatRelativeTime(now.subtract(const Duration(minutes: 5)), l10n, now: now), '5分前');
+    expect(formatRelativeTime(DateTime(2026, 12, 10, 9, 5), l10n, now: now), '09:05');
+    expect(formatRelativeTime(DateTime(2026, 12, 9, 22, 30), l10n, now: now), '昨日 22:30');
+    expect(formatRelativeTime(DateTime(2026, 3, 1, 8, 0), l10n, now: now), '3/1 08:00');
+    expect(formatRelativeTime(DateTime(2025, 3, 1, 8, 0), l10n, now: now), '2025/3/1 08:00');
+    expect(formatDateSeparator(DateTime(2026, 12, 10), l10n), '2026年12月10日');
   });
 }

@@ -47,6 +47,9 @@ void main() {
         container: container,
         child: MaterialApp(
           scaffoldMessengerKey: rootMessengerKey,
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(body: Composer(room: room)),
         ),
       );

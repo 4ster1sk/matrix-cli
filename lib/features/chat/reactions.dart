@@ -6,6 +6,7 @@ import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../app/ui_action.dart';
 
@@ -82,7 +83,7 @@ class ReactionChips extends StatelessWidget {
               mine: g.mine != null,
               onTap: () => unawaited(runUiAction(
                   context, () => toggleReaction(event, timeline, g.key),
-                  errorMessage: 'リアクションを送れませんでした')),
+                  errorMessage: context.l10n.chatReactionFailed)),
             ),
           ),
         if (groups.isNotEmpty && event.room.canSendEvent(EventTypes.Reaction))

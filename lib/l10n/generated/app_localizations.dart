@@ -109,6 +109,18 @@ abstract class AppLocalizations {
   /// **'保存'**
   String get commonSave;
 
+  /// No description provided for @commonClose.
+  ///
+  /// In ja, this message translates to:
+  /// **'閉じる'**
+  String get commonClose;
+
+  /// No description provided for @commonDone.
+  ///
+  /// In ja, this message translates to:
+  /// **'完了'**
+  String get commonDone;
+
   /// No description provided for @sendKeyEnterLabel.
   ///
   /// In ja, this message translates to:
@@ -1014,6 +1026,456 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'音声設定'**
   String get shellVoiceSettings;
+
+  /// No description provided for @chatTimeJustNow.
+  ///
+  /// In ja, this message translates to:
+  /// **'たった今'**
+  String get chatTimeJustNow;
+
+  /// チャットの相対時刻（1 時間未満）
+  ///
+  /// In ja, this message translates to:
+  /// **'{minutes}分前'**
+  String chatTimeMinutesAgo(int minutes);
+
+  /// チャットの相対時刻（昨日）
+  ///
+  /// In ja, this message translates to:
+  /// **'昨日 {time}'**
+  String chatTimeYesterday(String time);
+
+  /// チャットの相対時刻（今年の別の日）
+  ///
+  /// In ja, this message translates to:
+  /// **'{month}/{day} {time}'**
+  String chatTimeThisYear(int month, int day, String time);
+
+  /// チャットの相対時刻（去年以前）
+  ///
+  /// In ja, this message translates to:
+  /// **'{year}/{month}/{day} {time}'**
+  String chatTimeOtherYear(int year, int month, int day, String time);
+
+  /// タイムラインの日付区切り
+  ///
+  /// In ja, this message translates to:
+  /// **'{year}年{month}月{day}日'**
+  String chatDateSeparator(int year, int month, int day);
+
+  /// No description provided for @chatEditedSuffix.
+  ///
+  /// In ja, this message translates to:
+  /// **'・ 編集済'**
+  String get chatEditedSuffix;
+
+  /// No description provided for @chatEditedMarker.
+  ///
+  /// In ja, this message translates to:
+  /// **'（編集済）'**
+  String get chatEditedMarker;
+
+  /// スレッドの返信数
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}件の返信'**
+  String chatThreadReplyCount(int count);
+
+  /// スレッドの最終更新時刻
+  ///
+  /// In ja, this message translates to:
+  /// **'最終更新 {time}'**
+  String chatThreadLastUpdated(String time);
+
+  /// No description provided for @chatMessageRedacted.
+  ///
+  /// In ja, this message translates to:
+  /// **'メッセージは削除されました'**
+  String get chatMessageRedacted;
+
+  /// No description provided for @chatMessageUndecryptable.
+  ///
+  /// In ja, this message translates to:
+  /// **'このメッセージを復号できません（鍵を待っています）'**
+  String get chatMessageUndecryptable;
+
+  /// No description provided for @chatSendFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'送信できませんでした'**
+  String get chatSendFailed;
+
+  /// No description provided for @chatResendFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'再送できませんでした'**
+  String get chatResendFailed;
+
+  /// No description provided for @chatResend.
+  ///
+  /// In ja, this message translates to:
+  /// **'再送'**
+  String get chatResend;
+
+  /// No description provided for @chatDiscardFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'破棄できませんでした'**
+  String get chatDiscardFailed;
+
+  /// No description provided for @chatDiscard.
+  ///
+  /// In ja, this message translates to:
+  /// **'破棄'**
+  String get chatDiscard;
+
+  /// システム表示（ルーム作成）
+  ///
+  /// In ja, this message translates to:
+  /// **'{who} がルームを作成しました'**
+  String chatSystemRoomCreated(String who);
+
+  /// システム表示（ルーム名変更）
+  ///
+  /// In ja, this message translates to:
+  /// **'{who} がルーム名を「{name}」に変更しました'**
+  String chatSystemRoomNameChanged(String who, String name);
+
+  /// システム表示（トピック変更）
+  ///
+  /// In ja, this message translates to:
+  /// **'{who} がトピックを変更しました'**
+  String chatSystemRoomTopicChanged(String who);
+
+  /// システム表示（暗号化有効化）
+  ///
+  /// In ja, this message translates to:
+  /// **'{who} がエンドツーエンド暗号化を有効にしました'**
+  String chatSystemEncryptionEnabled(String who);
+
+  /// システム表示（参加）
+  ///
+  /// In ja, this message translates to:
+  /// **'{target} が参加しました'**
+  String chatSystemJoined(String target);
+
+  /// システム表示（招待の辞退）
+  ///
+  /// In ja, this message translates to:
+  /// **'{target} が招待を辞退しました'**
+  String chatSystemDeclinedInvite(String target);
+
+  /// システム表示（退出させた）
+  ///
+  /// In ja, this message translates to:
+  /// **'{who} が {target} を退出させました'**
+  String chatSystemKicked(String who, String target);
+
+  /// システム表示（退出）
+  ///
+  /// In ja, this message translates to:
+  /// **'{target} が退出しました'**
+  String chatSystemLeft(String target);
+
+  /// システム表示（招待）
+  ///
+  /// In ja, this message translates to:
+  /// **'{who} が {target} を招待しました'**
+  String chatSystemInvited(String who, String target);
+
+  /// システム表示（BAN）
+  ///
+  /// In ja, this message translates to:
+  /// **'{who} が {target} をBANしました'**
+  String chatSystemBanned(String who, String target);
+
+  /// システム表示（メンバー状態の変更）
+  ///
+  /// In ja, this message translates to:
+  /// **'{target} のメンバー状態が変わりました'**
+  String chatSystemMembershipChanged(String target);
+
+  /// No description provided for @chatRoomNotFound.
+  ///
+  /// In ja, this message translates to:
+  /// **'ルームが見つかりません'**
+  String get chatRoomNotFound;
+
+  /// No description provided for @chatCallChat.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話チャット'**
+  String get chatCallChat;
+
+  /// No description provided for @chatOpenFullscreen.
+  ///
+  /// In ja, this message translates to:
+  /// **'チャットを全画面で開く'**
+  String get chatOpenFullscreen;
+
+  /// No description provided for @chatCloseSidePane.
+  ///
+  /// In ja, this message translates to:
+  /// **'チャットサイドペインを閉じる'**
+  String get chatCloseSidePane;
+
+  /// No description provided for @chatCallView.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話画面'**
+  String get chatCallView;
+
+  /// No description provided for @chatThreads.
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッド'**
+  String get chatThreads;
+
+  /// No description provided for @chatMembers.
+  ///
+  /// In ja, this message translates to:
+  /// **'メンバー'**
+  String get chatMembers;
+
+  /// タイムラインの読み込み失敗
+  ///
+  /// In ja, this message translates to:
+  /// **'読み込めません: {error}'**
+  String chatTimelineLoadFailed(String error);
+
+  /// No description provided for @chatLoadOlderMessages.
+  ///
+  /// In ja, this message translates to:
+  /// **'過去のメッセージを読み込む'**
+  String get chatLoadOlderMessages;
+
+  /// チャンネル冒頭のようこそ表示
+  ///
+  /// In ja, this message translates to:
+  /// **'#{room} へようこそ'**
+  String chatRoomWelcome(String room);
+
+  /// No description provided for @chatRoomStartBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'ここがこのチャンネルの始まりです。'**
+  String get chatRoomStartBody;
+
+  /// No description provided for @chatInviteBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'このルームに招待されています。'**
+  String get chatInviteBody;
+
+  /// No description provided for @chatDeclineInviteFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'招待を辞退できませんでした'**
+  String get chatDeclineInviteFailed;
+
+  /// No description provided for @chatDeclineInvite.
+  ///
+  /// In ja, this message translates to:
+  /// **'辞退'**
+  String get chatDeclineInvite;
+
+  /// No description provided for @chatJoinRoomFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'ルームに参加できませんでした'**
+  String get chatJoinRoomFailed;
+
+  /// No description provided for @chatJoin.
+  ///
+  /// In ja, this message translates to:
+  /// **'参加'**
+  String get chatJoin;
+
+  /// No description provided for @chatDownload.
+  ///
+  /// In ja, this message translates to:
+  /// **'ダウンロード'**
+  String get chatDownload;
+
+  /// No description provided for @chatChooseSaveLocation.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存先を選択'**
+  String get chatChooseSaveLocation;
+
+  /// 添付ファイルの保存成功
+  ///
+  /// In ja, this message translates to:
+  /// **'保存しました: {name}'**
+  String chatSavedFile(String name);
+
+  /// 添付ファイルの保存失敗
+  ///
+  /// In ja, this message translates to:
+  /// **'保存できませんでした: {error}'**
+  String chatSaveFileFailed(String error);
+
+  /// No description provided for @chatEncrypted.
+  ///
+  /// In ja, this message translates to:
+  /// **'暗号化'**
+  String get chatEncrypted;
+
+  /// No description provided for @chatChooseAttachFile.
+  ///
+  /// In ja, this message translates to:
+  /// **'添付するファイルを選択'**
+  String get chatChooseAttachFile;
+
+  /// 選択したファイルの読み込み失敗
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルを読み込めませんでした ({name}): {error}'**
+  String chatFileReadFailed(String name, String error);
+
+  /// ファイル選択ダイアログの失敗
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルを選択できませんでした: {error}'**
+  String chatFilePickFailed(String error);
+
+  /// メッセージ送信の失敗
+  ///
+  /// In ja, this message translates to:
+  /// **'送信できませんでした: {error}'**
+  String chatSendFailedWithError(String error);
+
+  /// メッセージ入力欄のプレースホルダー
+  ///
+  /// In ja, this message translates to:
+  /// **'#{room} へメッセージを入力… (Markdown / 添付対応)'**
+  String chatComposerHint(String room);
+
+  /// No description provided for @chatCannotPostNoEncryption.
+  ///
+  /// In ja, this message translates to:
+  /// **'暗号化が利用できないため、このチャンネルには投稿できません'**
+  String get chatCannotPostNoEncryption;
+
+  /// No description provided for @chatCannotPost.
+  ///
+  /// In ja, this message translates to:
+  /// **'このチャンネルには投稿できません'**
+  String get chatCannotPost;
+
+  /// No description provided for @chatAttachFile.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルを添付'**
+  String get chatAttachFile;
+
+  /// No description provided for @chatEmoji.
+  ///
+  /// In ja, this message translates to:
+  /// **'絵文字'**
+  String get chatEmoji;
+
+  /// No description provided for @chatSend.
+  ///
+  /// In ja, this message translates to:
+  /// **'送信'**
+  String get chatSend;
+
+  /// 送信ボタンのツールチップ
+  ///
+  /// In ja, this message translates to:
+  /// **'送信 ({shortcut})'**
+  String chatSendWithShortcut(String shortcut);
+
+  /// 保存ボタンのツールチップ
+  ///
+  /// In ja, this message translates to:
+  /// **'保存 ({shortcut})'**
+  String chatSaveWithShortcut(String shortcut);
+
+  /// No description provided for @chatEditingMessage.
+  ///
+  /// In ja, this message translates to:
+  /// **'メッセージを編集中（Esc でキャンセル）'**
+  String get chatEditingMessage;
+
+  /// 返信先のプレビュー
+  ///
+  /// In ja, this message translates to:
+  /// **'{who} に返信中'**
+  String chatReplyingTo(String who);
+
+  /// No description provided for @chatReactionFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'リアクションを送れませんでした'**
+  String get chatReactionFailed;
+
+  /// No description provided for @chatDeleteMessageFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'メッセージを削除できませんでした'**
+  String get chatDeleteMessageFailed;
+
+  /// No description provided for @chatDeleteConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'メッセージを削除しますか？'**
+  String get chatDeleteConfirmTitle;
+
+  /// No description provided for @chatDeleteConfirmBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'削除したメッセージは元に戻せません。'**
+  String get chatDeleteConfirmBody;
+
+  /// No description provided for @chatDelete.
+  ///
+  /// In ja, this message translates to:
+  /// **'削除'**
+  String get chatDelete;
+
+  /// No description provided for @chatReaction.
+  ///
+  /// In ja, this message translates to:
+  /// **'リアクション'**
+  String get chatReaction;
+
+  /// No description provided for @chatReply.
+  ///
+  /// In ja, this message translates to:
+  /// **'返信'**
+  String get chatReply;
+
+  /// No description provided for @chatCreateThread.
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッドを作成'**
+  String get chatCreateThread;
+
+  /// No description provided for @chatEdit.
+  ///
+  /// In ja, this message translates to:
+  /// **'編集'**
+  String get chatEdit;
+
+  /// No description provided for @chatChooseReaction.
+  ///
+  /// In ja, this message translates to:
+  /// **'リアクションを選ぶ'**
+  String get chatChooseReaction;
+
+  /// No description provided for @chatCopyText.
+  ///
+  /// In ja, this message translates to:
+  /// **'テキストをコピー'**
+  String get chatCopyText;
+
+  /// No description provided for @chatThreadReplyHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッドに返信…'**
+  String get chatThreadReplyHint;
 }
 
 class _AppLocalizationsDelegate

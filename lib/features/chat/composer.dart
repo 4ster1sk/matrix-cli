@@ -16,6 +16,7 @@ import 'package:matrix/matrix.dart';
 import 'package:pasteboard/pasteboard.dart';
 
 import '../../app/app.dart';
+import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../core/logging.dart';
@@ -220,8 +221,9 @@ class _ComposerState extends ConsumerState<Composer> {
   // ---- 添付 ----
 
   Future<void> _pickFiles() async {
+    final l10n = context.l10n;
     try {
-      final files = await FilePicker.pickFiles(dialogTitle: '添付するファイルを選択');
+      final files = await FilePicker.pickFiles(dialogTitle: l10n.chatChooseAttachFile);
       if (!mounted || files.isEmpty) return;
       for (final f in files) {
         try {
@@ -232,7 +234,7 @@ class _ComposerState extends ConsumerState<Composer> {
           log('chat').warning('選択したファイルを読めません: ${f.name}', e, s);
           if (!mounted) return;
           rootMessengerKey.currentState?.showSnackBar(
-            SnackBar(content: Text('ファイルを読み込めませんでした (${f.name}): $e')),
+            SnackBar(content: Text(l10n.chatFileReadFailed(f.name, '$e'))),
           );
         }
       }
@@ -241,7 +243,7 @@ class _ComposerState extends ConsumerState<Composer> {
       log('chat').warning('ファイル選択に失敗しました', e, s);
       if (!mounted) return;
       rootMessengerKey.currentState?.showSnackBar(
-        SnackBar(content: Text('ファイルを選択できませんでした: $e')),
+        SnackBar(content: Text(l10n.chatFilePickFailed('$e'))),
       );
     }
   }
@@ -272,6 +274,7 @@ class _ComposerState extends ConsumerState<Composer> {
 
   Future<void> _send() async {
     if (_sending) return;
+    final l10n = context.l10n;
     final sendKey = _key;
     final rawText = _controller.text;
     final text = rawText.trim();
@@ -343,7 +346,7 @@ class _ComposerState extends ConsumerState<Composer> {
         });
       }
       rootMessengerKey.currentState
-          ?.showSnackBar(SnackBar(content: Text('送信できませんでした: $e')));
+          ?.showSnackBar(SnackBar(content: Text(l10n.chatSendFailedWithError('$e'))));
     } finally {
       if (mounted) {
         setState(() => _sending = false);
@@ -371,8 +374,9 @@ class _ComposerState extends ConsumerState<Composer> {
     });
 
     final canSend = widget.room.canSendDefaultMessages;
+    final l10n = context.l10n;
     final hint = widget.hint ??
-        '#${widget.room.getLocalizedDisplayname()} へメッセージを入力… (Markdown / 添付対応)';
+        l10n.chatComposerHint(widget.room.getLocalizedDisplayname());
 
     final box = Container(
       decoration: BoxDecoration(
@@ -414,8 +418,8 @@ class _ComposerState extends ConsumerState<Composer> {
               hintText: canSend
                   ? hint
                   : widget.room.encrypted && !widget.room.client.encryptionEnabled
-                      ? '暗号化が利用できないため、このチャンネルには投稿できません'
-                      : 'このチャンネルには投稿できません',
+                      ? l10n.chatCannotPostNoEncryption
+                      : l10n.chatCannotPost,
               filled: false,
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
@@ -428,12 +432,12 @@ class _ComposerState extends ConsumerState<Composer> {
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             child: Row(children: [
               IconButton(
-                tooltip: 'ファイルを添付',
+                tooltip: l10n.chatAttachFile,
                 onPressed: canSend ? _pickFiles : null,
                 icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
               ),
               IconButton(
-                tooltip: '絵文字',
+                tooltip: l10n.chatEmoji,
                 onPressed: canSend
                     ? () async {
                         final emoji = await pickEmoji(context);
@@ -461,8 +465,9 @@ class _ComposerState extends ConsumerState<Composer> {
               ),
               const Spacer(),
               Tooltip(
-                message:
-                    '${target.editing != null ? '保存' : '送信'} (${chatSettings.sendKeyMode.shortcutLabel})',
+                message: target.editing != null
+                    ? l10n.chatSaveWithShortcut(chatSettings.sendKeyMode.shortcutLabel)
+                    : l10n.chatSendWithShortcut(chatSettings.sendKeyMode.shortcutLabel),
                 child: FilledButton.icon(
                   key: const Key('composer.send'),
                   onPressed: canSend && !_sending ? _send : null,
@@ -471,7 +476,7 @@ class _ComposerState extends ConsumerState<Composer> {
                     visualDensity: VisualDensity.compact,
                   ),
                   icon: const Icon(Icons.send, size: 16),
-                  label: Text(target.editing != null ? '保存' : '送信'),
+                  label: Text(target.editing != null ? l10n.commonSave : l10n.chatSend),
                 ),
               ),
             ]),
@@ -523,7 +528,10 @@ class _TargetBar extends StatelessWidget {
         Icon(editing ? Icons.edit_outlined : Icons.reply, size: 14, color: MvColors.accentText),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(editing ? 'メッセージを編集中（Esc でキャンセル）' : '$who に返信中',
+          child: Text(
+              editing
+                  ? context.l10n.chatEditingMessage
+                  : context.l10n.chatReplyingTo(who),
               style: const TextStyle(color: MvColors.accentText, fontSize: 12, fontWeight: FontWeight.w600)),
         ),
         InkWell(

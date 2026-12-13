@@ -19,6 +19,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get commonSave => '保存';
 
   @override
+  String get commonClose => '閉じる';
+
+  @override
+  String get commonDone => '完了';
+
+  @override
   String get sendKeyEnterLabel => 'Enter で送信';
 
   @override
@@ -510,4 +516,287 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get shellVoiceSettings => '音声設定';
+
+  @override
+  String get chatTimeJustNow => 'たった今';
+
+  @override
+  String chatTimeMinutesAgo(int minutes) {
+    return '$minutes分前';
+  }
+
+  @override
+  String chatTimeYesterday(String time) {
+    return '昨日 $time';
+  }
+
+  @override
+  String chatTimeThisYear(int month, int day, String time) {
+    return '$month/$day $time';
+  }
+
+  @override
+  String chatTimeOtherYear(int year, int month, int day, String time) {
+    return '$year/$month/$day $time';
+  }
+
+  @override
+  String chatDateSeparator(int year, int month, int day) {
+    return '$year年$month月$day日';
+  }
+
+  @override
+  String get chatEditedSuffix => '・ 編集済';
+
+  @override
+  String get chatEditedMarker => '（編集済）';
+
+  @override
+  String chatThreadReplyCount(int count) {
+    return '$count件の返信';
+  }
+
+  @override
+  String chatThreadLastUpdated(String time) {
+    return '最終更新 $time';
+  }
+
+  @override
+  String get chatMessageRedacted => 'メッセージは削除されました';
+
+  @override
+  String get chatMessageUndecryptable => 'このメッセージを復号できません（鍵を待っています）';
+
+  @override
+  String get chatSendFailed => '送信できませんでした';
+
+  @override
+  String get chatResendFailed => '再送できませんでした';
+
+  @override
+  String get chatResend => '再送';
+
+  @override
+  String get chatDiscardFailed => '破棄できませんでした';
+
+  @override
+  String get chatDiscard => '破棄';
+
+  @override
+  String chatSystemRoomCreated(String who) {
+    return '$who がルームを作成しました';
+  }
+
+  @override
+  String chatSystemRoomNameChanged(String who, String name) {
+    return '$who がルーム名を「$name」に変更しました';
+  }
+
+  @override
+  String chatSystemRoomTopicChanged(String who) {
+    return '$who がトピックを変更しました';
+  }
+
+  @override
+  String chatSystemEncryptionEnabled(String who) {
+    return '$who がエンドツーエンド暗号化を有効にしました';
+  }
+
+  @override
+  String chatSystemJoined(String target) {
+    return '$target が参加しました';
+  }
+
+  @override
+  String chatSystemDeclinedInvite(String target) {
+    return '$target が招待を辞退しました';
+  }
+
+  @override
+  String chatSystemKicked(String who, String target) {
+    return '$who が $target を退出させました';
+  }
+
+  @override
+  String chatSystemLeft(String target) {
+    return '$target が退出しました';
+  }
+
+  @override
+  String chatSystemInvited(String who, String target) {
+    return '$who が $target を招待しました';
+  }
+
+  @override
+  String chatSystemBanned(String who, String target) {
+    return '$who が $target をBANしました';
+  }
+
+  @override
+  String chatSystemMembershipChanged(String target) {
+    return '$target のメンバー状態が変わりました';
+  }
+
+  @override
+  String get chatRoomNotFound => 'ルームが見つかりません';
+
+  @override
+  String get chatCallChat => '通話チャット';
+
+  @override
+  String get chatOpenFullscreen => 'チャットを全画面で開く';
+
+  @override
+  String get chatCloseSidePane => 'チャットサイドペインを閉じる';
+
+  @override
+  String get chatCallView => '通話画面';
+
+  @override
+  String get chatThreads => 'スレッド';
+
+  @override
+  String get chatMembers => 'メンバー';
+
+  @override
+  String chatTimelineLoadFailed(String error) {
+    return '読み込めません: $error';
+  }
+
+  @override
+  String get chatLoadOlderMessages => '過去のメッセージを読み込む';
+
+  @override
+  String chatRoomWelcome(String room) {
+    return '#$room へようこそ';
+  }
+
+  @override
+  String get chatRoomStartBody => 'ここがこのチャンネルの始まりです。';
+
+  @override
+  String get chatInviteBody => 'このルームに招待されています。';
+
+  @override
+  String get chatDeclineInviteFailed => '招待を辞退できませんでした';
+
+  @override
+  String get chatDeclineInvite => '辞退';
+
+  @override
+  String get chatJoinRoomFailed => 'ルームに参加できませんでした';
+
+  @override
+  String get chatJoin => '参加';
+
+  @override
+  String get chatDownload => 'ダウンロード';
+
+  @override
+  String get chatChooseSaveLocation => '保存先を選択';
+
+  @override
+  String chatSavedFile(String name) {
+    return '保存しました: $name';
+  }
+
+  @override
+  String chatSaveFileFailed(String error) {
+    return '保存できませんでした: $error';
+  }
+
+  @override
+  String get chatEncrypted => '暗号化';
+
+  @override
+  String get chatChooseAttachFile => '添付するファイルを選択';
+
+  @override
+  String chatFileReadFailed(String name, String error) {
+    return 'ファイルを読み込めませんでした ($name): $error';
+  }
+
+  @override
+  String chatFilePickFailed(String error) {
+    return 'ファイルを選択できませんでした: $error';
+  }
+
+  @override
+  String chatSendFailedWithError(String error) {
+    return '送信できませんでした: $error';
+  }
+
+  @override
+  String chatComposerHint(String room) {
+    return '#$room へメッセージを入力… (Markdown / 添付対応)';
+  }
+
+  @override
+  String get chatCannotPostNoEncryption => '暗号化が利用できないため、このチャンネルには投稿できません';
+
+  @override
+  String get chatCannotPost => 'このチャンネルには投稿できません';
+
+  @override
+  String get chatAttachFile => 'ファイルを添付';
+
+  @override
+  String get chatEmoji => '絵文字';
+
+  @override
+  String get chatSend => '送信';
+
+  @override
+  String chatSendWithShortcut(String shortcut) {
+    return '送信 ($shortcut)';
+  }
+
+  @override
+  String chatSaveWithShortcut(String shortcut) {
+    return '保存 ($shortcut)';
+  }
+
+  @override
+  String get chatEditingMessage => 'メッセージを編集中（Esc でキャンセル）';
+
+  @override
+  String chatReplyingTo(String who) {
+    return '$who に返信中';
+  }
+
+  @override
+  String get chatReactionFailed => 'リアクションを送れませんでした';
+
+  @override
+  String get chatDeleteMessageFailed => 'メッセージを削除できませんでした';
+
+  @override
+  String get chatDeleteConfirmTitle => 'メッセージを削除しますか？';
+
+  @override
+  String get chatDeleteConfirmBody => '削除したメッセージは元に戻せません。';
+
+  @override
+  String get chatDelete => '削除';
+
+  @override
+  String get chatReaction => 'リアクション';
+
+  @override
+  String get chatReply => '返信';
+
+  @override
+  String get chatCreateThread => 'スレッドを作成';
+
+  @override
+  String get chatEdit => '編集';
+
+  @override
+  String get chatChooseReaction => 'リアクションを選ぶ';
+
+  @override
+  String get chatCopyText => 'テキストをコピー';
+
+  @override
+  String get chatThreadReplyHint => 'スレッドに返信…';
 }

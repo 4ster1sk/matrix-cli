@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
@@ -46,7 +47,7 @@ class ChatView extends ConsumerWidget {
     ref.watch(syncTickProvider);
     final room = client.getRoomById(RoomId(roomId));
     if (room == null) {
-      return const Center(child: Text('ルームが見つかりません', style: MvText.dim));
+      return Center(child: Text(context.l10n.chatRoomNotFound, style: MvText.dim));
     }
     if (room.membership == Membership.invite) {
       return _InviteView(room: room);
@@ -104,9 +105,9 @@ class _SidePaneChatHeader extends StatelessWidget {
               color: MvColors.accentBright,
             ),
             const SizedBox(width: 8),
-            const Flexible(
+            Flexible(
               child: Text(
-                '通話チャット',
+                context.l10n.chatCallChat,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: MvText.header,
@@ -120,7 +121,7 @@ class _SidePaneChatHeader extends StatelessWidget {
             if (onExpand != null)
               MvRoundButton(
                 icon: Icons.open_in_full,
-                tooltip: 'チャットを全画面で開く',
+                tooltip: context.l10n.chatOpenFullscreen,
                 size: 32,
                 iconSize: 16,
                 onPressed: onExpand,
@@ -129,7 +130,7 @@ class _SidePaneChatHeader extends StatelessWidget {
               const SizedBox(width: 6),
               MvRoundButton(
                 icon: Icons.close,
-                tooltip: 'チャットサイドペインを閉じる',
+                tooltip: context.l10n.chatCloseSidePane,
                 size: 32,
                 iconSize: 16,
                 onPressed: onClose,
@@ -190,13 +191,13 @@ class ChatHeader extends ConsumerWidget {
           if (voice)
             MvRoundButton(
               icon: Icons.graphic_eq,
-              tooltip: '通話画面',
+              tooltip: context.l10n.chatCallView,
               onPressed: () => ref.read(navProvider.notifier).setMainView(MainView.voice),
             ),
           const SizedBox(width: 6),
           MvRoundButton(
             icon: Icons.forum_outlined,
-            tooltip: 'スレッド',
+            tooltip: context.l10n.chatThreads,
             active: false,
             foreground: nav.rightPanel == RightPanel.thread ? MvColors.accentBright : MvColors.text,
             onPressed: () => ref.read(navProvider.notifier).setRightPanel(RightPanel.thread),
@@ -232,7 +233,7 @@ class _MembersToggle extends ConsumerWidget {
               }
             },
         child: Tooltip(
-          message: 'メンバー',
+          message: context.l10n.chatMembers,
           child: SizedBox.square(
             dimension: 34,
             child: Icon(Icons.group_outlined, size: 18, color: on ? MvColors.accentBright : MvColors.text),
@@ -282,7 +283,9 @@ class _TimelineListState extends ConsumerState<_TimelineList> {
     final async = ref.watch(timelineProvider(widget.roomId));
     return switch (async) {
       AsyncData(:final value) => _buildList(value),
-      AsyncError(:final error) => Center(child: Text('読み込めません: $error', style: MvText.dim)),
+      AsyncError(:final error) => Center(
+        child: Text(context.l10n.chatTimelineLoadFailed('$error'), style: MvText.dim),
+      ),
       _ => const Center(child: CircularProgressIndicator()),
     };
   }
@@ -310,7 +313,7 @@ class _TimelineListState extends ConsumerState<_TimelineList> {
               child: data.loadingHistory
                   ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
                   : canLoadMore
-                      ? TextButton(onPressed: _notifier.loadMore, child: const Text('過去のメッセージを読み込む'))
+                      ? TextButton(onPressed: _notifier.loadMore, child: Text(context.l10n.chatLoadOlderMessages))
                       : _RoomStart(room: data.room),
             ),
           );
@@ -351,7 +354,7 @@ class _DateSeparator extends StatelessWidget {
               borderRadius: MvRadius.brPill,
               border: Border.all(color: MvColors.border),
             ),
-            child: Text(formatDateSeparator(date), style: MvText.dim),
+            child: Text(formatDateSeparator(date, context.l10n), style: MvText.dim),
           ),
           const Expanded(child: Divider()),
         ]),
@@ -366,9 +369,12 @@ class _RoomStart extends StatelessWidget {
   Widget build(BuildContext context) => Column(children: [
         const Icon(Icons.tag, size: 40, color: MvColors.accentBright),
         const SizedBox(height: 8),
-        Text('#${room.getLocalizedDisplayname()} へようこそ', style: MvText.header.copyWith(fontSize: 18)),
+        Text(
+          context.l10n.chatRoomWelcome(room.getLocalizedDisplayname()),
+          style: MvText.header.copyWith(fontSize: 18),
+        ),
         const SizedBox(height: 4),
-        const Text('ここがこのチャンネルの始まりです。', style: MvText.dim),
+        Text(context.l10n.chatRoomStartBody, style: MvText.dim),
       ]);
 }
 
@@ -378,13 +384,14 @@ class _InviteView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     return Center(
       child: MvCard(
         padding: const EdgeInsets.all(28),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(room.getLocalizedDisplayname(), style: MvText.header.copyWith(fontSize: 18)),
           const SizedBox(height: 8),
-          const Text('このルームに招待されています。', style: MvText.dim),
+          Text(l10n.chatInviteBody, style: MvText.dim),
           const SizedBox(height: 16),
           Row(mainAxisSize: MainAxisSize.min, children: [
             OutlinedButton(
@@ -393,14 +400,14 @@ class _InviteView extends ConsumerWidget {
                 final nav = ref.read(navProvider.notifier);
                 await room.leave();
                 nav.clearRoom();
-              }, errorMessage: '招待を辞退できませんでした')),
-              child: const Text('辞退'),
+              }, errorMessage: l10n.chatDeclineInviteFailed)),
+              child: Text(l10n.chatDeclineInvite),
             ),
             const SizedBox(width: 12),
             FilledButton(
                 onPressed: () => unawaited(runUiAction(context, () => room.join(),
-                    errorMessage: 'ルームに参加できませんでした')),
-                child: const Text('参加')),
+                    errorMessage: l10n.chatJoinRoomFailed)),
+                child: Text(l10n.chatJoin)),
           ]),
         ]),
       ),
