@@ -88,8 +88,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         if (!wide) {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
-              builder: (_) => Scaffold(
-                appBar: AppBar(title: Text(_titleOf(context.l10n, s)), backgroundColor: MvColors.base),
+              builder: (routeContext) => Scaffold(
+                appBar: AppBar(title: Text(_titleOf(routeContext.l10n, s)), backgroundColor: MvColors.base),
                 // AppBar が status bar 分を処理するので上は詰めない。
                 // 各セクションの ListView は明示 padding を使うため、
                 // ナビゲーションバーの下に隠れないようここで一括して回避する。
@@ -490,7 +490,7 @@ class _LanguageSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final localeTag = ref.watch(localeSettingsProvider).value?.localeTag;
+    final selectedLocale = ref.watch(localeSettingsProvider).value?.locale;
     final n = ref.read(localeSettingsProvider.notifier);
 
     return ListView(
@@ -501,7 +501,7 @@ class _LanguageSection extends ConsumerWidget {
         Text(l10n.settingsLanguageDescription, style: MvText.dim),
         const SizedBox(height: 10),
         _ChoiceCard(
-          selected: localeTag == null,
+          selected: selectedLocale == null,
           title: l10n.settingsLanguageSystem,
           subtitle: l10n.settingsLanguageSystemSub,
           tapKey: const Key('settings.language.system'),
@@ -509,7 +509,7 @@ class _LanguageSection extends ConsumerWidget {
         ),
         for (final locale in AppLocalizations.supportedLocales)
           _ChoiceCard(
-            selected: localeTag == locale.toLanguageTag(),
+            selected: selectedLocale == locale,
             title: localeNativeName(locale),
             tapKey: Key('settings.language.${locale.toLanguageTag()}'),
             onTap: () => unawaited(n.setLocale(locale.toLanguageTag())),

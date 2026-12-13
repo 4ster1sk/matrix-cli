@@ -5,11 +5,24 @@ import 'dart:async';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix_voice/features/voice/voice_models.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations_ja.dart';
 import 'package:matrix_voice/platform/android_call_service.dart';
+
+class _FakeEnLocalizations extends AppLocalizationsJa {
+  _FakeEnLocalizations() : super('en');
+
+  @override
+  String get callNotificationMute => 'Mute';
+
+  @override
+  String get callNotificationDisconnect => 'Disconnect';
+}
 
 class _FakeBackend implements CallServiceBackend {
   final calls = <String>[];
   final texts = <String>[];
+  List<NotificationButton> lastButtons = const [];
   final startResults = <ServiceRequestResult>[];
   final updateResults = <ServiceRequestResult>[];
   final stopResults = <ServiceRequestResult>[];
@@ -24,6 +37,7 @@ class _FakeBackend implements CallServiceBackend {
   Future<ServiceRequestResult> start({required String text, required List<NotificationButton> buttons}) async {
     calls.add('start');
     texts.add(text);
+    lastButtons = buttons;
     await startGate?.future;
     return _next(startResults);
   }
@@ -32,6 +46,7 @@ class _FakeBackend implements CallServiceBackend {
   Future<ServiceRequestResult> update({required String text, required List<NotificationButton> buttons}) async {
     calls.add('update');
     texts.add(text);
+    lastButtons = buttons;
     return _next(updateResults);
   }
 
@@ -227,6 +242,30 @@ void main() {
     await service.syncIfInCall(inCall: true, muted: false, roomName: 'a');
     expect(backend.calls, ['start', 'isRunning']);
     expect(service.isRunning, isTrue);
+  });
+
+  test('非ミュート通話中にロケールが変わったら本文が同じでも通知を更新する', () async {
+    AppLocalizations current = AppLocalizationsJa();
+    final localizedService = AndroidCallService(
+      onToggleMute: () {},
+      onDisconnect: () {},
+      backend: backend,
+      l10n: () => current,
+    );
+
+    await localizedService.update(inCall: true, muted: false, roomName: 'a');
+    expect(backend.calls, ['start']);
+    expect(backend.lastButtons.map((b) => b.text).toList(), ['ミュート', '切断']);
+
+    // 非ミュート時は本文（#a）が同じでも、ロケールが変わっていれば update する。
+    current = _FakeEnLocalizations();
+    await localizedService.update(inCall: true, muted: false, roomName: 'a');
+    expect(backend.calls, ['start', 'update']);
+    expect(backend.lastButtons.map((b) => b.text).toList(), ['Mute', 'Disconnect']);
+
+    // 同じロケール・同じ本文なら余計な update はしない。
+    await localizedService.update(inCall: true, muted: false, roomName: 'a');
+    expect(backend.calls, ['start', 'update']);
   });
 
   test('shouldRunAndroidCallService は接続確立後だけ true', () {

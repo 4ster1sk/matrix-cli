@@ -90,4 +90,40 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(localeSettingsProvider).value?.localeTag, isNull);
   });
+
+  testWidgets('狭い画面でも言語サブページを開いて選択を切り替えられる', (tester) async {
+    final container = ProviderContainer(
+      overrides: [clientProvider.overrideWithValue(client)],
+    );
+    addTearDown(container.dispose);
+    await container.read(localeSettingsProvider.future);
+
+    tester.view.physicalSize = const Size(500, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(
+          locale: Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('言語'));
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(AppBar, '言語'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('settings.language.ja')));
+    await tester.pumpAndSettle();
+    expect(container.read(localeSettingsProvider).value?.localeTag, 'ja');
+  });
 }

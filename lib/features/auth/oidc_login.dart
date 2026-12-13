@@ -20,18 +20,23 @@ String _resultPage(
   String title,
   String body, {
   required String languageCode,
-}) =>
-    '''
-<!DOCTYPE html><html lang="$languageCode"><head><meta charset="utf-8">
+}) {
+  const esc = HtmlEscape();
+  final safeLang = esc.convert(languageCode.replaceAll('_', '-'));
+  final safeTitle = esc.convert(title);
+  final safeBody = esc.convert(body);
+  return '''
+<!DOCTYPE html><html lang="$safeLang"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>$title</title>
+<title>$safeTitle</title>
 <style>
 body{background:#15161A;color:#E5E7EB;font-family:system-ui,sans-serif;
 display:flex;align-items:center;justify-content:center;height:100vh;margin:0}
 .card{background:#1D1F24;border:1px solid #2A2D35;border-radius:16px;padding:32px 40px;text-align:center}
 h1{color:#A3D900;font-size:20px;margin:0 0 8px}
-</style></head><body><div class="card"><h1>$title</h1><p>$body</p></div></body></html>
+</style></head><body><div class="card"><h1>$safeTitle</h1><p>$safeBody</p></div></body></html>
 ''';
+}
 
 /// ループバックでリダイレクトを 1 回だけ受け取るサーバー。
 class LoopbackReceiver {
@@ -71,8 +76,7 @@ class LoopbackReceiver {
               )
             : _resultPage(
                 l10n.authPageFailureTitle,
-                const HtmlEscape().convert(
-                    params['error_description'] ?? params['error']!),
+                params['error_description'] ?? params['error']!,
                 languageCode: l10n.localeName,
               ));
         await req.response.close();

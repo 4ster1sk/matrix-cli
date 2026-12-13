@@ -638,8 +638,9 @@ class VoiceController {
     _checkGen(gen);
     _membershipErrorSub = membership.errors.listen((e) {
       if (gen != _generation) return;
+      final l10n = _l10n();
       unawaited(
-        _failCall(_l10n().voiceErrorMembershipLost('$e')),
+        _failCall(l10n.voiceErrorMembershipLost(formatVoiceError(e, l10n))),
       );
     });
     await membership.join();

@@ -126,6 +126,7 @@ class AndroidCallService {
   /// 通話を抜けるときは念のため停止を呼ぶ。
   bool _maybeRunning = false;
   String? _lastText;
+  String? _lastLocaleName;
 
   /// 開始待ち（最大 5 秒）中に次の状態変化が来ても二重開始しないよう、操作を直列化する。
   Future<void> _queue = Future.value();
@@ -208,11 +209,13 @@ class AndroidCallService {
       _running = false;
       _maybeRunning = false;
       _lastText = null;
+      _lastLocaleName = null;
     } else if (!_running) {
       // 開始がタイムアウト扱いでも実際には動いていた場合。通知を最新化する。
       _running = true;
       _maybeRunning = false;
       _lastText = null;
+      _lastLocaleName = null;
     }
     await _apply(inCall: inCall, muted: muted, roomName: roomName);
   });
@@ -241,16 +244,19 @@ class AndroidCallService {
           // 前回タイムアウト扱いだった開始が遅れて完了していた等。稼働中として通知だけ更新する。
           _running = true;
           _lastText = null;
+          _lastLocaleName = null;
         } else {
           _running = true;
           _lastText = text;
+          _lastLocaleName = l10n.localeName;
         }
       }
-      if (text != _lastText) {
+      if (text != _lastText || l10n.localeName != _lastLocaleName) {
         final result = await backend.update(text: text, buttons: _buttons(muted));
         if (result is ServiceRequestFailure) {
           _log.warning('フォアグラウンドサービスの更新に失敗', result.error);
           _lastText = null;
+          _lastLocaleName = null;
           // サービスが既に止まっていれば開始からやり直す。それ以外は次回更新を再試行する。
           if (result.error is ServiceNotStartedException) {
             _running = false;
@@ -259,6 +265,7 @@ class AndroidCallService {
           return;
         }
         _lastText = text;
+        _lastLocaleName = l10n.localeName;
       }
     } on Object catch (e, s) {
       _log.warning('フォアグラウンドサービスの操作に失敗', e, s);
@@ -268,6 +275,7 @@ class AndroidCallService {
   Future<void> _stop() async {
     final result = await backend.stop();
     _lastText = null;
+    _lastLocaleName = null;
     if (result is ServiceRequestFailure && result.error is! ServiceNotStartedException) {
       // まだ動いている可能性があるので稼働扱いのままにし、次回の停止で再試行する。
       _log.warning('フォアグラウンドサービスの停止に失敗', result.error);

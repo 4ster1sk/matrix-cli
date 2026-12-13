@@ -1387,19 +1387,23 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get chatCallNameVoiceChat => 'ボイスチャット';
-
-  @override
-  String get chatCallNameCall => '通話';
-
-  @override
-  String chatCallJoined(String who, String name) {
-    return '$who が$nameに参加しました';
+  String chatVoiceChatJoined(String who) {
+    return '$who がボイスチャットに参加しました';
   }
 
   @override
-  String chatCallLeft(String who, String name) {
-    return '$who が$nameから退出しました';
+  String chatVoiceChatLeft(String who) {
+    return '$who がボイスチャットから退出しました';
+  }
+
+  @override
+  String chatCallJoined(String who) {
+    return '$who が通話に参加しました';
+  }
+
+  @override
+  String chatCallLeft(String who) {
+    return '$who が通話から退出しました';
   }
 
   @override

@@ -1023,28 +1023,38 @@
       }
     }
   },
-  "chatCallNameVoiceChat": "ボイスチャット",
-  "chatCallNameCall": "通話",
-  "chatCallJoined": "{who} が{name}に参加しました",
-  "@chatCallJoined": {
-    "description": "通話への参加をタイムラインに表示する",
+  "chatVoiceChatJoined": "{who} がボイスチャットに参加しました",
+  "@chatVoiceChatJoined": {
+    "description": "ボイスチャンネルの通話への参加をタイムラインに表示する",
     "placeholders": {
       "who": {
-        "type": "String"
-      },
-      "name": {
         "type": "String"
       }
     }
   },
-  "chatCallLeft": "{who} が{name}から退出しました",
-  "@chatCallLeft": {
-    "description": "通話からの退出をタイムラインに表示する",
+  "chatVoiceChatLeft": "{who} がボイスチャットから退出しました",
+  "@chatVoiceChatLeft": {
+    "description": "ボイスチャンネルの通話からの退出をタイムラインに表示する",
     "placeholders": {
       "who": {
         "type": "String"
-      },
-      "name": {
+      }
+    }
+  },
+  "chatCallJoined": "{who} が通話に参加しました",
+  "@chatCallJoined": {
+    "description": "DM などの通話への参加をタイムラインに表示する",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "chatCallLeft": "{who} が通話から退出しました",
+  "@chatCallLeft": {
+    "description": "DM などの通話からの退出をタイムラインに表示する",
+    "placeholders": {
+      "who": {
         "type": "String"
       }
     }

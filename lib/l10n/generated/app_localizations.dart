@@ -2533,29 +2533,29 @@ abstract class AppLocalizations {
   /// **'#{roomName}（ミュート中）'**
   String callNotificationRoomMuted(String roomName);
 
-  /// No description provided for @chatCallNameVoiceChat.
+  /// ボイスチャンネルの通話への参加をタイムラインに表示する
   ///
   /// In ja, this message translates to:
-  /// **'ボイスチャット'**
-  String get chatCallNameVoiceChat;
+  /// **'{who} がボイスチャットに参加しました'**
+  String chatVoiceChatJoined(String who);
 
-  /// No description provided for @chatCallNameCall.
+  /// ボイスチャンネルの通話からの退出をタイムラインに表示する
   ///
   /// In ja, this message translates to:
-  /// **'通話'**
-  String get chatCallNameCall;
+  /// **'{who} がボイスチャットから退出しました'**
+  String chatVoiceChatLeft(String who);
 
-  /// 通話への参加をタイムラインに表示する
+  /// DM などの通話への参加をタイムラインに表示する
   ///
   /// In ja, this message translates to:
-  /// **'{who} が{name}に参加しました'**
-  String chatCallJoined(String who, String name);
+  /// **'{who} が通話に参加しました'**
+  String chatCallJoined(String who);
 
-  /// 通話からの退出をタイムラインに表示する
+  /// DM などの通話からの退出をタイムラインに表示する
   ///
   /// In ja, this message translates to:
-  /// **'{who} が{name}から退出しました'**
-  String chatCallLeft(String who, String name);
+  /// **'{who} が通話から退出しました'**
+  String chatCallLeft(String who);
 
   /// No description provided for @voiceSettingsBackgroundCallTitle.
   ///
