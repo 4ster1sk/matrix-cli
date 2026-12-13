@@ -33,15 +33,35 @@ class HomeserverInfo {
   LoginMethod? get preferred => methods.isEmpty ? null : methods.first;
 }
 
+/// ホームサーバー入力の書式エラー。
+enum HomeserverFormatError { empty, invalidUrl }
+
+/// [normalizeHomeserverInput] の書式エラー。UI は [reason] から文言を選ぶ。
+class HomeserverFormatException extends FormatException {
+  const HomeserverFormatException(super.message, this.reason);
+
+  final HomeserverFormatError reason;
+}
+
 /// 入力（`matrix.org`、`https://matrix.example.com` など）を URL にする。
 Uri normalizeHomeserverInput(String input) {
   var s = input.trim();
-  if (s.isEmpty) throw const FormatException('ホームサーバーを入力してください');
+  if (s.isEmpty) {
+    throw const HomeserverFormatException(
+      'Homeserver is required',
+      HomeserverFormatError.empty,
+    );
+  }
   // @user:server 形式で入力された場合はサーバー部分を使う。
   if (s.startsWith('@') && s.contains(':')) s = s.substring(s.indexOf(':') + 1);
   if (!s.contains('://')) s = 'https://$s';
   final uri = Uri.parse(s);
-  if (uri.host.isEmpty) throw FormatException('URL として解釈できません: $input');
+  if (uri.host.isEmpty) {
+    throw HomeserverFormatException(
+      'Invalid homeserver URL: $input',
+      HomeserverFormatError.invalidUrl,
+    );
+  }
   return uri.replace(path: uri.path.replaceAll(RegExp(r'/+$'), ''));
 }
 

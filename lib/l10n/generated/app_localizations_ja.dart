@@ -186,4 +186,328 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAboutOpenSourceLicenses => 'オープンソースライセンス';
+
+  @override
+  String get shellWelcomeTitle => 'チャンネルを選んでください';
+
+  @override
+  String get shellWelcomeBody => '左のサイドバーからチャンネルまたは DM を開きます';
+
+  @override
+  String get authTagline => 'Matrix のチャットと音声通話';
+
+  @override
+  String get authHomeserverLabel => 'ホームサーバー';
+
+  @override
+  String get authHomeserverHelp => 'matrix.org などの公開サーバー、または自分のサーバーのアドレス';
+
+  @override
+  String get authContinue => '続ける';
+
+  @override
+  String get authChange => '変更';
+
+  @override
+  String get authCheckingServer => 'サーバーを確認しています…';
+
+  @override
+  String get authCompleteBrowserLogin => 'ブラウザでログインを完了してください…';
+
+  @override
+  String get authLoggingIn => 'ログインしています…';
+
+  @override
+  String get authNoLoginMethod => 'このサーバーで使えるログイン方式がありません';
+
+  @override
+  String get authBrowserLogin => 'ブラウザでログイン';
+
+  @override
+  String get authOauthDescription => 'OAuth 2.0。パスワードはこのアプリに渡りません（推奨）';
+
+  @override
+  String get authSsoLogin => 'SSO でログイン';
+
+  @override
+  String authSsoProviderLogin(String provider) {
+    return '$provider でログイン';
+  }
+
+  @override
+  String get authPasswordLogin => 'パスワードでログイン';
+
+  @override
+  String get authUsernameHint => 'ユーザー名（@user:server も可）';
+
+  @override
+  String get authPasswordHint => 'パスワード';
+
+  @override
+  String get authLoginAction => 'ログイン';
+
+  @override
+  String get authErrorForbidden => 'ユーザー名またはパスワードが違います';
+
+  @override
+  String get authErrorUserDeactivated => 'このアカウントは無効化されています';
+
+  @override
+  String get authErrorLimitExceeded => '試行回数が多すぎます。しばらく待ってからやり直してください';
+
+  @override
+  String get authHomeserverRequired => 'ホームサーバーを入力してください';
+
+  @override
+  String get authHomeserverInvalidUrl => 'URL として解釈できません';
+
+  @override
+  String get authPageSuccessTitle => 'ログインしました';
+
+  @override
+  String authPageSuccessBody(String appName) {
+    return '$appName に戻ってください。このタブは閉じてかまいません。';
+  }
+
+  @override
+  String get authPageFailureTitle => 'ログインできませんでした';
+
+  @override
+  String get authBrowserNoResponse => 'ブラウザからの応答がありません';
+
+  @override
+  String authBrowserOpenFailed(String uri) {
+    return 'ブラウザを開けません: $uri';
+  }
+
+  @override
+  String get authMissingAuthCode => '認可コードを受け取れませんでした';
+
+  @override
+  String get authMissingLoginToken => 'ログイントークンを受け取れませんでした';
+
+  @override
+  String spacesCreateChannelTitle(String space) {
+    return '「$space」にチャンネルを作成';
+  }
+
+  @override
+  String get spacesChannelKindText => 'テキスト';
+
+  @override
+  String get spacesChannelKindVoice => 'ボイス';
+
+  @override
+  String get spacesChannelNameHint => 'チャンネル名';
+
+  @override
+  String get spacesChannelEncrypted => 'エンドツーエンド暗号化';
+
+  @override
+  String get spacesChannelEncryptionIrreversible => 'あとから無効にはできません';
+
+  @override
+  String get spacesCreate => '作成';
+
+  @override
+  String spacesCreateChannelFailed(String error) {
+    return 'チャンネルを作成できませんでした: $error';
+  }
+
+  @override
+  String get spacesTitle => 'スペース';
+
+  @override
+  String get spacesTabCreate => '作成する';
+
+  @override
+  String get spacesTabJoin => '参加する';
+
+  @override
+  String get spacesNameHint => 'スペースの名前（例: 開発チーム）';
+
+  @override
+  String get spacesJoinHint => '#space:matrix.org または https://matrix.to/#/…';
+
+  @override
+  String get spacesJoin => '参加';
+
+  @override
+  String spacesActionFailed(String error) {
+    return 'できませんでした: $error';
+  }
+
+  @override
+  String get spacesDmTitle => 'ダイレクトメッセージ';
+
+  @override
+  String get spacesDmStart => '開始';
+
+  @override
+  String get spacesDmInvalidUserId => 'ユーザー ID は @user:server の形式で入力してください';
+
+  @override
+  String spacesDmStartFailed(String error) {
+    return 'DM を開始できませんでした: $error';
+  }
+
+  @override
+  String get spacesDefaultTextCategory => 'テキストチャンネル';
+
+  @override
+  String get spacesDefaultVoiceCategory => 'ボイスチャンネル';
+
+  @override
+  String get shellSpaceNotFound => 'スペースが見つかりません';
+
+  @override
+  String get shellSpaceMenu => 'スペースのメニュー';
+
+  @override
+  String get shellInviteLink => '招待リンク';
+
+  @override
+  String get shellClose => '閉じる';
+
+  @override
+  String get shellLeaveSpaceFailed => 'スペースから退出できませんでした';
+
+  @override
+  String get shellCreateTextChannel => 'テキストチャンネルを作成';
+
+  @override
+  String get shellCreateVoiceChannel => 'ボイスチャンネルを作成';
+
+  @override
+  String get shellLeaveSpace => 'スペースから退出';
+
+  @override
+  String get shellJoinChannelFailed => 'チャンネルに参加できませんでした';
+
+  @override
+  String get shellJoin => '参加';
+
+  @override
+  String shellParticipantCount(int count) {
+    return '$count人';
+  }
+
+  @override
+  String get shellSpeaking => '発話中';
+
+  @override
+  String get shellHome => 'ホーム';
+
+  @override
+  String shellInviteSection(int count) {
+    return '招待 — $count';
+  }
+
+  @override
+  String get shellDirectMessages => '▼ ダイレクトメッセージ';
+
+  @override
+  String get shellNoDms => 'まだ DM はありません';
+
+  @override
+  String get shellOtherRooms => '▼ その他のルーム';
+
+  @override
+  String get shellMembersTab => 'メンバー';
+
+  @override
+  String get shellThreadsTab => 'スレッド';
+
+  @override
+  String get shellThreadHint => 'メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。';
+
+  @override
+  String shellSelf(String name) {
+    return '$name (自分)';
+  }
+
+  @override
+  String shellInCall(String call) {
+    return '$callに参加中';
+  }
+
+  @override
+  String shellInCallMuted(String call) {
+    return '$callに参加中（消音）';
+  }
+
+  @override
+  String shellOnlineSection(int count) {
+    return 'オンライン — $count';
+  }
+
+  @override
+  String shellOfflineSection(int count) {
+    return 'オフライン — $count';
+  }
+
+  @override
+  String shellMembersSection(int count) {
+    return 'メンバー — $count';
+  }
+
+  @override
+  String get shellRoomInfo => 'ルーム情報';
+
+  @override
+  String get shellEncryption => '暗号化';
+
+  @override
+  String get shellEncryptionMegolm => 'Megolm';
+
+  @override
+  String get shellEncryptionNone => 'なし';
+
+  @override
+  String get shellServer => 'サーバー';
+
+  @override
+  String get shellHomeTooltip => 'ホーム（ダイレクトメッセージ）';
+
+  @override
+  String get shellAddSpace => 'スペースを作成・参加';
+
+  @override
+  String get shellSettings => '設定';
+
+  @override
+  String get shellLogout => 'ログアウト';
+
+  @override
+  String get shellVoiceConnected => '音声接続済み';
+
+  @override
+  String get shellVoiceConnecting => '接続しています…';
+
+  @override
+  String get shellVoiceReconnecting => '再接続しています…';
+
+  @override
+  String get shellVoiceFailed => '接続に失敗しました';
+
+  @override
+  String get shellVoiceDisconnected => '未接続';
+
+  @override
+  String get shellVoiceDisconnect => '切断';
+
+  @override
+  String get shellVoiceMute => 'ミュート';
+
+  @override
+  String get shellVoiceUnmute => 'ミュート解除';
+
+  @override
+  String get shellVoiceDeafen => 'スピーカーミュート';
+
+  @override
+  String get shellVoiceUndeafen => 'スピーカーミュート解除';
+
+  @override
+  String get shellVoiceSettings => '音声設定';
 }

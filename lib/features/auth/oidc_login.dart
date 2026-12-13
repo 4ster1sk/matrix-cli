@@ -13,10 +13,16 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_config.dart';
 import '../../core/logging.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 /// ブラウザ側に表示するページ。
-String _resultPage(String title, String body) => '''
-<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">
+String _resultPage(
+  String title,
+  String body, {
+  required String languageCode,
+}) =>
+    '''
+<!DOCTYPE html><html lang="$languageCode"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>$title</title>
 <style>
@@ -43,7 +49,8 @@ class LoopbackReceiver {
       Uri(scheme: 'http', host: '127.0.0.1', port: _server.port, path: path);
 
   /// リダイレクトのクエリパラメータを待つ。
-  Future<Map<String, String>> waitForRedirect({
+  Future<Map<String, String>> waitForRedirect(
+    AppLocalizations l10n, {
     Duration timeout = const Duration(minutes: 10),
   }) async {
     try {
@@ -57,13 +64,21 @@ class LoopbackReceiver {
         final ok = !params.containsKey('error');
         req.response.headers.contentType = ContentType.html;
         req.response.write(ok
-            ? _resultPage('ログインしました', '${AppConfig.appName} に戻ってください。このタブは閉じてかまいません。')
-            : _resultPage('ログインできませんでした',
-                const HtmlEscape().convert(params['error_description'] ?? params['error']!)));
+            ? _resultPage(
+                l10n.authPageSuccessTitle,
+                l10n.authPageSuccessBody(AppConfig.appName),
+                languageCode: l10n.localeName,
+              )
+            : _resultPage(
+                l10n.authPageFailureTitle,
+                const HtmlEscape().convert(
+                    params['error_description'] ?? params['error']!),
+                languageCode: l10n.localeName,
+              ));
         await req.response.close();
         return params;
       }
-      throw TimeoutException('ブラウザからの応答がありません');
+      throw TimeoutException(l10n.authBrowserNoResponse);
     } finally {
       await close();
     }
@@ -79,14 +94,14 @@ class LoginCancelled implements Exception {
   String toString() => message;
 }
 
-Future<void> _openBrowser(Uri uri) async {
+Future<void> _openBrowser(Uri uri, AppLocalizations l10n) async {
   final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
-  if (!ok) throw Exception('ブラウザを開けません: $uri');
+  if (!ok) throw Exception(l10n.authBrowserOpenFailed('$uri'));
 }
 
 /// OAuth 2.0（MSC2964 + MSC2966）でログインする。
 /// 事前に discoverHomeserver() で client.homeserver が設定されていること。
-Future<void> loginWithOAuth(Client client) async {
+Future<void> loginWithOAuth(Client client, AppLocalizations l10n) async {
   final receiver = await LoopbackReceiver.start();
   try {
     final redirect = receiver.redirectUri;
@@ -107,9 +122,9 @@ Future<void> loginWithOAuth(Client client) async {
       prompt: 'consent',
     );
     log('auth').info('OAuth: ブラウザで認可画面を開きます');
-    await _openBrowser(session.authenticationUri);
+    await _openBrowser(session.authenticationUri, l10n);
 
-    final params = await receiver.waitForRedirect();
+    final params = await receiver.waitForRedirect(l10n);
     final error = params['error'];
     if (error != null) {
       throw LoginCancelled(params['error_description'] ?? error);
@@ -117,7 +132,7 @@ Future<void> loginWithOAuth(Client client) async {
     final code = params['code'];
     final state = params['state'];
     if (code == null || state == null) {
-      throw const LoginCancelled('認可コードを受け取れませんでした');
+      throw LoginCancelled(l10n.authMissingAuthCode);
     }
     await client.oidcLogin(session: session, code: code, state: state);
   } finally {
@@ -126,7 +141,11 @@ Future<void> loginWithOAuth(Client client) async {
 }
 
 /// 従来の SSO（m.login.sso → m.login.token）でログインする。
-Future<void> loginWithSso(Client client, {String? identityProviderId}) async {
+Future<void> loginWithSso(
+  Client client,
+  AppLocalizations l10n, {
+  String? identityProviderId,
+}) async {
   final receiver = await LoopbackReceiver.start(path: '/sso');
   try {
     final hs = client.homeserver!;
@@ -137,10 +156,10 @@ Future<void> loginWithSso(Client client, {String? identityProviderId}) async {
       path: '${hs.path}$ssoPath',
       queryParameters: {'redirectUrl': receiver.redirectUri.toString()},
     );
-    await _openBrowser(url);
-    final params = await receiver.waitForRedirect();
+    await _openBrowser(url, l10n);
+    final params = await receiver.waitForRedirect(l10n);
     final token = params['loginToken'];
-    if (token == null) throw const LoginCancelled('ログイントークンを受け取れませんでした');
+    if (token == null) throw LoginCancelled(l10n.authMissingLoginToken);
     await client.login(
       LoginType.mLoginToken,
       token: token,

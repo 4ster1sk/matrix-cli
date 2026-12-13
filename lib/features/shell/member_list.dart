@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
@@ -99,7 +100,10 @@ class _Tabs extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: const BoxDecoration(color: MvColors.background, borderRadius: MvRadius.brPill),
-      child: Row(children: [tab('メンバー', RightPanel.members), tab('スレッド', RightPanel.thread)]),
+      child: Row(children: [
+        tab(context.l10n.shellMembersTab, RightPanel.members),
+        tab(context.l10n.shellThreadsTab, RightPanel.thread),
+      ]),
     );
   }
 }
@@ -109,10 +113,9 @@ class _ThreadHint extends StatelessWidget {
   final String roomId;
 
   @override
-  Widget build(BuildContext context) => const Padding(
-        padding: EdgeInsets.all(20),
-        child: Text('メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。',
-            style: MvText.dim),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(20),
+        child: Text(context.l10n.shellThreadHint, style: MvText.dim),
       );
 }
 
@@ -122,6 +125,7 @@ class MemberList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final client = ref.watch(clientProvider);
     final members = ref.watch(roomMembersProvider(roomId));
     final users = members.value ?? const <User>[];
@@ -165,7 +169,7 @@ class MemberList extends ConsumerWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(u.id == client.userID ? '$name (自分)' : name,
+              Text(u.id == client.userID ? l10n.shellSelf(name) : name,
                   overflow: TextOverflow.ellipsis,
                   style: on ? MvText.user : MvText.user.copyWith(color: MvColors.textDim, fontWeight: FontWeight.w500)),
               if (call != null)
@@ -173,7 +177,10 @@ class MemberList extends ConsumerWidget {
                   const Icon(Icons.volume_up, size: 11, color: MvColors.accentText),
                   const SizedBox(width: 3),
                   Flexible(
-                    child: Text('$callに参加中${muted.contains(u.id) ? '（消音）' : ''}',
+                    child: Text(
+                        muted.contains(u.id)
+                            ? l10n.shellInCallMuted(call)
+                            : l10n.shellInCall(call),
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 10.5, color: MvColors.accentText)),
                   ),
@@ -190,11 +197,13 @@ class MemberList extends ConsumerWidget {
         if (members.isLoading && users.isEmpty)
           const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
         if (online.isNotEmpty) ...[
-          _header('オンライン — ${online.length}'),
+          _header(l10n.shellOnlineSection(online.length)),
           for (final u in online) tile(u, on: true),
         ],
         if (offline.isNotEmpty) ...[
-          _header('${online.isEmpty ? 'メンバー' : 'オフライン'} — ${offline.length}'),
+          _header(online.isEmpty
+              ? l10n.shellMembersSection(offline.length)
+              : l10n.shellOfflineSection(offline.length)),
           for (final u in offline) tile(u, on: online.isEmpty),
         ],
       ],
@@ -217,6 +226,7 @@ class RoomInfoWidget extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final client = ref.watch(clientProvider);
     final room = client.getRoomById(RoomId(roomId));
     if (room == null) return const SizedBox.shrink();
@@ -237,14 +247,15 @@ class RoomInfoWidget extends ConsumerWidget {
       shadow: false,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('ルーム情報', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: MvColors.accentText)),
+        Text(l10n.shellRoomInfo, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: MvColors.accentText)),
         const SizedBox(height: 6),
         const Divider(),
         const SizedBox(height: 4),
-        row('暗号化', room.encrypted ? 'Megolm' : 'なし'),
+        row(l10n.shellEncryption,
+            room.encrypted ? l10n.shellEncryptionMegolm : l10n.shellEncryptionNone),
         if (isVoiceRoom(room) || inThis)
           row('RTC SFU', inThis ? 'LiveKit${call!.e2ee ? '（E2EE）' : ''}' : 'LiveKit (MSC4143)'),
-        row('サーバー', server),
+        row(l10n.shellServer, server),
       ]),
     );
   }

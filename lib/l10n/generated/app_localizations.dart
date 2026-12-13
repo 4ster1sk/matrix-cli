@@ -426,6 +426,594 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'オープンソースライセンス'**
   String get settingsAboutOpenSourceLicenses;
+
+  /// No description provided for @shellWelcomeTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'チャンネルを選んでください'**
+  String get shellWelcomeTitle;
+
+  /// No description provided for @shellWelcomeBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'左のサイドバーからチャンネルまたは DM を開きます'**
+  String get shellWelcomeBody;
+
+  /// No description provided for @authTagline.
+  ///
+  /// In ja, this message translates to:
+  /// **'Matrix のチャットと音声通話'**
+  String get authTagline;
+
+  /// No description provided for @authHomeserverLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'ホームサーバー'**
+  String get authHomeserverLabel;
+
+  /// No description provided for @authHomeserverHelp.
+  ///
+  /// In ja, this message translates to:
+  /// **'matrix.org などの公開サーバー、または自分のサーバーのアドレス'**
+  String get authHomeserverHelp;
+
+  /// No description provided for @authContinue.
+  ///
+  /// In ja, this message translates to:
+  /// **'続ける'**
+  String get authContinue;
+
+  /// No description provided for @authChange.
+  ///
+  /// In ja, this message translates to:
+  /// **'変更'**
+  String get authChange;
+
+  /// No description provided for @authCheckingServer.
+  ///
+  /// In ja, this message translates to:
+  /// **'サーバーを確認しています…'**
+  String get authCheckingServer;
+
+  /// No description provided for @authCompleteBrowserLogin.
+  ///
+  /// In ja, this message translates to:
+  /// **'ブラウザでログインを完了してください…'**
+  String get authCompleteBrowserLogin;
+
+  /// No description provided for @authLoggingIn.
+  ///
+  /// In ja, this message translates to:
+  /// **'ログインしています…'**
+  String get authLoggingIn;
+
+  /// No description provided for @authNoLoginMethod.
+  ///
+  /// In ja, this message translates to:
+  /// **'このサーバーで使えるログイン方式がありません'**
+  String get authNoLoginMethod;
+
+  /// No description provided for @authBrowserLogin.
+  ///
+  /// In ja, this message translates to:
+  /// **'ブラウザでログイン'**
+  String get authBrowserLogin;
+
+  /// No description provided for @authOauthDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'OAuth 2.0。パスワードはこのアプリに渡りません（推奨）'**
+  String get authOauthDescription;
+
+  /// No description provided for @authSsoLogin.
+  ///
+  /// In ja, this message translates to:
+  /// **'SSO でログイン'**
+  String get authSsoLogin;
+
+  /// SSO の ID プロバイダーごとのログインボタン
+  ///
+  /// In ja, this message translates to:
+  /// **'{provider} でログイン'**
+  String authSsoProviderLogin(String provider);
+
+  /// No description provided for @authPasswordLogin.
+  ///
+  /// In ja, this message translates to:
+  /// **'パスワードでログイン'**
+  String get authPasswordLogin;
+
+  /// No description provided for @authUsernameHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザー名（@user:server も可）'**
+  String get authUsernameHint;
+
+  /// No description provided for @authPasswordHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'パスワード'**
+  String get authPasswordHint;
+
+  /// No description provided for @authLoginAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'ログイン'**
+  String get authLoginAction;
+
+  /// No description provided for @authErrorForbidden.
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザー名またはパスワードが違います'**
+  String get authErrorForbidden;
+
+  /// No description provided for @authErrorUserDeactivated.
+  ///
+  /// In ja, this message translates to:
+  /// **'このアカウントは無効化されています'**
+  String get authErrorUserDeactivated;
+
+  /// No description provided for @authErrorLimitExceeded.
+  ///
+  /// In ja, this message translates to:
+  /// **'試行回数が多すぎます。しばらく待ってからやり直してください'**
+  String get authErrorLimitExceeded;
+
+  /// No description provided for @authHomeserverRequired.
+  ///
+  /// In ja, this message translates to:
+  /// **'ホームサーバーを入力してください'**
+  String get authHomeserverRequired;
+
+  /// No description provided for @authHomeserverInvalidUrl.
+  ///
+  /// In ja, this message translates to:
+  /// **'URL として解釈できません'**
+  String get authHomeserverInvalidUrl;
+
+  /// No description provided for @authPageSuccessTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ログインしました'**
+  String get authPageSuccessTitle;
+
+  /// ブラウザでログインを終えたあとに表示するページ
+  ///
+  /// In ja, this message translates to:
+  /// **'{appName} に戻ってください。このタブは閉じてかまいません。'**
+  String authPageSuccessBody(String appName);
+
+  /// No description provided for @authPageFailureTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ログインできませんでした'**
+  String get authPageFailureTitle;
+
+  /// No description provided for @authBrowserNoResponse.
+  ///
+  /// In ja, this message translates to:
+  /// **'ブラウザからの応答がありません'**
+  String get authBrowserNoResponse;
+
+  /// ブラウザの起動に失敗したときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'ブラウザを開けません: {uri}'**
+  String authBrowserOpenFailed(String uri);
+
+  /// No description provided for @authMissingAuthCode.
+  ///
+  /// In ja, this message translates to:
+  /// **'認可コードを受け取れませんでした'**
+  String get authMissingAuthCode;
+
+  /// No description provided for @authMissingLoginToken.
+  ///
+  /// In ja, this message translates to:
+  /// **'ログイントークンを受け取れませんでした'**
+  String get authMissingLoginToken;
+
+  /// チャンネル作成ダイアログのタイトル
+  ///
+  /// In ja, this message translates to:
+  /// **'「{space}」にチャンネルを作成'**
+  String spacesCreateChannelTitle(String space);
+
+  /// No description provided for @spacesChannelKindText.
+  ///
+  /// In ja, this message translates to:
+  /// **'テキスト'**
+  String get spacesChannelKindText;
+
+  /// No description provided for @spacesChannelKindVoice.
+  ///
+  /// In ja, this message translates to:
+  /// **'ボイス'**
+  String get spacesChannelKindVoice;
+
+  /// No description provided for @spacesChannelNameHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'チャンネル名'**
+  String get spacesChannelNameHint;
+
+  /// No description provided for @spacesChannelEncrypted.
+  ///
+  /// In ja, this message translates to:
+  /// **'エンドツーエンド暗号化'**
+  String get spacesChannelEncrypted;
+
+  /// No description provided for @spacesChannelEncryptionIrreversible.
+  ///
+  /// In ja, this message translates to:
+  /// **'あとから無効にはできません'**
+  String get spacesChannelEncryptionIrreversible;
+
+  /// No description provided for @spacesCreate.
+  ///
+  /// In ja, this message translates to:
+  /// **'作成'**
+  String get spacesCreate;
+
+  /// チャンネル作成が例外で失敗したときのスナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'チャンネルを作成できませんでした: {error}'**
+  String spacesCreateChannelFailed(String error);
+
+  /// No description provided for @spacesTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'スペース'**
+  String get spacesTitle;
+
+  /// No description provided for @spacesTabCreate.
+  ///
+  /// In ja, this message translates to:
+  /// **'作成する'**
+  String get spacesTabCreate;
+
+  /// No description provided for @spacesTabJoin.
+  ///
+  /// In ja, this message translates to:
+  /// **'参加する'**
+  String get spacesTabJoin;
+
+  /// No description provided for @spacesNameHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'スペースの名前（例: 開発チーム）'**
+  String get spacesNameHint;
+
+  /// No description provided for @spacesJoinHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'#space:matrix.org または https://matrix.to/#/…'**
+  String get spacesJoinHint;
+
+  /// No description provided for @spacesJoin.
+  ///
+  /// In ja, this message translates to:
+  /// **'参加'**
+  String get spacesJoin;
+
+  /// スペースの作成・参加が失敗したときのスナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'できませんでした: {error}'**
+  String spacesActionFailed(String error);
+
+  /// No description provided for @spacesDmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ダイレクトメッセージ'**
+  String get spacesDmTitle;
+
+  /// No description provided for @spacesDmStart.
+  ///
+  /// In ja, this message translates to:
+  /// **'開始'**
+  String get spacesDmStart;
+
+  /// No description provided for @spacesDmInvalidUserId.
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザー ID は @user:server の形式で入力してください'**
+  String get spacesDmInvalidUserId;
+
+  /// DM の開始が例外で失敗したときのスナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'DM を開始できませんでした: {error}'**
+  String spacesDmStartFailed(String error);
+
+  /// No description provided for @spacesDefaultTextCategory.
+  ///
+  /// In ja, this message translates to:
+  /// **'テキストチャンネル'**
+  String get spacesDefaultTextCategory;
+
+  /// No description provided for @spacesDefaultVoiceCategory.
+  ///
+  /// In ja, this message translates to:
+  /// **'ボイスチャンネル'**
+  String get spacesDefaultVoiceCategory;
+
+  /// No description provided for @shellSpaceNotFound.
+  ///
+  /// In ja, this message translates to:
+  /// **'スペースが見つかりません'**
+  String get shellSpaceNotFound;
+
+  /// No description provided for @shellSpaceMenu.
+  ///
+  /// In ja, this message translates to:
+  /// **'スペースのメニュー'**
+  String get shellSpaceMenu;
+
+  /// No description provided for @shellInviteLink.
+  ///
+  /// In ja, this message translates to:
+  /// **'招待リンク'**
+  String get shellInviteLink;
+
+  /// No description provided for @shellClose.
+  ///
+  /// In ja, this message translates to:
+  /// **'閉じる'**
+  String get shellClose;
+
+  /// No description provided for @shellLeaveSpaceFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'スペースから退出できませんでした'**
+  String get shellLeaveSpaceFailed;
+
+  /// No description provided for @shellCreateTextChannel.
+  ///
+  /// In ja, this message translates to:
+  /// **'テキストチャンネルを作成'**
+  String get shellCreateTextChannel;
+
+  /// No description provided for @shellCreateVoiceChannel.
+  ///
+  /// In ja, this message translates to:
+  /// **'ボイスチャンネルを作成'**
+  String get shellCreateVoiceChannel;
+
+  /// No description provided for @shellLeaveSpace.
+  ///
+  /// In ja, this message translates to:
+  /// **'スペースから退出'**
+  String get shellLeaveSpace;
+
+  /// No description provided for @shellJoinChannelFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'チャンネルに参加できませんでした'**
+  String get shellJoinChannelFailed;
+
+  /// No description provided for @shellJoin.
+  ///
+  /// In ja, this message translates to:
+  /// **'参加'**
+  String get shellJoin;
+
+  /// ボイスチャンネルの参加人数
+  ///
+  /// In ja, this message translates to:
+  /// **'{count}人'**
+  String shellParticipantCount(int count);
+
+  /// No description provided for @shellSpeaking.
+  ///
+  /// In ja, this message translates to:
+  /// **'発話中'**
+  String get shellSpeaking;
+
+  /// No description provided for @shellHome.
+  ///
+  /// In ja, this message translates to:
+  /// **'ホーム'**
+  String get shellHome;
+
+  /// ホームの招待セクション見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'招待 — {count}'**
+  String shellInviteSection(int count);
+
+  /// No description provided for @shellDirectMessages.
+  ///
+  /// In ja, this message translates to:
+  /// **'▼ ダイレクトメッセージ'**
+  String get shellDirectMessages;
+
+  /// No description provided for @shellNoDms.
+  ///
+  /// In ja, this message translates to:
+  /// **'まだ DM はありません'**
+  String get shellNoDms;
+
+  /// No description provided for @shellOtherRooms.
+  ///
+  /// In ja, this message translates to:
+  /// **'▼ その他のルーム'**
+  String get shellOtherRooms;
+
+  /// No description provided for @shellMembersTab.
+  ///
+  /// In ja, this message translates to:
+  /// **'メンバー'**
+  String get shellMembersTab;
+
+  /// No description provided for @shellThreadsTab.
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッド'**
+  String get shellThreadsTab;
+
+  /// No description provided for @shellThreadHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。'**
+  String get shellThreadHint;
+
+  /// メンバー一覧で自分の表示名に付ける印
+  ///
+  /// In ja, this message translates to:
+  /// **'{name} (自分)'**
+  String shellSelf(String name);
+
+  /// メンバーが参加している通話名
+  ///
+  /// In ja, this message translates to:
+  /// **'{call}に参加中'**
+  String shellInCall(String call);
+
+  /// メンバーが参加している通話名（ミュート中）
+  ///
+  /// In ja, this message translates to:
+  /// **'{call}に参加中（消音）'**
+  String shellInCallMuted(String call);
+
+  /// メンバー一覧のオンライン見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'オンライン — {count}'**
+  String shellOnlineSection(int count);
+
+  /// メンバー一覧のオフライン見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'オフライン — {count}'**
+  String shellOfflineSection(int count);
+
+  /// オンラインがいないときのメンバー一覧見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'メンバー — {count}'**
+  String shellMembersSection(int count);
+
+  /// No description provided for @shellRoomInfo.
+  ///
+  /// In ja, this message translates to:
+  /// **'ルーム情報'**
+  String get shellRoomInfo;
+
+  /// No description provided for @shellEncryption.
+  ///
+  /// In ja, this message translates to:
+  /// **'暗号化'**
+  String get shellEncryption;
+
+  /// No description provided for @shellEncryptionMegolm.
+  ///
+  /// In ja, this message translates to:
+  /// **'Megolm'**
+  String get shellEncryptionMegolm;
+
+  /// No description provided for @shellEncryptionNone.
+  ///
+  /// In ja, this message translates to:
+  /// **'なし'**
+  String get shellEncryptionNone;
+
+  /// No description provided for @shellServer.
+  ///
+  /// In ja, this message translates to:
+  /// **'サーバー'**
+  String get shellServer;
+
+  /// No description provided for @shellHomeTooltip.
+  ///
+  /// In ja, this message translates to:
+  /// **'ホーム（ダイレクトメッセージ）'**
+  String get shellHomeTooltip;
+
+  /// No description provided for @shellAddSpace.
+  ///
+  /// In ja, this message translates to:
+  /// **'スペースを作成・参加'**
+  String get shellAddSpace;
+
+  /// No description provided for @shellSettings.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定'**
+  String get shellSettings;
+
+  /// No description provided for @shellLogout.
+  ///
+  /// In ja, this message translates to:
+  /// **'ログアウト'**
+  String get shellLogout;
+
+  /// No description provided for @shellVoiceConnected.
+  ///
+  /// In ja, this message translates to:
+  /// **'音声接続済み'**
+  String get shellVoiceConnected;
+
+  /// No description provided for @shellVoiceConnecting.
+  ///
+  /// In ja, this message translates to:
+  /// **'接続しています…'**
+  String get shellVoiceConnecting;
+
+  /// No description provided for @shellVoiceReconnecting.
+  ///
+  /// In ja, this message translates to:
+  /// **'再接続しています…'**
+  String get shellVoiceReconnecting;
+
+  /// No description provided for @shellVoiceFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'接続に失敗しました'**
+  String get shellVoiceFailed;
+
+  /// No description provided for @shellVoiceDisconnected.
+  ///
+  /// In ja, this message translates to:
+  /// **'未接続'**
+  String get shellVoiceDisconnected;
+
+  /// No description provided for @shellVoiceDisconnect.
+  ///
+  /// In ja, this message translates to:
+  /// **'切断'**
+  String get shellVoiceDisconnect;
+
+  /// No description provided for @shellVoiceMute.
+  ///
+  /// In ja, this message translates to:
+  /// **'ミュート'**
+  String get shellVoiceMute;
+
+  /// No description provided for @shellVoiceUnmute.
+  ///
+  /// In ja, this message translates to:
+  /// **'ミュート解除'**
+  String get shellVoiceUnmute;
+
+  /// No description provided for @shellVoiceDeafen.
+  ///
+  /// In ja, this message translates to:
+  /// **'スピーカーミュート'**
+  String get shellVoiceDeafen;
+
+  /// No description provided for @shellVoiceUndeafen.
+  ///
+  /// In ja, this message translates to:
+  /// **'スピーカーミュート解除'**
+  String get shellVoiceUndeafen;
+
+  /// No description provided for @shellVoiceSettings.
+  ///
+  /// In ja, this message translates to:
+  /// **'音声設定'**
+  String get shellVoiceSettings;
 }
 
 class _AppLocalizationsDelegate

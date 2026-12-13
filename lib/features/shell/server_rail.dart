@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
@@ -30,6 +31,7 @@ class ServerRail extends ConsumerWidget {
     final client = ref.watch(clientProvider);
     ref.watch(syncTickProvider);
     final nav = ref.watch(navProvider);
+    final l10n = context.l10n;
     final spaces = topLevelSpaces(client);
     final home = unreadOfDirectChats(client);
 
@@ -47,7 +49,7 @@ class ServerRail extends ConsumerWidget {
           _RailItem(
             selected: nav.spaceId == null,
             unread: home,
-            tooltip: 'ホーム（ダイレクトメッセージ）',
+            tooltip: l10n.shellHomeTooltip,
             onTap: () => select(null),
             child: const Text('DM',
                 style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
@@ -75,7 +77,7 @@ class ServerRail extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Center(
                     child: Tooltip(
-                      message: 'スペースを作成・参加',
+                      message: l10n.shellAddSpace,
                       child: InkWell(
                         customBorder: const CircleBorder(),
                         onTap: () => unawaited(showAddSpaceDialog(context, ref)),
@@ -97,7 +99,7 @@ class ServerRail extends ConsumerWidget {
           ),
           MvRoundButton(
             icon: Icons.settings_outlined,
-            tooltip: '設定',
+            tooltip: l10n.shellSettings,
             size: 40,
             onPressed: () => unawaited(openSettings(context)),
           ),
@@ -257,10 +259,10 @@ class _SelfAvatar extends ConsumerWidget {
               ]),
             ),
             const PopupMenuDivider(),
-            const PopupMenuItem(value: 'settings', child: Text('設定')),
-            const PopupMenuItem(
+            PopupMenuItem(value: 'settings', child: Text(context.l10n.shellSettings)),
+            PopupMenuItem(
                 value: 'logout',
-                child: Text('ログアウト', style: TextStyle(color: MvColors.danger))),
+                child: Text(context.l10n.shellLogout, style: const TextStyle(color: MvColors.danger))),
           ],
           child: MvAvatar(
             name: name,

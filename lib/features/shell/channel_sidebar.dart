@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../app/ui_action.dart';
@@ -62,10 +63,12 @@ class _SpaceList extends ConsumerWidget {
     ref.watch(syncTickProvider);
     final space = client.getRoomById(RoomId(spaceId));
     if (space == null) {
-      return const Center(child: Text('スペースが見つかりません', style: MvText.dim));
+      return Center(
+          child: Text(context.l10n.shellSpaceNotFound, style: MvText.dim));
     }
     final hierarchy = ref.watch(spaceHierarchyProvider(spaceId)).value ?? const {};
-    final tree = buildSpaceTree(space, client, hierarchy: hierarchy);
+    final tree = buildSpaceTree(space, client,
+        l10n: context.l10n, hierarchy: hierarchy);
     final canManage = space.canChangeStateEvent(EventTypes.SpaceChild);
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -96,8 +99,9 @@ class _SpaceHeader extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     return PopupMenuButton<String>(
-      tooltip: 'スペースのメニュー',
+      tooltip: l10n.shellSpaceMenu,
       offset: const Offset(0, 52),
       onSelected: (v) async {
         switch (v) {
@@ -111,9 +115,9 @@ class _SpaceHeader extends ConsumerWidget {
               await showDialog<void>(
                 context: context,
                 builder: (context) => AlertDialog(
-                  title: const Text('招待リンク'),
+                  title: Text(l10n.shellInviteLink),
                   content: SelectableText(link.toString()),
-                  actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('閉じる'))],
+                  actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.shellClose))],
                 ),
               );
             }
@@ -123,17 +127,17 @@ class _SpaceHeader extends ConsumerWidget {
             await runUiAction(context, () async {
               await space.leave();
               nav.selectSpace(null);
-            }, errorMessage: 'スペースから退出できませんでした');
+            }, errorMessage: l10n.shellLeaveSpaceFailed);
         }
       },
       itemBuilder: (_) => [
         if (space.canChangeStateEvent(EventTypes.SpaceChild)) ...[
-          const PopupMenuItem(value: 'text', child: Text('テキストチャンネルを作成')),
-          const PopupMenuItem(value: 'voice', child: Text('ボイスチャンネルを作成')),
+          PopupMenuItem(value: 'text', child: Text(l10n.shellCreateTextChannel)),
+          PopupMenuItem(value: 'voice', child: Text(l10n.shellCreateVoiceChannel)),
         ],
-        const PopupMenuItem(value: 'invite', child: Text('招待リンク')),
+        PopupMenuItem(value: 'invite', child: Text(l10n.shellInviteLink)),
         const PopupMenuDivider(),
-        const PopupMenuItem(value: 'leave', child: Text('スペースから退出', style: TextStyle(color: MvColors.danger))),
+        PopupMenuItem(value: 'leave', child: Text(l10n.shellLeaveSpace, style: const TextStyle(color: MvColors.danger))),
       ],
       child: SizedBox(
         height: 56,
@@ -236,7 +240,7 @@ Future<bool> _openOrJoin(BuildContext context, WidgetRef ref, ChannelEntry ch,
     }
     nav.openRoom(ch.roomId, view: view);
     ok = true;
-  }, errorMessage: 'チャンネルに参加できませんでした');
+  }, errorMessage: context.l10n.shellJoinChannelFailed);
   return ok;
 }
 
@@ -273,7 +277,7 @@ class _TextChannelTile extends ConsumerWidget {
         if (entry.highlight > 0) MvCountBadge(entry.highlight),
         if (selected && entry.encrypted)
           const Icon(Icons.lock_outline, size: 14, color: MvColors.accentBright),
-        if (!entry.joined) const Text('参加', style: TextStyle(fontSize: 10.5, color: MvColors.textDim)),
+        if (!entry.joined) Text(context.l10n.shellJoin, style: const TextStyle(fontSize: 10.5, color: MvColors.textDim)),
       ],
     );
   }
@@ -319,7 +323,7 @@ class VoiceChannelTile extends ConsumerWidget {
               color: inThis ? MvColors.accentSurface : MvColors.input,
               borderRadius: MvRadius.brPill,
             ),
-            child: Text('${participants.length}人',
+            child: Text(context.l10n.shellParticipantCount(participants.length),
                 style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
@@ -370,7 +374,7 @@ class _VoiceParticipantRow extends StatelessWidget {
                   fontWeight: p.isSpeaking ? FontWeight.w600 : FontWeight.w500)),
         ),
         if (p.isSpeaking)
-          const MvTag('発話中')
+          MvTag(context.l10n.shellSpeaking)
         else if (p.isDeafened)
           const Icon(Icons.headset_off, size: 14, color: MvColors.danger)
         else if (p.isMuted)
@@ -451,6 +455,7 @@ class _HomeList extends ConsumerWidget {
     final client = ref.watch(clientProvider);
     ref.watch(syncTickProvider);
     final nav = ref.watch(navProvider);
+    final l10n = context.l10n;
     final invites = client.rooms.where((r) => r.membership == Membership.invite).toList();
     final dms = client.rooms
         .where((r) => r.membership == Membership.join && r.isDirectChat)
@@ -504,11 +509,11 @@ class _HomeList extends ConsumerWidget {
         );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(
+      SizedBox(
         height: 56,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16),
-          child: Align(alignment: Alignment.centerLeft, child: Text('ホーム', style: MvText.header)),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Align(alignment: Alignment.centerLeft, child: Text(l10n.shellHome, style: MvText.header)),
         ),
       ),
       const Divider(),
@@ -517,19 +522,19 @@ class _HomeList extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
           children: [
             if (invites.isNotEmpty) ...[
-              section('招待 — ${invites.length}'),
+              section(l10n.shellInviteSection(invites.length)),
               for (final r in invites) roomTile(r, dm: r.isDirectChat),
             ],
-            section('▼ ダイレクトメッセージ',
+            section(l10n.shellDirectMessages,
                 onAdd: () => unawaited(showStartDirectChatDialog(context, ref))),
             if (dms.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(8),
-                child: Text('まだ DM はありません', style: MvText.dim),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Text(l10n.shellNoDms, style: MvText.dim),
               ),
             for (final r in dms) roomTile(r, dm: true),
             if (others.isNotEmpty) ...[
-              section('▼ その他のルーム'),
+              section(l10n.shellOtherRooms),
               for (final r in others) roomTile(r),
             ],
           ],

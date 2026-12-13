@@ -10,6 +10,7 @@
 import 'package:matrix/matrix.dart';
 
 import '../../core/app_config.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 enum ChannelKind { text, voice }
 
@@ -128,6 +129,7 @@ List<ChannelCategory> buildChannelTree(
   SpaceRoomInfo space,
   SpaceRoomInfo? Function(String roomId) lookup, {
   bool includeUnjoined = true,
+  required AppLocalizations l10n,
 }) {
   ChannelEntry toEntry(SpaceRoomInfo r) => ChannelEntry(
         roomId: r.id,
@@ -181,12 +183,12 @@ List<ChannelCategory> buildChannelTree(
   return [
     ChannelCategory(
         id: 'default:text',
-        name: 'テキストチャンネル',
+        name: l10n.spacesDefaultTextCategory,
         channels: text,
         kind: ChannelKind.text),
     ChannelCategory(
         id: 'default:voice',
-        name: 'ボイスチャンネル',
+        name: l10n.spacesDefaultVoiceCategory,
         channels: voice,
         kind: ChannelKind.voice),
     ...subCategories,
@@ -237,6 +239,7 @@ SpaceRoomInfo hierarchyChunkToInfo(SpaceRoomsChunk$2 chunk) => SpaceRoomInfo(
 List<ChannelCategory> buildSpaceTree(
   Room space,
   Client client, {
+  required AppLocalizations l10n,
   Map<String, SpaceRoomInfo> hierarchy = const {},
 }) {
   SpaceRoomInfo? lookup(String id) {
@@ -247,7 +250,7 @@ List<ChannelCategory> buildSpaceTree(
     return hierarchy[id];
   }
 
-  return buildChannelTree(roomToInfo(space), lookup);
+  return buildChannelTree(roomToInfo(space), lookup, l10n: l10n);
 }
 
 /// どのスペースにも属さないルーム（DM を除く）。

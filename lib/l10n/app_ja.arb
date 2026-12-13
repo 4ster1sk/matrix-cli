@@ -74,5 +74,223 @@
   "settingsAboutDescription": "Discord 風の Matrix クライアント（チャット・音声通話）。",
   "settingsAboutLicense": "ライセンス: AGPL-3.0-or-later",
   "settingsAboutCredits": "matrix Dart SDK（AGPL-3.0）、livekit_client（Apache-2.0）ほかを使用しています。",
-  "settingsAboutOpenSourceLicenses": "オープンソースライセンス"
+  "settingsAboutOpenSourceLicenses": "オープンソースライセンス",
+  "shellWelcomeTitle": "チャンネルを選んでください",
+  "shellWelcomeBody": "左のサイドバーからチャンネルまたは DM を開きます",
+  "authTagline": "Matrix のチャットと音声通話",
+  "authHomeserverLabel": "ホームサーバー",
+  "authHomeserverHelp": "matrix.org などの公開サーバー、または自分のサーバーのアドレス",
+  "authContinue": "続ける",
+  "authChange": "変更",
+  "authCheckingServer": "サーバーを確認しています…",
+  "authCompleteBrowserLogin": "ブラウザでログインを完了してください…",
+  "authLoggingIn": "ログインしています…",
+  "authNoLoginMethod": "このサーバーで使えるログイン方式がありません",
+  "authBrowserLogin": "ブラウザでログイン",
+  "authOauthDescription": "OAuth 2.0。パスワードはこのアプリに渡りません（推奨）",
+  "authSsoLogin": "SSO でログイン",
+  "authSsoProviderLogin": "{provider} でログイン",
+  "@authSsoProviderLogin": {
+    "description": "SSO の ID プロバイダーごとのログインボタン",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "authPasswordLogin": "パスワードでログイン",
+  "authUsernameHint": "ユーザー名（@user:server も可）",
+  "authPasswordHint": "パスワード",
+  "authLoginAction": "ログイン",
+  "authErrorForbidden": "ユーザー名またはパスワードが違います",
+  "authErrorUserDeactivated": "このアカウントは無効化されています",
+  "authErrorLimitExceeded": "試行回数が多すぎます。しばらく待ってからやり直してください",
+  "authHomeserverRequired": "ホームサーバーを入力してください",
+  "authHomeserverInvalidUrl": "URL として解釈できません",
+  "authPageSuccessTitle": "ログインしました",
+  "authPageSuccessBody": "{appName} に戻ってください。このタブは閉じてかまいません。",
+  "@authPageSuccessBody": {
+    "description": "ブラウザでログインを終えたあとに表示するページ",
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "authPageFailureTitle": "ログインできませんでした",
+  "authBrowserNoResponse": "ブラウザからの応答がありません",
+  "authBrowserOpenFailed": "ブラウザを開けません: {uri}",
+  "@authBrowserOpenFailed": {
+    "description": "ブラウザの起動に失敗したときのエラー",
+    "placeholders": {
+      "uri": {
+        "type": "String"
+      }
+    }
+  },
+  "authMissingAuthCode": "認可コードを受け取れませんでした",
+  "authMissingLoginToken": "ログイントークンを受け取れませんでした",
+  "spacesCreateChannelTitle": "「{space}」にチャンネルを作成",
+  "@spacesCreateChannelTitle": {
+    "description": "チャンネル作成ダイアログのタイトル",
+    "placeholders": {
+      "space": {
+        "type": "String"
+      }
+    }
+  },
+  "spacesChannelKindText": "テキスト",
+  "spacesChannelKindVoice": "ボイス",
+  "spacesChannelNameHint": "チャンネル名",
+  "spacesChannelEncrypted": "エンドツーエンド暗号化",
+  "spacesChannelEncryptionIrreversible": "あとから無効にはできません",
+  "spacesCreate": "作成",
+  "spacesCreateChannelFailed": "チャンネルを作成できませんでした: {error}",
+  "@spacesCreateChannelFailed": {
+    "description": "チャンネル作成が例外で失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "spacesTitle": "スペース",
+  "spacesTabCreate": "作成する",
+  "spacesTabJoin": "参加する",
+  "spacesNameHint": "スペースの名前（例: 開発チーム）",
+  "spacesJoinHint": "#space:matrix.org または https://matrix.to/#/…",
+  "spacesJoin": "参加",
+  "spacesActionFailed": "できませんでした: {error}",
+  "@spacesActionFailed": {
+    "description": "スペースの作成・参加が失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "spacesDmTitle": "ダイレクトメッセージ",
+  "spacesDmStart": "開始",
+  "spacesDmInvalidUserId": "ユーザー ID は @user:server の形式で入力してください",
+  "spacesDmStartFailed": "DM を開始できませんでした: {error}",
+  "@spacesDmStartFailed": {
+    "description": "DM の開始が例外で失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "spacesDefaultTextCategory": "テキストチャンネル",
+  "spacesDefaultVoiceCategory": "ボイスチャンネル",
+  "shellSpaceNotFound": "スペースが見つかりません",
+  "shellSpaceMenu": "スペースのメニュー",
+  "shellInviteLink": "招待リンク",
+  "shellClose": "閉じる",
+  "shellLeaveSpaceFailed": "スペースから退出できませんでした",
+  "shellCreateTextChannel": "テキストチャンネルを作成",
+  "shellCreateVoiceChannel": "ボイスチャンネルを作成",
+  "shellLeaveSpace": "スペースから退出",
+  "shellJoinChannelFailed": "チャンネルに参加できませんでした",
+  "shellJoin": "参加",
+  "shellParticipantCount": "{count}人",
+  "@shellParticipantCount": {
+    "description": "ボイスチャンネルの参加人数",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellSpeaking": "発話中",
+  "shellHome": "ホーム",
+  "shellInviteSection": "招待 — {count}",
+  "@shellInviteSection": {
+    "description": "ホームの招待セクション見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellDirectMessages": "▼ ダイレクトメッセージ",
+  "shellNoDms": "まだ DM はありません",
+  "shellOtherRooms": "▼ その他のルーム",
+  "shellMembersTab": "メンバー",
+  "shellThreadsTab": "スレッド",
+  "shellThreadHint": "メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。",
+  "shellSelf": "{name} (自分)",
+  "@shellSelf": {
+    "description": "メンバー一覧で自分の表示名に付ける印",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shellInCall": "{call}に参加中",
+  "@shellInCall": {
+    "description": "メンバーが参加している通話名",
+    "placeholders": {
+      "call": {
+        "type": "String"
+      }
+    }
+  },
+  "shellInCallMuted": "{call}に参加中（消音）",
+  "@shellInCallMuted": {
+    "description": "メンバーが参加している通話名（ミュート中）",
+    "placeholders": {
+      "call": {
+        "type": "String"
+      }
+    }
+  },
+  "shellOnlineSection": "オンライン — {count}",
+  "@shellOnlineSection": {
+    "description": "メンバー一覧のオンライン見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellOfflineSection": "オフライン — {count}",
+  "@shellOfflineSection": {
+    "description": "メンバー一覧のオフライン見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellMembersSection": "メンバー — {count}",
+  "@shellMembersSection": {
+    "description": "オンラインがいないときのメンバー一覧見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellRoomInfo": "ルーム情報",
+  "shellEncryption": "暗号化",
+  "shellEncryptionMegolm": "Megolm",
+  "shellEncryptionNone": "なし",
+  "shellServer": "サーバー",
+  "shellHomeTooltip": "ホーム（ダイレクトメッセージ）",
+  "shellAddSpace": "スペースを作成・参加",
+  "shellSettings": "設定",
+  "shellLogout": "ログアウト",
+  "shellVoiceConnected": "音声接続済み",
+  "shellVoiceConnecting": "接続しています…",
+  "shellVoiceReconnecting": "再接続しています…",
+  "shellVoiceFailed": "接続に失敗しました",
+  "shellVoiceDisconnected": "未接続",
+  "shellVoiceDisconnect": "切断",
+  "shellVoiceMute": "ミュート",
+  "shellVoiceUnmute": "ミュート解除",
+  "shellVoiceDeafen": "スピーカーミュート",
+  "shellVoiceUndeafen": "スピーカーミュート解除",
+  "shellVoiceSettings": "音声設定"
 }
