@@ -166,6 +166,10 @@ jobs:
 
   build-windows:
     needs: analyze-test
+    # nightly（main への push）だけはビルドしない。windows-2025-vs2026 ランナーに unzip が
+    # 同梱されなくなり、subosito/flutter-action が Flutter SDK の展開に失敗するため
+    # （subosito/flutter-action#408、修正は #409）。タグ push・PR・手動実行では従来どおりビルドする。
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -196,7 +200,10 @@ jobs:
   # main に push されたら、ビルドした成果物で Releases の `nightly`（プレリリース）を差し替える。
   # アプリのアップデーターは `nightly` の nightly.json を見て新しいビルドを知らせる。
   publish-nightly:
-    needs: [build-linux, build-android, build-windows]
+    # build-windows は nightly では意図的にスキップされるため needs に含めない
+    # （skip されたジョブを needs に持つと、このジョブも連鎖して skip される）。
+    # build-linux / build-android の成功は引き続き必須。
+    needs: [build-linux, build-android]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     # 続けて push されたら、待っている古い方は取りやめる。

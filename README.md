@@ -117,8 +117,9 @@ flutter run -d linux -t integration_test/demo_main.dart
 
 ## Nightly ビルドと更新の通知
 
-main に push されるたびに、CI（[`build.yaml`](.github/workflows/build.yaml) の `publish-nightly`）が Linux・Android・Windows 向けにビルドし、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）を差し替えます。ダウンロードに GitHub のログインは要りません。
+main に push されるたびに、CI（[`build.yaml`](.github/workflows/build.yaml) の `publish-nightly`）が Linux・Android 向けにビルドし、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）を差し替えます。ダウンロードに GitHub のログインは要りません。
 
+- Windows は、GitHub Actions の Windows ランナーに `unzip` が同梱されなくなり、`subosito/flutter-action` が Flutter SDK を展開できなくなったため（[subosito/flutter-action#408](https://github.com/subosito/flutter-action/issues/408)）、当面 nightly の対象外です。
 - ビルド番号は main のコミット数です（Android の versionCode にも使います）。
 - 続けて push されたときは、新しい方で差し替えます。古いコミットのビルドが後から終わっても、`nightly` を古いもので上書きしません。
 - リリースには成果物と一緒に `nightly.json`（ビルド番号・コミット・コミットの 1 行目・作った時刻）を置きます。
