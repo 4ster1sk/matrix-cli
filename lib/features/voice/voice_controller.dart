@@ -75,8 +75,16 @@ import 'vad_gate.dart';
 import 'voice_error_format.dart';
 import 'voice_models.dart';
 
-/// デスクトップ（Linux / Windows）で RNNoise・入力ゲインのカスタムキャプチャが利用可能かどうか。
-bool get rnnoiseSupported => Platform.isLinux || Platform.isWindows;
+/// マイク入力で RNNoise・入力ゲインが利用可能かどうか（Linux / Windows / Android）。
+bool get rnnoiseSupported =>
+    Platform.isLinux || Platform.isWindows || Platform.isAndroid;
+
+/// RNNoise / 入力ゲイン使用時に外部キャプチャ（miniaudio）を使うため
+/// WebRTC AEC が無効になるプラットフォームかどうか。
+///
+/// Android は WebRTC の Capture Post-Processing（ExternalAudioProcessingFactory）
+/// 上で動作するため WebRTC AEC と併用できる。
+bool get rnnoiseDisablesAec => Platform.isLinux || Platform.isWindows;
 
 /// RNNoise カスタムキャプチャ制約（`rnnoise: true`）を運ぶ [lk.AudioCaptureOptions]。
 ///
@@ -112,12 +120,16 @@ class MvAudioCaptureOptions extends lk.AudioCaptureOptions {
 /// [AudioSettings] から LiveKit の音声キャプチャオプションを組み立てる。
 ///
 /// - Linux / Windows: `rnnoise` 時は `rnnoise: true` を付け WebRTC NS を無効にする。
-///   `off` 時は RNNoise・WebRTC NS ともに無効（入力ゲイン 0 dB なら標準マイクキャプチャ・WebRTC AEC 利用可）。
-/// - Android 等の非対応環境: `rnnoise` 選択時は WebRTC 標準 NS にフォールバックし、
+///   外部キャプチャ（miniaudio）を使うため RNNoise または入力ゲイン != 0 dB の間は
+///   WebRTC AEC を無効にする。
+/// - Android: `rnnoise` 時は `rnnoise: true` を付け WebRTC NS を無効にする。
+///   WebRTC APM の Capture Post-Processing 上で動作するため WebRTC AEC は維持する。
+/// - その他の非対応環境: `rnnoise` 選択時は WebRTC 標準 NS にフォールバックし、
 ///   ノイズ抑制の退行を防ぐ。
 MvAudioCaptureOptions buildAudioCaptureOptions(
   AudioSettings settings, {
   bool? rnnoiseAvailable,
+  bool? disablesAec,
 }) {
   final canCustom = rnnoiseAvailable ?? rnnoiseSupported;
   final wantNs = settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise;
@@ -127,10 +139,11 @@ MvAudioCaptureOptions buildAudioCaptureOptions(
       ? clampMicInputGainDb(settings.inputGainDb)
       : kDefaultMicInputGainDb;
   final usesCustom = useRnnoise || gainDb.abs() > 0.05;
+  final aecDisabled = (disablesAec ?? rnnoiseDisablesAec) && usesCustom;
   return MvAudioCaptureOptions(
     deviceId: settings.inputDeviceId,
     noiseSuppression: useWebRtcNs,
-    echoCancellation: usesCustom ? false : settings.echoCancellation,
+    echoCancellation: aecDisabled ? false : settings.echoCancellation,
     autoGainControl: settings.autoGainControl,
     voiceIsolation: useWebRtcNs,
     typingNoiseDetection: useWebRtcNs,
@@ -148,18 +161,24 @@ MvAudioCaptureOptions buildAudioCaptureOptions(
 /// 届かなくなり、二度と開かなくなる。カスタムキャプチャはこの録音を通らない。
 /// メーターのトラックは送信しないので、RNNoise やエコー除去なしでも通話には影響しない。
 ///
-/// Android ではカスタムキャプチャがないので、送信用と同じオプションを使い、
-/// 録音の継続をアプリ側から要求する（android_recording.dart）。
+/// Android は WebRTC の標準録音パイプライン（Capture Post-Processing）を使い、
+/// 録音の継続をアプリ側から要求する（android_recording.dart）ため、送信用と同じ
+/// オプションをそのまま使う。
 MvAudioCaptureOptions buildMeterCaptureOptions(
   AudioSettings settings, {
   bool? rnnoiseAvailable,
+  bool? disablesAec,
 }) {
   final opts = buildAudioCaptureOptions(
     settings,
     rnnoiseAvailable: rnnoiseAvailable,
+    disablesAec: disablesAec,
   );
   final canCustom = rnnoiseAvailable ?? rnnoiseSupported;
-  if (!canCustom || opts.usesCustomCapturer) return opts;
+  final usesExternalCapturer = disablesAec ?? rnnoiseDisablesAec;
+  if (!canCustom || !usesExternalCapturer || opts.usesCustomCapturer) {
+    return opts;
+  }
   return MvAudioCaptureOptions(
     deviceId: opts.deviceId,
     noiseSuppression: false,
@@ -2253,7 +2272,8 @@ class VoiceController {
     _gate.thresholdDb = next.vadThresholdDb;
     final gainChanged = prev.inputGainDb != next.inputGainDb;
     final capturerModeSwitched =
-        prevOpts.usesCustomCapturer != nextOpts.usesCustomCapturer;
+        rnnoiseDisablesAec &&
+        (prevOpts.usesCustomCapturer != nextOpts.usesCustomCapturer);
     final captureChanged =
         prev.inputDeviceId != next.inputDeviceId ||
         prev.noiseSuppressionMode != next.noiseSuppressionMode ||
@@ -2284,10 +2304,13 @@ class VoiceController {
         track.currentOptions = nextOpts;
       }
       await _restartMeter();
-    } else if (gainChanged && nextOpts.usesCustomCapturer) {
+    } else if (gainChanged &&
+        (nextOpts.usesCustomCapturer ||
+            (rnnoiseSupported && !rnnoiseDisablesAec))) {
       // ミュート解除時の restartTrack で旧ゲインへ巻き戻らないよう currentOptions も同期する。
       _micTrack?.currentOptions = nextOpts;
-      // カスタムキャプチャ稼働中ならトラック再起動なしでリアルタイムにゲインを反映。
+      // カスタムキャプチャまたは Android の Capture Post-Processing 稼働中なら
+      // トラック再起動なしでリアルタイムにゲインを反映。
       await rtc.Helper.setMicInputGain(nextOpts.inputGainDb);
     }
     if (prev.outputDeviceId != next.outputDeviceId) {

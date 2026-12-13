@@ -2275,6 +2275,12 @@ abstract class AppLocalizations {
   /// **'※ マイク入力直後に RNNoise（48kHz / 10ms）を適用します（ヘッドセット推奨 ・ WebRTC AEC 無効）'**
   String get voiceRnnoiseNote;
 
+  /// No description provided for @voiceRnnoiseWithAecNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'※ マイク入力に RNNoise（48kHz / 10ms）を適用します（WebRTC AEC と併用可）'**
+  String get voiceRnnoiseWithAecNote;
+
   /// No description provided for @voiceEchoCancellation.
   ///
   /// In ja, this message translates to:
@@ -2356,7 +2362,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceRnnoiseNotSupported.
   ///
   /// In ja, this message translates to:
-  /// **'RNNoise は Linux のみ対応しています'**
+  /// **'このプラットフォームでは RNNoise に対応していません'**
   String get voiceRnnoiseNotSupported;
 
   /// No description provided for @voiceOff.
