@@ -14,6 +14,8 @@ import '../features/e2ee/key_backup.dart';
 import '../features/e2ee/uia_handler.dart';
 import '../features/e2ee/verification_dialog.dart';
 import '../features/voice/voice_providers.dart';
+import '../l10n/generated/app_localizations.dart';
+import 'l10n.dart';
 import 'responsive_shell.dart';
 import 'session_reset.dart';
 import 'theme.dart';
@@ -26,12 +28,18 @@ class MatrixVoiceApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // ロケール設定の変更で再構築する（実際のロケールは下の provider で解決）。
+    ref.watch(localeSettingsProvider);
+    final locale = ref.watch(effectiveLocaleProvider);
     return MaterialApp(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: buildMvTheme(),
       darkTheme: buildMvTheme(),
       themeMode: ThemeMode.dark,
+      locale: locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
       navigatorKey: rootNavigatorKey,
       scaffoldMessengerKey: rootMessengerKey,
       home: const _AuthGate(),
@@ -85,7 +93,7 @@ class _E2eeGate extends ConsumerWidget {
       AsyncData(value: final s) => BootstrapWizard(info: s),
       // 状態の取得に失敗してもチャットは使えるようにする。
       AsyncError() => const ResponsiveShell(),
-      _ => const _Splash(label: '同期しています…'),
+      _ => _Splash(label: context.l10n.appSyncing),
     };
   }
 }
