@@ -109,7 +109,7 @@ class ParticipantTile extends ConsumerWidget {
         return Stack(children: [
           Positioned(
             left: position.dx.clamp(8.0, math.max(8.0, size.width - 268)),
-            top: position.dy.clamp(8.0, math.max(8.0, size.height - 180)),
+            top: position.dy.clamp(8.0, math.max(8.0, size.height - 230)),
             child: Material(
               color: Colors.transparent,
               child: _VolumePopover(participant: participant),
@@ -161,9 +161,18 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
       ? kDefaultParticipantVolume
       : clampParticipantVolume(widget.participant.volume);
   late bool _muted = widget.participant.volume == 0;
+  late bool _noiseSuppression = widget.participant.noiseSuppression;
 
   Future<void> _apply() => ref.read(voiceControllerProvider).setParticipantVolume(
       widget.participant.userId, widget.participant.deviceId, _muted ? 0 : _volume);
+
+  Future<void> _applyNoiseSuppression(bool enabled) => ref
+      .read(voiceControllerProvider)
+      .setParticipantNoiseSuppression(
+        widget.participant.userId,
+        widget.participant.deviceId,
+        enabled,
+      );
 
   void _setVolume(double v) {
     final rounded = clampParticipantVolume((v * 100).round() / 100);
@@ -237,6 +246,19 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
               unawaited(_apply());
             },
             title: const Text('ローカルミュート（自分だけ消音）', style: TextStyle(fontSize: 12.5)),
+          ),
+          CheckboxListTile(
+            key: const Key('participantPopover.noiseSuppression'),
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: _noiseSuppression,
+            onChanged: (v) {
+              final next = v ?? false;
+              setState(() => _noiseSuppression = next);
+              unawaited(_applyNoiseSuppression(next));
+            },
+            title: const Text('ノイズ除去（RNNoise）', style: TextStyle(fontSize: 12.5)),
           ),
         ]),
       ),

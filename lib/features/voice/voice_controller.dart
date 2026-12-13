@@ -58,6 +58,7 @@ import '../../core/logging.dart';
 import 'android_recording.dart';
 import 'audio_backend.dart';
 import 'audio_settings.dart';
+import 'participant_audio_settings.dart';
 import 'rtc/call_membership.dart';
 import 'rtc/key_transport.dart';
 import 'rtc/livekit_token.dart';
@@ -203,6 +204,19 @@ class VoiceAudioDevice {
   String toString() => 'VoiceAudioDevice(${isInput ? 'in' : 'out'} $id $label)';
 }
 
+/// リモート音声トラックの音量適用関数（テスト差し替え用）。
+typedef RemoteAudioVolumeApplier = Future<void> Function(
+  double volume,
+  rtc.MediaStreamTrack track,
+);
+
+/// リモート音声トラックのノイズ除去適用関数（テスト差し替え用）。
+typedef RemoteAudioNoiseSuppressionApplier = Future<bool> Function(
+  bool enabled,
+  rtc.MediaStreamTrack track, {
+  double volume,
+});
+
 class VoiceController {
   VoiceController(
     this.client, {
@@ -214,9 +228,19 @@ class VoiceController {
       LivekitTokenEndpoint.getToken,
     ],
     this.membershipConfig = const RtcMembershipConfig(),
+    ParticipantNoiseSuppressionStore? participantNoiseSuppressionStore,
+    RemoteAudioVolumeApplier? applyRemoteVolume,
+    RemoteAudioNoiseSuppressionApplier? applyRemoteNoiseSuppression,
   }) : _settings = settings,
        _http = httpClient ?? http.Client(),
        _ownsHttp = httpClient == null,
+       _participantNoiseSuppressionStore =
+           participantNoiseSuppressionStore ??
+           const ParticipantNoiseSuppressionStore(),
+       _applyRemoteVolume = applyRemoteVolume ?? rtc.Helper.setVolume,
+       _applyRemoteNoiseSuppression =
+           applyRemoteNoiseSuppression ??
+           rtc.Helper.setRemoteAudioNoiseSuppression,
        sessions = sessionManager ?? MatrixRtcSessionManager(client),
        _ownsSessions = sessionManager == null,
        _gate = VadGate(thresholdDb: settings.vadThresholdDb) {
@@ -258,6 +282,9 @@ class VoiceController {
 
   final http.Client _http;
   final bool _ownsHttp;
+  final ParticipantNoiseSuppressionStore _participantNoiseSuppressionStore;
+  final RemoteAudioVolumeApplier _applyRemoteVolume;
+  final RemoteAudioNoiseSuppressionApplier _applyRemoteNoiseSuppression;
 
   AudioSettings _settings;
   AudioSettings get settings => _settings;
@@ -315,6 +342,14 @@ class VoiceController {
   bool _deafened = false;
   bool _pttPressed = false;
   final Map<String, double> _volumes = {};
+  final Map<String, bool> _participantNoiseSuppressionOverrides = {};
+  Future<void>? _participantNsRestore;
+  bool _participantNsRestoreStarted = false;
+  bool _participantNsRestored = false;
+  final Set<String> _participantNsTouched = {};
+  Timer? _participantNsSaveTimer;
+  Future<void>? _participantNsSave;
+  bool _participantNsSavePending = false;
 
   // ---- 入力レベル・VAD ----
   final VadGate _gate;
@@ -705,6 +740,8 @@ class VoiceController {
     _syncSubscriberSfus(gen, list);
     _rebuildParticipants();
     if (_volumes.isNotEmpty ||
+        _participantNoiseSuppressionOverrides.isNotEmpty ||
+        _settings.defaultRemoteNoiseSuppression ||
         _mutedStreamAudios.isNotEmpty ||
         _streamAudioVolumes.isNotEmpty) {
       unawaited(_reapplyRemoteAudioStates(gen, list));
@@ -712,7 +749,7 @@ class VoiceController {
   }
 
   /// メンバーシップより先にハッシュ化 ID の音声トラックを受信していた場合に
-  /// 個別音量（マイク）および配信音声ミュート（画面共有）を再適用する。
+  /// 個別音量・ノイズ除去（マイク）および配信音声ミュート（画面共有）を再適用する。
   Future<void> _reapplyRemoteAudioStates(
     int gen,
     List<RtcCallMembership> memberships,
@@ -723,7 +760,9 @@ class VoiceController {
       for (final p in r.remoteParticipants.values) {
         if (gen != _generation || _deafened) return;
         final participantKey = _lookupIdentityKey(p.identity, idMap);
+        final userId = _userIdFromParticipantKey(participantKey);
         final v = _volumes[participantKey];
+        final nsEnabled = effectiveParticipantNoiseSuppression(userId);
         for (final pub in p.audioTrackPublications) {
           final t = pub.track;
           if (t == null) continue;
@@ -731,12 +770,11 @@ class VoiceController {
             await _applyRemoteAudio(p.identity, t, source: pub.source);
             continue;
           }
-          if (v == null) continue;
-          try {
-            await rtc.Helper.setVolume(v, t.mediaStreamTrack);
-          } on Object {
-            // 非対応または破棄済み。
-          }
+          await _applyRemoteMicAudioProcessing(
+            t.mediaStreamTrack,
+            volume: v,
+            noiseSuppression: nsEnabled,
+          );
         }
       }
     }
@@ -1078,6 +1116,7 @@ class VoiceController {
       ),
     );
     if (roomId != null && !_roomChanged.isClosed) _roomChanged.add(roomId);
+    await _flushParticipantNoiseSuppressionSave();
   }
 
   Future<void> _failCall(String message) async {
@@ -1246,11 +1285,46 @@ class VoiceController {
       } else {
         await track.enable();
         final v = _volumes[participantKey];
-        if (v != null) await rtc.Helper.setVolume(v, track.mediaStreamTrack);
+        final userId = _userIdFromParticipantKey(participantKey);
+        final nsEnabled = effectiveParticipantNoiseSuppression(userId);
+        await _applyRemoteMicAudioProcessing(
+          track.mediaStreamTrack,
+          volume: v,
+          noiseSuppression: nsEnabled,
+        );
       }
     } on Object {
       // 破棄済みのトラックなど。
     }
+  }
+
+  Future<void> _applyRemoteMicAudioProcessing(
+    rtc.MediaStreamTrack mediaTrack, {
+    required double? volume,
+    required bool noiseSuppression,
+  }) async {
+    final effectiveVolume = volume ?? kDefaultParticipantVolume;
+    try {
+      await _applyRemoteNoiseSuppression(
+        noiseSuppression,
+        mediaTrack,
+        volume: effectiveVolume,
+      );
+    } on Object {
+      // 非対応または破棄済み。
+    }
+    if (!noiseSuppression && volume != null) {
+      try {
+        await _applyRemoteVolume(volume, mediaTrack);
+      } on Object {
+        // 非対応または破棄済み。
+      }
+    }
+  }
+
+  static String _userIdFromParticipantKey(String participantKey) {
+    final sep = participantKey.indexOf('|');
+    return sep > 0 ? participantKey.substring(0, sep) : participantKey;
   }
 
   /// LiveKit の参加者 ID（`<user_id>:<device_id>` または MSC4195 ハッシュ化 ID）を
@@ -1419,13 +1493,17 @@ class VoiceController {
         );
       }
       final p = remoteByKey[key];
-      if (p == null) return base.copyWith(volume: _volumes[key]);
+      final ns = effectiveParticipantNoiseSuppression(userId);
+      if (p == null) {
+        return base.copyWith(volume: _volumes[key], noiseSuppression: ns);
+      }
       return base.copyWith(
         isSpeaking: p.isSpeaking,
         isMuted: p.isMuted,
         isDeafened: p.attributes[deafenedAttribute] == 'true',
         quality: _quality(p.connectionQuality),
         volume: _volumes[key],
+        noiseSuppression: ns,
       );
     }
 
@@ -1547,6 +1625,9 @@ class VoiceController {
       avatarUrl: user.avatarUrl,
       isLocal: isLocal,
       volume: _volumes['$userId|$deviceId'] ?? kDefaultParticipantVolume,
+      noiseSuppression: isLocal
+          ? false
+          : effectiveParticipantNoiseSuppression(userId),
     );
   }
 
@@ -1684,7 +1765,7 @@ class VoiceController {
             final t = pub.track;
             if (t == null) continue;
             try {
-              await rtc.Helper.setVolume(v, t.mediaStreamTrack);
+              await _applyRemoteVolume(v, t.mediaStreamTrack);
             } on Object {
               // 非対応のプラットフォーム。
             }
@@ -1693,6 +1774,145 @@ class VoiceController {
       }
     }
     _rebuildParticipants();
+  }
+
+  /// 指定ユーザーに対する実効ノイズ除去設定（個別設定 > 全ユーザー既定値）。
+  bool effectiveParticipantNoiseSuppression(String userId) =>
+      _participantNoiseSuppressionOverrides[userId] ??
+      _settings.defaultRemoteNoiseSuppression;
+
+  /// ユーザー単位のノイズ除去（RNNoise）を切り替える。マイク音声のみを対象とする。
+  Future<void> setParticipantNoiseSuppression(
+    String userId,
+    String deviceId,
+    bool enabled,
+  ) async {
+    if (_participantNsRestoreStarted && !_participantNsRestored) {
+      _participantNsTouched.add(userId);
+    }
+    if (enabled == _settings.defaultRemoteNoiseSuppression) {
+      _participantNoiseSuppressionOverrides.remove(userId);
+    } else {
+      _participantNoiseSuppressionOverrides[userId] = enabled;
+    }
+    _scheduleParticipantNoiseSuppressionSave();
+    if (!_deafened) {
+      await _applyNoiseSuppressionToUserRooms(userId);
+    }
+    _rebuildParticipants();
+  }
+
+  /// 保存済みのユーザー別ノイズ除去オーバーライドを復元する。
+  Future<void> restoreParticipantNoiseSuppressionPreferences() =>
+      _participantNsRestore ??= _restoreParticipantNoiseSuppressionPreferences();
+
+  Future<void> _restoreParticipantNoiseSuppressionPreferences() async {
+    _participantNsRestoreStarted = true;
+    try {
+      final saved = await _participantNoiseSuppressionStore.load();
+      for (final entry in saved.entries) {
+        if (_participantNsTouched.contains(entry.key)) continue;
+        _participantNoiseSuppressionOverrides[entry.key] = entry.value;
+      }
+      if (!_deafened) {
+        for (final userId in saved.keys) {
+          await _applyNoiseSuppressionToUserRooms(userId);
+        }
+      }
+      _rebuildParticipants();
+    } finally {
+      _participantNsRestored = true;
+      _participantNsTouched.clear();
+      if (_participantNsSavePending) {
+        _scheduleParticipantNoiseSuppressionSave();
+      }
+    }
+  }
+
+  Future<void> _applyNoiseSuppressionToUserRooms(String userId) async {
+    final nsEnabled = effectiveParticipantNoiseSuppression(userId);
+    for (final r in _allLkRooms) {
+      for (final p in r.remoteParticipants.values) {
+        final participantKey = _keyForIdentity(p.identity);
+        if (_userIdFromParticipantKey(participantKey) != userId) continue;
+        final v = _volumes[participantKey];
+        for (final pub in p.audioTrackPublications) {
+          if (pub.source == lk.TrackSource.screenShareAudio) continue;
+          final t = pub.track;
+          if (t == null) continue;
+          await _applyRemoteMicAudioProcessing(
+            t.mediaStreamTrack,
+            volume: v,
+            noiseSuppression: nsEnabled,
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _applyNoiseSuppressionToAllRooms() async {
+    if (_deafened) return;
+    for (final r in _allLkRooms) {
+      for (final p in r.remoteParticipants.values) {
+        final participantKey = _keyForIdentity(p.identity);
+        final userId = _userIdFromParticipantKey(participantKey);
+        final v = _volumes[participantKey];
+        final nsEnabled = effectiveParticipantNoiseSuppression(userId);
+        for (final pub in p.audioTrackPublications) {
+          if (pub.source == lk.TrackSource.screenShareAudio) continue;
+          final t = pub.track;
+          if (t == null) continue;
+          await _applyRemoteMicAudioProcessing(
+            t.mediaStreamTrack,
+            volume: v,
+            noiseSuppression: nsEnabled,
+          );
+        }
+      }
+    }
+  }
+
+  void _scheduleParticipantNoiseSuppressionSave() {
+    _participantNsSavePending = true;
+    if (_participantNsRestoreStarted && !_participantNsRestored) return;
+    if (_participantNsSave != null) return;
+    _participantNsSaveTimer ??= Timer(const Duration(milliseconds: 200), () {
+      _participantNsSaveTimer = null;
+      _startParticipantNoiseSuppressionSave();
+    });
+  }
+
+  void _startParticipantNoiseSuppressionSave() {
+    if (!_participantNsSavePending) return;
+    _participantNsSavePending = false;
+    final snapshot = Map<String, bool>.of(
+      _participantNoiseSuppressionOverrides,
+    );
+    late final Future<void> save;
+    save = _participantNoiseSuppressionStore.save(snapshot).whenComplete(() {
+      if (identical(_participantNsSave, save)) {
+        _participantNsSave = null;
+        if (_participantNsSavePending) {
+          _startParticipantNoiseSuppressionSave();
+        }
+      }
+    });
+    _participantNsSave = save;
+  }
+
+  Future<void> _flushParticipantNoiseSuppressionSave() async {
+    _participantNsSaveTimer?.cancel();
+    _participantNsSaveTimer = null;
+    if (_participantNsRestoreStarted && !_participantNsRestored) {
+      await _participantNsRestore;
+    }
+    if (_participantNsSave != null) {
+      await _participantNsSave;
+    }
+    if (_participantNsSavePending) {
+      _startParticipantNoiseSuppressionSave();
+      await _participantNsSave;
+    }
   }
 
   /// メインステージに表示する配信を選択する（null で未選択に戻す）。
@@ -1889,6 +2109,11 @@ class VoiceController {
       _gate.reset();
       _emit(_state.copyWith(inputMode: next.inputMode));
     }
+    if (prev.defaultRemoteNoiseSuppression !=
+        next.defaultRemoteNoiseSuppression) {
+      await _applyNoiseSuppressionToAllRooms();
+      _rebuildParticipants();
+    }
     await _applyTransmit();
     await _updateMeter();
   }
@@ -2053,6 +2278,7 @@ class VoiceController {
     await _sessionsSub?.cancel();
     await _roomMemberSub?.cancel();
     await _teardown(sendLeave: true);
+    await _flushParticipantNoiseSuppressionSave();
     _micTest = false;
     await _stopMeter();
     if (_ownsSessions) await sessions.dispose();

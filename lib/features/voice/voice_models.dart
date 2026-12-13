@@ -95,6 +95,7 @@ class VoiceParticipant {
     this.isDeafened = false,
     this.quality = VoiceQuality.unknown,
     this.volume = kDefaultParticipantVolume,
+    this.noiseSuppression = false,
   });
 
   final String userId;
@@ -114,6 +115,9 @@ class VoiceParticipant {
   /// 参加者ごとの再生音量（0.0〜2.0、1.0 = 100%）。ローカルだけの設定。
   final double volume;
 
+  /// この参加者のマイク音声にローカルでノイズ除去（RNNoise）を適用しているか。
+  final bool noiseSuppression;
+
   /// 同じ人の同じデバイスを指すかどうかの判定に使うキー。
   String get key => '$userId|$deviceId';
 
@@ -126,6 +130,7 @@ class VoiceParticipant {
     bool? isDeafened,
     VoiceQuality? quality,
     double? volume,
+    bool? noiseSuppression,
   }) =>
       VoiceParticipant(
         userId: userId,
@@ -138,6 +143,7 @@ class VoiceParticipant {
         isDeafened: isDeafened ?? this.isDeafened,
         quality: quality ?? this.quality,
         volume: volume ?? this.volume,
+        noiseSuppression: noiseSuppression ?? this.noiseSuppression,
       );
 
   @override
@@ -152,11 +158,13 @@ class VoiceParticipant {
       other.isMuted == isMuted &&
       other.isDeafened == isDeafened &&
       other.quality == quality &&
-      other.volume == volume;
+      other.volume == volume &&
+      other.noiseSuppression == noiseSuppression;
 
   @override
   int get hashCode => Object.hash(userId, deviceId, displayName, avatarUrl,
-      isLocal, isSpeaking, isMuted, isDeafened, quality, volume);
+      isLocal, isSpeaking, isMuted, isDeafened, quality, volume,
+      noiseSuppression);
 
   @override
   String toString() => 'VoiceParticipant($userId/$deviceId'

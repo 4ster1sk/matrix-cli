@@ -17,6 +17,7 @@ class AudioSettings {
     this.vadThresholdDb = -42,
     this.pttKey = 'altRight',
     this.noiseSuppressionMode = NoiseSuppressionMode.rnnoise,
+    this.defaultRemoteNoiseSuppression = false,
     this.inputGainDb = kDefaultMicInputGainDb,
     this.echoCancellation = true,
     this.autoGainControl = true,
@@ -36,6 +37,9 @@ class AudioSettings {
   final String pttKey;
 
   final NoiseSuppressionMode noiseSuppressionMode;
+
+  /// 通話中の他ユーザー（リモート音声）に対するノイズ除去（RNNoise）の既定値。
+  final bool defaultRemoteNoiseSuppression;
 
   /// マイク入力ゲイン（-24.0〜+24.0 dB、0.0 dB = 等倍）。Linux カスタムキャプチャで適用。
   final double inputGainDb;
@@ -66,6 +70,7 @@ class AudioSettings {
     double? vadThresholdDb,
     String? pttKey,
     NoiseSuppressionMode? noiseSuppressionMode,
+    bool? defaultRemoteNoiseSuppression,
     double? inputGainDb,
     bool? echoCancellation,
     bool? autoGainControl,
@@ -80,6 +85,8 @@ class AudioSettings {
         vadThresholdDb: vadThresholdDb ?? this.vadThresholdDb,
         pttKey: pttKey ?? this.pttKey,
         noiseSuppressionMode: noiseSuppressionMode ?? this.noiseSuppressionMode,
+        defaultRemoteNoiseSuppression:
+            defaultRemoteNoiseSuppression ?? this.defaultRemoteNoiseSuppression,
         inputGainDb: inputGainDb != null
             ? clampMicInputGainDb(inputGainDb)
             : this.inputGainDb,
@@ -96,6 +103,7 @@ class AudioSettings {
         'pttKey': pttKey,
         'noiseSuppressionMode': noiseSuppressionMode.name,
         'noiseSuppression': noiseSuppressionMode != NoiseSuppressionMode.off,
+        'defaultRemoteNoiseSuppression': defaultRemoteNoiseSuppression,
         'inputGainDb': inputGainDb,
         'echoCancellation': echoCancellation,
         'autoGainControl': autoGainControl,
@@ -136,6 +144,9 @@ class AudioSettings {
           field<num>('vadThresholdDb')?.toDouble() ?? d.vadThresholdDb,
       pttKey: field<String>('pttKey') ?? d.pttKey,
       noiseSuppressionMode: nsMode,
+      defaultRemoteNoiseSuppression:
+          field<bool>('defaultRemoteNoiseSuppression') ??
+          d.defaultRemoteNoiseSuppression,
       inputGainDb: clampMicInputGainDb(
         field<num>('inputGainDb')?.toDouble() ?? d.inputGainDb,
       ),

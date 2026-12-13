@@ -18,6 +18,7 @@ import 'voice_models.dart';
 final voiceControllerProvider = Provider<VoiceController>((ref) {
   final client = ref.watch(clientProvider);
   final controller = VoiceController(client);
+  unawaited(controller.restoreParticipantNoiseSuppressionPreferences());
   ref.onDispose(() => unawaited(controller.dispose()));
   return controller;
 });

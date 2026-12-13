@@ -162,6 +162,9 @@ void main() {
       when(
         () => vc.setParticipantVolume(any(), any(), any()),
       ).thenAnswer((_) async {});
+      when(
+        () => vc.setParticipantNoiseSuppression(any(), any(), any()),
+      ).thenAnswer((_) async {});
     });
 
     const remoteParticipant = VoiceParticipant(
@@ -220,14 +223,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // ミュート ON → 0.0 を適用。
-      await tester.tap(find.byType(CheckboxListTile));
+      await tester.tap(find.text('ローカルミュート（自分だけ消音）'));
       await tester.pumpAndSettle();
       verify(
         () => vc.setParticipantVolume('@bob:example.org', 'BBB', 0.0),
       ).called(1);
 
       // ミュート OFF → 元の 1.5 に復帰。
-      await tester.tap(find.byType(CheckboxListTile));
+      await tester.tap(find.text('ローカルミュート（自分だけ消音）'));
       await tester.pumpAndSettle();
       verify(
         () => vc.setParticipantVolume('@bob:example.org', 'BBB', 1.5),
