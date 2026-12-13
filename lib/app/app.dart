@@ -58,7 +58,11 @@ class _AuthGate extends ConsumerWidget {
     return switch (login) {
       AsyncData(value: LoginState.loggedIn) => const _ClientListeners(child: _E2eeGate()),
       AsyncData() => const LoginPage(),
-      AsyncError(:final error) => Scaffold(body: Center(child: Text('$error'))),
+      AsyncError(:final error) => Scaffold(
+        body: SafeArea(
+          child: Center(child: Text('$error')),
+        ),
+      ),
       _ => const _Splash(),
     };
   }
@@ -176,17 +180,20 @@ class _Splash extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: MvColors.background,
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const SizedBox.square(
-                  dimension: 28, child: CircularProgressIndicator(strokeWidth: 3)),
-              if (label != null) ...[
-                const SizedBox(height: 14),
-                Text(label!, style: MvText.dim),
+        // AppBar がないため status bar / ナビゲーションバーの両方を避ける。
+        body: SafeArea(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox.square(
+                    dimension: 28, child: CircularProgressIndicator(strokeWidth: 3)),
+                if (label != null) ...[
+                  const SizedBox(height: 14),
+                  Text(label!, style: MvText.dim),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       );

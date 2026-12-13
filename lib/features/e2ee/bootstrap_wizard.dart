@@ -115,11 +115,14 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
     if (!widget.asPage) return content;
     return Scaffold(
       backgroundColor: MvColors.background,
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480), child: content),
+      // AppBar がないため status bar / ナビゲーションバーの両方を避ける。
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480), child: content),
+          ),
         ),
       ),
     );

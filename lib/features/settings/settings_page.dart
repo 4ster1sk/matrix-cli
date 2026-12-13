@@ -86,7 +86,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             MaterialPageRoute<void>(
               builder: (_) => Scaffold(
                 appBar: AppBar(title: Text(_titleOf(s)), backgroundColor: MvColors.base),
-                body: _content(s),
+                // AppBar が status bar 分を処理するので上は詰めない。
+                // 各セクションの ListView は明示 padding を使うため、
+                // ナビゲーションバーの下に隠れないようここで一括して回避する。
+                body: SafeArea(top: false, child: _content(s)),
               ),
             ),
           );
@@ -96,19 +99,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return Scaffold(
       backgroundColor: MvColors.base,
       appBar: AppBar(title: const Text('設定'), backgroundColor: MvColors.base, surfaceTintColor: Colors.transparent),
-      body: wide
-          ? Padding(
-              padding: const EdgeInsets.all(MvSize.gap),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(width: 220, child: MvCard(shadow: false, child: nav)),
-                  const SizedBox(width: MvSize.gap),
-                  Expanded(child: MvCard(shadow: false, child: _content(_section))),
-                ],
-              ),
-            )
-          : nav,
+      body: SafeArea(
+        top: false,
+        child: wide
+            ? Padding(
+                padding: const EdgeInsets.all(MvSize.gap),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: 220, child: MvCard(shadow: false, child: nav)),
+                    const SizedBox(width: MvSize.gap),
+                    Expanded(child: MvCard(shadow: false, child: _content(_section))),
+                  ],
+                ),
+              )
+            : nav,
+      ),
     );
   }
 
