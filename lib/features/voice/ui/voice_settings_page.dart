@@ -215,6 +215,18 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> {
           ],
         ]);
       }),
+      const SizedBox(height: 16),
+      KeyedSubtree(
+        key: const Key('voiceSettings.defaultRemoteNoiseSuppression'),
+        child: _ToggleCard(
+          title: '他ユーザーのノイズ除去（既定）',
+          sub: 'RNNoise（通話中の右クリックでユーザーごとに変更可）',
+          value: settings.defaultRemoteNoiseSuppression,
+          onChanged: (v) => unawaited(
+            _update((s) => s.copyWith(defaultRemoteNoiseSuppression: v)),
+          ),
+        ),
+      ),
       const SizedBox(height: 24),
       const Text('通話参加時の初期状態', style: MvText.dim),
       const SizedBox(height: 6),

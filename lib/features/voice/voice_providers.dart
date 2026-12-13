@@ -18,9 +18,10 @@ import 'voice_models.dart';
 final voiceControllerProvider = Provider<VoiceController>((ref) {
   final client = ref.watch(clientProvider);
   final controller = VoiceController(client);
-  // 保存済みの配信音声設定（音量・ローカルミュート）を復元する。
+  // 保存済みの配信音声設定（音量・ローカルミュート）およびユーザー別ノイズ除去設定を復元する。
   // 復元が参加より後に完了しても、購読済みトラックには再適用される。
   unawaited(controller.restoreStreamAudioPreferences());
+  unawaited(controller.restoreParticipantNoiseSuppressionPreferences());
   ref.onDispose(() => unawaited(controller.dispose()));
   return controller;
 });
