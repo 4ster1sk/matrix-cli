@@ -1088,9 +1088,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceMembers => 'メンバー';
 
   @override
-  String get voiceOpenRoomChat => 'この通話ルームのチャットを開く';
-
-  @override
   String voiceStreamsTitle(int count) {
     return '配信中 ($count)';
   }

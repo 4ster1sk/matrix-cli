@@ -807,7 +807,6 @@
     }
   },
   "voiceMembers": "メンバー",
-  "voiceOpenRoomChat": "この通話ルームのチャットを開く",
   "voiceStreamsTitle": "配信中 ({count})",
   "@voiceStreamsTitle": {
     "description": "配信一覧の見出し",

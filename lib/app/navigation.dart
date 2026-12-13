@@ -43,6 +43,7 @@ class NavState {
     this.showVoiceChatPane = false,
     this.voiceChatPaneWidth = MvSize.voiceChatPane,
     this.lastRoomBySpace = const {},
+    this.lastViewBySpace = const {},
   });
 
   /// 選択中のスペース。null はホーム（DM とスペース外のルーム）。
@@ -62,6 +63,9 @@ class NavState {
   /// スペースごとに最後に開いていたルーム（スペースを切り替えたときに復元する）。
   final Map<String, String> lastRoomBySpace;
 
+  /// スペースごとに最後に開いていたメインビュー（ボイスルーム復帰時に復元する）。
+  final Map<String, MainView> lastViewBySpace;
+
   static const homeKey = '__home__';
 
   NavState copyWith({
@@ -77,6 +81,7 @@ class NavState {
     bool? showVoiceChatPane,
     double? voiceChatPaneWidth,
     Map<String, String>? lastRoomBySpace,
+    Map<String, MainView>? lastViewBySpace,
   }) =>
       NavState(
         spaceId: clearSpace ? null : (spaceId ?? this.spaceId),
@@ -88,6 +93,7 @@ class NavState {
         showVoiceChatPane: showVoiceChatPane ?? this.showVoiceChatPane,
         voiceChatPaneWidth: voiceChatPaneWidth ?? this.voiceChatPaneWidth,
         lastRoomBySpace: lastRoomBySpace ?? this.lastRoomBySpace,
+        lastViewBySpace: lastViewBySpace ?? this.lastViewBySpace,
       );
 }
 
@@ -96,20 +102,26 @@ class NavController extends Notifier<NavState> {
   NavState build() => const NavState();
 
   void selectSpace(String? spaceId) {
-    final last = state.lastRoomBySpace[spaceId ?? NavState.homeKey];
+    final key = spaceId ?? NavState.homeKey;
+    final last = state.lastRoomBySpace[key];
+    final lastView =
+        last == null ? MainView.chat : (state.lastViewBySpace[key] ?? MainView.chat);
     state = NavState(
       spaceId: spaceId,
       roomId: last,
+      mainView: lastView,
       rightPanel: RightPanel.members,
       showRightPanel: state.showRightPanel,
       showVoiceChatPane: state.showVoiceChatPane,
       voiceChatPaneWidth: state.voiceChatPaneWidth,
       lastRoomBySpace: state.lastRoomBySpace,
+      lastViewBySpace: state.lastViewBySpace,
     );
   }
 
   void openRoom(String roomId, {MainView view = MainView.chat, String? spaceId}) {
     final space = spaceId ?? state.spaceId;
+    final key = space ?? NavState.homeKey;
     state = state.copyWith(
       spaceId: space,
       clearSpace: space == null,
@@ -119,18 +131,31 @@ class NavController extends Notifier<NavState> {
       rightPanel: RightPanel.members,
       lastRoomBySpace: {
         ...state.lastRoomBySpace,
-        space ?? NavState.homeKey: roomId,
+        key: roomId,
+      },
+      lastViewBySpace: {
+        ...state.lastViewBySpace,
+        key: view,
       },
     );
   }
 
-  void setMainView(MainView view) => state = state.copyWith(
-        mainView: view,
-        clearThread: view == MainView.voice && !state.showVoiceChatPane,
-        rightPanel: view == MainView.voice && !state.showVoiceChatPane
-            ? RightPanel.members
-            : state.rightPanel,
-      );
+  void setMainView(MainView view) {
+    final key = state.spaceId ?? NavState.homeKey;
+    state = state.copyWith(
+      mainView: view,
+      clearThread: view == MainView.voice && !state.showVoiceChatPane,
+      rightPanel: view == MainView.voice && !state.showVoiceChatPane
+          ? RightPanel.members
+          : state.rightPanel,
+      lastViewBySpace: state.roomId == null
+          ? state.lastViewBySpace
+          : {
+              ...state.lastViewBySpace,
+              key: view,
+            },
+    );
+  }
 
   void openThread(String rootEventId) => state = state.copyWith(
         threadRootId: rootEventId,

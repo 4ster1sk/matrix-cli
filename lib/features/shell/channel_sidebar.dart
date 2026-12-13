@@ -298,14 +298,9 @@ class VoiceChannelTile extends ConsumerWidget {
     final active = participants.isNotEmpty;
 
     final header = _SidebarTile(
-      selected: false,
+      selected: selected && !active,
       onTap: () async {
         if (!await _openOrJoin(context, ref, entry, view: MainView.voice)) return;
-        if (!context.mounted) return;
-        final room = ref.read(clientProvider).getRoomById(RoomId(entry.roomId));
-        if (room != null && !inThis) {
-          unawaited(ref.read(voiceControllerProvider).join(room));
-        }
         onNavigate?.call();
       },
       leading: Icon(Icons.volume_up_outlined,
@@ -341,11 +336,20 @@ class VoiceChannelTile extends ConsumerWidget {
       margin: const EdgeInsets.symmetric(vertical: 3),
       padding: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
-        color: inThis ? MvColors.accentSurface.withValues(alpha: 0.35) : MvColors.cardRaised,
+        color: inThis
+            ? MvColors.accentSurface.withValues(alpha: 0.35)
+            : selected
+                ? MvColors.accentSurface.withValues(alpha: 0.2)
+                : MvColors.cardRaised,
         borderRadius: MvRadius.brLg,
         border: Border.all(
-            color: inThis ? MvColors.accent.withValues(alpha: 0.7) : MvColors.border,
-            width: inThis ? 1.4 : 1),
+          color: inThis
+              ? MvColors.accent
+              : selected
+                  ? MvColors.accent.withValues(alpha: 0.6)
+                  : MvColors.border,
+          width: inThis ? 1.5 : selected ? 1.2 : 1,
+        ),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, ...list]),
     );
