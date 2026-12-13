@@ -287,6 +287,7 @@ class VoiceCallState {
     this.status = VoiceConnectionStatus.disconnected,
     this.participants = const [],
     this.videoStreams = const [],
+    this.watchedStreamIds = const {},
     this.focusedStreamId,
     this.selfMuted = false,
     this.selfDeafened = false,
@@ -307,6 +308,9 @@ class VoiceCallState {
 
   /// 受信中の映像配信（画面共有・カメラ）。
   final List<VoiceVideoStream> videoStreams;
+
+  /// 視聴（購読）中の配信 ID の集合。複数同時に視聴できる。
+  final Set<String> watchedStreamIds;
 
   /// メインステージに拡大表示している配信 ID。未選択なら null。
   final String? focusedStreamId;
@@ -344,6 +348,7 @@ class VoiceCallState {
     VoiceConnectionStatus? status,
     List<VoiceParticipant>? participants,
     List<VoiceVideoStream>? videoStreams,
+    Set<String>? watchedStreamIds,
     String? focusedStreamId,
     bool clearFocusedStreamId = false,
     bool? selfMuted,
@@ -361,6 +366,7 @@ class VoiceCallState {
         status: status ?? this.status,
         participants: participants ?? this.participants,
         videoStreams: videoStreams ?? this.videoStreams,
+        watchedStreamIds: watchedStreamIds ?? this.watchedStreamIds,
         focusedStreamId: clearFocusedStreamId
             ? null
             : (focusedStreamId ?? this.focusedStreamId),

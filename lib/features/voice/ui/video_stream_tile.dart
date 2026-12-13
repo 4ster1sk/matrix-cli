@@ -24,6 +24,7 @@ class VideoStreamTile extends StatelessWidget {
     this.onToggleAudioMute,
     this.onOpenAudioMenu,
     this.onFullscreen,
+    this.onStopWatching,
     this.compact = false,
   });
 
@@ -35,6 +36,9 @@ class VideoStreamTile extends StatelessWidget {
 
   /// 右上のフルスクリーンボタンを押したときの動作。null ならボタンを出さない。
   final VoidCallback? onFullscreen;
+
+  /// 視聴中タイル右上の「視聴を終了（×）」ボタンを押したときの動作。null なら出さない。
+  final VoidCallback? onStopWatching;
   final bool compact;
 
   @override
@@ -43,6 +47,7 @@ class VideoStreamTile extends StatelessWidget {
     final isPlaceholder = videoBuilder == null;
     final showAudioMute =
         !isPlaceholder && stream.hasAudio && onToggleAudioMute != null;
+    final showStopWatching = !isPlaceholder && onStopWatching != null;
     final card = Material(
       color: isPlaceholder ? MvColors.cardRaised : MvColors.background,
       shape: RoundedRectangleBorder(
@@ -123,8 +128,8 @@ class VideoStreamTile extends StatelessWidget {
               ),
             ),
           ),
-          // 右上: 配信音声ミュート・フルスクリーン（InkWell / Semantics の外に置き入れ子を避ける）
-          if (showAudioMute || onFullscreen != null)
+          // 右上: 配信音声ミュート・フルスクリーン・視聴終了（InkWell / Semantics の外に置き入れ子を避ける）
+          if (showAudioMute || onFullscreen != null || showStopWatching)
             Positioned(
               right: 8,
               top: 8,
@@ -142,6 +147,14 @@ class VideoStreamTile extends StatelessWidget {
                     StreamFullscreenButton(
                       compact: compact,
                       onPressed: onFullscreen!,
+                    ),
+                  ],
+                  if (showStopWatching) ...[
+                    if (showAudioMute || onFullscreen != null)
+                      const SizedBox(width: 6),
+                    StreamStopWatchingButton(
+                      compact: compact,
+                      onPressed: onStopWatching!,
                     ),
                   ],
                 ],
@@ -341,6 +354,50 @@ class StreamFullscreenButton extends StatelessWidget {
               height: size,
               child: Icon(
                 fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+                size: compact ? 16 : 18,
+                color: MvColors.text,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 配信の視聴（購読）を終了する丸ボタン。
+class StreamStopWatchingButton extends StatelessWidget {
+  const StreamStopWatchingButton({
+    super.key,
+    required this.onPressed,
+    this.compact = false,
+  });
+
+  final VoidCallback onPressed;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 32.0 : 36.0;
+    final label = context.l10n.voiceStreamStopWatching;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: MvColors.background.withValues(alpha: 0.84),
+          shape: const CircleBorder(
+            side: BorderSide(color: MvColors.borderStrong),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Icon(
+                Icons.close,
                 size: compact ? 16 : 18,
                 color: MvColors.text,
               ),

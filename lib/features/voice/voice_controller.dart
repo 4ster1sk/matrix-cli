@@ -378,6 +378,7 @@ class VoiceController {
   bool _streamAudioSavePending = false;
 
   final Map<String, lk.RemoteVideoTrack> _videoTracks = {};
+  final Set<String> _watchedStreamIds = {};
   String? _focusedStreamId;
 
   Iterable<lk.Room> get _allLkRooms sync* {
@@ -1285,6 +1286,7 @@ class VoiceController {
     _videoTracks.clear();
     _pendingSubscribeSids.clear();
     // 配信音声の音量・ローカルミュートは通話をまたいで記憶するためクリアしない。
+    _watchedStreamIds.clear();
     _focusedStreamId = null;
     _gate.reset();
     await _updateMeter();
@@ -1367,7 +1369,7 @@ class VoiceController {
         final streamId =
             '$participantKey|${VoiceVideoSource.screenShare.name}';
         if (_deafened ||
-            _focusedStreamId != streamId ||
+            !_watchedStreamIds.contains(streamId) ||
             _mutedStreamAudios.contains(streamId)) {
           await track.disable();
           await rtc.Helper.setVolume(0, track.mediaStreamTrack);
@@ -1505,12 +1507,21 @@ class VoiceController {
   void _rebuildParticipants() {
     final room = _room;
     if (room == null || !_state.isActive) return;
+    final prevWatched = Set<String>.of(_watchedStreamIds);
     final prevFocused = _focusedStreamId;
     final memberships = _session?.memberships ?? const <RtcCallMembership>[];
     final identityMap = _buildIdentityKeyMap(memberships);
-    // メンバーシップ遅延到着でハッシュ化 ID が解決された場合、配信ミュート・音量・選択状態を引き継ぐ。
+    // メンバーシップ遅延到着でハッシュ化 ID が解決された場合、配信ミュート・音量・視聴・選択状態を引き継ぐ。
     if (identityMap.isNotEmpty) {
       migrateStreamAudioKeys(identityMap);
+      if (_watchedStreamIds.isNotEmpty) {
+        final migrated = {
+          for (final id in _watchedStreamIds) migrateStreamId(id, identityMap),
+        };
+        _watchedStreamIds
+          ..clear()
+          ..addAll(migrated);
+      }
       if (_focusedStreamId != null) {
         _focusedStreamId = migrateStreamId(_focusedStreamId!, identityMap);
       }
@@ -1677,22 +1688,36 @@ class VoiceController {
       );
     }
 
+    final activeStreamIds = {for (final s in streams) s.streamId};
+    _watchedStreamIds.removeWhere((id) => !activeStreamIds.contains(id));
     if (_focusedStreamId != null &&
-        !streams.any((s) => s.streamId == _focusedStreamId)) {
+        (!activeStreamIds.contains(_focusedStreamId) ||
+            !_watchedStreamIds.contains(_focusedStreamId))) {
       _focusedStreamId = null;
     }
-    if (_focusedStreamId != prevFocused) {
+    if (!_setEquals(_watchedStreamIds, prevWatched) ||
+        _focusedStreamId != prevFocused) {
       _syncTrackSubscriptions();
     }
 
     final participantsUnchanged = _listEquals(out, _state.participants);
     final streamsUnchanged = _listEquals(streams, _state.videoStreams);
+    final watchedUnchanged = _setEquals(
+      _watchedStreamIds,
+      _state.watchedStreamIds,
+    );
     final focusUnchanged = _focusedStreamId == _state.focusedStreamId;
-    if (participantsUnchanged && streamsUnchanged && focusUnchanged) return;
+    if (participantsUnchanged &&
+        streamsUnchanged &&
+        watchedUnchanged &&
+        focusUnchanged) {
+      return;
+    }
     _emit(
       _state.copyWith(
         participants: List.unmodifiable(out),
         videoStreams: List.unmodifiable(streams),
+        watchedStreamIds: Set.unmodifiable(_watchedStreamIds),
         focusedStreamId: _focusedStreamId,
         clearFocusedStreamId: _focusedStreamId == null,
       ),
@@ -1755,6 +1780,9 @@ class VoiceController {
     }
     return true;
   }
+
+  static bool _setEquals<T>(Set<T> a, Set<T> b) =>
+      a.length == b.length && a.containsAll(b);
 
   /// サイドバー用: [room] の通話参加者。
   ///
@@ -2011,17 +2039,17 @@ class VoiceController {
   @visibleForTesting
   static bool shouldSubscribeStreamVideo({
     required String streamId,
-    required String? focusedStreamId,
-  }) => streamId == focusedStreamId;
+    required Set<String> watchedStreamIds,
+  }) => watchedStreamIds.contains(streamId);
 
   /// 指定の配信音声トラック（`screenShareAudio`）を購読すべきかを返す。
   @visibleForTesting
   static bool shouldSubscribeStreamAudio({
     required String streamId,
-    required String? focusedStreamId,
+    required Set<String> watchedStreamIds,
     required bool deafened,
     required bool muted,
-  }) => !deafened && !muted && streamId == focusedStreamId;
+  }) => !deafened && !muted && watchedStreamIds.contains(streamId);
 
   /// `subscribe()` 送信済みで `TrackSubscribedEvent` 待ちのトラック SID。
   final Set<String> _pendingSubscribeSids = {};
@@ -2077,14 +2105,14 @@ class VoiceController {
       final streamId = '$key|${source.name}';
       want = shouldSubscribeStreamVideo(
         streamId: streamId,
-        focusedStreamId: _focusedStreamId,
+        watchedStreamIds: _watchedStreamIds,
       );
     } else if (pub.kind == lk.TrackType.AUDIO) {
       if (pub.source == lk.TrackSource.screenShareAudio) {
         final streamId = '$key|${VoiceVideoSource.screenShare.name}';
         want = shouldSubscribeStreamAudio(
           streamId: streamId,
-          focusedStreamId: _focusedStreamId,
+          watchedStreamIds: _watchedStreamIds,
           deafened: _deafened,
           muted: _mutedStreamAudios.contains(streamId),
         );
@@ -2127,21 +2155,53 @@ class VoiceController {
     }
   }
 
-  /// メインステージに表示する配信を選択する（null で未選択に戻す）。
+  /// 指定した配信の視聴（購読）を開始する（拡大表示には切り替えない）。
+  void watchStream(String streamId) {
+    if (!_state.videoStreams.any((s) => s.streamId == streamId)) return;
+    if (!_watchedStreamIds.add(streamId)) return;
+    _emit(
+      _state.copyWith(watchedStreamIds: Set.unmodifiable(_watchedStreamIds)),
+    );
+    _syncTrackSubscriptions();
+  }
+
+  /// 指定した配信の視聴（購読）を終了する。拡大表示中だった場合は解除する。
+  void unwatchStream(String streamId) {
+    final removed = _watchedStreamIds.remove(streamId);
+    final clearedFocus = _focusedStreamId == streamId;
+    if (!removed && !clearedFocus) return;
+    if (clearedFocus) _focusedStreamId = null;
+    _emit(
+      _state.copyWith(
+        watchedStreamIds: Set.unmodifiable(_watchedStreamIds),
+        clearFocusedStreamId: clearedFocus,
+      ),
+    );
+    _syncTrackSubscriptions();
+  }
+
+  /// メインステージに拡大表示する配信を選択する（null で小画面モードへ戻す）。
+  ///
+  /// 未視聴の配信を指定した場合は自動的に視聴（購読）も開始する。
+  /// null を指定した場合は拡大表示のみ解除し、視聴（購読）は継続する。
   void setFocusedStream(String? streamId) {
     if (streamId != null &&
         !_state.videoStreams.any((s) => s.streamId == streamId)) {
       return;
     }
-    if (_focusedStreamId == streamId) return;
+    final addedWatch = streamId != null && _watchedStreamIds.add(streamId);
+    if (_focusedStreamId == streamId && !addedWatch) return;
     _focusedStreamId = streamId;
     _emit(
       _state.copyWith(
+        watchedStreamIds: addedWatch
+            ? Set.unmodifiable(_watchedStreamIds)
+            : null,
         focusedStreamId: streamId,
         clearFocusedStreamId: streamId == null,
       ),
     );
-    _syncTrackSubscriptions();
+    if (addedWatch) _syncTrackSubscriptions();
   }
 
   /// 配信 ID に対応する映像トラックを返す（UI の VideoTrackRenderer 用）。

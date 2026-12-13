@@ -119,12 +119,14 @@ class VoiceChannelView extends ConsumerWidget {
                   for (final s in streams)
                     if (s.streamId != focusedStream.streamId) s,
                 ],
+                watchedStreamIds: call.watchedStreamIds,
                 participants: participants,
                 compact: compact,
               )
             : _StreamSelectorLayout(
                 roomId: roomId,
                 streams: streams,
+                watchedStreamIds: call.watchedStreamIds,
                 participants: participants,
                 compact: compact,
               ),
@@ -183,17 +185,19 @@ class _ParticipantGrid extends StatelessWidget {
   );
 }
 
-/// 状態 A: 配信はあるがメイン未選択（見たい配信を選んで視聴開始する画面）。
+/// 状態 A: 配信はあるがメイン未拡大（小画面で個別視聴／タップで拡大できる画面）。
 class _StreamSelectorLayout extends ConsumerWidget {
   const _StreamSelectorLayout({
     required this.roomId,
     required this.streams,
+    required this.watchedStreamIds,
     required this.participants,
     required this.compact,
   });
 
   final String roomId;
   final List<VoiceVideoStream> streams;
+  final Set<String> watchedStreamIds;
   final List<VoiceParticipant> participants;
   final bool compact;
 
@@ -235,14 +239,31 @@ class _StreamSelectorLayout extends ConsumerWidget {
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, i) {
                 final s = streams[i];
+                final watched = watchedStreamIds.contains(s.streamId);
                 return SizedBox(
                   width: tileWidth,
                   child: VideoStreamTile(
                     key: ValueKey(s.streamId),
                     stream: s,
                     compact: compact,
-                    onSelect: () => controller.setFocusedStream(s.streamId),
+                    videoBuilder: watched
+                        ? (_) => buildLivekitVideo(controller, s)
+                        : null,
+                    onSelect: watched
+                        ? () => controller.setFocusedStream(s.streamId)
+                        : () => controller.watchStream(s.streamId),
                     onFullscreen: () => openFullscreen(s),
+                    onToggleAudioMute: watched && s.hasAudio
+                        ? () => unawaited(
+                            controller.setStreamAudioMuted(
+                              s.streamId,
+                              !s.isAudioMuted,
+                            ),
+                          )
+                        : null,
+                    onStopWatching: watched
+                        ? () => controller.unwatchStream(s.streamId)
+                        : null,
                     onOpenAudioMenu: (pos) => unawaited(
                       openStreamAudioMenu(
                         context,
@@ -306,6 +327,7 @@ class _FocusedStreamLayout extends ConsumerStatefulWidget {
     required this.roomId,
     required this.focused,
     required this.otherStreams,
+    required this.watchedStreamIds,
     required this.participants,
     required this.compact,
   });
@@ -313,6 +335,7 @@ class _FocusedStreamLayout extends ConsumerStatefulWidget {
   final String roomId;
   final VoiceVideoStream focused;
   final List<VoiceVideoStream> otherStreams;
+  final Set<String> watchedStreamIds;
   final List<VoiceParticipant> participants;
   final bool compact;
 
@@ -599,13 +622,30 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
             itemBuilder: (context, index) {
               if (index < widget.otherStreams.length) {
                 final s = widget.otherStreams[index];
+                final watched = widget.watchedStreamIds.contains(s.streamId);
                 return SizedBox(
                   width: smallStreamWidth,
                   child: VideoStreamTile(
                     key: ValueKey('small:${s.streamId}'),
                     stream: s,
                     compact: true,
-                    onSelect: () => controller.setFocusedStream(s.streamId),
+                    videoBuilder: watched
+                        ? (_) => buildLivekitVideo(controller, s)
+                        : null,
+                    onSelect: watched
+                        ? () => controller.setFocusedStream(s.streamId)
+                        : () => controller.watchStream(s.streamId),
+                    onToggleAudioMute: watched && s.hasAudio
+                        ? () => unawaited(
+                            controller.setStreamAudioMuted(
+                              s.streamId,
+                              !s.isAudioMuted,
+                            ),
+                          )
+                        : null,
+                    onStopWatching: watched
+                        ? () => controller.unwatchStream(s.streamId)
+                        : null,
                     onOpenAudioMenu: (pos) => unawaited(
                       openStreamAudioMenu(
                         context,

@@ -1188,6 +1188,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceStreamWatch => '視聴する';
 
   @override
+  String get voiceStreamStopWatching => '視聴を終了';
+
+  @override
   String get voiceStreamAudioUnmute => '配信音声のミュートを解除';
 
   @override

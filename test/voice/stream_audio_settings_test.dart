@@ -368,35 +368,35 @@ void main() {
   });
 
   group('VoiceController 配信購読判定', () {
-    test('shouldSubscribeStreamVideo はフォーカス中の配信のみ true を返す', () {
+    test('shouldSubscribeStreamVideo は視聴中の配信（複数可）のみ true を返す', () {
       expect(
         VoiceController.shouldSubscribeStreamVideo(
           streamId: _streamId,
-          focusedStreamId: null,
+          watchedStreamIds: const {},
         ),
         isFalse,
       );
       expect(
         VoiceController.shouldSubscribeStreamVideo(
           streamId: _streamId,
-          focusedStreamId: _otherStreamId,
+          watchedStreamIds: const {_otherStreamId},
         ),
         isFalse,
       );
       expect(
         VoiceController.shouldSubscribeStreamVideo(
           streamId: _streamId,
-          focusedStreamId: _streamId,
+          watchedStreamIds: const {_streamId, _otherStreamId},
         ),
         isTrue,
       );
     });
 
-    test('shouldSubscribeStreamAudio はフォーカス中かつ未ミュート・未 deafen のみ true を返す', () {
+    test('shouldSubscribeStreamAudio は視聴中かつ未ミュート・未 deafen のみ true を返す', () {
       expect(
         VoiceController.shouldSubscribeStreamAudio(
           streamId: _streamId,
-          focusedStreamId: null,
+          watchedStreamIds: const {},
           deafened: false,
           muted: false,
         ),
@@ -405,7 +405,7 @@ void main() {
       expect(
         VoiceController.shouldSubscribeStreamAudio(
           streamId: _streamId,
-          focusedStreamId: _otherStreamId,
+          watchedStreamIds: const {_otherStreamId},
           deafened: false,
           muted: false,
         ),
@@ -414,7 +414,7 @@ void main() {
       expect(
         VoiceController.shouldSubscribeStreamAudio(
           streamId: _streamId,
-          focusedStreamId: _streamId,
+          watchedStreamIds: const {_streamId},
           deafened: true,
           muted: false,
         ),
@@ -423,7 +423,7 @@ void main() {
       expect(
         VoiceController.shouldSubscribeStreamAudio(
           streamId: _streamId,
-          focusedStreamId: _streamId,
+          watchedStreamIds: const {_streamId},
           deafened: false,
           muted: true,
         ),
@@ -432,7 +432,7 @@ void main() {
       expect(
         VoiceController.shouldSubscribeStreamAudio(
           streamId: _streamId,
-          focusedStreamId: _streamId,
+          watchedStreamIds: const {_streamId, _otherStreamId},
           deafened: false,
           muted: false,
         ),

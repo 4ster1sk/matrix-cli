@@ -724,6 +724,54 @@ void main() {
       await tester.pump();
       expect(fullscreenTapped, 1);
       expect(selected, 0);
+      expect(find.byType(StreamStopWatchingButton), findsNothing);
+    });
+
+    testWidgets('視聴中タイルでは右上の視聴終了（×）ボタンで onStopWatching が呼ばれ onSelect は発火しない', (
+      tester,
+    ) async {
+      var selected = 0;
+      var stopped = 0;
+      const stream = VoiceVideoStream(
+        streamId: '@alice:example.org|DEV1|screenShare',
+        userId: '@alice:example.org',
+        deviceId: 'DEV1',
+        displayName: 'Alice',
+        source: VoiceVideoSource.screenShare,
+        hasAudio: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 300,
+                height: 182,
+                child: VideoStreamTile(
+                  stream: stream,
+                  videoBuilder: (_) => const ColoredBox(color: Colors.black),
+                  onSelect: () => selected++,
+                  onStopWatching: () => stopped++,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(StreamStopWatchingButton), findsOneWidget);
+      await tester.tap(find.byType(StreamStopWatchingButton));
+      await tester.pump();
+      expect(stopped, 1);
+      expect(selected, 0);
+
+      await tester.tap(find.text('Alice'));
+      await tester.pump();
+      expect(selected, 1);
     });
   });
 
