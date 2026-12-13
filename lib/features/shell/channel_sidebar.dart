@@ -344,11 +344,11 @@ class VoiceChannelTile extends ConsumerWidget {
         borderRadius: MvRadius.brLg,
         border: Border.all(
           color: inThis
-              ? MvColors.accent.withValues(alpha: 0.7)
+              ? MvColors.accent
               : selected
-                  ? MvColors.accent
+                  ? MvColors.accent.withValues(alpha: 0.6)
                   : MvColors.border,
-          width: inThis ? 1.4 : selected ? 1.3 : 1,
+          width: inThis ? 1.5 : selected ? 1.2 : 1,
         ),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, ...list]),

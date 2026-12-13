@@ -1,5 +1,7 @@
 // ボイスチャンネル参加前のプレビュー画面とサイドバータップ挙動のウィジェットテスト。
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -49,6 +51,7 @@ void main() {
 
   setUpAll(() {
     registerFallbackValue(const RoomId(roomId));
+    registerFallbackValue(_MockRoom());
   });
 
   setUp(() {
@@ -66,7 +69,11 @@ void main() {
     when(() => room.highlightCount).thenReturn(0);
 
     when(() => client.getRoomById(const RoomId(roomId))).thenReturn(room);
-    when(() => voiceController.join(room)).thenAnswer((_) async {});
+    when(() => client.joinRoom(any())).thenAnswer((_) async => const RoomId(roomId));
+    when(
+      () => client.waitForRoomInSync(const RoomId(roomId), join: true),
+    ).thenAnswer((_) async => SyncUpdate(nextBatch: ''));
+    when(() => voiceController.join(any())).thenAnswer((_) async {});
     when(() => voiceController.leave()).thenAnswer((_) async {});
   });
 
@@ -158,12 +165,61 @@ void main() {
       expect(nav.roomId, roomId);
       expect(nav.mainView, MainView.voice);
       expect(navigated, 1);
-      verifyNever(() => voiceController.join(room));
+      verifyNever(() => voiceController.join(any()));
+    });
+
+    testWidgets('未参加の Matrix ルームでもルーム参加のみ行い通話には自動参加しない', (tester) async {
+      final container = ProviderContainer(
+        overrides: [
+          clientProvider.overrideWithValue(client),
+          voiceControllerProvider.overrideWithValue(voiceController),
+          voiceCallStateProvider
+              .overrideWith((ref) => Stream.value(const VoiceCallState())),
+          roomVoiceParticipantsProvider(roomId)
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      const entry = ChannelEntry(
+        roomId: roomId,
+        name: '未参加ボイス',
+        kind: ChannelKind.voice,
+        joined: false,
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SizedBox(
+                width: 240,
+                child: VoiceChannelTile(entry: entry, selected: false),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('未参加ボイス'));
+      await tester.pumpAndSettle();
+
+      verify(() => client.joinRoom(roomId)).called(1);
+      verify(() => client.waitForRoomInSync(const RoomId(roomId), join: true))
+          .called(1);
+      expect(container.read(navProvider).roomId, roomId);
+      expect(container.read(navProvider).mainView, MainView.voice);
+      verifyNever(() => voiceController.join(any()));
     });
   });
 
   group('VoiceChannelView プレビュー', () {
-    testWidgets('未参加・参加者あり: ユーザー一覧と下部の「通話に参加」ボタンを表示し、タップで参加する',
+    testWidgets('未参加・参加者あり: ユーザー一覧と下部の「通話に参加」ボタンを表示し、プレビュー中は音量メニューを開かない',
         (tester) async {
       await pumpVoiceView(
         tester,
@@ -174,6 +230,11 @@ void main() {
       expect(find.byType(ParticipantTile), findsNWidgets(2));
       expect(find.text('Alice'), findsOneWidget);
       expect(find.text('Bob'), findsOneWidget);
+
+      // 未参加プレビュー中の長押しで音量ポップオーバーが開かないこと。
+      await tester.longPress(find.text('Alice'));
+      await tester.pumpAndSettle();
+      expect(find.byType(Slider), findsNothing);
 
       final joinButton = find.byKey(const Key('voiceChannelView.joinButton'));
       expect(joinButton, findsOneWidget);
@@ -204,7 +265,11 @@ void main() {
       verify(() => voiceController.join(room)).called(1);
     });
 
-    testWidgets('別ルーム通話中・未参加: 下部ボタンは「この通話に移動」となりタップで移動する', (tester) async {
+    testWidgets('別ルーム通話中・未参加: 下部ボタンは「この通話に移動」となり処理中の連打を抑止して移動する',
+        (tester) async {
+      final completer = Completer<void>();
+      when(() => voiceController.join(room)).thenAnswer((_) => completer.future);
+
       await pumpVoiceView(
         tester,
         callState: const VoiceCallState(
@@ -218,7 +283,36 @@ void main() {
       expect(find.text('この通話に移動'), findsOneWidget);
       expect(find.text('通話に参加'), findsNothing);
 
-      await tester.tap(find.byKey(const Key('voiceChannelView.joinButton')));
+      final joinButton = find.byKey(const Key('voiceChannelView.joinButton'));
+      await tester.tap(joinButton);
+      await tester.pump();
+      // 参加処理完了前の連打は無視される。
+      await tester.tap(joinButton);
+      await tester.pump();
+
+      verify(() => voiceController.join(room)).called(1);
+      verifyNever(() => voiceController.leave());
+
+      completer.complete();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('接続失敗後: エラーバナーと下部の「通話に参加」ボタンを表示しリトライできる', (tester) async {
+      await pumpVoiceView(
+        tester,
+        callState: const VoiceCallState(
+          roomId: roomId,
+          status: VoiceConnectionStatus.failed,
+          error: '接続に失敗しました',
+        ),
+        participants: const [alice],
+      );
+
+      expect(find.text('接続に失敗しました'), findsOneWidget);
+      final joinButton = find.byKey(const Key('voiceChannelView.joinButton'));
+      expect(joinButton, findsOneWidget);
+
+      await tester.tap(joinButton);
       await tester.pump();
       verify(() => voiceController.join(room)).called(1);
     });
@@ -239,19 +333,44 @@ void main() {
       expect(find.byIcon(Icons.call_end), findsOneWidget);
     });
 
-    testWidgets('モバイル（compact）UI で下部の「この通話ルームのチャットを開く」は表示されず、ヘッダーのチャットボタンは残る',
+    testWidgets('モバイル（compact）UI で下部の「この通話ルームのチャットを開く」は表示されず、ヘッダーのチャットボタンから遷移できる',
         (tester) async {
-      await pumpVoiceView(
+      final container = await pumpVoiceView(
         tester,
         callState: const VoiceCallState(),
         participants: const [alice],
         surfaceSize: const Size(390, 844),
       );
+      container.read(navProvider.notifier).openRoom(roomId, view: MainView.voice);
+      await tester.pump();
 
       expect(find.text('この通話ルームのチャットを開く'), findsNothing);
       expect(find.byType(ListTile), findsNothing);
-      expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
       expect(find.byKey(const Key('voiceChannelView.joinButton')), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+      await tester.pump();
+      expect(container.read(navProvider).mainView, MainView.chat);
+    });
+  });
+
+  group('NavController スペース切替時の MainView 復元', () {
+    test('ボイスチャンネルを開いていたスペースに戻ると MainView.voice が復元される', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      final nav = container.read(navProvider.notifier);
+      nav.openRoom(roomId, view: MainView.voice, spaceId: '!space1:example.org');
+      expect(container.read(navProvider).mainView, MainView.voice);
+
+      nav.selectSpace('!space2:example.org');
+      expect(container.read(navProvider).roomId, isNull);
+      expect(container.read(navProvider).mainView, MainView.chat);
+
+      nav.selectSpace('!space1:example.org');
+      final restored = container.read(navProvider);
+      expect(restored.roomId, roomId);
+      expect(restored.mainView, MainView.voice);
     });
   });
 }

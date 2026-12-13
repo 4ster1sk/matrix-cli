@@ -14,9 +14,15 @@ import '../voice_models.dart';
 import '../voice_providers.dart';
 
 class ParticipantTile extends ConsumerWidget {
-  const ParticipantTile({super.key, required this.participant, this.compact = false});
+  const ParticipantTile({
+    super.key,
+    required this.participant,
+    this.compact = false,
+    this.enableAudioMenu = true,
+  });
   final VoiceParticipant participant;
   final bool compact;
+  final bool enableAudioMenu;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -95,7 +101,7 @@ class ParticipantTile extends ConsumerWidget {
       ]),
     );
 
-    if (p.isLocal) return tile;
+    if (p.isLocal || !enableAudioMenu) return tile;
     return GestureDetector(
       onSecondaryTapDown: (d) => unawaited(_showVolume(context, ref, d.globalPosition)),
       onLongPressStart: (d) => unawaited(_showVolume(context, ref, d.globalPosition)),

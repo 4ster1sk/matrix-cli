@@ -107,7 +107,11 @@ class VoiceChannelView extends ConsumerWidget {
         child: participants.isEmpty && !joined
             ? const _EmptyCall()
             : streams.isEmpty
-            ? _ParticipantGrid(participants: participants, compact: compact)
+            ? _ParticipantGrid(
+                participants: participants,
+                compact: compact,
+                enableAudioMenu: joined,
+              )
             : focusedStream != null
             ? _FocusedStreamLayout(
                 roomId: roomId,
@@ -139,9 +143,14 @@ class VoiceChannelView extends ConsumerWidget {
 }
 
 class _ParticipantGrid extends StatelessWidget {
-  const _ParticipantGrid({required this.participants, required this.compact});
+  const _ParticipantGrid({
+    required this.participants,
+    required this.compact,
+    this.enableAudioMenu = true,
+  });
   final List<VoiceParticipant> participants;
   final bool compact;
+  final bool enableAudioMenu;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -160,6 +169,7 @@ class _ParticipantGrid extends StatelessWidget {
           key: ValueKey(participants[i].key),
           participant: participants[i],
           compact: compact,
+          enableAudioMenu: enableAudioMenu,
         ),
       );
     },
@@ -739,36 +749,65 @@ class _EmptyCall extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: MvCard(
-          shadow: false,
-          padding: const EdgeInsets.all(28),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.headset_mic_outlined, size: 44, color: MvColors.accentBright),
-            const SizedBox(height: 12),
-            Text(context.l10n.voiceEmptyTitle, style: MvText.header),
-            const SizedBox(height: 4),
-            Text(context.l10n.voiceEmptyBody, style: MvText.dim),
-          ]),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: MvCard(
+            shadow: false,
+            padding: const EdgeInsets.all(28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.headset_mic_outlined, size: 44, color: MvColors.accentBright),
+              const SizedBox(height: 12),
+              Text(context.l10n.voiceEmptyTitle, style: MvText.header, textAlign: TextAlign.center),
+              const SizedBox(height: 4),
+              Text(context.l10n.voiceEmptyBody, style: MvText.dim, textAlign: TextAlign.center),
+            ]),
+          ),
         ),
       );
 }
 
-class _Controls extends ConsumerWidget {
+class _Controls extends ConsumerStatefulWidget {
   const _Controls({required this.room, required this.call, required this.joined});
   final Room room;
   final VoiceCallState call;
   final bool joined;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Controls> createState() => _ControlsState();
+}
+
+class _ControlsState extends ConsumerState<_Controls> {
+  bool _joining = false;
+
+  @override
+  void didUpdateWidget(covariant _Controls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.room.id != widget.room.id || widget.joined) {
+      _joining = false;
+    }
+  }
+
+  Future<void> _handleJoin() async {
+    if (_joining) return;
+    setState(() => _joining = true);
+    try {
+      await ref.read(voiceControllerProvider).join(widget.room);
+    } finally {
+      if (mounted) setState(() => _joining = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final c = ref.read(voiceControllerProvider);
-    if (!joined) {
+    final call = widget.call;
+    if (!widget.joined) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 18, top: 6),
         child: Center(
           child: FilledButton.icon(
             key: const Key('voiceChannelView.joinButton'),
-            onPressed: () => unawaited(c.join(room)),
+            onPressed: _joining ? null : () => unawaited(_handleJoin()),
             icon: const Icon(Icons.call),
             label: Text(call.isActive ? context.l10n.voiceMoveToCall : context.l10n.voiceJoinCall),
           ),

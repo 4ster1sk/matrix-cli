@@ -432,45 +432,55 @@ class VoiceController {
   // 参加・退出
   // ===================================================================
 
+  /// 同じルームへの多重 join（別ルームからの退出待機中の連打など）を防ぐ。
+  String? _joiningRoomId;
+
   /// [room] の通話に参加する。失敗しても例外は投げず、状態を failed にする。
   Future<void> join(Room room) async {
-    if (_state.isActive) {
-      if (_state.roomId == room.id) return;
-      await leave();
-    }
-    final gen = ++_generation;
-    _room = room;
-    _selfMuted = _settings.joinWithMicMuted;
-    _deafened = _settings.joinWithSpeakerMuted;
-    _emit(
-      VoiceCallState(
-        roomId: room.id,
-        status: VoiceConnectionStatus.connecting,
-        selfMuted: _selfMuted,
-        selfDeafened: _deafened,
-        inputMode: _settings.inputMode,
-        pttPressed: _pttPressed,
-        e2ee: room.encrypted,
-      ),
-    );
+    if (_joiningRoomId == room.id) return;
+    if (_state.isActive && _state.roomId == room.id) return;
+    _joiningRoomId = room.id;
     try {
-      await _connect(gen, room);
-    } on _JoinCancelled {
-      return;
-    } on Object catch (e) {
-      if (gen != _generation) return;
-      await _teardown(sendLeave: true);
+      if (_state.isActive) {
+        await _leaveInternal();
+        if (_joiningRoomId != room.id) return;
+      }
+      final gen = ++_generation;
+      _room = room;
+      _selfMuted = _settings.joinWithMicMuted;
+      _deafened = _settings.joinWithSpeakerMuted;
       _emit(
         VoiceCallState(
           roomId: room.id,
-          status: VoiceConnectionStatus.failed,
+          status: VoiceConnectionStatus.connecting,
           selfMuted: _selfMuted,
           selfDeafened: _deafened,
           inputMode: _settings.inputMode,
+          pttPressed: _pttPressed,
           e2ee: room.encrypted,
-          error: formatVoiceError(e, _l10n()),
         ),
       );
+      try {
+        await _connect(gen, room);
+      } on _JoinCancelled {
+        return;
+      } on Object catch (e) {
+        if (gen != _generation) return;
+        await _teardown(sendLeave: true);
+        _emit(
+          VoiceCallState(
+            roomId: room.id,
+            status: VoiceConnectionStatus.failed,
+            selfMuted: _selfMuted,
+            selfDeafened: _deafened,
+            inputMode: _settings.inputMode,
+            e2ee: room.encrypted,
+            error: formatVoiceError(e, _l10n()),
+          ),
+        );
+      }
+    } finally {
+      if (_joiningRoomId == room.id) _joiningRoomId = null;
     }
   }
 
@@ -1186,6 +1196,11 @@ class VoiceController {
 
   /// 通話から退出する。
   Future<void> leave() async {
+    _joiningRoomId = null;
+    await _leaveInternal();
+  }
+
+  Future<void> _leaveInternal() async {
     _generation++;
     final roomId = _state.roomId;
     await _teardown(sendLeave: true);
