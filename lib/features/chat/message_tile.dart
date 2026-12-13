@@ -19,6 +19,7 @@ import '../../l10n/generated/app_localizations.dart';
 import '../spaces/space_tree.dart';
 import 'attachments.dart';
 import 'call_presence.dart';
+import 'emoji_only.dart';
 import 'message_actions.dart';
 import 'message_grouping.dart';
 import 'reactions.dart';
@@ -319,7 +320,7 @@ class _Body extends StatelessWidget {
     if (display.messageType == MessageTypes.Notice) {
       return Opacity(opacity: 0.75, child: _MarkdownText(body));
     }
-    if (display.onlyEmotes && display.numberEmotes <= 3) {
+    if (isJumboEmoji(body)) {
       return Text(body, style: const TextStyle(fontSize: 36));
     }
     return _MarkdownText(body);
