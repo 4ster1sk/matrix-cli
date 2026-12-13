@@ -2,15 +2,40 @@
 // バックグラウンドでもマイクと接続を維持する。通知からミュート・切断できる。
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
 import '../core/logging.dart';
+import '../features/voice/voice_models.dart';
 
 final _log = log('android-fgs');
 
 const _btnMute = 'mute';
 const _btnDisconnect = 'disconnect';
+
+/// 通話用フォアグラウンドサービスのオプションを組み立てる。
+///
+/// `stopWithTask` は意図的に未指定（null）にする。`flutter_foreground_task` 11.x では
+/// `stopWithTask: true` を渡すと `TrackVisibilityUtils` が有効になり、`onActivityPaused`
+/// （バックグラウンド遷移・画面消灯）でサービスが即停止してしまう。
+/// 未指定にすると SharedPreferences のフラグが削除され、`AndroidManifest.xml` の
+/// `android:stopWithTask="true"`（タスクスワイプ時のみ停止）がそのまま効く。
+ForegroundTaskOptions buildCallForegroundTaskOptions() => ForegroundTaskOptions(
+  eventAction: ForegroundTaskEventAction.nothing(),
+  allowWakeLock: true,
+  allowWifiLock: true,
+  allowAutoRestart: false,
+);
+
+/// Android の通話用フォアグラウンドサービスを動かすべき状態か。
+///
+/// `connecting` ではマイク権限取得（LocalAudioTrack.create）がまだ終わっていない
+/// 可能性があり、Android 14+ では RECORD_AUDIO 未許可で microphone 型 FGS を
+/// 開始すると SecurityException になるため、確立後（connected / reconnecting）に限定する。
+bool shouldRunAndroidCallService(VoiceCallState call) =>
+    call.status == VoiceConnectionStatus.connected ||
+    call.status == VoiceConnectionStatus.reconnecting;
 
 /// サービス側の isolate。通知ボタンの押下をメイン isolate に送るだけ。
 @pragma('vm:entry-point')
@@ -42,6 +67,8 @@ abstract interface class CallServiceBackend {
   Future<ServiceRequestResult> update({required String text, required List<NotificationButton> buttons});
 
   Future<ServiceRequestResult> stop();
+
+  Future<bool> isRunning();
 }
 
 class _ForegroundTaskBackend implements CallServiceBackend {
@@ -68,6 +95,9 @@ class _ForegroundTaskBackend implements CallServiceBackend {
 
   @override
   Future<ServiceRequestResult> stop() => FlutterForegroundTask.stopService();
+
+  @override
+  Future<bool> isRunning() => FlutterForegroundTask.isRunningService;
 }
 
 class AndroidCallService {
@@ -96,6 +126,29 @@ class AndroidCallService {
 
   static void initBeforeRun() => FlutterForegroundTask.initCommunicationPort();
 
+  /// バッテリー最適化（Doze）の除外状態。Android 以外では true。
+  static Future<bool> isIgnoringBatteryOptimizations() async {
+    if (!Platform.isAndroid) return true;
+    try {
+      return await FlutterForegroundTask.isIgnoringBatteryOptimizations;
+    } on Object catch (e, s) {
+      _log.warning('バッテリー最適化の状態取得に失敗', e, s);
+      return false;
+    }
+  }
+
+  /// OS のバッテリー最適化設定画面を開き、復帰後の除外状態を返す。
+  /// Android 以外または失敗時は null。
+  static Future<bool?> openBatteryOptimizationSettings() async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await FlutterForegroundTask.openIgnoreBatteryOptimizationSettings();
+    } on Object catch (e, s) {
+      _log.warning('バッテリー最適化設定を開けませんでした', e, s);
+      return null;
+    }
+  }
+
   void start() {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
@@ -105,12 +158,7 @@ class AndroidCallService {
         onlyAlertOnce: true,
       ),
       iosNotificationOptions: const IOSNotificationOptions(showNotification: false),
-      foregroundTaskOptions: ForegroundTaskOptions(
-        eventAction: ForegroundTaskEventAction.nothing(),
-        allowWakeLock: true,
-        allowWifiLock: true,
-        stopWithTask: true,
-      ),
+      foregroundTaskOptions: buildCallForegroundTaskOptions(),
     );
     FlutterForegroundTask.addTaskDataCallback(_onData);
   }
@@ -132,6 +180,29 @@ class AndroidCallService {
   /// 通話の状態に合わせてサービスを開始・更新・停止する。
   Future<void> update({required bool inCall, required bool muted, String? roomName}) =>
       _enqueue(() => _apply(inCall: inCall, muted: muted, roomName: roomName));
+
+  /// 通話中なのにサービスが止まっている場合に開始し直す（アプリ復帰時などに呼ぶ）。
+  Future<void> syncIfInCall({required bool inCall, required bool muted, String? roomName}) => _enqueue(() async {
+    if (!inCall) return;
+    final bool running;
+    try {
+      running = await backend.isRunning();
+    } on Object catch (e, s) {
+      _log.warning('フォアグラウンドサービスの稼働確認に失敗', e, s);
+      return;
+    }
+    if (!running) {
+      _running = false;
+      _maybeRunning = false;
+      _lastText = null;
+    } else if (!_running) {
+      // 開始がタイムアウト扱いでも実際には動いていた場合。通知を最新化する。
+      _running = true;
+      _maybeRunning = false;
+      _lastText = null;
+    }
+    await _apply(inCall: inCall, muted: muted, roomName: roomName);
+  });
 
   Future<void> _enqueue(Future<void> Function() op) => _queue = _queue.then((_) => op());
 
