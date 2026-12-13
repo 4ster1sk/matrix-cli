@@ -16,7 +16,9 @@ import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/logging.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../spaces/space_tree.dart';
 import 'attachments.dart';
+import 'call_presence.dart';
 import 'message_actions.dart';
 import 'message_grouping.dart';
 import 'reactions.dart';
@@ -548,14 +550,36 @@ class _SendError extends StatelessWidget {
 
 /// 入退室などのシステム表示。
 class SystemEventTile extends StatelessWidget {
-  const SystemEventTile({super.key, required this.event});
+  const SystemEventTile({super.key, required this.event, this.callPresence});
   final Event event;
+
+  /// 通話メンバーシップのイベントなら、その入退室（TimelineData.callPresence）。
+  final CallPresenceChange? callPresence;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final who = event.senderFromMemoryOrFallback.calcDisplayname();
-    final (icon, text) = switch (event.type) {
+    final call = callPresence;
+    final (icon, text) = call != null ? _call(who, call, l10n) : _other(who, l10n);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(28, 6, 16, 6),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: MvColors.textDim),
+          const SizedBox(width: 12),
+          Expanded(child: Text(text, style: MvText.dim)),
+          Text(
+            formatRelativeTime(event.originServerTs, l10n),
+            style: MvText.time,
+          ),
+        ],
+      ),
+    );
+  }
+
+  (IconData, String) _other(String who, AppLocalizations l10n) {
+    return switch (event.type) {
       EventTypes.RoomCreate => (
         Icons.flag_outlined,
         l10n.chatSystemRoomCreated(who),
@@ -578,20 +602,27 @@ class SystemEventTile extends StatelessWidget {
       EventTypes.RoomMember => _member(who, l10n),
       _ => (Icons.info_outline, event.type),
     };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 6, 16, 6),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: MvColors.textDim),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: MvText.dim)),
-          Text(
-            formatRelativeTime(event.originServerTs, l10n),
-            style: MvText.time,
-          ),
-        ],
+  }
+
+  (IconData, String) _call(
+    String who,
+    CallPresenceChange change,
+    AppLocalizations l10n,
+  ) {
+    // ボイスチャンネルでは「ボイスチャット」、DM などの通話では「通話」と呼ぶ。
+    final name = isVoiceRoom(event.room)
+        ? l10n.chatCallNameVoiceChat
+        : l10n.chatCallNameCall;
+    return switch (change) {
+      CallPresenceChange.joined => (
+        Icons.headset_mic_outlined,
+        l10n.chatCallJoined(who, name),
       ),
-    );
+      CallPresenceChange.left => (
+        Icons.headset_off_outlined,
+        l10n.chatCallLeft(who, name),
+      ),
+    };
   }
 
   (IconData, String) _member(String who, AppLocalizations l10n) {

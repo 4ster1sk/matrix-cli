@@ -2532,6 +2532,60 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'#{roomName}（ミュート中）'**
   String callNotificationRoomMuted(String roomName);
+
+  /// No description provided for @chatCallNameVoiceChat.
+  ///
+  /// In ja, this message translates to:
+  /// **'ボイスチャット'**
+  String get chatCallNameVoiceChat;
+
+  /// No description provided for @chatCallNameCall.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話'**
+  String get chatCallNameCall;
+
+  /// 通話への参加をタイムラインに表示する
+  ///
+  /// In ja, this message translates to:
+  /// **'{who} が{name}に参加しました'**
+  String chatCallJoined(String who, String name);
+
+  /// 通話からの退出をタイムラインに表示する
+  ///
+  /// In ja, this message translates to:
+  /// **'{who} が{name}から退出しました'**
+  String chatCallLeft(String who, String name);
+
+  /// No description provided for @voiceSettingsBackgroundCallTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'バックグラウンド・スリープ中の通話'**
+  String get voiceSettingsBackgroundCallTitle;
+
+  /// No description provided for @voiceSettingsBatteryExempt.
+  ///
+  /// In ja, this message translates to:
+  /// **'バッテリーの最適化は除外されています（スリープ中も通話が安定します）'**
+  String get voiceSettingsBatteryExempt;
+
+  /// No description provided for @voiceSettingsBatteryNotExempt.
+  ///
+  /// In ja, this message translates to:
+  /// **'バッテリーの最適化が有効です。長時間のスリープ中に通話が切れる場合は「制限なし」に設定してください'**
+  String get voiceSettingsBatteryNotExempt;
+
+  /// No description provided for @voiceSettingsBatteryChecking.
+  ///
+  /// In ja, this message translates to:
+  /// **'確認中…'**
+  String get voiceSettingsBatteryChecking;
+
+  /// No description provided for @voiceSettingsOpenBatterySettings.
+  ///
+  /// In ja, this message translates to:
+  /// **'バッテリー設定を開く'**
+  String get voiceSettingsOpenBatterySettings;
 }
 
 class _AppLocalizationsDelegate

@@ -1385,4 +1385,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String callNotificationRoomMuted(String roomName) {
     return '#$roomName（ミュート中）';
   }
+
+  @override
+  String get chatCallNameVoiceChat => 'ボイスチャット';
+
+  @override
+  String get chatCallNameCall => '通話';
+
+  @override
+  String chatCallJoined(String who, String name) {
+    return '$who が$nameに参加しました';
+  }
+
+  @override
+  String chatCallLeft(String who, String name) {
+    return '$who が$nameから退出しました';
+  }
+
+  @override
+  String get voiceSettingsBackgroundCallTitle => 'バックグラウンド・スリープ中の通話';
+
+  @override
+  String get voiceSettingsBatteryExempt => 'バッテリーの最適化は除外されています（スリープ中も通話が安定します）';
+
+  @override
+  String get voiceSettingsBatteryNotExempt =>
+      'バッテリーの最適化が有効です。長時間のスリープ中に通話が切れる場合は「制限なし」に設定してください';
+
+  @override
+  String get voiceSettingsBatteryChecking => '確認中…';
+
+  @override
+  String get voiceSettingsOpenBatterySettings => 'バッテリー設定を開く';
 }
