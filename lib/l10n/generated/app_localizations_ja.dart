@@ -1245,6 +1245,10 @@ class AppLocalizationsJa extends AppLocalizations {
       '※ マイク入力直後に RNNoise（48kHz / 10ms）を適用します（ヘッドセット推奨 ・ WebRTC AEC 無効）';
 
   @override
+  String get voiceRnnoiseWithAecNote =>
+      '※ マイク入力に RNNoise（48kHz / 10ms）を適用します（WebRTC AEC と併用可）';
+
+  @override
   String get voiceEchoCancellation => 'エコー抑制';
 
   @override
@@ -1284,7 +1288,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceInputModePtt => 'プッシュトゥトーク (PTT)';
 
   @override
-  String get voiceRnnoiseNotSupported => 'RNNoise は Linux のみ対応しています';
+  String get voiceRnnoiseNotSupported => 'このプラットフォームでは RNNoise に対応していません';
 
   @override
   String get voiceOff => 'オフ';

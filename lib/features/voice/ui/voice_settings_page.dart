@@ -199,15 +199,21 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
       if (settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise && rnnoiseSupported) ...[
         const SizedBox(height: 6),
         Text(
-          context.l10n.voiceRnnoiseNote,
-          style: const TextStyle(fontSize: 11, color: MvColors.warning),
+          rnnoiseDisablesAec
+              ? context.l10n.voiceRnnoiseNote
+              : context.l10n.voiceRnnoiseWithAecNote,
+          style: TextStyle(
+            fontSize: 11,
+            color: rnnoiseDisablesAec ? MvColors.warning : MvColors.textDim,
+          ),
         ),
       ],
       const SizedBox(height: 16),
       _InputGainCard(
         gainDb: settings.inputGainDb,
         enabled: rnnoiseSupported,
-        liveUpdate: settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise,
+        liveUpdate: !rnnoiseDisablesAec ||
+            settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise,
         onChanged: (v) => unawaited(
           _update((s) => s.copyWith(inputGainDb: v), persist: false),
         ),
@@ -215,7 +221,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
       ),
       const SizedBox(height: 16),
       LayoutBuilder(builder: (context, c) {
-        final customCapturerActive = rnnoiseSupported &&
+        final customCapturerActive = rnnoiseDisablesAec &&
             (settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise ||
                 settings.inputGainDb.abs() > 0.05);
         final cards = [
