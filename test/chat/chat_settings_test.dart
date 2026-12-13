@@ -1,9 +1,11 @@
 // ChatSettings の永続化および送信キー判定（Issue #9・送信キー設定）の単体テスト。
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix_voice/features/chat/chat_settings.dart';
+import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -73,6 +75,30 @@ void main() {
       final c2 = ProviderContainer();
       addTearDown(c2.dispose);
       expect((await c2.read(chatSettingsProvider.future)).sendKeyMode, SendKeyMode.enter);
+    });
+  });
+
+  group('SendKeyMode の表示文言', () {
+    final l10n = lookupAppLocalizations(const Locale('ja'));
+
+    test('label はロケールの文言を返す', () {
+      expect(SendKeyMode.enter.label(l10n), 'Enter で送信');
+      expect(SendKeyMode.ctrlEnter.label(l10n), 'Ctrl+Enter で送信');
+      expect(SendKeyMode.shiftEnter.label(l10n), 'Shift+Enter で送信');
+    });
+
+    test('description はロケールの文言を返す', () {
+      expect(SendKeyMode.enter.description(l10n), 'Enter で送信、Shift+Enter で改行（既定）');
+      expect(
+        SendKeyMode.ctrlEnter.description(l10n),
+        'Ctrl+Enter（macOS では Cmd+Enter）で送信、Enter で改行',
+      );
+      expect(SendKeyMode.shiftEnter.description(l10n), 'Shift+Enter で送信、Enter で改行');
+    });
+
+    test('shortcutLabel は翻訳しないキー名を返す', () {
+      expect(SendKeyMode.enter.shortcutLabel, 'Enter');
+      expect(SendKeyMode.shiftEnter.shortcutLabel, 'Shift+Enter');
     });
   });
 

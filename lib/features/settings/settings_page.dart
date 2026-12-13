@@ -1,12 +1,13 @@
 import 'dart:async';
 
-// 設定画面（アカウント・暗号化・チャット・音声・通知・ログアウト）。
+// 設定画面（アカウント・暗号化・チャット・言語・音声・通知・ログアウト）。
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../app/app.dart';
+import '../../app/l10n.dart';
 import '../../app/session_reset.dart';
 import '../../app/theme.dart';
 import '../../app/ui_action.dart';
@@ -15,6 +16,7 @@ import '../../app/widgets/mv_card.dart';
 import '../../core/app_config.dart';
 import '../../core/client_manager.dart';
 import '../../core/logging.dart';
+import '../../l10n/generated/app_localizations.dart';
 import '../../platform/desktop_shell.dart';
 import '../../platform/notification_settings.dart';
 import '../chat/chat_settings.dart';
@@ -27,17 +29,18 @@ Future<void> openSettings(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
 
 Future<void> confirmLogout(BuildContext context, Client client) async {
+  final l10n = context.l10n;
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('ログアウトしますか？'),
-      content: const Text('リカバリーキーを保存していない場合、暗号化されたメッセージが読めなくなることがあります。'),
+      title: Text(l10n.settingsLogoutConfirmTitle),
+      content: Text(l10n.settingsLogoutConfirmBody),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('キャンセル')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: MvColors.danger, foregroundColor: Colors.white),
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('ログアウト'),
+          child: Text(l10n.settingsLogoutAction),
         ),
       ],
     ),
@@ -57,12 +60,12 @@ Future<void> confirmLogout(BuildContext context, Client client) async {
   } catch (e, s) {
     log('auth').warning('ログアウトに失敗しました', e, s);
     rootMessengerKey.currentState?.showSnackBar(
-      SnackBar(content: Text('ログアウトできませんでした: $e')),
+      SnackBar(content: Text(l10n.settingsLogoutFailed('$e'))),
     );
   }
 }
 
-enum _Section { account, security, chat, voice, notifications, about }
+enum _Section { account, security, chat, language, voice, notifications, about }
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -76,6 +79,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final wide = MediaQuery.sizeOf(context).width >= 760;
     final nav = _Nav(
       selected: _section,
@@ -85,7 +89,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (_) => Scaffold(
-                appBar: AppBar(title: Text(_titleOf(s)), backgroundColor: MvColors.base),
+                appBar: AppBar(title: Text(_titleOf(l10n, s)), backgroundColor: MvColors.base),
                 // AppBar が status bar 分を処理するので上は詰めない。
                 // 各セクションの ListView は明示 padding を使うため、
                 // ナビゲーションバーの下に隠れないようここで一括して回避する。
@@ -98,7 +102,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
     return Scaffold(
       backgroundColor: MvColors.base,
-      appBar: AppBar(title: const Text('設定'), backgroundColor: MvColors.base, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(title: Text(l10n.settingsTitle), backgroundColor: MvColors.base, surfaceTintColor: Colors.transparent),
       body: SafeArea(
         top: false,
         child: wide
@@ -122,19 +126,21 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     _Section.account => const _AccountSection(),
     _Section.security => const _SecuritySection(),
     _Section.chat => const _ChatSection(),
+    _Section.language => const _LanguageSection(),
     _Section.voice => const VoiceSettingsPage(embedded: true),
     _Section.notifications => const _NotificationSection(),
     _Section.about => const _AboutSection(),
   };
 }
 
-String _titleOf(_Section s) => switch (s) {
-  _Section.account => 'アカウント',
-  _Section.security => '暗号化とデバイス',
-  _Section.chat => 'チャット',
-  _Section.voice => '音声',
-  _Section.notifications => '通知',
-  _Section.about => 'このアプリについて',
+String _titleOf(AppLocalizations l10n, _Section s) => switch (s) {
+  _Section.account => l10n.settingsSectionAccount,
+  _Section.security => l10n.settingsSectionSecurity,
+  _Section.chat => l10n.settingsSectionChat,
+  _Section.language => l10n.settingsSectionLanguage,
+  _Section.voice => l10n.settingsSectionVoice,
+  _Section.notifications => l10n.settingsSectionNotifications,
+  _Section.about => l10n.settingsSectionAbout,
 };
 
 class _Nav extends StatelessWidget {
@@ -144,10 +150,12 @@ class _Nav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     const icons = {
       _Section.account: Icons.person_outline,
       _Section.security: Icons.lock_outline,
       _Section.chat: Icons.chat_bubble_outline,
+      _Section.language: Icons.language,
       _Section.voice: Icons.mic_none,
       _Section.notifications: Icons.notifications_none,
       _Section.about: Icons.info_outline,
@@ -164,13 +172,82 @@ class _Nav extends StatelessWidget {
               selectedColor: MvColors.accentText,
               shape: const RoundedRectangleBorder(borderRadius: MvRadius.brMd),
               leading: Icon(icons[s], size: 20),
-              title: Text(_titleOf(s), style: const TextStyle(fontSize: 13.5)),
+              title: Text(_titleOf(l10n, s), style: const TextStyle(fontSize: 13.5)),
               onTap: () => onSelect(s),
             ),
         ],
       ),
     );
   }
+}
+
+/// ラジオ選択のカード（送信キー・表示言語の選択で共用）。
+class _ChoiceCard extends StatelessWidget {
+  const _ChoiceCard({
+    required this.selected,
+    required this.title,
+    required this.onTap,
+    this.subtitle,
+    this.tapKey,
+  });
+
+  final bool selected;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+
+  /// タップ対象（InkWell）に付けるテスト用キー。
+  final Key? tapKey;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Semantics(
+          checked: selected,
+          inMutuallyExclusiveGroup: true,
+          child: Material(
+            color: selected
+                ? MvColors.accentSurface.withValues(alpha: 0.45)
+                : MvColors.cardRaised,
+            shape: RoundedRectangleBorder(
+              borderRadius: MvRadius.brLg,
+              side: BorderSide(
+                color: selected ? MvColors.accent : MvColors.border,
+              ),
+            ),
+            child: InkWell(
+              key: tapKey,
+              borderRadius: MvRadius.brLg,
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                      size: 20,
+                      color: selected ? MvColors.accentBright : MvColors.textMuted,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                          if (subtitle != null) ...[
+                            const SizedBox(height: 2),
+                            Text(subtitle!, style: MvText.handle),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _AccountSection extends ConsumerStatefulWidget {
@@ -192,6 +269,7 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final client = ref.watch(clientProvider);
     return FutureBuilder<Profile>(
       future: client.fetchOwnProfile(),
@@ -218,14 +296,17 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                     children: [
                       Text(snap.data?.displayName ?? '', style: MvText.header.copyWith(fontSize: 18)),
                       Text(client.userID ?? '', style: MvText.handle.copyWith(fontSize: 12)),
-                      Text('デバイス: ${client.deviceName ?? ''} (${client.deviceID ?? ''})', style: MvText.dim),
+                      Text(
+                        l10n.settingsAccountDevice(client.deviceName ?? '', client.deviceID ?? ''),
+                        style: MvText.dim,
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 24),
-            const Text('表示名', style: MvText.section),
+            Text(l10n.settingsAccountDisplayName, style: MvText.section),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -237,10 +318,12 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                       'displayname': _name.text.trim(),
                     });
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('変更しました')));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(l10n.settingsAccountDisplayNameChanged)),
+                      );
                     }
-                  }, errorMessage: '表示名を変更できませんでした')),
-                  child: const Text('保存'),
+                  }, errorMessage: l10n.settingsAccountDisplayNameChangeFailed)),
+                  child: Text(l10n.commonSave),
                 ),
               ],
             ),
@@ -252,7 +335,7 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
               ),
               onPressed: () => confirmLogout(context, client),
               icon: const Icon(Icons.logout),
-              label: const Text('ログアウト'),
+              label: Text(l10n.settingsLogoutAction),
             ),
           ],
         );
@@ -266,19 +349,20 @@ class _SecuritySection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final client = ref.watch(clientProvider);
     final infoAsync = ref.watch(cryptoSetupInfoProvider);
     final info = infoAsync.value;
     final s = info?.status;
     final label = switch (s) {
       CryptoSetupStatus.ready when info!.hasKeyBackup =>
-        ('このデバイスは検証済みで、鍵のバックアップが有効です', MvColors.accentBright, Icons.verified_user),
+        (l10n.settingsSecurityReadyWithBackup, MvColors.accentBright, Icons.verified_user),
       CryptoSetupStatus.ready =>
-        ('このデバイスは検証済みです（鍵のバックアップは未設定）', MvColors.accentBright, Icons.verified_user),
-      CryptoSetupStatus.needsRestore => ('このデバイスは未検証です', MvColors.warning, Icons.gpp_maybe_outlined),
-      CryptoSetupStatus.notInitialized => ('暗号化の鍵がまだ設定されていません', MvColors.warning, Icons.gpp_maybe_outlined),
-      CryptoSetupStatus.unavailable => ('暗号化ライブラリを読み込めません', MvColors.danger, Icons.error_outline),
-      null => ('確認しています…', MvColors.textMuted, Icons.hourglass_empty),
+        (l10n.settingsSecurityReadyNoBackup, MvColors.accentBright, Icons.verified_user),
+      CryptoSetupStatus.needsRestore => (l10n.settingsSecurityUnverified, MvColors.warning, Icons.gpp_maybe_outlined),
+      CryptoSetupStatus.notInitialized => (l10n.settingsSecurityNotInitialized, MvColors.warning, Icons.gpp_maybe_outlined),
+      CryptoSetupStatus.unavailable => (l10n.settingsSecurityUnavailable, MvColors.danger, Icons.error_outline),
+      null => (l10n.settingsSecurityChecking, MvColors.textMuted, Icons.hourglass_empty),
     };
     final devices = client.userDeviceKeys[client.userID]?.deviceKeys.values.toList() ?? [];
     return ListView(
@@ -313,7 +397,7 @@ class _SecuritySection extends ConsumerWidget {
                     ),
                   ),
                 ),
-                child: const Text('設定する'),
+                child: Text(l10n.settingsSecuritySetup),
               ),
             if (s == CryptoSetupStatus.ready)
               OutlinedButton(
@@ -329,12 +413,12 @@ class _SecuritySection extends ConsumerWidget {
                     }
                   }
                 },
-                child: const Text('他のデバイスを検証'),
+                child: Text(l10n.settingsSecurityVerifyOtherDevice),
               ),
           ],
         ),
         const SizedBox(height: 28),
-        const Text('自分のデバイス', style: MvText.section),
+        Text(l10n.settingsSecurityOwnDevices, style: MvText.section),
         const SizedBox(height: 8),
         for (final d in devices)
           ListTile(
@@ -344,7 +428,10 @@ class _SecuritySection extends ConsumerWidget {
               color: d.verified ? MvColors.accentBright : MvColors.textMuted,
             ),
             title: Text(d.deviceDisplayName ?? d.deviceId ?? '', style: const TextStyle(fontSize: 13.5)),
-            subtitle: Text('${d.deviceId}${d.deviceId == client.deviceID ? '（このデバイス）' : ''}', style: MvText.handle),
+            subtitle: Text(
+              '${d.deviceId}${d.deviceId == client.deviceID ? l10n.settingsSecurityThisDevice : ''}',
+              style: MvText.handle,
+            ),
             trailing: d.verified || d.deviceId == client.deviceID
                 ? null
                 : TextButton(
@@ -354,8 +441,8 @@ class _SecuritySection extends ConsumerWidget {
                         final ok = await showVerificationDialog(context, v);
                         if (ok) ref.invalidate(cryptoSetupInfoProvider);
                       }
-                    }, errorMessage: '検証を開始できませんでした')),
-                    child: const Text('検証'),
+                    }, errorMessage: l10n.settingsSecurityVerifyStartFailed)),
+                    child: Text(l10n.settingsSecurityVerify),
                   ),
           ),
       ],
@@ -368,74 +455,65 @@ class _ChatSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final s = ref.watch(chatSettingsProvider).value ?? const ChatSettings();
     final n = ref.read(chatSettingsProvider.notifier);
 
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        const Text('メッセージ送信キー', style: MvText.section),
+        Text(l10n.settingsChatSendKeyTitle, style: MvText.section),
         const SizedBox(height: 10),
         for (final mode in SendKeyMode.values)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Semantics(
-              checked: s.sendKeyMode == mode,
-              inMutuallyExclusiveGroup: true,
-              child: Material(
-                color: s.sendKeyMode == mode
-                    ? MvColors.accentSurface.withValues(alpha: 0.45)
-                    : MvColors.cardRaised,
-                shape: RoundedRectangleBorder(
-                  borderRadius: MvRadius.brLg,
-                  side: BorderSide(
-                    color: s.sendKeyMode == mode
-                        ? MvColors.accent
-                        : MvColors.border,
-                  ),
-                ),
-                child: InkWell(
-                  key: Key('settings.sendKey.${mode.name}'),
-                  borderRadius: MvRadius.brLg,
-                  onTap: () => unawaited(
-                    n.change((cur) => cur.copyWith(sendKeyMode: mode)),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                    child: Row(
-                      children: [
-                        Icon(
-                          s.sendKeyMode == mode
-                              ? Icons.radio_button_checked
-                              : Icons.radio_button_unchecked,
-                          size: 20,
-                          color: s.sendKeyMode == mode
-                              ? MvColors.accentBright
-                              : MvColors.textMuted,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(mode.label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                              const SizedBox(height: 2),
-                              Text(mode.description, style: MvText.handle),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+          _ChoiceCard(
+            selected: s.sendKeyMode == mode,
+            title: mode.label(l10n),
+            subtitle: mode.description(l10n),
+            tapKey: Key('settings.sendKey.${mode.name}'),
+            onTap: () => unawaited(
+              n.change((cur) => cur.copyWith(sendKeyMode: mode)),
             ),
           ),
         const SizedBox(height: 8),
-        const Text(
-          '日本語などの IME 変換中は、変換確定の Enter で送信されません。',
+        Text(
+          l10n.settingsChatImeNote,
           style: MvText.dim,
         ),
+      ],
+    );
+  }
+}
+
+class _LanguageSection extends ConsumerWidget {
+  const _LanguageSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final localeTag = ref.watch(localeSettingsProvider).value?.localeTag;
+    final n = ref.read(localeSettingsProvider.notifier);
+
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text(l10n.settingsLanguageTitle, style: MvText.section),
+        const SizedBox(height: 6),
+        Text(l10n.settingsLanguageDescription, style: MvText.dim),
+        const SizedBox(height: 10),
+        _ChoiceCard(
+          selected: localeTag == null,
+          title: l10n.settingsLanguageSystem,
+          subtitle: l10n.settingsLanguageSystemSub,
+          tapKey: const Key('settings.language.system'),
+          onTap: () => unawaited(n.setLocale(null)),
+        ),
+        for (final locale in AppLocalizations.supportedLocales)
+          _ChoiceCard(
+            selected: localeTag == locale.toLanguageTag(),
+            title: localeNativeName(locale),
+            tapKey: Key('settings.language.${locale.toLanguageTag()}'),
+            onTap: () => unawaited(n.setLocale(locale.toLanguageTag())),
+          ),
       ],
     );
   }
@@ -445,23 +523,26 @@ class _AboutSection extends StatelessWidget {
   const _AboutSection();
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(24),
-    children: [
-      const Text(AppConfig.appName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 8),
-      const Text('Discord 風の Matrix クライアント（チャット・音声通話）。', style: MvText.dim),
-      const SizedBox(height: 16),
-      const Text('ライセンス: AGPL-3.0-or-later', style: TextStyle(fontSize: 13)),
-      const SizedBox(height: 4),
-      const Text('matrix Dart SDK（AGPL-3.0）、livekit_client（Apache-2.0）ほかを使用しています。', style: MvText.dim),
-      const SizedBox(height: 16),
-      OutlinedButton(
-        onPressed: () => showLicensePage(context: context, applicationName: AppConfig.appName),
-        child: const Text('オープンソースライセンス'),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        const Text(AppConfig.appName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        Text(l10n.settingsAboutDescription, style: MvText.dim),
+        const SizedBox(height: 16),
+        Text(l10n.settingsAboutLicense, style: const TextStyle(fontSize: 13)),
+        const SizedBox(height: 4),
+        Text(l10n.settingsAboutCredits, style: MvText.dim),
+        const SizedBox(height: 16),
+        OutlinedButton(
+          onPressed: () => showLicensePage(context: context, applicationName: AppConfig.appName),
+          child: Text(l10n.settingsAboutOpenSourceLicenses),
+        ),
+      ],
+    );
+  }
 }
 
 class _NotificationSection extends ConsumerWidget {
@@ -469,6 +550,7 @@ class _NotificationSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final s = ref.watch(notificationSettingsProvider).value ?? const NotificationSettings();
     final n = ref.read(notificationSettingsProvider.notifier);
     Widget toggle(String title, String sub, bool value, NotificationSettings Function(bool) f, {bool enabled = true}) =>
@@ -497,24 +579,35 @@ class _NotificationSection extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        toggle('通知を表示', '新着メッセージをデスクトップ / 端末の通知で知らせます', s.enabled, (v) => s.copyWith(enabled: v)),
         toggle(
-          'メンションと DM だけ',
-          'グループのチャンネルは @メンションされたときだけ通知します',
+          l10n.settingsNotificationsShow,
+          l10n.settingsNotificationsShowSub,
+          s.enabled,
+          (v) => s.copyWith(enabled: v),
+        ),
+        toggle(
+          l10n.settingsNotificationsMentionsOnly,
+          l10n.settingsNotificationsMentionsOnlySub,
           s.mentionsAndDmsOnly,
           (v) => s.copyWith(mentionsAndDmsOnly: v),
           enabled: s.enabled,
         ),
-        toggle('通知音', '通知と一緒に音を鳴らします', s.playSound, (v) => s.copyWith(playSound: v), enabled: s.enabled),
+        toggle(
+          l10n.settingsNotificationsSound,
+          l10n.settingsNotificationsSoundSub,
+          s.playSound,
+          (v) => s.copyWith(playSound: v),
+          enabled: s.enabled,
+        ),
         if (isDesktop)
           toggle(
-            '閉じるとトレイに格納',
-            'ウィンドウを閉じてもアプリと通話を続けます（終了はトレイのメニューから）',
+            l10n.settingsNotificationsCloseToTray,
+            l10n.settingsNotificationsCloseToTraySub,
             s.closeToTray,
             (v) => s.copyWith(closeToTray: v),
           ),
         const SizedBox(height: 8),
-        const Text('表示中のチャンネルにフォーカスがあるときは通知しません。', style: MvText.dim),
+        Text(l10n.settingsNotificationsFocusedNote, style: MvText.dim),
       ],
     );
   }

@@ -2,5 +2,77 @@
   "@@locale": "ja",
   "appSyncing": "同期しています…",
   "commonCancel": "キャンセル",
-  "commonSave": "保存"
+  "commonSave": "保存",
+  "sendKeyEnterLabel": "Enter で送信",
+  "sendKeyEnterDescription": "Enter で送信、Shift+Enter で改行（既定）",
+  "sendKeyCtrlEnterLabel": "Ctrl+Enter で送信",
+  "sendKeyCtrlEnterDescription": "Ctrl+Enter（macOS では Cmd+Enter）で送信、Enter で改行",
+  "sendKeyShiftEnterLabel": "Shift+Enter で送信",
+  "sendKeyShiftEnterDescription": "Shift+Enter で送信、Enter で改行",
+  "settingsTitle": "設定",
+  "settingsSectionAccount": "アカウント",
+  "settingsSectionSecurity": "暗号化とデバイス",
+  "settingsSectionChat": "チャット",
+  "settingsSectionLanguage": "言語",
+  "settingsSectionVoice": "音声",
+  "settingsSectionNotifications": "通知",
+  "settingsSectionAbout": "このアプリについて",
+  "settingsLogoutConfirmTitle": "ログアウトしますか？",
+  "settingsLogoutConfirmBody": "リカバリーキーを保存していない場合、暗号化されたメッセージが読めなくなることがあります。",
+  "settingsLogoutAction": "ログアウト",
+  "settingsLogoutFailed": "ログアウトできませんでした: {error}",
+  "@settingsLogoutFailed": {
+    "description": "ログアウト処理が例外で失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAccountDevice": "デバイス: {deviceName} ({deviceId})",
+  "@settingsAccountDevice": {
+    "description": "アカウント情報に表示するデバイス名とデバイス ID",
+    "placeholders": {
+      "deviceName": {
+        "type": "String"
+      },
+      "deviceId": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAccountDisplayName": "表示名",
+  "settingsAccountDisplayNameChanged": "変更しました",
+  "settingsAccountDisplayNameChangeFailed": "表示名を変更できませんでした",
+  "settingsSecurityReadyWithBackup": "このデバイスは検証済みで、鍵のバックアップが有効です",
+  "settingsSecurityReadyNoBackup": "このデバイスは検証済みです（鍵のバックアップは未設定）",
+  "settingsSecurityUnverified": "このデバイスは未検証です",
+  "settingsSecurityNotInitialized": "暗号化の鍵がまだ設定されていません",
+  "settingsSecurityUnavailable": "暗号化ライブラリを読み込めません",
+  "settingsSecurityChecking": "確認しています…",
+  "settingsSecuritySetup": "設定する",
+  "settingsSecurityVerifyOtherDevice": "他のデバイスを検証",
+  "settingsSecurityOwnDevices": "自分のデバイス",
+  "settingsSecurityThisDevice": "（このデバイス）",
+  "settingsSecurityVerify": "検証",
+  "settingsSecurityVerifyStartFailed": "検証を開始できませんでした",
+  "settingsChatSendKeyTitle": "メッセージ送信キー",
+  "settingsChatImeNote": "日本語などの IME 変換中は、変換確定の Enter で送信されません。",
+  "settingsLanguageTitle": "言語",
+  "settingsLanguageDescription": "表示言語を選択します。システムに従う場合は OS の設定が使われます。",
+  "settingsLanguageSystem": "システムに従う",
+  "settingsLanguageSystemSub": "システムの言語設定に従います",
+  "settingsNotificationsShow": "通知を表示",
+  "settingsNotificationsShowSub": "新着メッセージをデスクトップ / 端末の通知で知らせます",
+  "settingsNotificationsMentionsOnly": "メンションと DM だけ",
+  "settingsNotificationsMentionsOnlySub": "グループのチャンネルは @メンションされたときだけ通知します",
+  "settingsNotificationsSound": "通知音",
+  "settingsNotificationsSoundSub": "通知と一緒に音を鳴らします",
+  "settingsNotificationsCloseToTray": "閉じるとトレイに格納",
+  "settingsNotificationsCloseToTraySub": "ウィンドウを閉じてもアプリと通話を続けます（終了はトレイのメニューから）",
+  "settingsNotificationsFocusedNote": "表示中のチャンネルにフォーカスがあるときは通知しません。",
+  "settingsAboutDescription": "Discord 風の Matrix クライアント（チャット・音声通話）。",
+  "settingsAboutLicense": "ライセンス: AGPL-3.0-or-later",
+  "settingsAboutCredits": "matrix Dart SDK（AGPL-3.0）、livekit_client（Apache-2.0）ほかを使用しています。",
+  "settingsAboutOpenSourceLicenses": "オープンソースライセンス"
 }
