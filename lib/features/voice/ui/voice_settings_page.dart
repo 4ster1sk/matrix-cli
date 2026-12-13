@@ -21,7 +21,8 @@ Future<void> openVoiceSettings(BuildContext context) => Navigator.of(context).pu
         builder: (_) => Scaffold(
           backgroundColor: MvColors.base,
           appBar: AppBar(title: const Text('音声設定'), backgroundColor: MvColors.base),
-          body: const VoiceSettingsPage(),
+          // AppBar があるため上は詰めず、ナビゲーションバー分の下余白だけ確保する。
+          body: const SafeArea(top: false, child: VoiceSettingsPage()),
         ),
       ),
     );

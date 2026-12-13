@@ -98,37 +98,40 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             stops: [0, 0.45, 1],
           ),
         ),
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: MvCard(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _Logo(),
-                    const SizedBox(height: 24),
-                    if (_info == null) ..._buildServerStep() else ..._buildMethodStep(_info!),
-                    if (_error != null) ...[
-                      const SizedBox(height: 16),
-                      _ErrorBox(message: _error!),
+        // グラデーションは画面全体に敷き、操作要素だけをセーフエリア内に置く。
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: MvCard(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _Logo(),
+                      const SizedBox(height: 24),
+                      if (_info == null) ..._buildServerStep() else ..._buildMethodStep(_info!),
+                      if (_error != null) ...[
+                        const SizedBox(height: 16),
+                        _ErrorBox(message: _error!),
+                      ],
+                      if (_busy) ...[
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2)),
+                            const SizedBox(width: 10),
+                            Text(_busyLabel ?? '', style: MvText.dim),
+                          ],
+                        ),
+                      ],
                     ],
-                    if (_busy) ...[
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2)),
-                          const SizedBox(width: 10),
-                          Text(_busyLabel ?? '', style: MvText.dim),
-                        ],
-                      ),
-                    ],
-                  ],
+                  ),
                 ),
               ),
             ),
