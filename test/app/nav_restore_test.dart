@@ -10,12 +10,26 @@ import 'package:matrix_voice/app/navigation.dart';
 import 'package:matrix_voice/core/app_config.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 class _MockClient extends Mock implements Client {}
 
 class _MockRoom extends Mock implements Room {}
 
 class _MockStrippedStateEvent extends Mock implements StrippedStateEvent {}
+
+/// `setValue` だけを遅延させ、直列化がなければ clear のあとに保存が復活する
+/// 状態を作る。
+class _DelayedPreferencesStore extends InMemorySharedPreferencesStore {
+  _DelayedPreferencesStore() : super.empty();
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    return super.setValue(valueType, key, value);
+  }
+}
 
 _MockRoom _room(
   String id, {
@@ -143,7 +157,7 @@ void main() {
       expect(await NavLocationStore().load(), isNull);
     });
 
-    test('書き込みは呼び出し順に反映される', () async {
+    test('save を続けて呼ぶと最後の値が残る', () async {
       final store = NavLocationStore();
 
       final first = store.save(const NavLocation(roomId: '!first:example.org'));
@@ -155,6 +169,30 @@ void main() {
       expect(
         await store.load(),
         const NavLocation(roomId: '!second:example.org'),
+      );
+    });
+
+    test('save の完了前に clear が呼ばれても、後から保存が復活しない', () async {
+      final original = SharedPreferencesStorePlatform.instance;
+      final platform = _DelayedPreferencesStore();
+      SharedPreferencesStorePlatform.instance = platform;
+      SharedPreferences.resetStatic();
+      addTearDown(() {
+        SharedPreferencesStorePlatform.instance = original;
+        SharedPreferences.resetStatic();
+      });
+
+      final store = NavLocationStore();
+      // ログアウト時と同じく、save を待たずに clear を呼ぶ。
+      final save = store.save(const NavLocation(roomId: '!room:example.org'));
+      final clear = store.clear();
+      await Future.wait([save, clear]);
+      await store.idle;
+
+      // SharedPreferences のキャッシュではなく、実際の保存先を確認する。
+      expect(
+        await platform.getAll(),
+        isNot(contains('flutter.nav_location.v1')),
       );
     });
   });
@@ -271,6 +309,20 @@ void main() {
 
       expect(container.read(navProvider).roomId, '!room:example.org');
       expect(container.read(navProvider).spaceId, '!space:example.org');
+    });
+
+    test('ユーザーが先に画面を動かしていたら復元しない', () {
+      final nav = container.read(navProvider.notifier);
+      nav.openRoom('!manual:example.org', spaceId: '!space:example.org');
+
+      final restored = nav.restore(const NavLocation(
+        spaceId: '!saved-space:example.org',
+        roomId: '!saved:example.org',
+      ));
+
+      expect(restored, isFalse);
+      expect(container.read(navProvider).spaceId, '!space:example.org');
+      expect(container.read(navProvider).roomId, '!manual:example.org');
     });
   });
 

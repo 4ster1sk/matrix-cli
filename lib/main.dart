@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart' show Client;
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
@@ -30,30 +32,28 @@ Future<void> main() async {
     overrides: [clientProvider.overrideWithValue(manager.client)],
   );
 
-  // 前回開いていた場所を復元する。失敗しても起動は続ける。
-  try {
-    // DB の読み込みが固まっても起動できないままにならないよう打ち切る。
-    final startup = await loadStartupNavLocation(
-      manager.client,
-      container.read(navLocationStoreProvider),
-    ).timeout(
-      const Duration(seconds: 3),
-      onTimeout: () {
-        log('navigation').warning(
-          '前回の場所の読み込みが時間内に終わらないため、ホームで起動します',
-        );
-        return null;
-      },
-    );
-    if (startup != null) {
-      container.read(navProvider.notifier).restore(startup);
-    }
-  } catch (e, s) {
-    log('navigation').warning('起動時の前回の場所の復元に失敗しました', e, s);
-  }
-
   runApp(UncontrolledProviderScope(
     container: container,
     child: const PlatformIntegration(child: MatrixVoiceApp()),
   ));
+
+  // 前回開いていた場所の復元は、初回フレームを妨げないよう非同期で行う。
+  // ルーム一覧の読み込みが遅いアカウントでも、起動後に復元できる。
+  unawaited(_restoreStartupNavLocation(container, manager.client));
+}
+
+Future<void> _restoreStartupNavLocation(
+  ProviderContainer container,
+  Client client,
+) async {
+  try {
+    final startup = await loadStartupNavLocation(
+      client,
+      container.read(navLocationStoreProvider),
+    );
+    if (startup == null || !client.isLogged()) return;
+    container.read(navProvider.notifier).restore(startup);
+  } catch (e, s) {
+    log('navigation').warning('起動時の前回の場所の復元に失敗しました', e, s);
+  }
 }

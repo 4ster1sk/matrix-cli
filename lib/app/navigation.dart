@@ -249,11 +249,16 @@ class NavController extends Notifier<NavState> {
   /// 次のユーザー操作（スペース / ルームの選択）で再び有効になる。
   bool _saveEnabled = true;
 
+  /// 起動後の復元が完了する前に、ユーザー操作などで画面が動いたか。
+  bool _hasNavigated = false;
+
   @override
   NavState build() {
     // 画面位置が変わったら次回起動用に保存する（初回ビルドでは保存しない）。
     listenSelf((previous, next) {
       if (previous == null) return;
+      // 何らかの操作で画面が動いたら、起動時の復元では上書きしない。
+      _hasNavigated = true;
       final location = next.location;
       if (!_saveEnabled) {
         // ログアウトで初期化しただけの空状態は保存しない。
@@ -266,10 +271,15 @@ class NavController extends Notifier<NavState> {
     return const NavState();
   }
 
-  /// 起動時に保存されていた画面位置を復元する。空なら何もしない。
-  void restore(NavLocation location) {
-    if (location.isEmpty) return;
+  /// 起動時に保存されていた画面位置を復元する。
+  ///
+  /// ユーザーが先に画面を動かしていた場合（通知からルームを開いた場合を含む）は
+  /// 上書きしない。復元したときは true を返す。
+  bool restore(NavLocation location) {
+    if (_hasNavigated || location.isEmpty) return false;
+    _hasNavigated = true;
     state = NavState.fromLocation(location);
+    return true;
   }
 
   /// ログアウト / アカウント切り替え時に画面位置を初期化する。
@@ -279,6 +289,8 @@ class NavController extends Notifier<NavState> {
   /// 状態だけを戻して空状態の保存を抑止する。
   void resetForLogout() {
     _saveEnabled = false;
+    // 起動時の復元が遅れて完了しても、ログアウト後の画面を上書きしない。
+    _hasNavigated = true;
     state = const NavState();
   }
 
