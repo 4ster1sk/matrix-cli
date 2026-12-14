@@ -99,8 +99,8 @@ flutter run -d linux -t integration_test/demo_main.dart
 
 ### ジョブの流れ
 
-- `analyze-test` で `dart format` の整形チェック・`flutter analyze`・`flutter test`・統合テスト（xvfb）を実行します。整形チェックに失敗したときの PR へのコメントは、別ワークフロー [`format-comment.yaml`](../.github/workflows/format-comment.yaml)（`workflow_run`）が行います。fork からの PR でも、ベースリポジトリのデフォルトブランチにこのワークフローがマージされていればコメントされます。
-- それが通ると、`build-linux`・`build-android`・`build-windows` が並行してビルドします。`build` が失敗した場合は `format-comment` が受け取り、整形チェックの失敗なら PR にコメントします。
+- `analyze-test` で `dart format` の整形チェック・`flutter analyze`・`flutter test`・統合テスト（xvfb）を実行します。
+- それが通ると、`build-linux`・`build-android`・`build-windows` が並行してビルドします。
 - 最後に `publish-nightly` が成果物を集め、`nightly` リリースを差し替えます（`main` への push のときだけ動きます）。
 
 ### ビルド番号
