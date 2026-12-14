@@ -35,8 +35,8 @@ class CustomEmoteSyntax extends md.InlineSyntax {
   @override
   bool onMatch(md.InlineParser parser, Match match) {
     final raw = match[0]!;
-    final pack = match[2] == null ? null : match[1]!;
-    final shortcode = match[2] ?? match[1]!;
+    final pack = match[1];
+    final shortcode = match[2]!;
     final image = catalog.resolve(shortcode, pack: pack);
     if (image == null) {
       // 未知の shortcode はテキストとしてそのまま残す。
@@ -149,15 +149,20 @@ class CustomEmoteImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // 本文の文字サイズ設定に合わせる。
+    final scaledSize = MediaQuery.textScalerOf(context).scale(size);
     final ratio = _aspectRatio.clamp(0.25, 4.0);
-    final w = ratio >= 1 ? size : size * ratio;
-    final h = ratio >= 1 ? size / ratio : size;
+    final w = ratio >= 1 ? scaledSize : scaledSize * ratio;
+    final h = ratio >= 1 ? scaledSize / ratio : scaledSize;
     final fallback = Center(
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
           ':$shortcode:',
-          style: TextStyle(fontSize: size * 0.5, color: MvColors.textMuted),
+          style: TextStyle(
+            fontSize: scaledSize * 0.5,
+            color: MvColors.textMuted,
+          ),
         ),
       ),
     );
@@ -166,10 +171,10 @@ class CustomEmoteImage extends StatelessWidget {
       height: h,
       child: MxcImage(
         uri: mxc,
-        size: size,
+        size: scaledSize,
         fit: BoxFit.contain,
         thumbnailMethod: ThumbnailMethod.scale,
-        useOriginal: animated,
+        animated: animated,
         placeholder: fallback,
         // テストで画像リクエストを差し替えるためのフック。
         // ignore: invalid_use_of_visible_for_testing_member
@@ -182,7 +187,12 @@ class CustomEmoteImage extends StatelessWidget {
       child: image,
     );
     if (!tooltip) return labeled;
-    return Tooltip(message: ':$shortcode:', child: labeled);
+    // モバイルの長押しはメッセージのアクションシートに譲る。
+    return Tooltip(
+      message: ':$shortcode:',
+      triggerMode: TooltipTriggerMode.manual,
+      child: labeled,
+    );
   }
 
   double get _aspectRatio {
@@ -215,7 +225,7 @@ class JumboEmoteText extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text.rich(
       TextSpan(children: _spans()),
-      style: const TextStyle(fontSize: kCustomEmoteJumboSize),
+      style: TextStyle(fontSize: size),
     );
   }
 
@@ -229,32 +239,37 @@ class JumboEmoteText extends StatelessWidget {
       buffer.clear();
     }
 
-    var i = 0;
-    while (i < body.length) {
-      final match = customEmotePattern.matchAsPrefix(body, i);
-      if (match != null) {
-        final pack = match[2] == null ? null : match[1]!;
-        final shortcode = match[2] ?? match[1]!;
-        final emote = catalog.resolve(shortcode, pack: pack);
-        if (emote != null) {
-          flush();
-          spans.add(
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: CustomEmoteImage.of(
-                emote,
-                size: size,
-                imageBuilder: imageBuilder,
+    var skipUntil = 0;
+    var offset = 0;
+    for (final cluster in body.characters) {
+      final start = offset;
+      offset += cluster.length;
+      if (start < skipUntil) continue;
+
+      if (cluster == ':') {
+        final match = customEmotePattern.matchAsPrefix(body, start);
+        if (match != null) {
+          final pack = match[1];
+          final shortcode = match[2]!;
+          final emote = catalog.resolve(shortcode, pack: pack);
+          if (emote != null) {
+            flush();
+            spans.add(
+              WidgetSpan(
+                alignment: PlaceholderAlignment.middle,
+                child: CustomEmoteImage.of(
+                  emote,
+                  size: size,
+                  imageBuilder: imageBuilder,
+                ),
               ),
-            ),
-          );
-          i += match[0]!.length;
-          continue;
+            );
+            skipUntil = start + match[0]!.length;
+            continue;
+          }
         }
       }
-      final cluster = body.substring(i).characters.first;
       buffer.write(cluster);
-      i += cluster.length;
     }
     flush();
     return spans;

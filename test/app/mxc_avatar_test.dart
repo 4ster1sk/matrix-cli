@@ -233,17 +233,17 @@ void main() {
       expect(find.text('IMG:https://example.org/media/ok'), findsOneWidget);
     });
 
-    testWidgets('thumbnailMethod と useOriginal でキャッシュキーが分かれる', (tester) async {
+    testWidgets('thumbnailMethod と animated でキャッシュキーが分かれる', (tester) async {
       final client = _MockClient();
       when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
       when(() => client.accessToken).thenReturn('tok1');
 
       final keys = <String>[];
-      Widget image(ThumbnailMethod method, bool original) => MxcImage(
+      Widget image(ThumbnailMethod method, bool animated) => MxcImage(
             uri: Uri.parse('mxc://example.org/shared'),
             size: 20,
             thumbnailMethod: method,
-            useOriginal: original,
+            animated: animated,
             resolveUri: (_, _, _) async =>
                 Uri.parse('https://example.org/media/shared'),
             imageBuilder: (_, url, cacheKey, _, _, _) {
@@ -273,7 +273,41 @@ void main() {
       expect(keys.toSet(), hasLength(3));
       expect(keys.any((k) => k.contains('#crop')), isTrue);
       expect(keys.any((k) => k.contains('#scale')), isTrue);
-      expect(keys.any((k) => k.contains('-original')), isTrue);
+      expect(keys.any((k) => k.contains('-animated')), isTrue);
+    });
+
+    testWidgets('animated はサムネイル URI に animated=true を付ける', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.authenticatedMediaSupported())
+          .thenAnswer((_) async => false);
+
+      String? requested;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MxcImage(
+                uri: Uri.parse('mxc://example.org/emoji'),
+                size: 20,
+                thumbnailMethod: ThumbnailMethod.scale,
+                animated: true,
+                imageBuilder: (_, url, _, _, _, _) {
+                  requested = url;
+                  return Text(url);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(requested, isNotNull);
+      final query = Uri.parse(requested!).queryParameters;
+      expect(query['animated'], 'true');
+      expect(query['method'], 'scale');
     });
   });
 

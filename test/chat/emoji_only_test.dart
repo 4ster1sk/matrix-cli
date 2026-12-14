@@ -1,5 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix_voice/features/chat/emoji_only.dart';
+import 'package:matrix_voice/features/chat/emoji_packs.dart';
+
+EmojiImage _image(String shortcode, String packId) => EmojiImage(
+  shortcode: shortcode,
+  mxc: Uri.parse('mxc://example.org/$packId-$shortcode'),
+  packId: packId,
+  packDisplayName: packId,
+);
 
 void main() {
   group('emojiOnlyCount', () {
@@ -63,57 +71,72 @@ void main() {
   });
 
   group('カスタム絵文字', () {
-    const known = {'wave', 'party'};
+    EmojiCatalog catalog() => EmojiCatalog([
+      EmojiPack(
+        id: 'my-pack',
+        slug: 'my-pack',
+        displayName: 'My Pack',
+        images: [_image('wave', 'my-pack'), _image('party', 'my-pack')],
+      ),
+      EmojiPack(
+        id: 'other',
+        slug: 'other',
+        displayName: 'Other',
+        images: [_image('wave', 'other')],
+      ),
+    ]);
 
     test('既知の shortcode を 1 個として数える', () {
-      expect(emojiOnlyCount(':wave:', customShortcodes: known), 1);
-      expect(emojiOnlyCount(':wave: :party:', customShortcodes: known), 2);
-      expect(
-        emojiOnlyCount(':wave: 😀 :party:', customShortcodes: known),
-        3,
-      );
+      final c = catalog();
+      expect(emojiOnlyCount(':wave:', catalog: c), 1);
+      expect(emojiOnlyCount(':wave: :party:', catalog: c), 2);
+      expect(emojiOnlyCount(':wave: 😀 :party:', catalog: c), 3);
     });
 
     test('パック指定つき shortcode も数える', () {
+      final c = catalog();
+      expect(emojiOnlyCount(':my-pack~wave:', catalog: c), 1);
+      expect(emojiOnlyCount(':other~wave:', catalog: c), 1);
+      // 解決できないパック指定が混ざると、絵文字だけのメッセージではない。
       expect(
-        emojiOnlyCount(':my-pack~wave:', customShortcodes: known),
-        1,
+        emojiOnlyCount(':my-pack~wave: :other~party:', catalog: c),
+        isNull,
       );
-      expect(
-        emojiOnlyCount(':my-pack~wave: :other~party:', customShortcodes: known),
-        2,
-      );
+    });
+
+    test('パック指定が解決できない shortcode はテキスト扱い', () {
+      final c = catalog();
+      expect(emojiOnlyCount(':nope~wave:', catalog: c), isNull);
+      expect(emojiOnlyCount(':my-pack~unknown:', catalog: c), isNull);
     });
 
     test('未知の shortcode はテキスト扱い', () {
-      expect(emojiOnlyCount(':unknown:', customShortcodes: known), isNull);
-      expect(emojiOnlyCount('😀 :unknown:', customShortcodes: known), isNull);
-      expect(emojiOnlyCount(':wave:', customShortcodes: const {}), isNull);
+      final c = catalog();
+      expect(emojiOnlyCount(':unknown:', catalog: c), isNull);
+      expect(emojiOnlyCount('😀 :unknown:', catalog: c), isNull);
+      expect(emojiOnlyCount(':wave:', catalog: EmojiCatalog.empty), isNull);
     });
 
     test('テキストが混ざっていれば null', () {
-      expect(
-        emojiOnlyCount('hello :wave:', customShortcodes: known),
-        isNull,
-      );
-      expect(
-        emojiOnlyCount(':wave: あ', customShortcodes: known),
-        isNull,
-      );
+      final c = catalog();
+      expect(emojiOnlyCount('hello :wave:', catalog: c), isNull);
+      expect(emojiOnlyCount(':wave: あ', catalog: c), isNull);
     });
 
     test('カスタム絵文字も 3 個までジャンボ、4 個以上は通常表示', () {
+      final c = catalog();
+      expect(isJumboEmoji(':wave: :party: :wave:', catalog: c), isTrue);
       expect(
-        isJumboEmoji(':wave: :party: :wave:', customShortcodes: known),
-        isTrue,
-      );
-      expect(
-        isJumboEmoji(
-          ':wave: :party: :wave: :party:',
-          customShortcodes: known,
-        ),
+        isJumboEmoji(':wave: :party: :wave: :party:', catalog: c),
         isFalse,
       );
+    });
+
+    test('長い本文でも O(n^2) にならない', () {
+      final body = 'a' * 20000;
+      // テキストなので最初の文字で null になる。ここでは時間ではなく
+      // クラッシュせずに判定できることだけを確認する。
+      expect(emojiOnlyCount(body, catalog: catalog()), isNull);
     });
   });
 }

@@ -24,34 +24,33 @@ String _thumbCacheKey(
   Uri mxc,
   int size,
   ThumbnailMethod method,
-  bool useOriginal,
+  bool animated,
 ) =>
     '${client.homeserver ?? ''}|$mxc@$size#${method.name}'
-    '${useOriginal ? '|original' : ''}';
+    '${animated ? '|animated' : ''}';
 
 Future<Uri> _thumbnailUri(
   Client client,
   Uri mxc,
   int size, {
   ThumbnailMethod method = ThumbnailMethod.crop,
-  bool useOriginal = false,
+  bool animated = false,
   Future<Uri> Function(Client, Uri, int)? resolver,
 }) {
-  final key = _thumbCacheKey(client, mxc, size, method, useOriginal);
+  final key = _thumbCacheKey(client, mxc, size, method, animated);
   final existing = _thumbCache[key];
   if (existing != null) return existing;
 
   late final Future<Uri> wrapped;
   final raw = resolver != null
       ? resolver(client, mxc, size)
-      : useOriginal
-          ? mxc.getDownloadUri(client)
-          : mxc.getThumbnailUri(
-              client,
-              width: size,
-              height: size,
-              method: method,
-            );
+      : mxc.getThumbnailUri(
+          client,
+          width: size,
+          height: size,
+          method: method,
+          animated: animated,
+        );
   wrapped = raw.then((uri) {
     if (uri.toString().isEmpty && identical(_thumbCache[key], wrapped)) {
       _thumbCache.remove(key);
@@ -104,7 +103,7 @@ class MxcImage extends ConsumerStatefulWidget {
     required this.size,
     this.fit = BoxFit.cover,
     this.thumbnailMethod = ThumbnailMethod.crop,
-    this.useOriginal = false,
+    this.animated = false,
     this.placeholder,
     @visibleForTesting this.resolveUri,
     @visibleForTesting this.retryDelay,
@@ -121,8 +120,8 @@ class MxcImage extends ConsumerStatefulWidget {
   /// サムネイルの縮小方法。カスタム絵文字は [ThumbnailMethod.scale] を使う。
   final ThumbnailMethod thumbnailMethod;
 
-  /// true ならサムネイルではなく元画像を取得する（アニメーション画像用）。
-  final bool useOriginal;
+  /// true ならアニメーションを維持するサムネイルを要求する（MSC2705）。
+  final bool animated;
 
   final Widget? placeholder;
   final Future<Uri> Function(Client, Uri, int)? resolveUri;
@@ -158,7 +157,7 @@ class _MxcImageState extends ConsumerState<MxcImage> {
     if (oldWidget.uri != widget.uri ||
         oldWidget.size != widget.size ||
         oldWidget.thumbnailMethod != widget.thumbnailMethod ||
-        oldWidget.useOriginal != widget.useOriginal) {
+        oldWidget.animated != widget.animated) {
       _resetRetry(bumpNonce: true);
     }
   }
@@ -226,7 +225,7 @@ class _MxcImageState extends ConsumerState<MxcImage> {
       widget.uri,
       px,
       method: widget.thumbnailMethod,
-      useOriginal: widget.useOriginal,
+      animated: widget.animated,
       resolver: widget.resolveUri,
     );
   }
@@ -246,7 +245,7 @@ class _MxcImageState extends ConsumerState<MxcImage> {
     final px = (widget.size * dpr).round().clamp(32, 800);
     final fallback = widget.placeholder ?? const SizedBox.shrink();
     final cacheKey = '${widget.uri}@$px#${widget.thumbnailMethod.name}'
-        '${widget.useOriginal ? '-original' : ''}';
+        '${widget.animated ? '-animated' : ''}';
 
     return FutureBuilder<Uri>(
       future: _ensureUriFuture(client, px, cacheKey),

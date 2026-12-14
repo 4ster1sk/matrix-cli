@@ -8,12 +8,19 @@
 final _shortcodePattern = RegExp(r'^[A-Za-z0-9_-]{1,100}$');
 
 /// 本文中のカスタム絵文字（`:shortcode:` / `:pack~shortcode:`）。
+///
+/// 1 つ目のグループがパック（`~` の前、任意）、2 つ目が shortcode。
+/// パック部分は state_key 由来の `.` なども許すが、shortcode は MSC2545 の
+/// 文法（英数字・`-`・`_`）に限定する。
 final customEmotePattern = RegExp(
-  r':([A-Za-z0-9_-]{1,100})(?:~([A-Za-z0-9_-]{1,100}))?:',
+  r':(?:([A-Za-z0-9_.-]{1,100})~)?([A-Za-z0-9_-]{1,100}):',
 );
 
 /// animated として扱う mimetype。
-const _animatedMimeTypes = {'image/gif', 'image/apng', 'image/webp'};
+///
+/// WebP は静止画のことが多いため、mimetype だけでは animated と判定しない。
+/// アニメーション WebP は `is_animated` で判定する。
+const _animatedMimeTypes = {'image/gif', 'image/apng'};
 
 /// 画像パック 1 枚分のカスタム絵文字。
 class EmojiImage {
@@ -97,11 +104,17 @@ class EmojiPack {
 class EmojiCatalog {
   EmojiCatalog(Iterable<EmojiPack> packs) : packs = List.unmodifiable(packs) {
     for (final pack in this.packs) {
+      // slug が重複した場合は、パック指定の解決先が曖昧にならないように
+      // 先に現れたパックだけを `:pack~shortcode:` の対象にする。
+      // （shortcode / mxc の索引には含める。）
+      final isFirstPackWithSlug = !_byPack.containsKey(pack.slug);
       final packIndex = _byPack.putIfAbsent(pack.slug, () => {});
       for (final image in pack.images) {
         // 同じ shortcode が複数パックにある場合は収集順で先勝ち。
         _byShortcode.putIfAbsent(image.shortcode, () => image);
-        packIndex.putIfAbsent(image.shortcode, () => image);
+        if (isFirstPackWithSlug) {
+          packIndex.putIfAbsent(image.shortcode, () => image);
+        }
         _byMxc.putIfAbsent(image.mxc.toString(), () => image);
       }
     }
@@ -118,34 +131,40 @@ class EmojiCatalog {
   /// 内容の指紋。Markdown の再パースが必要かを判定するために使う。
   ///
   /// `MarkdownBody` は inlineSyntaxes が変わっても再パースしないため、
-  /// カタログが変わったら key を変えて作り直す。
+  /// カタログが変わったら key を変えて作り直す。`:pack~shortcode:` は
+  /// パックごとの写像を使うので、先勝ちの shortcode だけでなく全パックを
+  /// 指紋に含める。
   late final String signature = _computeSignature();
 
   String _computeSignature() {
-    final entries = _byShortcode.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
     final buffer = StringBuffer();
-    for (final entry in entries) {
-      final image = entry.value;
+    for (final pack in packs) {
       buffer
-        ..write(entry.key)
+        ..write(pack.slug)
         ..write('\u0000')
-        ..write(image.mxc)
-        ..write('\u0000')
-        ..write(image.body ?? '')
-        ..write('\u0000')
-        ..write(image.width ?? '')
-        ..write('\u0000')
-        ..write(image.height ?? '')
-        ..write('\u0000')
-        ..write(image.animated)
-        ..write('\u0001');
+        ..write(pack.displayName)
+        ..write('\u0002');
+      for (final image in pack.images) {
+        buffer
+          ..write(image.shortcode)
+          ..write('\u0000')
+          ..write(image.mxc)
+          ..write('\u0000')
+          ..write(image.body ?? '')
+          ..write('\u0000')
+          ..write(image.width ?? '')
+          ..write('\u0000')
+          ..write(image.height ?? '')
+          ..write('\u0000')
+          ..write(image.animated)
+          ..write('\u0001');
+      }
     }
     return buffer.toString();
   }
 
   /// shortcode の一覧（パックを問わない）。
-  Set<String> get shortcodes => _byShortcode.keys.toSet();
+  late final Set<String> shortcodes = Set.unmodifiable(_byShortcode.keys);
 
   bool get isEmpty => _byShortcode.isEmpty;
 
@@ -157,6 +176,28 @@ class EmojiCatalog {
 
   /// `mxc://` から絵文字を引く（リアクションの表示用）。
   EmojiImage? resolveByMxc(Uri mxc) => _byMxc[mxc.toString()];
+}
+
+/// パック名を `:pack~shortcode:` で使える slug にする。
+///
+/// ASCII の英小文字・数字以外は区切りにし、前後の区切りを落とす。
+/// 日本語だけの名前などで空になった場合は、呼び出し側が state_key などへ
+/// フォールバックする。
+String slugifyPackName(String value) {
+  final buffer = StringBuffer();
+  var pendingSeparator = false;
+  for (final rune in value.toLowerCase().runes) {
+    final isAlphaNumeric =
+        (rune >= 0x61 && rune <= 0x7a) || (rune >= 0x30 && rune <= 0x39);
+    if (isAlphaNumeric) {
+      if (pendingSeparator && buffer.isNotEmpty) buffer.write('_');
+      buffer.writeCharCode(rune);
+      pendingSeparator = false;
+    } else if (buffer.isNotEmpty) {
+      pendingSeparator = true;
+    }
+  }
+  return buffer.toString();
 }
 
 /// 画像パックの JSON を [EmojiPack] にする。壊れたエントリは 1 件ずつ読み飛ばす。
@@ -176,8 +217,7 @@ EmojiPack? parseEmojiPack(
       _nonEmptyString(packJson?['display_name']) ??
       _nonEmptyString(fallbackDisplayName) ??
       slug;
-  final avatar =
-      _mxcUri(packJson?['avatar_url']) ?? _validMxc(fallbackAvatar);
+  final avatar = _mxcUri(packJson?['avatar_url']) ?? _validMxc(fallbackAvatar);
   final packUsage = _usageOf(packJson?['usage']);
 
   final entries = <String, Map<String, Object?>>{};
@@ -245,6 +285,7 @@ EmojiImage? _parseImage(
   final mimetype = info['mimetype'];
   final animated =
       info['is_animated'] == true ||
+      info['org.matrix.msc4230.is_animated'] == true ||
       (mimetype is String &&
           _animatedMimeTypes.contains(
             mimetype.split(';').first.trim().toLowerCase(),

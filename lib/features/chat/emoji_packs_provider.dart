@@ -6,6 +6,8 @@
 //
 // パックの優先順位は、重複する shortcode を先勝ちにするため収集順で決まる。
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 
@@ -13,14 +15,15 @@ import '../../core/app_config.dart';
 import '../../core/client_manager.dart';
 import 'emoji_packs.dart';
 
-/// ルーム ID ごとのカスタム絵文字カタログ。sync のたびに作り直す。
-final emojiCatalogProvider = Provider.family<EmojiCatalog, String>((
+/// ルーム ID ごとのカスタム絵文字カタログ。
+///
+/// 画像パックに関係する state / account data が変わったときだけ作り直す。
+final emojiCatalogProvider = Provider.autoDispose.family<EmojiCatalog, String>((
   ref,
   roomId,
 ) {
   final client = ref.watch(clientProvider);
-  // sync で state / account data が変わったら読み直す。
-  ref.watch(syncTickProvider);
+  ref.watch(emojiPackRevisionProvider);
   final room = client.getRoomById(RoomId(roomId));
   if (room == null || room.membership != Membership.join) {
     return EmojiCatalog.empty;
@@ -28,10 +31,66 @@ final emojiCatalogProvider = Provider.family<EmojiCatalog, String>((
   return _collectCatalog(client, room, ref.watch(_spaceParentIndexProvider));
 });
 
-/// 子ルーム ID -> 親スペース ID の索引。sync ごとに 1 回だけ構築する。
+/// 画像パックに関係する変更があったときだけ増える revision。
+///
+/// `syncTickProvider` は presence や他ルームのメッセージでも毎回増えるため、
+/// パックの再解析・Markdown の再パースを避ける。
+final emojiPackRevisionProvider = StreamProvider<int>((ref) {
+  final client = ref.watch(clientProvider);
+  var revision = 0;
+  final controller = StreamController<int>();
+  controller.add(revision);
+  final sub = client.onSync.stream.listen((update) {
+    if (_touchesEmojiPacks(update)) controller.add(++revision);
+  });
+  ref.onDispose(() {
+    unawaited(sub.cancel());
+    unawaited(controller.close());
+  });
+  return controller.stream;
+});
+
+const _packStateTypes = {
+  AppConfig.imagePackEventType,
+  AppConfig.legacyRoomEmotesEventType,
+};
+
+const _packAccountDataTypes = {
+  AppConfig.imagePackRoomsAccountDataType,
+  AppConfig.legacyEmoteRoomsAccountDataType,
+  AppConfig.legacyUserEmotesAccountDataType,
+};
+
+bool _touchesEmojiPacks(SyncUpdate update) {
+  if (update.accountData?.any((e) => _packAccountDataTypes.contains(e.type)) ??
+      false) {
+    return true;
+  }
+
+  bool stateTouches(List<MatrixEvent>? state) =>
+      state?.any(
+        (e) =>
+            _packStateTypes.contains(e.type) ||
+            e.type == EventTypes.SpaceChild ||
+            e.type == EventTypes.SpaceParent,
+      ) ??
+      false;
+
+  final rooms = update.rooms;
+  if (rooms == null) return false;
+  for (final room in rooms.join?.values ?? const <JoinedRoomUpdate>[]) {
+    if (stateTouches(room.state)) return true;
+  }
+  for (final room in rooms.leave?.values ?? const <LeftRoomUpdate>[]) {
+    if (stateTouches(room.state)) return true;
+  }
+  return false;
+}
+
+/// 子ルーム ID -> 親スペース ID の索引。パック関連の変更時にだけ構築する。
 final _spaceParentIndexProvider = Provider<Map<String, List<String>>>((ref) {
   final client = ref.watch(clientProvider);
-  ref.watch(syncTickProvider);
+  ref.watch(emojiPackRevisionProvider);
   return _buildSpaceParentIndex(client);
 });
 
@@ -42,37 +101,59 @@ EmojiCatalog _collectCatalog(
 ) {
   final packs = <EmojiPack>[];
   final seen = <String>{};
+  final usedSlugs = <String>{};
 
   void addPack(
     String id,
-    String slug,
     Object? json, {
+    String? slugHint,
     String? fallbackDisplayName,
     Uri? fallbackAvatar,
   }) {
     if (json is! Map) return;
     if (!seen.add(id)) return;
-    final pack = parseEmojiPack(
+    final parsed = parseEmojiPack(
       json,
       id: id,
-      slug: slug,
+      slug: '',
       fallbackDisplayName: fallbackDisplayName,
       fallbackAvatar: fallbackAvatar,
     );
-    if (pack != null && pack.images.isNotEmpty) packs.add(pack);
+    if (parsed == null || parsed.images.isEmpty) return;
+
+    final base = slugifyPackName(
+      slugHint == null || slugHint.isEmpty ? parsed.displayName : slugHint,
+    );
+    var slug = base.isEmpty ? 'pack' : base;
+    var suffix = 1;
+    while (usedSlugs.contains(slug)) {
+      suffix++;
+      slug = '${base.isEmpty ? 'pack' : base}-$suffix';
+    }
+    usedSlugs.add(slug);
+
+    packs.add(
+      EmojiPack(
+        id: parsed.id,
+        slug: slug,
+        displayName: parsed.displayName,
+        avatar: parsed.avatar,
+        images: parsed.images,
+      ),
+    );
   }
 
   void addAccountDataPack(
     String type, {
-    required String slug,
+    String? slugHint,
     String? fallbackDisplayName,
   }) {
     final event = client.accountData[type];
     if (event == null) return;
     addPack(
       'account:$type',
-      slug,
       event.content,
+      slugHint: slugHint,
       fallbackDisplayName: fallbackDisplayName,
     );
   }
@@ -82,11 +163,10 @@ EmojiCatalog _collectCatalog(
     if (states == null) return;
     for (final entry in states.entries) {
       final stateKey = entry.key;
-      final packSlug = stateKey.isEmpty ? 'room' : stateKey;
       addPack(
         '${target.id}|$type|$stateKey',
-        packSlug,
         entry.value.content,
+        slugHint: stateKey.isEmpty ? null : stateKey,
         fallbackDisplayName: target.getLocalizedDisplayname(),
         fallbackAvatar: target.avatar,
       );
@@ -102,12 +182,12 @@ EmojiCatalog _collectCatalog(
       // 参照先のルームが無い、または未参加ならスキップする。
       if (target == null || target.membership != Membership.join) continue;
       for (final stateKey in _stateKeysOf(roomEntry.value)) {
-        final event = target.getState(eventType, stateKey);
-        if (event == null) continue;
+        final packEvent = target.states[eventType]?[stateKey];
+        if (packEvent == null) continue;
         addPack(
           '${target.id}|$eventType|$stateKey',
-          stateKey.isEmpty ? 'room' : stateKey,
-          event.content,
+          packEvent.content,
+          slugHint: stateKey.isEmpty ? null : stateKey,
           fallbackDisplayName: target.getLocalizedDisplayname(),
           fallbackAvatar: target.avatar,
         );
@@ -118,7 +198,7 @@ EmojiCatalog _collectCatalog(
   // 1. 個人のパック
   addAccountDataPack(
     AppConfig.legacyUserEmotesAccountDataType,
-    slug: 'user',
+    slugHint: 'user',
     fallbackDisplayName: 'user',
   );
   // 2. stable の参照パック
@@ -162,9 +242,15 @@ Map<String, List<String>> _buildSpaceParentIndex(Client client) {
   final index = <String, List<String>>{};
   for (final space in client.rooms) {
     if (!space.isSpace || space.membership != Membership.join) continue;
-    for (final child in space.spaceChildren) {
-      final childId = child.roomId;
-      if (childId == null || childId.isEmpty) continue;
+    // `spaceChildren` は via のない子を除外するが、テストしやすいように
+    // state から直接読んで同じ条件（via が空でない）を適用する。
+    final children = space.states[EventTypes.SpaceChild];
+    if (children == null) continue;
+    for (final entry in children.entries) {
+      final childId = entry.key;
+      if (childId.isEmpty) continue;
+      final via = entry.value.content.tryGetList<String>('via');
+      if (via == null || via.isEmpty) continue;
       (index[childId] ??= []).add(space.id);
     }
   }

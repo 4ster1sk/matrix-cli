@@ -330,7 +330,7 @@ class _Body extends StatelessWidget {
         child: _MarkdownText(body, catalog: catalog),
       );
     }
-    if (isJumboEmoji(body, customShortcodes: catalog.shortcodes)) {
+    if (isJumboEmoji(body, catalog: catalog)) {
       return JumboEmoteText(body: body, catalog: catalog);
     }
     return _MarkdownText(body, catalog: catalog);

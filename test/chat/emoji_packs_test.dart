@@ -54,7 +54,7 @@ void main() {
       expect(wave.body, 'waving hand');
       expect(wave.width, 64);
       expect(wave.height, 32);
-      expect(wave.animated, isTrue, reason: 'webp はアニメーション扱い');
+      expect(wave.animated, isFalse, reason: '静的な WebP はアニメーション扱いしない');
       expect(wave.aspectRatio, 2);
       expect(wave.semanticsLabel, 'waving hand');
     });
@@ -172,7 +172,7 @@ void main() {
       );
     });
 
-    test('animated は is_animated と gif/apng/webp の mimetype で判定する', () {
+    test('animated は is_animated と gif/apng の mimetype で判定する', () {
       EmojiImage parse(String code, Map<String, Object?> info) =>
           parseEmojiPack(
             {
@@ -183,13 +183,18 @@ void main() {
           )!.images.single;
 
       expect(parse('a', {'is_animated': true}).animated, isTrue);
+      expect(
+        parse('a2', {'org.matrix.msc4230.is_animated': true}).animated,
+        isTrue,
+      );
       expect(parse('b', {'mimetype': 'image/gif'}).animated, isTrue);
       expect(
         parse('c', {'mimetype': 'image/APNG; charset=binary'}).animated,
         isTrue,
       );
       expect(parse('d', {'mimetype': 'image/png'}).animated, isFalse);
-      expect(parse('e', {'w': 0, 'h': -1}).width, isNull);
+      expect(parse('e', {'mimetype': 'image/webp'}).animated, isFalse);
+      expect(parse('f', {'w': 0, 'h': -1}).width, isNull);
     });
   });
 
@@ -266,6 +271,25 @@ void main() {
       expect(a.signature, b.signature);
       expect(c.signature, isNot(a.signature));
     });
+
+    test('signature はパック指定側の画像変更も検出する', () {
+      EmojiCatalog build(String second) => EmojiCatalog([
+        pack('first', {'wave': 'mxc://example.org/first'}),
+        pack('second', {'wave': second}),
+      ]);
+
+      expect(
+        build('mxc://example.org/second-a').signature,
+        isNot(build('mxc://example.org/second-b').signature),
+      );
+    });
+
+    test('slugifyPackName は ASCII 以外を区切りにする', () {
+      expect(slugifyPackName('My Pack!'), 'my_pack');
+      expect(slugifyPackName('de.sorunome.discord'), 'de_sorunome_discord');
+      expect(slugifyPackName('日本語'), isEmpty);
+      expect(slugifyPackName('  --  '), isEmpty);
+    });
   });
 
   group('emojiCatalogProvider', () {
@@ -291,7 +315,7 @@ void main() {
       final c = ProviderContainer(
         overrides: [
           clientProvider.overrideWithValue(client),
-          syncTickProvider.overrideWith((ref) => Stream.value(0)),
+          emojiPackRevisionProvider.overrideWith((ref) => Stream.value(0)),
         ],
       );
       addTearDown(c.dispose);
@@ -348,8 +372,194 @@ void main() {
         catalog.resolve('legacy')!.mxc,
         Uri.parse('mxc://example.org/legacy'),
       );
-      expect(catalog.resolve('wave', pack: 'room'), isNotNull);
+      expect(catalog.resolve('wave', pack: 'stable_pack'), isNotNull);
       expect(catalog.resolve('legacy', pack: 'extra'), isNotNull);
+    });
+
+    test('個人パックはルームのパックより優先される', () {
+      when(() => client.accountData).thenReturn({
+        AppConfig.legacyUserEmotesAccountDataType: BasicEvent(
+          type: AppConfig.legacyUserEmotesAccountDataType,
+          content: {
+            'pack': {'display_name': 'Mine'},
+            'images': {'wave': _image('mxc://example.org/user-wave')},
+          },
+        ),
+      });
+      when(() => room.states).thenReturn({
+        AppConfig.imagePackEventType: {
+          '': StrippedStateEvent(
+            type: AppConfig.imagePackEventType,
+            stateKey: '',
+            senderId: const UserId('@alice:example.org'),
+            content: {
+              'pack': {'display_name': 'Room Pack'},
+              'images': {'wave': _image('mxc://example.org/room-wave')},
+            },
+          ),
+        },
+      });
+
+      final catalog = container().read(emojiCatalogProvider(_roomId));
+      expect(
+        catalog.resolve('wave')!.mxc,
+        Uri.parse('mxc://example.org/user-wave'),
+      );
+    });
+
+    test('m.image_pack.rooms の参照先パックを集める', () {
+      const packRoomId = RoomId('!pack:example.org');
+      final packRoom = _MockRoom();
+      when(() => client.accountData).thenReturn({
+        AppConfig.imagePackRoomsAccountDataType: BasicEvent(
+          type: AppConfig.imagePackRoomsAccountDataType,
+          content: {
+            'rooms': {
+              packRoomId: {'': <String, Object?>{}},
+            },
+          },
+        ),
+      });
+      when(() => client.getRoomById(packRoomId)).thenReturn(packRoom);
+      when(() => packRoom.id).thenReturn(packRoomId);
+      when(() => packRoom.membership).thenReturn(Membership.join);
+      when(() => packRoom.getLocalizedDisplayname()).thenReturn('Pack Room');
+      when(() => packRoom.avatar).thenReturn(null);
+      when(() => packRoom.states).thenReturn({
+        AppConfig.imagePackEventType: {
+          '': StrippedStateEvent(
+            type: AppConfig.imagePackEventType,
+            stateKey: '',
+            senderId: const UserId('@alice:example.org'),
+            content: {
+              'pack': {'display_name': 'References'},
+              'images': {'ref': _image('mxc://example.org/referenced')},
+            },
+          ),
+        },
+      });
+
+      final catalog = container().read(emojiCatalogProvider(_roomId));
+      expect(
+        catalog.resolve('ref')!.mxc,
+        Uri.parse('mxc://example.org/referenced'),
+      );
+    });
+
+    test('canonical space のパックを読む', () {
+      const spaceId = RoomId('!space:example.org');
+      final space = _MockRoom();
+      when(() => space.id).thenReturn(spaceId);
+      when(() => space.isSpace).thenReturn(true);
+      when(() => space.membership).thenReturn(Membership.join);
+      when(() => space.spaceParents).thenReturn([]);
+      when(() => space.getLocalizedDisplayname()).thenReturn('Space');
+      when(() => space.avatar).thenReturn(null);
+      when(() => space.states).thenReturn({
+        EventTypes.SpaceChild: {
+          _roomId: StrippedStateEvent(
+            type: EventTypes.SpaceChild,
+            stateKey: _roomId,
+            senderId: const UserId('@alice:example.org'),
+            content: {
+              'via': ['example.org'],
+            },
+          ),
+        },
+        AppConfig.imagePackEventType: {
+          '': StrippedStateEvent(
+            type: AppConfig.imagePackEventType,
+            stateKey: '',
+            senderId: const UserId('@alice:example.org'),
+            content: {
+              'pack': {'display_name': 'Space Pack'},
+              'images': {'space_wave': _image('mxc://example.org/space')},
+            },
+          ),
+        },
+      });
+      when(() => client.rooms).thenReturn([space]);
+      when(() => client.getRoomById(spaceId)).thenReturn(space);
+
+      final catalog = container().read(emojiCatalogProvider(_roomId));
+      expect(
+        catalog.resolve('space_wave')!.mxc,
+        Uri.parse('mxc://example.org/space'),
+      );
+    });
+
+    test('同じ名前のパックでも slug は重複しない', () {
+      const spaceId = RoomId('!space:example.org');
+      final space = _MockRoom();
+      when(() => space.id).thenReturn(spaceId);
+      when(() => space.isSpace).thenReturn(true);
+      when(() => space.membership).thenReturn(Membership.join);
+      when(() => space.spaceParents).thenReturn([]);
+      when(() => space.getLocalizedDisplayname()).thenReturn('Space');
+      when(() => space.avatar).thenReturn(null);
+      when(() => space.states).thenReturn({
+        EventTypes.SpaceChild: {
+          _roomId: StrippedStateEvent(
+            type: EventTypes.SpaceChild,
+            stateKey: _roomId,
+            senderId: const UserId('@alice:example.org'),
+            content: {
+              'via': ['example.org'],
+            },
+          ),
+        },
+        AppConfig.imagePackEventType: {
+          '': StrippedStateEvent(
+            type: AppConfig.imagePackEventType,
+            stateKey: '',
+            senderId: const UserId('@alice:example.org'),
+            content: {
+              'pack': {'display_name': 'Same'},
+              'images': {'space_one': _image('mxc://example.org/space-one')},
+            },
+          ),
+        },
+      });
+      when(() => client.rooms).thenReturn([space]);
+      when(() => client.getRoomById(spaceId)).thenReturn(space);
+      when(() => room.states).thenReturn({
+        AppConfig.imagePackEventType: {
+          '': StrippedStateEvent(
+            type: AppConfig.imagePackEventType,
+            stateKey: '',
+            senderId: const UserId('@alice:example.org'),
+            content: {
+              'pack': {'display_name': 'Same'},
+              'images': {'room_one': _image('mxc://example.org/room-one')},
+            },
+          ),
+        },
+      });
+
+      final catalog = container().read(emojiCatalogProvider(_roomId));
+      expect(catalog.resolve('room_one', pack: 'same'), isNotNull);
+      expect(catalog.resolve('space_one', pack: 'same-2'), isNotNull);
+    });
+
+    test('state_key にドットがあるパックも slug で参照できる', () {
+      when(() => room.states).thenReturn({
+        AppConfig.imagePackEventType: {
+          'de.sorunome.mx-puppet-bridge.discord': StrippedStateEvent(
+            type: AppConfig.imagePackEventType,
+            stateKey: 'de.sorunome.mx-puppet-bridge.discord',
+            senderId: const UserId('@alice:example.org'),
+            content: {
+              'images': {'bridge': _image('mxc://example.org/bridge')},
+            },
+          ),
+        },
+      });
+
+      final catalog = container().read(emojiCatalogProvider(_roomId));
+      expect(
+        catalog.resolve('bridge', pack: 'de_sorunome_mx_puppet_bridge_discord'),
+        isNotNull,
+      );
     });
   });
 }

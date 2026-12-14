@@ -66,6 +66,12 @@ void main() {
     expect(nodes.map((n) => n.textContent).join(), 'hello :unknown:');
   });
 
+  test('パック指定が解決できない shortcode は文字のまま残る', () {
+    final nodes = _parseInline(':nope~wave:', _catalog());
+    expect(nodes.whereType<md.Element>(), isEmpty);
+    expect(nodes.map((n) => n.textContent).join(), ':nope~wave:');
+  });
+
   test('インラインコード内は置換しない', () {
     final nodes = _parseInline('`:wave:`', _catalog());
     final elements = _elements(md.Element('p', nodes)).toList();
@@ -137,6 +143,38 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(CustomEmoteImage), findsOneWidget);
+    });
+
+    testWidgets('ジャンボ表示で Unicode とカスタム絵文字を混在できる', (tester) async {
+      await tester.pumpWidget(
+        wrap(
+          JumboEmoteText(
+            body: '😀 :wave:',
+            catalog: _catalog(),
+            imageBuilder: (_, _, _, _, _, _) => image(kCustomEmoteJumboSize),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CustomEmoteImage), findsOneWidget);
+      expect(find.textContaining('😀'), findsOneWidget);
+    });
+
+    testWidgets('画像を表示できないときは :shortcode: を出す', (tester) async {
+      await tester.pumpWidget(
+        wrap(
+          CustomEmoteImage(
+            mxc: Uri(scheme: 'mxc', host: 'example.org', path: '/wave'),
+            shortcode: 'wave',
+            size: kCustomEmoteInlineSize,
+            imageBuilder: (_, _, _, _, fallback, _) => fallback,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(':wave:'), findsOneWidget);
     });
   });
 }

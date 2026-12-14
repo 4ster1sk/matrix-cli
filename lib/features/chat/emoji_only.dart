@@ -27,25 +27,31 @@ final _emojiCluster = RegExp(
 
 /// 本文が絵文字（と空白）だけなら絵文字の個数を、そうでなければ null を返す。
 ///
-/// [customShortcodes] に含まれる shortcode の `:shortcode:` / `:pack~shortcode:` も
-/// 1 個として数える。含まれない shortcode はただのテキストとして扱う。
-int? emojiOnlyCount(
-  String body, {
-  Set<String> customShortcodes = const {},
-}) {
+/// [catalog] で解決できる `:shortcode:` / `:pack~shortcode:` も 1 個として数える。
+/// 解決できない shortcode はただのテキストとして扱う。
+int? emojiOnlyCount(String body, {EmojiCatalog? catalog}) {
   var count = 0;
-  var i = 0;
-  while (i < body.length) {
-    final custom = customEmotePattern.matchAsPrefix(body, i);
-    if (custom != null) {
-      final shortcode = custom[2] ?? custom[1]!;
-      if (!customShortcodes.contains(shortcode)) return null;
-      count++;
-      i += custom[0]!.length;
-      continue;
+  // カスタム絵文字のトークンを 1 つ読んだら、その範囲の書記素クラスタを飛ばす。
+  var skipUntil = 0;
+  var offset = 0;
+  for (final cluster in body.characters) {
+    final start = offset;
+    offset += cluster.length;
+    if (start < skipUntil) continue;
+
+    if (catalog != null && cluster == ':') {
+      final custom = customEmotePattern.matchAsPrefix(body, start);
+      if (custom != null) {
+        final pack = custom[1];
+        final shortcode = custom[2]!;
+        if (catalog.resolve(shortcode, pack: pack) != null) {
+          count++;
+          skipUntil = start + custom[0]!.length;
+          continue;
+        }
+      }
     }
-    final cluster = body.substring(i).characters.first;
-    i += cluster.length;
+
     if (cluster.trim().isEmpty) continue;
     if (!_emojiCluster.hasMatch(cluster)) return null;
     count++;
@@ -54,10 +60,7 @@ int? emojiOnlyCount(
 }
 
 /// 絵文字だけで、かつ [kJumboEmojiMax] 個以下なら大きく表示する。
-bool isJumboEmoji(
-  String body, {
-  Set<String> customShortcodes = const {},
-}) {
-  final count = emojiOnlyCount(body, customShortcodes: customShortcodes);
+bool isJumboEmoji(String body, {EmojiCatalog? catalog}) {
+  final count = emojiOnlyCount(body, catalog: catalog);
   return count != null && count <= kJumboEmojiMax;
 }
