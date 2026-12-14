@@ -1,12 +1,12 @@
 # Matrix Voice（niboshi）
 
-Discord 風の操作感で使える [Matrix](https://matrix.org) クライアントです。チャットと常設のボイスチャンネルを備えています。
+チャットと常設のボイスチャンネルを備えた [Matrix](https://matrix.org) クライアントです。
 Flutter で書かれ、Linux・Windows・Android で動きます。
 
 - **スペース = サーバー、ルーム = チャンネル**として表示します。スペースのサブスペースはカテゴリになります。
 - **ボイスチャンネル**は MatrixRTC（MSC4143）と LiveKit で動き、Element Call / Element X / Element Web と同じ通話に入れます。
 - 通話に参加していなくても、各ボイスチャンネルにいる人がサイドバーに表示されます。
-- 見た目は Misskey 風のダークテーマ（浮遊カード・ライムグリーン）です。
+- 見た目は浮遊カードとライムグリーンを使ったダークテーマです。
 
 設計書: [docs/design/implementation_plan.md](docs/design/implementation_plan.md)
 
@@ -22,90 +22,9 @@ Flutter で書かれ、Linux・Windows・Android で動きます。
 | OS 連携 | トレイ常駐（ミュート・切断・終了）、デスクトップ通知、Android のフォアグラウンドサービス（通知からミュート・切断） |
 | 更新 | 新しい Nightly ビルドがあれば画面上部で知らせる（[下記](#nightly-ビルドと更新の通知)） |
 
-## ビルド
+## 開発
 
-必要なもの: Flutter（バージョンは [`.fvmrc`](.fvmrc) で固定。CI も同じバージョンを使います）、Rust（vodozemac のビルドに使います）。
-
-```sh
-flutter pub get
-flutter run -d linux        # 開発用に起動
-```
-
-[FVM](https://fvm.app/) を使う場合は、先に `fvm install` で固定したバージョンを入れ、以下のコマンドの `flutter` を `fvm flutter` に読み替えてください。
-
-### Linux
-
-Ubuntu / Debian で必要なパッケージ:
-
-```sh
-sudo apt install clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev \
-  libjsoncpp-dev libayatana-appindicator3-dev libnotify-dev libpulse-dev \
-  libkeybinder-3.0-dev libsqlite3-dev liblzma-dev
-# 日本語・絵文字フォント（入っていない場合）
-sudo apt install fonts-noto-cjk fonts-noto-color-emoji
-
-flutter build linux --release
-# → build/linux/x64/release/bundle/
-```
-
-`cannot copy file to /usr/local/...` と出てビルドが失敗するときは、`build/linux` を消してからビルドし直してください。
-
-### Android
-
-Android SDK Platform 37（`compileSdk`）、JDK 17、NDK が必要です。Rust のターゲットも追加します:
-`rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`
-
-```sh
-flutter build apk --release --split-per-abi
-# → build/app/outputs/flutter-apk/
-```
-
-#### リリース署名
-
-配布用の APK は GitHub Actions Secrets に保管したリリース鍵で署名します。鍵とパスワードはリポジトリにコミットしません。
-
-| Secret 名 | 必須 | 内容 |
-| --- | --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | 必須 | リリースキーストア（PKCS12）を base64 にしたもの |
-| `ANDROID_KEYSTORE_PASSWORD` | 必須 | キーストアのパスワード |
-| `ANDROID_KEY_ALIAS` | 必須 | 鍵のエイリアス（例: `matrixvoice`） |
-| `ANDROID_KEY_PASSWORD` | 必須 | 鍵のパスワード（PKCS12 ではストアと同じ） |
-| `ANDROID_CERT_SHA256` | 任意（強く推奨） | 証明書の SHA-256 フィンガープリント。設定すると CI が署名を照合します |
-
-鍵の作成と Secrets への登録手順は [docs/android-release-signing.md](docs/android-release-signing.md) を参照してください。Secrets は CI を実行するリポジトリに登録します。同一リポジトリのブランチ PR にも渡るため、書き込み権限の管理に注意してください。
-
-ローカルでリリースビルドする場合は `android/key.properties` を用意します（`storeFile` は絶対パスで指定します。Windows では `C:/keys/release.keystore` のように `/` を使います）。
-
-```properties
-storeFile=/absolute/path/to/release.keystore
-storePassword=********
-keyAlias=matrixvoice
-keyPassword=********
-```
-
-デバッグ鍵で署名したビルドから切り替えるときは、一度だけアンインストールが必要です。切り替え後のビルドは上書きで更新できます。
-
-### Windows
-
-Visual Studio 2022（C++ によるデスクトップ開発）が必要です。
-
-```sh
-flutter build windows --release
-```
-
-## テスト
-
-```sh
-flutter analyze
-flutter test                                              # 単体テスト
-xvfb-run -a flutter test integration_test -d linux        # 統合テスト（メモリ上のデモサーバーを使う）
-```
-
-デモデータで画面を確認する場合:
-
-```sh
-flutter run -d linux -t integration_test/demo_main.dart
-```
+開発環境の準備、各プラットフォームのビルド、テストの実行方法は [docs/development.md](docs/development.md) を参照してください。
 
 ## プラットフォームごとの制限
 
@@ -117,19 +36,15 @@ flutter run -d linux -t integration_test/demo_main.dart
 
 ## Nightly ビルドと更新の通知
 
-main に push されるたびに、CI（[`build.yaml`](.github/workflows/build.yaml) の `publish-nightly`）が Linux・Android・Windows 向けにビルドし、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）を差し替えます。ダウンロードに GitHub のログインは要りません。
+main の最新のコミットからビルドしたテスト版を、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）で配布しています。ダウンロードに GitHub のログインは要りません。
 
-- ビルド番号は main のコミット数です（Android の versionCode にも使います）。
-- 続けて push されたときは、新しい方で差し替えます。古いコミットのビルドが後から終わっても、`nightly` を古いもので上書きしません。
-- リリースには成果物と一緒に `nightly.json`（ビルド番号・コミット・コミットの 1 行目・作った時刻）を置きます。
+アプリは、起動して 20 秒後と、そのあと 6 時間ごとに新しいビルドがあるかを確かめます。
 
-アプリは、起動して 20 秒後と、そのあと 6 時間ごとに `nightly.json` を読みます。
-
-- 動いているものよりビルド番号が大きく、コミットが違えば、画面の上部にバナーを出します。「ダウンロードページを開く」で `nightly` のリリースを開きます。
+- 動いているものより新しいビルドがあれば、画面の上部にバナーを出します。「ダウンロードページを開く」で `nightly` のリリースを開きます。
 - バナーを閉じると、そのビルドでは知らせません。もっと新しいビルドが出たら、また知らせます。
 - 設定の「このアプリについて」で、いまのビルド番号を確かめられます。確認をやめたり、すぐに確かめたりもできます。
 
-ビルド番号は、CI が `--dart-define` で埋め込みます（`MV_BUILD_NUMBER`・`MV_BUILD_SHA`・`MV_BUILD_REPO`）。手元で `flutter build` / `flutter run` したものは「開発ビルド」になり、確認しません。フォークの CI でビルドしたものは、フォーク側のリポジトリを見ます。
+CI の仕組みは [docs/development.md](docs/development.md#nightly-ビルドci) を参照してください。
 
 ## 入力感度（VAD）の動作
 
@@ -162,7 +77,3 @@ WebRTC は、送信トラックがすべて無効になると、マイクの録�
 - 通話のメンバーシップは、Element Call と同じレガシー形式（`org.matrix.msc3401.call.member`）で送ります。新しい `m.rtc.member`（sticky events）は受信だけに対応しています。
 - LiveKit の JWT は `/sfu/get` を先に試し、だめなら `/get_token` を使います。Element Call の参加者を `user:device` の形で識別するためです。
 - OAuth のリダイレクトは、ループバックアドレス（`http://127.0.0.1:<port>`、RFC 8252）で受け取ります。
-
-## ライセンス
-
-[AGPL-3.0-or-later](https://www.gnu.org/licenses/agpl-3.0.html)。依存先の matrix Dart SDK が AGPL-3.0 のためです。
