@@ -22,8 +22,7 @@ Future<NavLocation?> loadStartupNavLocation(
     try {
       await loading;
     } catch (e, s) {
-      log('navigation')
-          .warning('起動時のルーム一覧を読み込めないため、前回の場所を復元しません', e, s);
+      log('navigation').warning('起動時のルーム一覧を読み込めないため、前回の場所を復元しません', e, s);
       return null;
     }
   }
@@ -39,15 +38,16 @@ NavLocation resolveStartupNavLocation(NavLocation saved, Client client) {
   if (spaceId != null) {
     final space = client.getRoomById(RoomId(spaceId));
     // 招待中・退出済み・消えたスペースはホームに戻す。
-    if (space == null || space.membership != Membership.join || !space.isSpace) {
+    if (space == null ||
+        space.membership != Membership.join ||
+        !space.isSpace) {
       return const NavLocation();
     }
   }
 
   var roomId = saved.roomId;
   var mainView = saved.mainView;
-  final room =
-      roomId == null ? null : client.getRoomById(RoomId(roomId));
+  final room = roomId == null ? null : client.getRoomById(RoomId(roomId));
   if (room == null || room.membership != Membership.join || room.isSpace) {
     // 不明なルーム・招待・未参加のルーム・スペースは復元しない（スペースは残す）。
     roomId = null;

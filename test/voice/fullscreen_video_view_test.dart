@@ -130,10 +130,7 @@ void main() {
   });
 
   group('FullscreenVideoPage 音量メニュー', () {
-    Future<void> openPage(
-      WidgetTester tester,
-      VoiceVideoStream stream,
-    ) async {
+    Future<void> openPage(WidgetTester tester, VoiceVideoStream stream) async {
       final controller = VoiceController(
         Client(
           'matrix_voice_fullscreen_menu_${stream.streamId.hashCode}',

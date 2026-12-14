@@ -161,11 +161,7 @@ void main() {
         isA<LivekitTokenException>()
             .having((e) => e.statusCode, 'statusCode', 502)
             .having((e) => e.errcode, 'errcode', 'M_UNKNOWN')
-            .having(
-              (e) => e.code,
-              'code',
-              LivekitTokenErrorCode.httpError,
-            )
+            .having((e) => e.code, 'code', LivekitTokenErrorCode.httpError)
             .having((e) => e.message, 'message', contains('/get_token')),
       ),
     );

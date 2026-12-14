@@ -596,7 +596,10 @@ void main() {
       expect(a.endpointKey, 'service:https://lk.example.org');
       expect(a.endpointKey, b.endpointKey);
 
-      final blankSvc = RtcTransport({'type': 'livekit', 'livekit_service_url': '   '});
+      final blankSvc = RtcTransport({
+        'type': 'livekit',
+        'livekit_service_url': '   ',
+      });
       final slashUrl = RtcTransport({'type': 'm.livekit', 'url': '///'});
       expect(blankSvc.endpointKey, isNull);
       expect(blankSvc.endpointKeys, isEmpty);
@@ -614,34 +617,22 @@ void main() {
         String user,
         String device,
         List<Map<String, Object?>> transports,
-      ) => parseSession(
-        {
-          ...sessionMembershipTemplate(),
-          'device_id': device,
-          'membershipID': '$user:$device',
-          'foci_preferred': transports,
-        },
-        sender: user,
-      ).single;
+      ) => parseSession({
+        ...sessionMembershipTemplate(),
+        'device_id': device,
+        'membershipID': '$user:$device',
+        'foci_preferred': transports,
+      }, sender: user).single;
 
       final own = makeMember('@me:local.example', 'MYDEV', [
-        {
-          'type': 'livekit',
-          'livekit_service_url': 'https://lk.local.example',
-        },
+        {'type': 'livekit', 'livekit_service_url': 'https://lk.local.example'},
       ]);
       final sameServerService = makeMember('@friend1:local.example', 'DEV1', [
-        {
-          'type': 'livekit',
-          'livekit_service_url': 'https://lk.local.example/',
-        },
+        {'type': 'livekit', 'livekit_service_url': 'https://lk.local.example/'},
       ]);
       // 同一 SFU を m.livekit(url) 表現で広告する同サーバークライアントも除外される。
       final sameServerUrl = makeMember('@friend2:local.example', 'DEV1B', [
-        {
-          'type': 'm.livekit',
-          'url': 'wss://sfu.local.example/',
-        },
+        {'type': 'm.livekit', 'url': 'wss://sfu.local.example/'},
       ]);
       final fed1 = makeMember('@alice:matrix.org', 'DEV2', [
         {
@@ -657,10 +648,7 @@ void main() {
       ]);
       // 同一リモート SFU に 2 人おり、2 人目だけが明示的 server_name と代替トランスポートを持つ。
       final fedCsApi1 = makeMember('@carol:other.example', 'DEV4', [
-        {
-          'type': 'm.livekit',
-          'url': 'wss://sfu.other.example/',
-        },
+        {'type': 'm.livekit', 'url': 'wss://sfu.other.example/'},
       ]);
       final fedCsApi2 = makeMember('@carol2:other.example', 'DEV4B', [
         {
@@ -668,10 +656,7 @@ void main() {
           'url': 'wss://sfu.other.example',
           'server_name': 'explicit.other.example',
         },
-        {
-          'type': 'livekit',
-          'livekit_service_url': 'https://jwt.other.example',
-        },
+        {'type': 'livekit', 'livekit_service_url': 'https://jwt.other.example'},
       ]);
 
       final subs = selectSubscriberTransports(
@@ -692,10 +677,13 @@ void main() {
         },
       );
 
-      expect(subs.keys, unorderedEquals([
-        'service:https://livekit-jwt.call.matrix.org',
-        'url:wss://sfu.other.example',
-      ]));
+      expect(
+        subs.keys,
+        unorderedEquals([
+          'service:https://livekit-jwt.call.matrix.org',
+          'url:wss://sfu.other.example',
+        ]),
+      );
       expect(
         subs['service:https://livekit-jwt.call.matrix.org']
             ?.transports

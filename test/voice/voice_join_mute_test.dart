@@ -120,9 +120,7 @@ void main() {
       });
       expect(unknown.joinMuteMode, VoiceJoinMuteMode.speakerMuted);
 
-      final invalidType = AudioSettings.fromJson(const {
-        'joinMuteMode': 123,
-      });
+      final invalidType = AudioSettings.fromJson(const {'joinMuteMode': 123});
       expect(invalidType.joinMuteMode, VoiceJoinMuteMode.speakerMuted);
     });
 
@@ -142,7 +140,9 @@ void main() {
       final initial = await store.load();
       expect(initial.joinMuteMode, VoiceJoinMuteMode.speakerMuted);
 
-      await store.save(initial.copyWith(joinMuteMode: VoiceJoinMuteMode.micMuted));
+      await store.save(
+        initial.copyWith(joinMuteMode: VoiceJoinMuteMode.micMuted),
+      );
 
       final loaded = await store.load();
       expect(loaded.joinMuteMode, VoiceJoinMuteMode.micMuted);
@@ -196,7 +196,9 @@ void main() {
       await client.dispose();
     });
 
-    Future<VoiceCallState> joinAndCaptureConnecting(AudioSettings settings) async {
+    Future<VoiceCallState> joinAndCaptureConnecting(
+      AudioSettings settings,
+    ) async {
       final vc = VoiceController(
         client,
         settings: settings,
@@ -229,8 +231,7 @@ void main() {
       }
     });
 
-    test('手動でミュート解除したあと再入室すると設定の初期状態に戻り、設定変更は次の参加から反映される',
-        () async {
+    test('手動でミュート解除したあと再入室すると設定の初期状態に戻り、設定変更は次の参加から反映される', () async {
       final vc = VoiceController(
         client,
         settings: const AudioSettings(
@@ -278,22 +279,24 @@ void main() {
       expect(nextConnecting.selfDeafened, isFalse);
     });
 
-    test('speakerMuted で入室後に setDeafened(false) しても selfMuted は維持される',
-        () async {
-      final vc = VoiceController(
-        client,
-        settings: const AudioSettings(
-          joinMuteMode: VoiceJoinMuteMode.speakerMuted,
-        ),
-        httpClient: MockClient((_) async => http.Response('', 500)),
-      );
-      addTearDown(vc.dispose);
+    test(
+      'speakerMuted で入室後に setDeafened(false) しても selfMuted は維持される',
+      () async {
+        final vc = VoiceController(
+          client,
+          settings: const AudioSettings(
+            joinMuteMode: VoiceJoinMuteMode.speakerMuted,
+          ),
+          httpClient: MockClient((_) async => http.Response('', 500)),
+        );
+        addTearDown(vc.dispose);
 
-      await vc.join(room);
-      await vc.setDeafened(false);
-      expect(vc.state.selfMuted, isTrue);
-      expect(vc.state.selfDeafened, isFalse);
-    });
+        await vc.join(room);
+        await vc.setDeafened(false);
+        expect(vc.state.selfMuted, isTrue);
+        expect(vc.state.selfDeafened, isFalse);
+      },
+    );
 
     test('shouldSubscribeParticipantAudio は未 deafen のみ true を返す', () {
       expect(
@@ -387,17 +390,14 @@ void main() {
       when(() => mockController.updateSettings(any())).thenAnswer((_) async {});
     });
 
-    testWidgets('音声設定の最下部にコンボボックスが表示され、選択変更が永続化される',
-        (tester) async {
+    testWidgets('音声設定の最下部にコンボボックスが表示され、選択変更が永続化される', (tester) async {
       tester.view.physicalSize = const Size(900, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final container = ProviderContainer(
-        overrides: [
-          voiceControllerProvider.overrideWithValue(mockController),
-        ],
+        overrides: [voiceControllerProvider.overrideWithValue(mockController)],
       );
       addTearDown(container.dispose);
 
@@ -408,16 +408,15 @@ void main() {
             locale: Locale('ja'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: VoiceSettingsPage(),
-            ),
+            home: Scaffold(body: VoiceSettingsPage()),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      final dropdownWrapper =
-          find.byKey(const Key('voiceSettings.joinMuteMode'));
+      final dropdownWrapper = find.byKey(
+        const Key('voiceSettings.joinMuteMode'),
+      );
       await tester.scrollUntilVisible(
         dropdownWrapper,
         200,

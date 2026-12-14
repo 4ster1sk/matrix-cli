@@ -17,7 +17,9 @@ import 'update_checker.dart';
 String formatUpdateError(UpdateCheckFailure error, AppLocalizations l10n) =>
     switch (error.code) {
       UpdateCheckErrorCode.rateLimited => l10n.updateErrorRateLimited,
-      UpdateCheckErrorCode.httpError => l10n.updateErrorHttp(error.statusCode ?? 0),
+      UpdateCheckErrorCode.httpError => l10n.updateErrorHttp(
+        error.statusCode ?? 0,
+      ),
       UpdateCheckErrorCode.invalidManifest => l10n.updateErrorInvalidManifest,
       UpdateCheckErrorCode.connectionFailed => l10n.updateErrorConnectionFailed,
     };
@@ -33,9 +35,11 @@ class UpdateSettings {
   const UpdateSettings({this.enabled = true, this.dismissedBuild});
 
   factory UpdateSettings.fromJson(Map<String, Object?> j) => UpdateSettings(
-        enabled: j['enabled'] is bool ? j['enabled']! as bool : true,
-        dismissedBuild: j['dismissedBuild'] is int ? j['dismissedBuild'] as int : null,
-      );
+    enabled: j['enabled'] is bool ? j['enabled']! as bool : true,
+    dismissedBuild: j['dismissedBuild'] is int
+        ? j['dismissedBuild'] as int
+        : null,
+  );
 
   /// 新しいビルドを確かめるか。
   final bool enabled;
@@ -43,15 +47,16 @@ class UpdateSettings {
   /// 通知を閉じたビルドの番号。これ以下のビルドでは通知しない。
   final int? dismissedBuild;
 
-  UpdateSettings copyWith({bool? enabled, int? dismissedBuild}) => UpdateSettings(
+  UpdateSettings copyWith({bool? enabled, int? dismissedBuild}) =>
+      UpdateSettings(
         enabled: enabled ?? this.enabled,
         dismissedBuild: dismissedBuild ?? this.dismissedBuild,
       );
 
   Map<String, Object?> toJson() => {
-        'enabled': enabled,
-        'dismissedBuild': ?dismissedBuild,
-      };
+    'enabled': enabled,
+    'dismissedBuild': ?dismissedBuild,
+  };
 }
 
 const _prefsKey = 'update_settings.v1';
@@ -87,17 +92,20 @@ class UpdateSettingsNotifier extends AsyncNotifier<UpdateSettings> {
   }
 
   /// このビルドの通知を閉じる（もっと新しいビルドが出たらまた通知する）。
-  Future<void> dismiss(int buildNumber) => change((s) => s.copyWith(
-        dismissedBuild: s.dismissedBuild == null || s.dismissedBuild! < buildNumber
-            ? buildNumber
-            : s.dismissedBuild,
-      ));
+  Future<void> dismiss(int buildNumber) => change(
+    (s) => s.copyWith(
+      dismissedBuild:
+          s.dismissedBuild == null || s.dismissedBuild! < buildNumber
+          ? buildNumber
+          : s.dismissedBuild,
+    ),
+  );
 }
 
 final updateSettingsProvider =
     AsyncNotifierProvider<UpdateSettingsNotifier, UpdateSettings>(
-  UpdateSettingsNotifier.new,
-);
+      UpdateSettingsNotifier.new,
+    );
 
 /// 実行中のアプリのビルド（テストで差し替える）。
 final buildInfoProvider = Provider<BuildInfo>((ref) => currentBuild);
@@ -133,13 +141,12 @@ class UpdateStatus {
     UpdateCheckFailure? error,
     bool clearError = false,
     bool? checking,
-  }) =>
-      UpdateStatus(
-        latest: latest ?? this.latest,
-        checkedAt: checkedAt ?? this.checkedAt,
-        error: clearError ? null : (error ?? this.error),
-        checking: checking ?? this.checking,
-      );
+  }) => UpdateStatus(
+    latest: latest ?? this.latest,
+    checkedAt: checkedAt ?? this.checkedAt,
+    error: clearError ? null : (error ?? this.error),
+    checking: checking ?? this.checking,
+  );
 }
 
 /// 起動後と一定間隔で Releases の Nightly を見に行く。
@@ -168,9 +175,11 @@ class UpdateCheckNotifier extends Notifier<UpdateStatus> {
     _timer?.cancel();
     _timer = Timer(delay, () {
       _timer = null;
-      unawaited(check().whenComplete(() {
-        if (ref.mounted) _schedule(kUpdateCheckInterval);
-      }));
+      unawaited(
+        check().whenComplete(() {
+          if (ref.mounted) _schedule(kUpdateCheckInterval);
+        }),
+      );
     });
   }
 
@@ -207,8 +216,9 @@ class UpdateCheckNotifier extends Notifier<UpdateStatus> {
   }
 }
 
-final updateCheckProvider =
-    NotifierProvider<UpdateCheckNotifier, UpdateStatus>(UpdateCheckNotifier.new);
+final updateCheckProvider = NotifierProvider<UpdateCheckNotifier, UpdateStatus>(
+  UpdateCheckNotifier.new,
+);
 
 /// 通知するビルド（無ければ null）。
 ///

@@ -17,23 +17,25 @@ enum SendKeyMode {
   shiftEnter;
 
   String label(AppLocalizations l10n) => switch (this) {
-        SendKeyMode.enter => l10n.sendKeyEnterLabel,
-        SendKeyMode.ctrlEnter => l10n.sendKeyCtrlEnterLabel,
-        SendKeyMode.shiftEnter => l10n.sendKeyShiftEnterLabel,
-      };
+    SendKeyMode.enter => l10n.sendKeyEnterLabel,
+    SendKeyMode.ctrlEnter => l10n.sendKeyCtrlEnterLabel,
+    SendKeyMode.shiftEnter => l10n.sendKeyShiftEnterLabel,
+  };
 
   String description(AppLocalizations l10n) => switch (this) {
-        SendKeyMode.enter => l10n.sendKeyEnterDescription,
-        SendKeyMode.ctrlEnter => l10n.sendKeyCtrlEnterDescription,
-        SendKeyMode.shiftEnter => l10n.sendKeyShiftEnterDescription,
-      };
+    SendKeyMode.enter => l10n.sendKeyEnterDescription,
+    SendKeyMode.ctrlEnter => l10n.sendKeyCtrlEnterDescription,
+    SendKeyMode.shiftEnter => l10n.sendKeyShiftEnterDescription,
+  };
 
   String get shortcutLabel => switch (this) {
-        SendKeyMode.enter => 'Enter',
-        SendKeyMode.ctrlEnter =>
-          defaultTargetPlatform == TargetPlatform.macOS ? 'Cmd+Enter' : 'Ctrl+Enter',
-        SendKeyMode.shiftEnter => 'Shift+Enter',
-      };
+    SendKeyMode.enter => 'Enter',
+    SendKeyMode.ctrlEnter =>
+      defaultTargetPlatform == TargetPlatform.macOS
+          ? 'Cmd+Enter'
+          : 'Ctrl+Enter',
+    SendKeyMode.shiftEnter => 'Shift+Enter',
+  };
 
   static SendKeyMode fromName(Object? raw) {
     if (raw is String) {
@@ -56,10 +58,13 @@ bool matchesSendKeyEvent({
   required bool ctrl,
   required bool alt,
 }) {
-  if ((event is! KeyDownEvent && event is! KeyRepeatEvent) || isComposing || alt) {
+  if ((event is! KeyDownEvent && event is! KeyRepeatEvent) ||
+      isComposing ||
+      alt) {
     return false;
   }
-  final isEnter = event.logicalKey == LogicalKeyboardKey.enter ||
+  final isEnter =
+      event.logicalKey == LogicalKeyboardKey.enter ||
       event.logicalKey == LogicalKeyboardKey.numpadEnter;
   if (!isEnter) return false;
   return switch (mode) {
@@ -90,23 +95,17 @@ bool shouldSendOnKeyEvent({
 
 @immutable
 class ChatSettings {
-  const ChatSettings({
-    this.sendKeyMode = SendKeyMode.enter,
-  });
+  const ChatSettings({this.sendKeyMode = SendKeyMode.enter});
 
-  factory ChatSettings.fromJson(Map<String, Object?> j) => ChatSettings(
-        sendKeyMode: SendKeyMode.fromName(j['sendKeyMode']),
-      );
+  factory ChatSettings.fromJson(Map<String, Object?> j) =>
+      ChatSettings(sendKeyMode: SendKeyMode.fromName(j['sendKeyMode']));
 
   final SendKeyMode sendKeyMode;
 
-  ChatSettings copyWith({SendKeyMode? sendKeyMode}) => ChatSettings(
-        sendKeyMode: sendKeyMode ?? this.sendKeyMode,
-      );
+  ChatSettings copyWith({SendKeyMode? sendKeyMode}) =>
+      ChatSettings(sendKeyMode: sendKeyMode ?? this.sendKeyMode);
 
-  Map<String, Object?> toJson() => {
-        'sendKeyMode': sendKeyMode.name,
-      };
+  Map<String, Object?> toJson() => {'sendKeyMode': sendKeyMode.name};
 }
 
 const _prefsKey = 'chat_settings.v1';
@@ -144,5 +143,5 @@ class ChatSettingsNotifier extends AsyncNotifier<ChatSettings> {
 
 final chatSettingsProvider =
     AsyncNotifierProvider<ChatSettingsNotifier, ChatSettings>(
-  ChatSettingsNotifier.new,
-);
+      ChatSettingsNotifier.new,
+    );

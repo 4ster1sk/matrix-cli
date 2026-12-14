@@ -13,7 +13,10 @@ import '../../app/l10n.dart';
 import '../../app/theme.dart';
 
 Future<void> handleUiaRequest(
-    BuildContext context, Client client, UiaRequest<dynamic> uia) async {
+  BuildContext context,
+  Client client,
+  UiaRequest<dynamic> uia,
+) async {
   if (uia.state != UiaRequestState.waitForUser || uia.nextStages.isEmpty) {
     return;
   }
@@ -27,11 +30,13 @@ Future<void> handleUiaRequest(
       uia.cancel(Exception(l10n.e2eeUiaCanceled));
       return;
     }
-    await uia.completeStage(AuthenticationPassword(
-      session: session,
-      password: password,
-      identifier: AuthenticationUserIdentifier(user: client.userID!),
-    ));
+    await uia.completeStage(
+      AuthenticationPassword(
+        session: session,
+        password: password,
+        identifier: AuthenticationUserIdentifier(user: client.userID!),
+      ),
+    );
     return;
   }
 
@@ -58,11 +63,13 @@ Future<void> handleUiaRequest(
       content: Text(l10n.e2eeUiaBrowserBody),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.commonCancel)),
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.commonCancel),
+        ),
         FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.e2eeUiaContinue)),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l10n.e2eeUiaContinue),
+        ),
       ],
     ),
   );
@@ -98,11 +105,13 @@ Future<String?> _askPassword(BuildContext context) {
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(l10n.commonCancel)),
+          onPressed: () => Navigator.pop(context),
+          child: Text(l10n.commonCancel),
+        ),
         FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            child: const Text('OK')),
+          onPressed: () => Navigator.pop(context, controller.text),
+          child: const Text('OK'),
+        ),
       ],
     ),
   ).whenComplete(controller.dispose);

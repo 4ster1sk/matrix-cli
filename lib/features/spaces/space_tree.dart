@@ -132,15 +132,15 @@ List<ChannelCategory> buildChannelTree(
   required AppLocalizations l10n,
 }) {
   ChannelEntry toEntry(SpaceRoomInfo r) => ChannelEntry(
-        roomId: r.id,
-        name: r.name,
-        kind: r.isVoice ? ChannelKind.voice : ChannelKind.text,
-        joined: r.joined,
-        unread: r.unread,
-        highlight: r.highlight,
-        encrypted: r.encrypted,
-        topic: r.topic,
-      );
+    roomId: r.id,
+    name: r.name,
+    kind: r.isVoice ? ChannelKind.voice : ChannelKind.text,
+    joined: r.joined,
+    unread: r.unread,
+    highlight: r.highlight,
+    encrypted: r.encrypted,
+    topic: r.topic,
+  );
 
   List<(SpaceChildRef, SpaceRoomInfo)> sortedChildren(SpaceRoomInfo s) {
     final list = <(SpaceChildRef, SpaceRoomInfo)>[];
@@ -152,10 +152,12 @@ List<ChannelCategory> buildChannelTree(
       if (!info.joined && !includeUnjoined) continue;
       list.add((c, info));
     }
-    list.sort((a, b) => compareSpaceChildren(
-          (order: a.$1.order, name: a.$2.name, id: a.$2.id),
-          (order: b.$1.order, name: b.$2.name, id: b.$2.id),
-        ));
+    list.sort(
+      (a, b) => compareSpaceChildren(
+        (order: a.$1.order, name: a.$2.name, id: a.$2.id),
+        (order: b.$1.order, name: b.$2.name, id: b.$2.id),
+      ),
+    );
     return list;
   }
 
@@ -170,11 +172,9 @@ List<ChannelCategory> buildChannelTree(
         for (final (_, grand) in sortedChildren(child))
           if (!grand.isSpace) toEntry(grand),
       ];
-      subCategories.add(ChannelCategory(
-        id: child.id,
-        name: child.name,
-        channels: channels,
-      ));
+      subCategories.add(
+        ChannelCategory(id: child.id, name: child.name, channels: channels),
+      );
     } else {
       (child.isVoice ? voice : text).add(toEntry(child));
     }
@@ -182,15 +182,17 @@ List<ChannelCategory> buildChannelTree(
 
   return [
     ChannelCategory(
-        id: 'default:text',
-        name: l10n.spacesDefaultTextCategory,
-        channels: text,
-        kind: ChannelKind.text),
+      id: 'default:text',
+      name: l10n.spacesDefaultTextCategory,
+      channels: text,
+      kind: ChannelKind.text,
+    ),
     ChannelCategory(
-        id: 'default:voice',
-        name: l10n.spacesDefaultVoiceCategory,
-        channels: voice,
-        kind: ChannelKind.voice),
+      id: 'default:voice',
+      name: l10n.spacesDefaultVoiceCategory,
+      channels: voice,
+      kind: ChannelKind.voice,
+    ),
     ...subCategories,
   ];
 }
@@ -202,38 +204,44 @@ bool isVoiceRoom(Room room) =>
     AppConfig.voiceRoomType;
 
 SpaceRoomInfo roomToInfo(Room room) => SpaceRoomInfo(
-      id: room.id,
-      name: room.getLocalizedDisplayname(),
-      isSpace: room.isSpace,
-      isVoice: isVoiceRoom(room),
-      joined: room.membership == Membership.join,
-      children: room.isSpace
-          ? [
-              for (final c in room.spaceChildren)
-                if (c.roomId != null)
-                  SpaceChildRef(c.roomId!, order: c.order, suggested: c.suggested ?? false),
-            ]
-          : const [],
-      unread: room.notificationCount,
-      highlight: room.highlightCount,
-      encrypted: room.encrypted,
-      topic: room.topic,
-    );
+  id: room.id,
+  name: room.getLocalizedDisplayname(),
+  isSpace: room.isSpace,
+  isVoice: isVoiceRoom(room),
+  joined: room.membership == Membership.join,
+  children: room.isSpace
+      ? [
+          for (final c in room.spaceChildren)
+            if (c.roomId != null)
+              SpaceChildRef(
+                c.roomId!,
+                order: c.order,
+                suggested: c.suggested ?? false,
+              ),
+        ]
+      : const [],
+  unread: room.notificationCount,
+  highlight: room.highlightCount,
+  encrypted: room.encrypted,
+  topic: room.topic,
+);
 
 SpaceRoomInfo hierarchyChunkToInfo(SpaceRoomsChunk$2 chunk) => SpaceRoomInfo(
-      id: chunk.roomId,
-      name: chunk.name ?? chunk.canonicalAlias ?? chunk.roomId,
-      isSpace: chunk.roomType == 'm.space',
-      isVoice: chunk.roomType == AppConfig.voiceRoomType,
-      joined: false,
-      children: [
-        for (final c in chunk.childrenState)
-          SpaceChildRef(c.stateKey ?? '',
-              order: c.content.tryGet<String>('order'),
-              suggested: c.content.tryGet<bool>('suggested') ?? false),
-      ],
-      topic: chunk.topic ?? '',
-    );
+  id: chunk.roomId,
+  name: chunk.name ?? chunk.canonicalAlias ?? chunk.roomId,
+  isSpace: chunk.roomType == 'm.space',
+  isVoice: chunk.roomType == AppConfig.voiceRoomType,
+  joined: false,
+  children: [
+    for (final c in chunk.childrenState)
+      SpaceChildRef(
+        c.stateKey ?? '',
+        order: c.content.tryGet<String>('order'),
+        suggested: c.content.tryGet<bool>('suggested') ?? false,
+      ),
+  ],
+  topic: chunk.topic ?? '',
+);
 
 /// SDK の Room からツリーを作る。[hierarchy] はスペース階層 API の結果（未参加ルームの補完用）。
 List<ChannelCategory> buildSpaceTree(
@@ -264,12 +272,16 @@ List<Room> orphanRooms(Client client) {
     }
   }
   return client.rooms
-      .where((r) =>
-          r.membership == Membership.join &&
-          !r.isSpace &&
-          !r.isDirectChat &&
-          !inSpace.contains(r.id) &&
-          r.spaceParents.every((p) => client.getRoomById(RoomId(p.roomId ?? '')) == null))
+      .where(
+        (r) =>
+            r.membership == Membership.join &&
+            !r.isSpace &&
+            !r.isDirectChat &&
+            !inSpace.contains(r.id) &&
+            r.spaceParents.every(
+              (p) => client.getRoomById(RoomId(p.roomId ?? '')) == null,
+            ),
+      )
       .toList();
 }
 

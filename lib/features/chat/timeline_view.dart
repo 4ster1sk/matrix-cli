@@ -47,7 +47,9 @@ class ChatView extends ConsumerWidget {
     ref.watch(syncTickProvider);
     final room = client.getRoomById(RoomId(roomId));
     if (room == null) {
-      return Center(child: Text(context.l10n.chatRoomNotFound, style: MvText.dim));
+      return Center(
+        child: Text(context.l10n.chatRoomNotFound, style: MvText.dim),
+      );
     }
     if (room.membership == Membership.invite) {
       return _InviteView(room: room);
@@ -81,11 +83,7 @@ class ChatView extends ConsumerWidget {
 }
 
 class _SidePaneChatHeader extends StatelessWidget {
-  const _SidePaneChatHeader({
-    required this.room,
-    this.onExpand,
-    this.onClose,
-  });
+  const _SidePaneChatHeader({required this.room, this.onExpand, this.onClose});
 
   final Room room;
   final VoidCallback? onExpand;
@@ -144,7 +142,12 @@ class _SidePaneChatHeader extends StatelessWidget {
 }
 
 class ChatHeader extends ConsumerWidget {
-  const ChatHeader({super.key, required this.room, this.onOpenDrawer, this.onOpenMembers});
+  const ChatHeader({
+    super.key,
+    required this.room,
+    this.onOpenDrawer,
+    this.onOpenMembers,
+  });
   final Room room;
   final VoidCallback? onOpenDrawer;
   final VoidCallback? onOpenMembers;
@@ -159,52 +162,79 @@ class ChatHeader extends ConsumerWidget {
       height: 56,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(children: [
-          if (onOpenDrawer != null)
-            IconButton(onPressed: onOpenDrawer, icon: const Icon(Icons.menu)),
-          if (room.isDirectChat)
-            const Icon(Icons.alternate_email, size: 20, color: MvColors.textDim)
-          else if (voice)
-            const Icon(Icons.volume_up, size: 20, color: MvColors.accentBright)
-          else
-            const Text('#',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: MvColors.accentBright)),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(title,
-                overflow: TextOverflow.ellipsis,
-                style: MvText.header.copyWith(fontSize: 16)),
-          ),
-          if (room.encrypted) ...[
+        child: Row(
+          children: [
+            if (onOpenDrawer != null)
+              IconButton(onPressed: onOpenDrawer, icon: const Icon(Icons.menu)),
+            if (room.isDirectChat)
+              const Icon(
+                Icons.alternate_email,
+                size: 20,
+                color: MvColors.textDim,
+              )
+            else if (voice)
+              const Icon(
+                Icons.volume_up,
+                size: 20,
+                color: MvColors.accentBright,
+              )
+            else
+              const Text(
+                '#',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: MvColors.accentBright,
+                ),
+              ),
             const SizedBox(width: 8),
-            const MvTag('E2EE', icon: Icons.lock_outline),
-          ],
-          if (!compact && room.topic.isNotEmpty) ...[
-            const SizedBox(width: 12),
             Flexible(
-              flex: 2,
-              child: Text(room.topic,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: MvText.dim.copyWith(fontSize: 12)),
+              child: Text(
+                title,
+                overflow: TextOverflow.ellipsis,
+                style: MvText.header.copyWith(fontSize: 16),
+              ),
             ),
-          ],
-          const Spacer(),
-          if (voice)
+            if (room.encrypted) ...[
+              const SizedBox(width: 8),
+              const MvTag('E2EE', icon: Icons.lock_outline),
+            ],
+            if (!compact && room.topic.isNotEmpty) ...[
+              const SizedBox(width: 12),
+              Flexible(
+                flex: 2,
+                child: Text(
+                  room.topic,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: MvText.dim.copyWith(fontSize: 12),
+                ),
+              ),
+            ],
+            const Spacer(),
+            if (voice)
+              MvRoundButton(
+                icon: Icons.graphic_eq,
+                tooltip: context.l10n.chatCallView,
+                onPressed: () =>
+                    ref.read(navProvider.notifier).setMainView(MainView.voice),
+              ),
+            const SizedBox(width: 6),
             MvRoundButton(
-              icon: Icons.graphic_eq,
-              tooltip: context.l10n.chatCallView,
-              onPressed: () => ref.read(navProvider.notifier).setMainView(MainView.voice),
+              icon: Icons.forum_outlined,
+              tooltip: context.l10n.chatThreads,
+              active: false,
+              foreground: nav.rightPanel == RightPanel.thread
+                  ? MvColors.accentBright
+                  : MvColors.text,
+              onPressed: () => ref
+                  .read(navProvider.notifier)
+                  .setRightPanel(RightPanel.thread),
             ),
-          const SizedBox(width: 6),
-          MvRoundButton(
-            icon: Icons.forum_outlined,
-            tooltip: context.l10n.chatThreads,
-            active: false,
-            foreground: nav.rightPanel == RightPanel.thread ? MvColors.accentBright : MvColors.text,
-            onPressed: () => ref.read(navProvider.notifier).setRightPanel(RightPanel.thread),
-          ),
-          const SizedBox(width: 6),
-          _MembersToggle(onOpenMembers: onOpenMembers),
-        ]),
+            const SizedBox(width: 6),
+            _MembersToggle(onOpenMembers: onOpenMembers),
+          ],
+        ),
       ),
     );
   }
@@ -220,10 +250,15 @@ class _MembersToggle extends ConsumerWidget {
     final on = nav.showRightPanel && nav.rightPanel == RightPanel.members;
     return Material(
       color: on ? MvColors.accentSurface : MvColors.input,
-      shape: CircleBorder(side: BorderSide(color: on ? MvColors.accentBright : Colors.transparent)),
+      shape: CircleBorder(
+        side: BorderSide(
+          color: on ? MvColors.accentBright : Colors.transparent,
+        ),
+      ),
       child: InkWell(
         customBorder: const CircleBorder(),
-        onTap: onOpenMembers ??
+        onTap:
+            onOpenMembers ??
             () {
               final n = ref.read(navProvider.notifier);
               if (nav.rightPanel != RightPanel.members) {
@@ -236,7 +271,11 @@ class _MembersToggle extends ConsumerWidget {
           message: context.l10n.chatMembers,
           child: SizedBox.square(
             dimension: 34,
-            child: Icon(Icons.group_outlined, size: 18, color: on ? MvColors.accentBright : MvColors.text),
+            child: Icon(
+              Icons.group_outlined,
+              size: 18,
+              color: on ? MvColors.accentBright : MvColors.text,
+            ),
           ),
         ),
       ),
@@ -267,7 +306,8 @@ class _TimelineListState extends ConsumerState<_TimelineList> {
     super.dispose();
   }
 
-  TimelineNotifier get _notifier => ref.read(timelineProvider(widget.roomId).notifier);
+  TimelineNotifier get _notifier =>
+      ref.read(timelineProvider(widget.roomId).notifier);
 
   void _onScroll() {
     if (!_scroll.hasClients) return;
@@ -284,7 +324,10 @@ class _TimelineListState extends ConsumerState<_TimelineList> {
     return switch (async) {
       AsyncData(:final value) => _buildList(value),
       AsyncError(:final error) => Center(
-        child: Text(context.l10n.chatTimelineLoadFailed('$error'), style: MvText.dim),
+        child: Text(
+          context.l10n.chatTimelineLoadFailed('$error'),
+          style: MvText.dim,
+        ),
       ),
       _ => const Center(child: CircularProgressIndicator()),
     };
@@ -312,30 +355,39 @@ class _TimelineListState extends ConsumerState<_TimelineList> {
             padding: const EdgeInsets.all(16),
             child: Center(
               child: data.loadingHistory
-                  ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : canLoadMore
-                      ? TextButton(onPressed: _notifier.loadMore, child: Text(context.l10n.chatLoadOlderMessages))
-                      : _RoomStart(room: data.room),
+                  ? TextButton(
+                      onPressed: _notifier.loadMore,
+                      child: Text(context.l10n.chatLoadOlderMessages),
+                    )
+                  : _RoomStart(room: data.room),
             ),
           );
         }
         final row = rows[i];
         return switch (row) {
           DateSeparatorRow(:final date) => _DateSeparator(date: date),
-          MessageRow(:final item, :final isGroupStart) => item.isMessage
-              ? MessageTile(
-                  key: ValueKey(item.value.eventId),
-                  event: item.value,
-                  timeline: data.timeline,
-                  isGroupStart: isGroupStart,
-                  threadReplies: threads[item.value.eventId] ?? const [],
-                  onOpenThread: () => ref.read(navProvider.notifier).openThread(item.value.eventId),
-                )
-              : SystemEventTile(
-                  key: ValueKey(item.value.eventId),
-                  event: item.value,
-                  callPresence: callPresence[item.value.eventId],
-                ),
+          MessageRow(:final item, :final isGroupStart) =>
+            item.isMessage
+                ? MessageTile(
+                    key: ValueKey(item.value.eventId),
+                    event: item.value,
+                    timeline: data.timeline,
+                    isGroupStart: isGroupStart,
+                    threadReplies: threads[item.value.eventId] ?? const [],
+                    onOpenThread: () => ref
+                        .read(navProvider.notifier)
+                        .openThread(item.value.eventId),
+                  )
+                : SystemEventTile(
+                    key: ValueKey(item.value.eventId),
+                    event: item.value,
+                    callPresence: callPresence[item.value.eventId],
+                  ),
         };
       },
     );
@@ -348,22 +400,27 @@ class _DateSeparator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(children: [
-          const Expanded(child: Divider()),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-            decoration: BoxDecoration(
-              color: MvColors.cardRaised,
-              borderRadius: MvRadius.brPill,
-              border: Border.all(color: MvColors.border),
-            ),
-            child: Text(formatDateSeparator(date, context.l10n), style: MvText.dim),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    child: Row(
+      children: [
+        const Expanded(child: Divider()),
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+          decoration: BoxDecoration(
+            color: MvColors.cardRaised,
+            borderRadius: MvRadius.brPill,
+            border: Border.all(color: MvColors.border),
           ),
-          const Expanded(child: Divider()),
-        ]),
-      );
+          child: Text(
+            formatDateSeparator(date, context.l10n),
+            style: MvText.dim,
+          ),
+        ),
+        const Expanded(child: Divider()),
+      ],
+    ),
+  );
 }
 
 class _RoomStart extends StatelessWidget {
@@ -371,16 +428,18 @@ class _RoomStart extends StatelessWidget {
   final Room room;
 
   @override
-  Widget build(BuildContext context) => Column(children: [
-        const Icon(Icons.tag, size: 40, color: MvColors.accentBright),
-        const SizedBox(height: 8),
-        Text(
-          context.l10n.chatRoomWelcome(room.getLocalizedDisplayname()),
-          style: MvText.header.copyWith(fontSize: 18),
-        ),
-        const SizedBox(height: 4),
-        Text(context.l10n.chatRoomStartBody, style: MvText.dim),
-      ]);
+  Widget build(BuildContext context) => Column(
+    children: [
+      const Icon(Icons.tag, size: 40, color: MvColors.accentBright),
+      const SizedBox(height: 8),
+      Text(
+        context.l10n.chatRoomWelcome(room.getLocalizedDisplayname()),
+        style: MvText.header.copyWith(fontSize: 18),
+      ),
+      const SizedBox(height: 4),
+      Text(context.l10n.chatRoomStartBody, style: MvText.dim),
+    ],
+  );
 }
 
 class _InviteView extends ConsumerWidget {
@@ -393,28 +452,45 @@ class _InviteView extends ConsumerWidget {
     return Center(
       child: MvCard(
         padding: const EdgeInsets.all(28),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(room.getLocalizedDisplayname(), style: MvText.header.copyWith(fontSize: 18)),
-          const SizedBox(height: 8),
-          Text(l10n.chatInviteBody, style: MvText.dim),
-          const SizedBox(height: 16),
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            OutlinedButton(
-              onPressed: () => unawaited(runUiAction(context, () async {
-                // 辞退するとこの画面は破棄されるので、ref は await の前に読んでおく。
-                final nav = ref.read(navProvider.notifier);
-                await room.leave();
-                nav.clearRoom();
-              }, errorMessage: l10n.chatDeclineInviteFailed)),
-              child: Text(l10n.chatDeclineInvite),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              room.getLocalizedDisplayname(),
+              style: MvText.header.copyWith(fontSize: 18),
             ),
-            const SizedBox(width: 12),
-            FilledButton(
-                onPressed: () => unawaited(runUiAction(context, () => room.join(),
-                    errorMessage: l10n.chatJoinRoomFailed)),
-                child: Text(l10n.chatJoin)),
-          ]),
-        ]),
+            const SizedBox(height: 8),
+            Text(l10n.chatInviteBody, style: MvText.dim),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                OutlinedButton(
+                  onPressed: () => unawaited(
+                    runUiAction(context, () async {
+                      // 辞退するとこの画面は破棄されるので、ref は await の前に読んでおく。
+                      final nav = ref.read(navProvider.notifier);
+                      await room.leave();
+                      nav.clearRoom();
+                    }, errorMessage: l10n.chatDeclineInviteFailed),
+                  ),
+                  child: Text(l10n.chatDeclineInvite),
+                ),
+                const SizedBox(width: 12),
+                FilledButton(
+                  onPressed: () => unawaited(
+                    runUiAction(
+                      context,
+                      () => room.join(),
+                      errorMessage: l10n.chatJoinRoomFailed,
+                    ),
+                  ),
+                  child: Text(l10n.chatJoin),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

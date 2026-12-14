@@ -31,7 +31,8 @@ import '../voice/ui/voice_settings_page.dart';
 import '../voice/voice_providers.dart';
 
 Future<void> openSettings(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+    Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
 
 Future<void> confirmLogout(BuildContext context, Client client) async {
   final l10n = context.l10n;
@@ -41,9 +42,15 @@ Future<void> confirmLogout(BuildContext context, Client client) async {
       title: Text(l10n.settingsLogoutConfirmTitle),
       content: Text(l10n.settingsLogoutConfirmBody),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.commonCancel),
+        ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: MvColors.danger, foregroundColor: Colors.white),
+          style: FilledButton.styleFrom(
+            backgroundColor: MvColors.danger,
+            foregroundColor: Colors.white,
+          ),
           onPressed: () => Navigator.pop(context, true),
           child: Text(l10n.settingsLogoutAction),
         ),
@@ -70,7 +77,16 @@ Future<void> confirmLogout(BuildContext context, Client client) async {
   }
 }
 
-enum _Section { account, security, chat, language, voice, camera, notifications, about }
+enum _Section {
+  account,
+  security,
+  chat,
+  language,
+  voice,
+  camera,
+  notifications,
+  about,
+}
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -101,7 +117,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
               builder: (routeContext) => Scaffold(
-                appBar: AppBar(title: Text(_titleOf(routeContext.l10n, s)), backgroundColor: MvColors.base),
+                appBar: AppBar(
+                  title: Text(_titleOf(routeContext.l10n, s)),
+                  backgroundColor: MvColors.base,
+                ),
                 // AppBar が status bar 分を処理するので上は詰めない。
                 // 各セクションの ListView は明示 padding を使うため、
                 // ナビゲーションバーの下に隠れないようここで一括して回避する。
@@ -114,7 +133,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
     return Scaffold(
       backgroundColor: MvColors.base,
-      appBar: AppBar(title: Text(l10n.settingsTitle), backgroundColor: MvColors.base, surfaceTintColor: Colors.transparent),
+      appBar: AppBar(
+        title: Text(l10n.settingsTitle),
+        backgroundColor: MvColors.base,
+        surfaceTintColor: Colors.transparent,
+      ),
       body: SafeArea(
         top: false,
         child: wide
@@ -123,9 +146,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(width: 220, child: MvCard(shadow: false, child: nav)),
+                    SizedBox(
+                      width: 220,
+                      child: MvCard(shadow: false, child: nav),
+                    ),
                     const SizedBox(width: MvSize.gap),
-                    Expanded(child: MvCard(shadow: false, child: _content(_section))),
+                    Expanded(
+                      child: MvCard(shadow: false, child: _content(_section)),
+                    ),
                   ],
                 ),
               )
@@ -158,7 +186,11 @@ String _titleOf(AppLocalizations l10n, _Section s) => switch (s) {
 };
 
 class _Nav extends StatelessWidget {
-  const _Nav({required this.selected, required this.sections, required this.onSelect});
+  const _Nav({
+    required this.selected,
+    required this.sections,
+    required this.onSelect,
+  });
   final _Section selected;
 
   /// 表示するセクション（非対応プラットフォームの節は含まれない）。
@@ -190,7 +222,10 @@ class _Nav extends StatelessWidget {
               selectedColor: MvColors.accentText,
               shape: const RoundedRectangleBorder(borderRadius: MvRadius.brMd),
               leading: Icon(icons[s], size: 20),
-              title: Text(_titleOf(l10n, s), style: const TextStyle(fontSize: 13.5)),
+              title: Text(
+                _titleOf(l10n, s),
+                style: const TextStyle(fontSize: 13.5),
+              ),
               onTap: () => onSelect(s),
             ),
         ],
@@ -219,53 +254,59 @@ class _ChoiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Semantics(
-          checked: selected,
-          inMutuallyExclusiveGroup: true,
-          child: Material(
-            color: selected
-                ? MvColors.accentSurface.withValues(alpha: 0.45)
-                : MvColors.cardRaised,
-            shape: RoundedRectangleBorder(
-              borderRadius: MvRadius.brLg,
-              side: BorderSide(
-                color: selected ? MvColors.accent : MvColors.border,
-              ),
-            ),
-            child: InkWell(
-              key: tapKey,
-              borderRadius: MvRadius.brLg,
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Row(
-                  children: [
-                    Icon(
-                      selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                      size: 20,
-                      color: selected ? MvColors.accentBright : MvColors.textMuted,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                          if (subtitle != null) ...[
-                            const SizedBox(height: 2),
-                            Text(subtitle!, style: MvText.handle),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Semantics(
+      checked: selected,
+      inMutuallyExclusiveGroup: true,
+      child: Material(
+        color: selected
+            ? MvColors.accentSurface.withValues(alpha: 0.45)
+            : MvColors.cardRaised,
+        shape: RoundedRectangleBorder(
+          borderRadius: MvRadius.brLg,
+          side: BorderSide(color: selected ? MvColors.accent : MvColors.border),
+        ),
+        child: InkWell(
+          key: tapKey,
+          borderRadius: MvRadius.brLg,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  size: 20,
+                  color: selected ? MvColors.accentBright : MvColors.textMuted,
                 ),
-              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(subtitle!, style: MvText.handle),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _AccountSection extends ConsumerStatefulWidget {
@@ -312,10 +353,19 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(snap.data?.displayName ?? '', style: MvText.header.copyWith(fontSize: 18)),
-                      Text(client.userID ?? '', style: MvText.handle.copyWith(fontSize: 12)),
                       Text(
-                        l10n.settingsAccountDevice(client.deviceName ?? '', client.deviceID ?? ''),
+                        snap.data?.displayName ?? '',
+                        style: MvText.header.copyWith(fontSize: 18),
+                      ),
+                      Text(
+                        client.userID ?? '',
+                        style: MvText.handle.copyWith(fontSize: 12),
+                      ),
+                      Text(
+                        l10n.settingsAccountDevice(
+                          client.deviceName ?? '',
+                          client.deviceID ?? '',
+                        ),
                         style: MvText.dim,
                       ),
                     ],
@@ -331,16 +381,28 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                 Expanded(child: TextField(controller: _name)),
                 const SizedBox(width: 10),
                 FilledButton(
-                  onPressed: () => unawaited(runUiAction(context, () async {
-                    await client.setProfileField(UserId(client.userID!), 'displayname', {
-                      'displayname': _name.text.trim(),
-                    });
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.settingsAccountDisplayNameChanged)),
-                      );
-                    }
-                  }, errorMessage: l10n.settingsAccountDisplayNameChangeFailed)),
+                  onPressed: () => unawaited(
+                    runUiAction(
+                      context,
+                      () async {
+                        await client.setProfileField(
+                          UserId(client.userID!),
+                          'displayname',
+                          {'displayname': _name.text.trim()},
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                l10n.settingsAccountDisplayNameChanged,
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      errorMessage: l10n.settingsAccountDisplayNameChangeFailed,
+                    ),
+                  ),
                   child: Text(l10n.commonSave),
                 ),
               ],
@@ -373,16 +435,39 @@ class _SecuritySection extends ConsumerWidget {
     final info = infoAsync.value;
     final s = info?.status;
     final label = switch (s) {
-      CryptoSetupStatus.ready when info!.hasKeyBackup =>
-        (l10n.settingsSecurityReadyWithBackup, MvColors.accentBright, Icons.verified_user),
-      CryptoSetupStatus.ready =>
-        (l10n.settingsSecurityReadyNoBackup, MvColors.accentBright, Icons.verified_user),
-      CryptoSetupStatus.needsRestore => (l10n.settingsSecurityUnverified, MvColors.warning, Icons.gpp_maybe_outlined),
-      CryptoSetupStatus.notInitialized => (l10n.settingsSecurityNotInitialized, MvColors.warning, Icons.gpp_maybe_outlined),
-      CryptoSetupStatus.unavailable => (l10n.settingsSecurityUnavailable, MvColors.danger, Icons.error_outline),
-      null => (l10n.settingsSecurityChecking, MvColors.textMuted, Icons.hourglass_empty),
+      CryptoSetupStatus.ready when info!.hasKeyBackup => (
+        l10n.settingsSecurityReadyWithBackup,
+        MvColors.accentBright,
+        Icons.verified_user,
+      ),
+      CryptoSetupStatus.ready => (
+        l10n.settingsSecurityReadyNoBackup,
+        MvColors.accentBright,
+        Icons.verified_user,
+      ),
+      CryptoSetupStatus.needsRestore => (
+        l10n.settingsSecurityUnverified,
+        MvColors.warning,
+        Icons.gpp_maybe_outlined,
+      ),
+      CryptoSetupStatus.notInitialized => (
+        l10n.settingsSecurityNotInitialized,
+        MvColors.warning,
+        Icons.gpp_maybe_outlined,
+      ),
+      CryptoSetupStatus.unavailable => (
+        l10n.settingsSecurityUnavailable,
+        MvColors.danger,
+        Icons.error_outline,
+      ),
+      null => (
+        l10n.settingsSecurityChecking,
+        MvColors.textMuted,
+        Icons.hourglass_empty,
+      ),
     };
-    final devices = client.userDeviceKeys[client.userID]?.deviceKeys.values.toList() ?? [];
+    final devices =
+        client.userDeviceKeys[client.userID]?.deviceKeys.values.toList() ?? [];
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
@@ -403,7 +488,9 @@ class _SecuritySection extends ConsumerWidget {
           spacing: 10,
           runSpacing: 10,
           children: [
-            if (info != null && s != CryptoSetupStatus.ready && s != CryptoSetupStatus.unavailable)
+            if (info != null &&
+                s != CryptoSetupStatus.ready &&
+                s != CryptoSetupStatus.unavailable)
               FilledButton(
                 onPressed: () => showDialog<void>(
                   context: context,
@@ -425,9 +512,8 @@ class _SecuritySection extends ConsumerWidget {
                     if (ok) ref.invalidate(cryptoSetupInfoProvider);
                   } catch (e) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('$e')),
-                      );
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text('$e')));
                     }
                   }
                 },
@@ -445,7 +531,10 @@ class _SecuritySection extends ConsumerWidget {
               d.verified ? Icons.verified_user : Icons.devices_other,
               color: d.verified ? MvColors.accentBright : MvColors.textMuted,
             ),
-            title: Text(d.deviceDisplayName ?? d.deviceId ?? '', style: const TextStyle(fontSize: 13.5)),
+            title: Text(
+              d.deviceDisplayName ?? d.deviceId ?? '',
+              style: const TextStyle(fontSize: 13.5),
+            ),
             subtitle: Text(
               '${d.deviceId}${d.deviceId == client.deviceID ? l10n.settingsSecurityThisDevice : ''}',
               style: MvText.handle,
@@ -453,13 +542,15 @@ class _SecuritySection extends ConsumerWidget {
             trailing: d.verified || d.deviceId == client.deviceID
                 ? null
                 : TextButton(
-                    onPressed: () => unawaited(runUiAction(context, () async {
-                      final v = await d.startVerification();
-                      if (context.mounted) {
-                        final ok = await showVerificationDialog(context, v);
-                        if (ok) ref.invalidate(cryptoSetupInfoProvider);
-                      }
-                    }, errorMessage: l10n.settingsSecurityVerifyStartFailed)),
+                    onPressed: () => unawaited(
+                      runUiAction(context, () async {
+                        final v = await d.startVerification();
+                        if (context.mounted) {
+                          final ok = await showVerificationDialog(context, v);
+                          if (ok) ref.invalidate(cryptoSetupInfoProvider);
+                        }
+                      }, errorMessage: l10n.settingsSecurityVerifyStartFailed),
+                    ),
                     child: Text(l10n.settingsSecurityVerify),
                   ),
           ),
@@ -488,15 +579,11 @@ class _ChatSection extends ConsumerWidget {
             title: mode.label(l10n),
             subtitle: mode.description(l10n),
             tapKey: Key('settings.sendKey.${mode.name}'),
-            onTap: () => unawaited(
-              n.change((cur) => cur.copyWith(sendKeyMode: mode)),
-            ),
+            onTap: () =>
+                unawaited(n.change((cur) => cur.copyWith(sendKeyMode: mode))),
           ),
         const SizedBox(height: 8),
-        Text(
-          l10n.settingsChatImeNote,
-          style: MvText.dim,
-        ),
+        Text(l10n.settingsChatImeNote, style: MvText.dim),
       ],
     );
   }
@@ -546,7 +633,10 @@ class _AboutSection extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        const Text(AppConfig.appName, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        const Text(
+          AppConfig.appName,
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
         const SizedBox(height: 8),
         Text(l10n.settingsAboutDescription, style: MvText.dim),
         const SizedBox(height: 16),
@@ -557,7 +647,10 @@ class _AboutSection extends StatelessWidget {
         Text(l10n.settingsAboutCredits, style: MvText.dim),
         const SizedBox(height: 16),
         OutlinedButton(
-          onPressed: () => showLicensePage(context: context, applicationName: AppConfig.appName),
+          onPressed: () => showLicensePage(
+            context: context,
+            applicationName: AppConfig.appName,
+          ),
           child: Text(l10n.settingsAboutOpenSourceLicenses),
         ),
       ],
@@ -573,7 +666,8 @@ class _UpdateCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final info = ref.watch(buildInfoProvider);
-    final settings = ref.watch(updateSettingsProvider).value ?? const UpdateSettings();
+    final settings =
+        ref.watch(updateSettingsProvider).value ?? const UpdateSettings();
     final status = ref.watch(updateCheckProvider);
     final latest = status.latest;
     final newer = latest != null && isNewerBuild(info, latest) ? latest : null;
@@ -587,7 +681,10 @@ class _UpdateCard extends ConsumerWidget {
       }
       if (status.checkedAt == null) return l10n.settingsUpdateStatusUnchecked;
       if (newer != null) {
-        return l10n.settingsUpdateStatusAvailable(newer.buildNumber, newer.shortSha);
+        return l10n.settingsUpdateStatusAvailable(
+          newer.buildNumber,
+          newer.shortSha,
+        );
       }
       return l10n.settingsUpdateStatusUpToDate;
     }
@@ -605,7 +702,13 @@ class _UpdateCard extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(info.label(l10n), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                    Text(
+                      info.label(l10n),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     Text(l10n.settingsUpdateDescription, style: MvText.handle),
                   ],
                 ),
@@ -614,8 +717,10 @@ class _UpdateCard extends ConsumerWidget {
                 value: settings.enabled,
                 onChanged: info.isCiBuild
                     ? (v) => unawaited(
-                          ref.read(updateSettingsProvider.notifier).change((s) => s.copyWith(enabled: v)),
-                        )
+                        ref
+                            .read(updateSettingsProvider.notifier)
+                            .change((s) => s.copyWith(enabled: v)),
+                      )
                     : null,
               ),
             ],
@@ -631,7 +736,9 @@ class _UpdateCard extends ConsumerWidget {
                 OutlinedButton(
                   onPressed: status.checking
                       ? null
-                      : () => unawaited(ref.read(updateCheckProvider.notifier).check()),
+                      : () => unawaited(
+                          ref.read(updateCheckProvider.notifier).check(),
+                        ),
                   child: Text(l10n.settingsUpdateCheckNow),
                 ),
                 if (newer != null)
@@ -654,31 +761,49 @@ class _NotificationSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final s = ref.watch(notificationSettingsProvider).value ?? const NotificationSettings();
+    final s =
+        ref.watch(notificationSettingsProvider).value ??
+        const NotificationSettings();
     final n = ref.read(notificationSettingsProvider.notifier);
-    Widget toggle(String title, String sub, bool value, NotificationSettings Function(bool) f, {bool enabled = true}) =>
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: MvCard(
-            shadow: false,
-            color: MvColors.cardRaised,
-            padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: TextStyle(fontSize: 13, color: enabled ? null : MvColors.textMuted)),
-                      Text(sub, style: MvText.handle),
-                    ],
+    Widget toggle(
+      String title,
+      String sub,
+      bool value,
+      NotificationSettings Function(bool) f, {
+      bool enabled = true,
+    }) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: MvCard(
+        shadow: false,
+        color: MvColors.cardRaised,
+        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: enabled ? null : MvColors.textMuted,
+                    ),
                   ),
-                ),
-                Switch(value: value, onChanged: enabled ? (v) => unawaited(n.change((_) => f(v))) : null),
-              ],
+                  Text(sub, style: MvText.handle),
+                ],
+              ),
             ),
-          ),
-        );
+            Switch(
+              value: value,
+              onChanged: enabled
+                  ? (v) => unawaited(n.change((_) => f(v)))
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [

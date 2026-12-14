@@ -46,7 +46,8 @@ class ComposerTargetNotifier extends Notifier<ComposerTarget> {
 
 final composerTargetProvider = NotifierProvider.autoDispose
     .family<ComposerTargetNotifier, ComposerTarget, String>(
-        ComposerTargetNotifier.new);
+      ComposerTargetNotifier.new,
+    );
 
 String composerKey(String roomId, [String? threadRootId]) =>
     threadRootId == null ? roomId : '$roomId|$threadRootId';

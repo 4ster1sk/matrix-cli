@@ -20,7 +20,9 @@ double clampVoiceChatPaneWidth(double width, {double? maxAvailable}) {
       ? MvSize.voiceChatPaneMax
       : math.min(MvSize.voiceChatPaneMax, maxAvailable);
   final upper = math.max(MvSize.voiceChatPaneMin, rawMax);
-  if (width.isNaN) return MvSize.voiceChatPane.clamp(MvSize.voiceChatPaneMin, upper);
+  if (width.isNaN) {
+    return MvSize.voiceChatPane.clamp(MvSize.voiceChatPaneMin, upper);
+  }
   return width.clamp(MvSize.voiceChatPaneMin, upper).toDouble();
 }
 
@@ -40,11 +42,7 @@ enum MainView {
 /// [NavState] のうち表示に必要な最小限だけを持つ（スレッドや右パネルは復元しない）。
 @immutable
 class NavLocation {
-  const NavLocation({
-    this.spaceId,
-    this.roomId,
-    this.mainView = MainView.chat,
-  });
+  const NavLocation({this.spaceId, this.roomId, this.mainView = MainView.chat});
 
   /// 選択中のスペース。null はホーム（DM とスペース外のルーム）。
   final String? spaceId;
@@ -55,17 +53,17 @@ class NavLocation {
   bool get isEmpty => spaceId == null && roomId == null;
 
   Map<String, Object?> toJson() => {
-        'spaceId': spaceId,
-        'roomId': roomId,
-        'mainView': mainView.name,
-      };
+    'spaceId': spaceId,
+    'roomId': roomId,
+    'mainView': mainView.name,
+  };
 
   /// 型が想定と違う値は無視して既定値にフォールバックする。
   factory NavLocation.fromJson(Map<String, Object?> json) => NavLocation(
-        spaceId: _readId(json['spaceId']),
-        roomId: _readId(json['roomId']),
-        mainView: _readMainView(json['mainView']),
-      );
+    spaceId: _readId(json['spaceId']),
+    roomId: _readId(json['roomId']),
+    mainView: _readMainView(json['mainView']),
+  );
 
   static String? _readId(Object? value) {
     if (value is! String || value.isEmpty) return null;
@@ -166,19 +164,18 @@ class NavState {
     double? voiceChatPaneWidth,
     Map<String, String>? lastRoomBySpace,
     Map<String, MainView>? lastViewBySpace,
-  }) =>
-      NavState(
-        spaceId: clearSpace ? null : (spaceId ?? this.spaceId),
-        roomId: clearRoom ? null : (roomId ?? this.roomId),
-        mainView: mainView ?? this.mainView,
-        threadRootId: clearThread ? null : (threadRootId ?? this.threadRootId),
-        rightPanel: rightPanel ?? this.rightPanel,
-        showRightPanel: showRightPanel ?? this.showRightPanel,
-        showVoiceChatPane: showVoiceChatPane ?? this.showVoiceChatPane,
-        voiceChatPaneWidth: voiceChatPaneWidth ?? this.voiceChatPaneWidth,
-        lastRoomBySpace: lastRoomBySpace ?? this.lastRoomBySpace,
-        lastViewBySpace: lastViewBySpace ?? this.lastViewBySpace,
-      );
+  }) => NavState(
+    spaceId: clearSpace ? null : (spaceId ?? this.spaceId),
+    roomId: clearRoom ? null : (roomId ?? this.roomId),
+    mainView: mainView ?? this.mainView,
+    threadRootId: clearThread ? null : (threadRootId ?? this.threadRootId),
+    rightPanel: rightPanel ?? this.rightPanel,
+    showRightPanel: showRightPanel ?? this.showRightPanel,
+    showVoiceChatPane: showVoiceChatPane ?? this.showVoiceChatPane,
+    voiceChatPaneWidth: voiceChatPaneWidth ?? this.voiceChatPaneWidth,
+    lastRoomBySpace: lastRoomBySpace ?? this.lastRoomBySpace,
+    lastViewBySpace: lastViewBySpace ?? this.lastViewBySpace,
+  );
 }
 
 /// [NavLocation] を shared_preferences に保存する。
@@ -217,22 +214,22 @@ class NavLocationStore {
   }
 
   Future<void> save(NavLocation location) => _enqueue(() async {
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString(_key, jsonEncode(location.toJson()));
-        } catch (e, s) {
-          log('navigation').warning('画面位置を保存できません', e, s);
-        }
-      });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key, jsonEncode(location.toJson()));
+    } catch (e, s) {
+      log('navigation').warning('画面位置を保存できません', e, s);
+    }
+  });
 
   Future<void> clear() => _enqueue(() async {
-        try {
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.remove(_key);
-        } catch (e, s) {
-          log('navigation').warning('保存した画面位置を消せません', e, s);
-        }
-      });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_key);
+    } catch (e, s) {
+      log('navigation').warning('保存した画面位置を消せません', e, s);
+    }
+  });
 
   Future<void> _enqueue(Future<void> Function() write) {
     final next = _tail.then((_) => write());
@@ -297,8 +294,9 @@ class NavController extends Notifier<NavState> {
   void selectSpace(String? spaceId) {
     final key = spaceId ?? NavState.homeKey;
     final last = state.lastRoomBySpace[key];
-    final lastView =
-        last == null ? MainView.chat : (state.lastViewBySpace[key] ?? MainView.chat);
+    final lastView = last == null
+        ? MainView.chat
+        : (state.lastViewBySpace[key] ?? MainView.chat);
     state = NavState(
       spaceId: spaceId,
       roomId: last,
@@ -312,7 +310,11 @@ class NavController extends Notifier<NavState> {
     );
   }
 
-  void openRoom(String roomId, {MainView view = MainView.chat, String? spaceId}) {
+  void openRoom(
+    String roomId, {
+    MainView view = MainView.chat,
+    String? spaceId,
+  }) {
     final space = spaceId ?? state.spaceId;
     final key = space ?? NavState.homeKey;
     state = state.copyWith(
@@ -322,14 +324,8 @@ class NavController extends Notifier<NavState> {
       mainView: view,
       clearThread: true,
       rightPanel: RightPanel.members,
-      lastRoomBySpace: {
-        ...state.lastRoomBySpace,
-        key: roomId,
-      },
-      lastViewBySpace: {
-        ...state.lastViewBySpace,
-        key: view,
-      },
+      lastRoomBySpace: {...state.lastRoomBySpace, key: roomId},
+      lastViewBySpace: {...state.lastViewBySpace, key: view},
     );
   }
 
@@ -343,28 +339,23 @@ class NavController extends Notifier<NavState> {
           : state.rightPanel,
       lastViewBySpace: state.roomId == null
           ? state.lastViewBySpace
-          : {
-              ...state.lastViewBySpace,
-              key: view,
-            },
+          : {...state.lastViewBySpace, key: view},
     );
   }
 
   void openThread(String rootEventId) => state = state.copyWith(
-        threadRootId: rootEventId,
-        rightPanel: RightPanel.thread,
-        showRightPanel: state.mainView == MainView.voice
-            ? state.showRightPanel
-            : true,
-        showVoiceChatPane: state.mainView == MainView.voice
-            ? true
-            : state.showVoiceChatPane,
-      );
+    threadRootId: rootEventId,
+    rightPanel: RightPanel.thread,
+    showRightPanel: state.mainView == MainView.voice
+        ? state.showRightPanel
+        : true,
+    showVoiceChatPane: state.mainView == MainView.voice
+        ? true
+        : state.showVoiceChatPane,
+  );
 
-  void closeThread() => state = state.copyWith(
-        clearThread: true,
-        rightPanel: RightPanel.members,
-      );
+  void closeThread() =>
+      state = state.copyWith(clearThread: true, rightPanel: RightPanel.members);
 
   void setRightPanel(RightPanel panel) =>
       state = state.copyWith(rightPanel: panel, showRightPanel: true);
@@ -382,25 +373,28 @@ class NavController extends Notifier<NavState> {
   }
 
   void setVoiceChatPane(bool show) => state = state.copyWith(
-        showVoiceChatPane: show,
-        clearThread: !show,
-        rightPanel: !show ? RightPanel.members : state.rightPanel,
-      );
+    showVoiceChatPane: show,
+    clearThread: !show,
+    rightPanel: !show ? RightPanel.members : state.rightPanel,
+  );
 
   void setVoiceChatPaneWidth(double width) => state = state.copyWith(
-        voiceChatPaneWidth: clampVoiceChatPaneWidth(width),
-      );
+    voiceChatPaneWidth: clampVoiceChatPaneWidth(width),
+  );
 
   /// ルームから退出した・ルームが消えたときに選択を外す。
   void clearRoom() => state = state.copyWith(
-        clearRoom: true,
-        clearThread: true,
-        rightPanel: RightPanel.members,
-      );
+    clearRoom: true,
+    clearThread: true,
+    rightPanel: RightPanel.members,
+  );
 }
 
 /// 画面位置の保存先。NavController とログアウト処理で同じインスタンスを共有する。
-final navLocationStoreProvider =
-    Provider<NavLocationStore>((ref) => NavLocationStore());
+final navLocationStoreProvider = Provider<NavLocationStore>(
+  (ref) => NavLocationStore(),
+);
 
-final navProvider = NotifierProvider<NavController, NavState>(NavController.new);
+final navProvider = NotifierProvider<NavController, NavState>(
+  NavController.new,
+);

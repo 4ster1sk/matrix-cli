@@ -10,22 +10,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   KeyDownEvent keyDown(LogicalKeyboardKey key) => KeyDownEvent(
-        physicalKey: PhysicalKeyboardKey.enter,
-        logicalKey: key,
-        timeStamp: Duration.zero,
-      );
+    physicalKey: PhysicalKeyboardKey.enter,
+    logicalKey: key,
+    timeStamp: Duration.zero,
+  );
 
   KeyRepeatEvent keyRepeat(LogicalKeyboardKey key) => KeyRepeatEvent(
-        physicalKey: PhysicalKeyboardKey.enter,
-        logicalKey: key,
-        timeStamp: Duration.zero,
-      );
+    physicalKey: PhysicalKeyboardKey.enter,
+    logicalKey: key,
+    timeStamp: Duration.zero,
+  );
 
   KeyUpEvent keyUp(LogicalKeyboardKey key) => KeyUpEvent(
-        physicalKey: PhysicalKeyboardKey.enter,
-        logicalKey: key,
-        timeStamp: Duration.zero,
-      );
+    physicalKey: PhysicalKeyboardKey.enter,
+    logicalKey: key,
+    timeStamp: Duration.zero,
+  );
 
   group('ChatSettings JSON / SharedPreferences', () {
     test('JSON で往復でき、未知の値は enter にフォールバックする', () {
@@ -39,10 +39,7 @@ void main() {
         ChatSettings.fromJson(const {'sendKeyMode': 'unknown'}).sendKeyMode,
         SendKeyMode.enter,
       );
-      expect(
-        ChatSettings.fromJson(const {}).sendKeyMode,
-        SendKeyMode.enter,
-      );
+      expect(ChatSettings.fromJson(const {}).sendKeyMode, SendKeyMode.enter);
     });
 
     test('ChatSettingsNotifier が SharedPreferences へ保存・復元する', () async {
@@ -50,12 +47,18 @@ void main() {
 
       final c1 = ProviderContainer();
       addTearDown(c1.dispose);
-      expect((await c1.read(chatSettingsProvider.future)).sendKeyMode, SendKeyMode.enter);
+      expect(
+        (await c1.read(chatSettingsProvider.future)).sendKeyMode,
+        SendKeyMode.enter,
+      );
 
       await c1
           .read(chatSettingsProvider.notifier)
           .change((s) => s.copyWith(sendKeyMode: SendKeyMode.ctrlEnter));
-      expect(c1.read(chatSettingsProvider).value?.sendKeyMode, SendKeyMode.ctrlEnter);
+      expect(
+        c1.read(chatSettingsProvider).value?.sendKeyMode,
+        SendKeyMode.ctrlEnter,
+      );
 
       final c2 = ProviderContainer();
       addTearDown(c2.dispose);
@@ -69,12 +72,18 @@ void main() {
       SharedPreferences.setMockInitialValues({'chat_settings.v1': '{broken'});
       final c1 = ProviderContainer();
       addTearDown(c1.dispose);
-      expect((await c1.read(chatSettingsProvider.future)).sendKeyMode, SendKeyMode.enter);
+      expect(
+        (await c1.read(chatSettingsProvider.future)).sendKeyMode,
+        SendKeyMode.enter,
+      );
 
       SharedPreferences.setMockInitialValues({'chat_settings.v1': '[1, 2]'});
       final c2 = ProviderContainer();
       addTearDown(c2.dispose);
-      expect((await c2.read(chatSettingsProvider.future)).sendKeyMode, SendKeyMode.enter);
+      expect(
+        (await c2.read(chatSettingsProvider.future)).sendKeyMode,
+        SendKeyMode.enter,
+      );
     });
   });
 
@@ -88,12 +97,18 @@ void main() {
     });
 
     test('description はロケールの文言を返す', () {
-      expect(SendKeyMode.enter.description(l10n), 'Enter で送信、Shift+Enter で改行（既定）');
+      expect(
+        SendKeyMode.enter.description(l10n),
+        'Enter で送信、Shift+Enter で改行（既定）',
+      );
       expect(
         SendKeyMode.ctrlEnter.description(l10n),
         'Ctrl+Enter（macOS では Cmd+Enter）で送信、Enter で改行',
       );
-      expect(SendKeyMode.shiftEnter.description(l10n), 'Shift+Enter で送信、Enter で改行');
+      expect(
+        SendKeyMode.shiftEnter.description(l10n),
+        'Shift+Enter で送信、Enter で改行',
+      );
     });
 
     test('shortcutLabel は翻訳しないキー名を返す', () {
@@ -179,7 +194,10 @@ void main() {
     });
 
     test('SendKeyMode.enter: 修飾なしの Enter / NumpadEnter のみ送信する', () {
-      for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter]) {
+      for (final key in [
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.numpadEnter,
+      ]) {
         expect(
           shouldSendOnKeyEvent(
             event: keyDown(key),
@@ -217,7 +235,10 @@ void main() {
     });
 
     test('SendKeyMode.ctrlEnter: Ctrl+Enter / Ctrl+NumpadEnter のみ送信し Enter / Shift+Enter は送信しない', () {
-      for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter]) {
+      for (final key in [
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.numpadEnter,
+      ]) {
         final enter = keyDown(key);
         expect(
           shouldSendOnKeyEvent(
@@ -267,7 +288,10 @@ void main() {
     });
 
     test('SendKeyMode.shiftEnter: Shift+Enter / Shift+NumpadEnter のみ送信し Enter / Ctrl+Enter は送信しない', () {
-      for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.numpadEnter]) {
+      for (final key in [
+        LogicalKeyboardKey.enter,
+        LogicalKeyboardKey.numpadEnter,
+      ]) {
         final enter = keyDown(key);
         expect(
           shouldSendOnKeyEvent(

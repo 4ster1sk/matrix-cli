@@ -19,7 +19,8 @@ final _memCache = <String, Future<Uint8List>>{};
 Future<Uint8List> _loadBytes(Event event, {required bool thumbnail}) =>
     _memCache.putIfAbsent('${event.eventId}:$thumbnail', () async {
       final file = await event.downloadAndDecryptAttachment(
-          getThumbnail: thumbnail && event.hasThumbnail);
+        getThumbnail: thumbnail && event.hasThumbnail,
+      );
       return file.bytes;
     });
 
@@ -74,14 +75,20 @@ class _ImageAttachment extends StatelessWidget {
               future: _loadBytes(event, thumbnail: true),
               builder: (context, snap) {
                 if (snap.hasData) {
-                  return Image.memory(snap.data!, fit: BoxFit.cover, gaplessPlayback: true);
+                  return Image.memory(
+                    snap.data!,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                  );
                 }
                 if (snap.hasError) {
                   return FileAttachmentCard(event: event, compact: true);
                 }
                 return const Center(
                   child: SizedBox.square(
-                      dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 );
               },
             ),
@@ -93,50 +100,54 @@ class _ImageAttachment extends StatelessWidget {
 }
 
 void _openLightbox(BuildContext context, Event event) {
-  unawaited(showDialog<void>(
-    context: context,
-    barrierColor: const Color(0xE6000000),
-    builder: (context) {
-      final l10n = context.l10n;
-      return Stack(
-        children: [
-          Positioned.fill(
-            child: GestureDetector(
-              onTap: () => Navigator.pop(context),
-              child: InteractiveViewer(
-                maxScale: 6,
-                child: Center(
-                  child: FutureBuilder<Uint8List>(
-                    future: _loadBytes(event, thumbnail: false),
-                    builder: (context, snap) => snap.hasData
-                        ? Image.memory(snap.data!)
-                        : const CircularProgressIndicator(),
+  unawaited(
+    showDialog<void>(
+      context: context,
+      barrierColor: const Color(0xE6000000),
+      builder: (context) {
+        final l10n = context.l10n;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () => Navigator.pop(context),
+                child: InteractiveViewer(
+                  maxScale: 6,
+                  child: Center(
+                    child: FutureBuilder<Uint8List>(
+                      future: _loadBytes(event, thumbnail: false),
+                      builder: (context, snap) => snap.hasData
+                          ? Image.memory(snap.data!)
+                          : const CircularProgressIndicator(),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            top: 16,
-            right: 16,
-            child: Row(children: [
-              IconButton.filledTonal(
-                tooltip: l10n.commonSave,
-                onPressed: () => unawaited(saveAttachment(event, l10n)),
-                icon: const Icon(Icons.download),
+            Positioned(
+              top: 16,
+              right: 16,
+              child: Row(
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: l10n.commonSave,
+                    onPressed: () => unawaited(saveAttachment(event, l10n)),
+                    icon: const Icon(Icons.download),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: l10n.commonClose,
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: l10n.commonClose,
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-            ]),
-          ),
-        ],
-      );
-    },
-  ));
+            ),
+          ],
+        );
+      },
+    ),
+  );
 }
 
 /// 添付を保存する（保存先はダイアログで選ぶ）。
@@ -150,17 +161,23 @@ Future<void> saveAttachment(Event event, AppLocalizations l10n) async {
       mimeType: file.mimeType,
     );
     if (saved == null) return;
-    rootMessengerKey.currentState
-        ?.showSnackBar(SnackBar(content: Text(l10n.chatSavedFile(file.name))));
+    rootMessengerKey.currentState?.showSnackBar(
+      SnackBar(content: Text(l10n.chatSavedFile(file.name))),
+    );
   } catch (e, s) {
     log('chat').warning('添付を保存できません', e, s);
-    rootMessengerKey.currentState
-        ?.showSnackBar(SnackBar(content: Text(l10n.chatSaveFileFailed('$e'))));
+    rootMessengerKey.currentState?.showSnackBar(
+      SnackBar(content: Text(l10n.chatSaveFileFailed('$e'))),
+    );
   }
 }
 
 class FileAttachmentCard extends StatelessWidget {
-  const FileAttachmentCard({super.key, required this.event, this.compact = false});
+  const FileAttachmentCard({
+    super.key,
+    required this.event,
+    this.compact = false,
+  });
   final Event event;
   final bool compact;
 
@@ -209,10 +226,15 @@ class FileAttachmentCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: MvColors.textStrong)),
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: MvColors.textStrong,
+                  ),
+                ),
                 if (meta.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(meta, style: MvText.handle),

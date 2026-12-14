@@ -111,14 +111,17 @@ class ClientManager {
 
   @visibleForTesting
   static Future<Directory> prepareFileStorageDir(
-      Directory appSupportDir) async {
+    Directory appSupportDir,
+  ) async {
     final filesDir = Directory(p.join(appSupportDir.path, 'files'));
     await filesDir.create(recursive: true);
     return filesDir;
   }
 
   static Future<DatabaseApi> _openDatabase(
-      String name, SecureStore store) async {
+    String name,
+    SecureStore store,
+  ) async {
     final dir = await getApplicationSupportDirectory();
     await dir.create(recursive: true);
     final path = p.join(dir.path, '$name.sqlite');

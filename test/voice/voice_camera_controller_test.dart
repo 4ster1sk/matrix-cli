@@ -69,19 +69,15 @@ void main() {
     participant = _MockLocalParticipant();
     publication = _MockCameraPublication();
     when(() => room.localParticipant).thenReturn(participant);
-    when(() => room.remoteParticipants).thenReturn(
-      UnmodifiableMapView<String, lk.RemoteParticipant>({}),
-    );
+    when(() => room.remoteParticipants)
+        .thenReturn(UnmodifiableMapView<String, lk.RemoteParticipant>({}));
     when(() => publication.sid).thenReturn('TR_CAM');
     when(() => participant.isSpeaking).thenReturn(false);
     when(() => participant.connectionQuality)
         .thenReturn(lk.ConnectionQuality.unknown);
-    when(
-      () => participant.videoTrackPublications,
-    ).thenReturn([publication]);
-    when(() => participant.removePublishedTrack(any())).thenAnswer(
-      (_) async {},
-    );
+    when(() => participant.videoTrackPublications).thenReturn([publication]);
+    when(() => participant.removePublishedTrack(any()))
+        .thenAnswer((_) async {});
     when(() => room.disconnect()).thenAnswer((_) async {});
     when(() => room.dispose()).thenAnswer((_) async => true);
   });
@@ -169,87 +165,84 @@ void main() {
         ),
       ).captured;
       expect(capturedTrack[0], same(track));
-      expect(
-        (capturedTrack[1] as lk.VideoPublishOptions).simulcast,
-        isTrue,
-      );
+      expect((capturedTrack[1] as lk.VideoPublishOptions).simulcast, isTrue);
       expect(vc.state.cameraEnabled, isTrue);
       expect(vc.state.cameraBusy, isFalse);
     });
 
-    test('停止で removePublishedTrack と stop/dispose を行い、cameraEnabled が false になる',
-        () async {
-      final track = cameraTrack();
-      final vc = createController(
-        factory: (options) => defaultFactory(options, track: track),
-      );
-      addTearDown(vc.dispose);
-      vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
+    test(
+      '停止で removePublishedTrack と stop/dispose を行い、cameraEnabled が false になる',
+      () async {
+        final track = cameraTrack();
+        final vc = createController(
+          factory: (options) => defaultFactory(options, track: track),
+        );
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room);
+        when(
+          () => participant.publishVideoTrack(
+            any(),
+            publishOptions: any(named: 'publishOptions'),
+          ),
+        ).thenAnswer((_) async => publication);
 
-      await vc.setCameraEnabled(true);
-      expect(vc.state.cameraEnabled, isTrue);
+        await vc.setCameraEnabled(true);
+        expect(vc.state.cameraEnabled, isTrue);
 
-      await vc.setCameraEnabled(false);
+        await vc.setCameraEnabled(false);
 
-      verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
-      verify(() => track.stop()).called(1);
-      verify(() => track.dispose()).called(1);
-      expect(vc.state.cameraEnabled, isFalse);
-      expect(vc.state.cameraBusy, isFalse);
-    });
+        verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
+        verify(() => track.stop()).called(1);
+        verify(() => track.dispose()).called(1);
+        expect(vc.state.cameraEnabled, isFalse);
+        expect(vc.state.cameraBusy, isFalse);
+      },
+    );
 
-    test('full reconnect で publication の sid が変わっても現在の sid で unpublish する',
-        () async {
-      final track = cameraTrack();
-      // publish 時の古い publication（sid は TR_OLD）。
-      when(() => publication.sid).thenReturn('TR_OLD');
-      when(() => publication.track).thenReturn(track);
-      final vc = createController(
-        factory: (options) => defaultFactory(options, track: track),
-      );
-      addTearDown(vc.dispose);
-      vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
+    test(
+      'full reconnect で publication の sid が変わっても現在の sid で unpublish する',
+      () async {
+        final track = cameraTrack();
+        // publish 時の古い publication（sid は TR_OLD）。
+        when(() => publication.sid).thenReturn('TR_OLD');
+        when(() => publication.track).thenReturn(track);
+        final vc = createController(
+          factory: (options) => defaultFactory(options, track: track),
+        );
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room);
+        when(
+          () => participant.publishVideoTrack(
+            any(),
+            publishOptions: any(named: 'publishOptions'),
+          ),
+        ).thenAnswer((_) async => publication);
 
-      await vc.setCameraEnabled(true);
+        await vc.setCameraEnabled(true);
 
-      // full reconnect 後の状態: 同じトラックが新しい sid で publish し直される。
-      final newPublication = cameraPublication('TR_NEW', track);
-      when(
-        () => participant.videoTrackPublications,
-      ).thenReturn([newPublication]);
+        // full reconnect 後の状態: 同じトラックが新しい sid で publish し直される。
+        final newPublication = cameraPublication('TR_NEW', track);
+        when(() => participant.videoTrackPublications)
+            .thenReturn([newPublication]);
 
-      await vc.setCameraEnabled(false);
+        await vc.setCameraEnabled(false);
 
-      verify(() => participant.removePublishedTrack('TR_NEW')).called(1);
-      verifyNever(() => participant.removePublishedTrack('TR_OLD'));
-      verify(() => track.stop()).called(1);
-      verify(() => track.dispose()).called(1);
-      expect(vc.state.cameraEnabled, isFalse);
-    });
+        verify(() => participant.removePublishedTrack('TR_NEW')).called(1);
+        verifyNever(() => participant.removePublishedTrack('TR_OLD'));
+        verify(() => track.stop()).called(1);
+        verify(() => track.dispose()).called(1);
+        expect(vc.state.cameraEnabled, isFalse);
+      },
+    );
 
-    test('配信中のローカル映像が videoStreams の先頭に入り、視聴・トラック参照できる',
-        () async {
+    test('配信中のローカル映像が videoStreams の先頭に入り、視聴・トラック参照できる', () async {
       final track = cameraTrack();
       final matrixRoom = _MockMatrixRoom();
       final user = _MockUser();
-      when(
-        () => matrixRoom.id,
-      ).thenReturn(const RoomId('!camera-test:example.org'));
-      when(
-        () => matrixRoom.unsafeGetUserFromMemoryOrFallback(any()),
-      ).thenReturn(user);
+      when(() => matrixRoom.id)
+          .thenReturn(const RoomId('!camera-test:example.org'));
+      when(() => matrixRoom.unsafeGetUserFromMemoryOrFallback(any()))
+          .thenReturn(user);
       when(() => user.calcDisplayname()).thenReturn('自分');
       when(() => user.avatarUrl).thenReturn(null);
       final vc = createController(
@@ -432,39 +425,41 @@ void main() {
       expect(vc.state.cameraEnabled, isFalse);
     });
 
-    test('updateBroadcastSettings で使用中の向きを無効化すると停止する（Matrix ルーム未接続でも安全）',
-        () async {
-      final track = cameraTrack();
-      final vc = createController(
-        factory: (options) => defaultFactory(options, track: track),
-      );
-      addTearDown(vc.dispose);
-      vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
+    test(
+      'updateBroadcastSettings で使用中の向きを無効化すると停止する（Matrix ルーム未接続でも安全）',
+      () async {
+        final track = cameraTrack();
+        final vc = createController(
+          factory: (options) => defaultFactory(options, track: track),
+        );
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room);
+        when(
+          () => participant.publishVideoTrack(
+            any(),
+            publishOptions: any(named: 'publishOptions'),
+          ),
+        ).thenAnswer((_) async => publication);
 
-      await vc.setCameraEnabled(true);
+        await vc.setCameraEnabled(true);
 
-      await vc.updateBroadcastSettings(
-        const BroadcastSettings(
-          backCameraEnabled: false,
-          frontCameraEnabled: true,
-          defaultCameraFacing: VoiceCameraFacing.front,
-        ),
-      );
-      // カメラ停止は音声を待たせないため、テストでは完了を待つ。
-      await vc.waitForCameraOperations();
+        await vc.updateBroadcastSettings(
+          const BroadcastSettings(
+            backCameraEnabled: false,
+            frontCameraEnabled: true,
+            defaultCameraFacing: VoiceCameraFacing.front,
+          ),
+        );
+        // カメラ停止は音声を待たせないため、テストでは完了を待つ。
+        await vc.waitForCameraOperations();
 
-      verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
-      verify(() => track.stop()).called(1);
-      verify(() => track.dispose()).called(1);
-      expect(vc.state.cameraEnabled, isFalse);
-      expect(vc.broadcastSettings.backCameraEnabled, isFalse);
-    });
+        verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
+        verify(() => track.stop()).called(1);
+        verify(() => track.dispose()).called(1);
+        expect(vc.state.cameraEnabled, isFalse);
+        expect(vc.broadcastSettings.backCameraEnabled, isFalse);
+      },
+    );
 
     test('updateBroadcastSettings はカメラ停止の完了を待たずに戻る', () async {
       final track = cameraTrack();
@@ -480,14 +475,13 @@ void main() {
           publishOptions: any(named: 'publishOptions'),
         ),
       ).thenAnswer((_) async => publication);
-      when(
-        () => participant.removePublishedTrack(any()),
-      ).thenAnswer((invocation) async {
-        // 停止処理を止めて、updateBroadcastSettings が完了を待たないことを確認する。
-        if (invocation.positionalArguments.first == 'TR_CAM') {
-          await gate.future;
-        }
-      });
+      when(() => participant.removePublishedTrack(any()))
+          .thenAnswer((invocation) async {
+            // 停止処理を止めて、updateBroadcastSettings が完了を待たないことを確認する。
+            if (invocation.positionalArguments.first == 'TR_CAM') {
+              await gate.future;
+            }
+          });
 
       await vc.setCameraEnabled(true);
 
@@ -561,9 +555,9 @@ void main() {
       await vc.setCameraEnabled(true);
       await vc.switchCamera();
 
-      final options = verify(
-        () => track.restartTrack(captureAny()),
-      ).captured.single as lk.CameraCaptureOptions;
+      final options =
+          verify(() => track.restartTrack(captureAny())).captured.single
+              as lk.CameraCaptureOptions;
       expect(options.cameraPosition, lk.CameraPosition.front);
       expect(vc.state.cameraFacing, VoiceCameraFacing.front);
       expect(vc.state.cameraBusy, isFalse);
@@ -616,9 +610,8 @@ void main() {
     test('切替失敗でロールバックも失敗したら配信を止める', () async {
       final track = cameraTrack();
       stubSwitchableTrack(track);
-      when(
-        () => track.restartTrack(any()),
-      ).thenThrow(StateError('always failed'));
+      when(() => track.restartTrack(any()))
+          .thenThrow(StateError('always failed'));
       final vc = createController(
         factory: (options) => defaultFactory(options, track: track),
       );

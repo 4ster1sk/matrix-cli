@@ -55,8 +55,9 @@ Future<RoomId> createChannel(
     name: name,
     topic: topic,
     preset: CreateRoomPreset.privateChat,
-    creationContent:
-        kind == ChannelKind.voice ? {'type': AppConfig.voiceRoomType} : null,
+    creationContent: kind == ChannelKind.voice
+        ? {'type': AppConfig.voiceRoomType}
+        : null,
     initialState: initialState,
     powerLevelContentOverride: kind == ChannelKind.voice
         ? {
@@ -86,38 +87,66 @@ Future<void> showCreateChannelDialog(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
-        title: Text(l10n.spacesCreateChannelTitle(parent.getLocalizedDisplayname())),
+        title: Text(
+          l10n.spacesCreateChannelTitle(parent.getLocalizedDisplayname()),
+        ),
         content: SizedBox(
           width: 400,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SegmentedButton<ChannelKind>(
-              segments: [
-                ButtonSegment(value: ChannelKind.text, icon: const Icon(Icons.tag), label: Text(l10n.spacesChannelKindText)),
-                ButtonSegment(value: ChannelKind.voice, icon: const Icon(Icons.volume_up_outlined), label: Text(l10n.spacesChannelKindVoice)),
-              ],
-              selected: {selected},
-              onSelectionChanged: (s) => setState(() => selected = s.first),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: name,
-              autofocus: true,
-              decoration: InputDecoration(hintText: l10n.spacesChannelNameHint),
-              onSubmitted: (_) => Navigator.pop(context, true),
-            ),
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: encrypted,
-              onChanged: (v) => setState(() => encrypted = v),
-              title: Text(l10n.spacesChannelEncrypted, style: const TextStyle(fontSize: 13)),
-              subtitle: Text(l10n.spacesChannelEncryptionIrreversible, style: MvText.dim),
-            ),
-          ]),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SegmentedButton<ChannelKind>(
+                segments: [
+                  ButtonSegment(
+                    value: ChannelKind.text,
+                    icon: const Icon(Icons.tag),
+                    label: Text(l10n.spacesChannelKindText),
+                  ),
+                  ButtonSegment(
+                    value: ChannelKind.voice,
+                    icon: const Icon(Icons.volume_up_outlined),
+                    label: Text(l10n.spacesChannelKindVoice),
+                  ),
+                ],
+                selected: {selected},
+                onSelectionChanged: (s) => setState(() => selected = s.first),
+              ),
+              const SizedBox(height: 16),
+              TextField(
+                controller: name,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: l10n.spacesChannelNameHint,
+                ),
+                onSubmitted: (_) => Navigator.pop(context, true),
+              ),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: encrypted,
+                onChanged: (v) => setState(() => encrypted = v),
+                title: Text(
+                  l10n.spacesChannelEncrypted,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                subtitle: Text(
+                  l10n.spacesChannelEncryptionIrreversible,
+                  style: MvText.dim,
+                ),
+              ),
+            ],
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.spacesCreate)),
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.spacesCreate),
+          ),
         ],
       ),
     ),
@@ -127,11 +156,20 @@ Future<void> showCreateChannelDialog(
   if (ok != true || text.isEmpty) return;
   try {
     final client = ref.read(clientProvider);
-    final id = await createChannel(client,
-        parent: parent, name: text, kind: selected, encrypted: encrypted);
+    final id = await createChannel(
+      client,
+      parent: parent,
+      name: text,
+      kind: selected,
+      encrypted: encrypted,
+    );
     await client.waitForRoomInSync(id, join: true);
-    ref.read(navProvider.notifier).openRoom(id,
-        view: selected == ChannelKind.voice ? MainView.voice : MainView.chat);
+    ref
+        .read(navProvider.notifier)
+        .openRoom(
+          id,
+          view: selected == ChannelKind.voice ? MainView.voice : MainView.chat,
+        );
   } catch (e) {
     _toast(l10n.spacesCreateChannelFailed('$e'));
   }
@@ -151,24 +189,57 @@ Future<void> showAddSpaceDialog(BuildContext context, WidgetRef ref) async {
         content: SizedBox(
           width: 420,
           height: 170,
-          child: Column(children: [
-            TabBar(tabs: [Tab(text: l10n.spacesTabCreate), Tab(text: l10n.spacesTabJoin)]),
-            const SizedBox(height: 16),
-            Expanded(
-              child: TabBarView(children: [
-                Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TextField(controller: create, decoration: InputDecoration(hintText: l10n.spacesNameHint)),
-                  const SizedBox(height: 12),
-                  FilledButton(onPressed: () => Navigator.pop(context, (true, create.text)), child: Text(l10n.spacesCreate)),
-                ]),
-                Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  TextField(controller: join, decoration: InputDecoration(hintText: l10n.spacesJoinHint)),
-                  const SizedBox(height: 12),
-                  FilledButton(onPressed: () => Navigator.pop(context, (false, join.text)), child: Text(l10n.spacesJoin)),
-                ]),
-              ]),
-            ),
-          ]),
+          child: Column(
+            children: [
+              TabBar(
+                tabs: [
+                  Tab(text: l10n.spacesTabCreate),
+                  Tab(text: l10n.spacesTabJoin),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: create,
+                          decoration: InputDecoration(
+                            hintText: l10n.spacesNameHint,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: () =>
+                              Navigator.pop(context, (true, create.text)),
+                          child: Text(l10n.spacesCreate),
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: join,
+                          decoration: InputDecoration(
+                            hintText: l10n.spacesJoinHint,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: () =>
+                              Navigator.pop(context, (false, join.text)),
+                          child: Text(l10n.spacesJoin),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -180,7 +251,11 @@ Future<void> showAddSpaceDialog(BuildContext context, WidgetRef ref) async {
   try {
     final RoomId id;
     if (result.$1) {
-      id = await client.createSpace(name: result.$2.trim(), visibility: mx.Visibility.private, waitForSync: true);
+      id = await client.createSpace(
+        name: result.$2.trim(),
+        visibility: mx.Visibility.private,
+        waitForSync: true,
+      );
     } else {
       id = await joinByAddress(client, result.$2);
     }
@@ -196,7 +271,11 @@ Future<RoomId> joinByAddress(Client client, String input) async {
   final via = <String>[];
   final link = Uri.tryParse(s);
   if (link != null && link.host == 'matrix.to') {
-    final frag = Uri.parse(link.fragment.startsWith('/') ? link.fragment.substring(1) : link.fragment);
+    final frag = Uri.parse(
+      link.fragment.startsWith('/')
+          ? link.fragment.substring(1)
+          : link.fragment,
+    );
     s = Uri.decodeComponent(frag.path);
     via.addAll(frag.queryParametersAll['via'] ?? const []);
   }
@@ -206,7 +285,10 @@ Future<RoomId> joinByAddress(Client client, String input) async {
 }
 
 /// DM を開始する（既にあればそれを開く）。
-Future<void> showStartDirectChatDialog(BuildContext context, WidgetRef ref) async {
+Future<void> showStartDirectChatDialog(
+  BuildContext context,
+  WidgetRef ref,
+) async {
   final l10n = context.l10n;
   final c = TextEditingController();
   final ok = await showDialog<bool>(
@@ -223,8 +305,14 @@ Future<void> showStartDirectChatDialog(BuildContext context, WidgetRef ref) asyn
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.spacesDmStart)),
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.commonCancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l10n.spacesDmStart),
+        ),
       ],
     ),
   );
@@ -236,7 +324,10 @@ Future<void> showStartDirectChatDialog(BuildContext context, WidgetRef ref) asyn
   }
   try {
     final client = ref.read(clientProvider);
-    final id = await client.startDirectChat(UserId(mxid), enableEncryption: client.encryptionEnabled);
+    final id = await client.startDirectChat(
+      UserId(mxid),
+      enableEncryption: client.encryptionEnabled,
+    );
     ref.read(navProvider.notifier)
       ..selectSpace(null)
       ..openRoom(id);
@@ -246,13 +337,17 @@ Future<void> showStartDirectChatDialog(BuildContext context, WidgetRef ref) asyn
 }
 
 /// スペース階層 API で、まだ参加していない子ルームの情報を取得する。
-final spaceHierarchyProvider =
-    FutureProvider.autoDispose.family<Map<String, SpaceRoomInfo>, String>((ref, spaceId) async {
-  final client = ref.watch(clientProvider);
-  try {
-    final res = await client.getSpaceHierarchy(RoomId(spaceId), maxDepth: 2, limit: 200);
-    return {for (final r in res.rooms) r.roomId: hierarchyChunkToInfo(r)};
-  } catch (_) {
-    return const {};
-  }
-});
+final spaceHierarchyProvider = FutureProvider.autoDispose
+    .family<Map<String, SpaceRoomInfo>, String>((ref, spaceId) async {
+      final client = ref.watch(clientProvider);
+      try {
+        final res = await client.getSpaceHierarchy(
+          RoomId(spaceId),
+          maxDepth: 2,
+          limit: 200,
+        );
+        return {for (final r in res.rooms) r.roomId: hierarchyChunkToInfo(r)};
+      } catch (_) {
+        return const {};
+      }
+    });

@@ -86,10 +86,12 @@ class PlatformIntegration extends ConsumerStatefulWidget {
   final Widget child;
 
   @override
-  ConsumerState<PlatformIntegration> createState() => _PlatformIntegrationState();
+  ConsumerState<PlatformIntegration> createState() =>
+      _PlatformIntegrationState();
 }
 
-class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with WidgetsBindingObserver {
+class _PlatformIntegrationState extends ConsumerState<PlatformIntegration>
+    with WidgetsBindingObserver {
   DesktopShell? _desktop;
   AndroidCallService? _android;
   NotificationService? _notifications;
@@ -99,7 +101,9 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
 
   VoiceController get _voice => ref.read(voiceControllerProvider);
 
-  NotificationSettings get _settings => ref.read(notificationSettingsProvider).value ?? const NotificationSettings();
+  NotificationSettings get _settings =>
+      ref.read(notificationSettingsProvider).value ??
+      const NotificationSettings();
 
   @override
   void initState() {
@@ -146,7 +150,8 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
     final notifications = _notifications = NotificationService(
       client: _client,
       settings: () => _settings,
-      isRoomVisible: (roomId) => _windowFocused && ref.read(navProvider).roomId == roomId,
+      isRoomVisible: (roomId) =>
+          _windowFocused && ref.read(navProvider).roomId == roomId,
       onOpenRoom: _openRoomFromNotification,
       l10n: () => ref.read(appLocalizationsProvider),
     );
@@ -164,8 +169,7 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
         shouldStopCameraOnLifecycle(
           state,
           isMobile: Platform.isAndroid || Platform.isIOS,
-          cameraActive:
-              _voice.state.cameraEnabled || _voice.state.cameraBusy,
+          cameraActive: _voice.state.cameraEnabled || _voice.state.cameraBusy,
         )) {
       unawaited(_voice.setCameraEnabled(false));
     }
@@ -174,11 +178,13 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
     if (state == AppLifecycleState.resumed && android != null && mounted) {
       final call = _voice.state;
       if (shouldRunAndroidCallService(call)) {
-        unawaited(android.syncIfInCall(
-          inCall: true,
-          muted: call.selfMuted || call.selfDeafened,
-          roomName: _roomNameOf(call),
-        ));
+        unawaited(
+          android.syncIfInCall(
+            inCall: true,
+            muted: call.selfMuted || call.selfDeafened,
+            roomName: _roomNameOf(call),
+          ),
+        );
       }
     }
   }
@@ -186,14 +192,18 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
   /// 通話ルームの表示名（未参加・不明なら null）。
   String? _roomNameOf(VoiceCallState call) {
     final roomId = call.roomId;
-    return roomId == null ? null : _client.getRoomById(RoomId(roomId))?.getLocalizedDisplayname();
+    return roomId == null
+        ? null
+        : _client.getRoomById(RoomId(roomId))?.getLocalizedDisplayname();
   }
 
   @override
   void didChangeLocales(List<Locale>? locales) {
     ref
         .read(systemLocalesProvider.notifier)
-        .setLocales(locales ?? WidgetsBinding.instance.platformDispatcher.locales);
+        .setLocales(
+          locales ?? WidgetsBinding.instance.platformDispatcher.locales,
+        );
   }
 
   void _openRoomFromNotification(String roomId) {
@@ -205,13 +215,16 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
     if (!room.isDirectChat) {
       for (final parent in room.spaceParents) {
         final id = parent.roomId;
-        if (id != null && _client.getRoomById(RoomId(id))?.membership == Membership.join) {
+        if (id != null &&
+            _client.getRoomById(RoomId(id))?.membership == Membership.join) {
           spaceId = id;
           break;
         }
       }
       spaceId ??= _client.rooms
-          .where((r) => r.isSpace && r.spaceChildren.any((c) => c.roomId == roomId))
+          .where(
+            (r) => r.isSpace && r.spaceChildren.any((c) => c.roomId == roomId),
+          )
           .map((r) => r.id)
           .firstOrNull;
     }
@@ -222,13 +235,23 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
     final inCall = call.isActive;
     final roomName = _roomNameOf(call);
     final effectiveMuted = call.selfMuted || call.selfDeafened;
-    unawaited(_desktop?.updateCall(TrayCallState(inCall: inCall, muted: effectiveMuted, roomName: roomName)));
+    unawaited(
+      _desktop?.updateCall(
+        TrayCallState(
+          inCall: inCall,
+          muted: effectiveMuted,
+          roomName: roomName,
+        ),
+      ),
+    );
     // Android はマイク権限が確定してから（connected / reconnecting）サービスを動かす。
-    unawaited(_android?.update(
-      inCall: shouldRunAndroidCallService(call),
-      muted: effectiveMuted,
-      roomName: roomName,
-    ));
+    unawaited(
+      _android?.update(
+        inCall: shouldRunAndroidCallService(call),
+        muted: effectiveMuted,
+        roomName: roomName,
+      ),
+    );
   }
 
   @override

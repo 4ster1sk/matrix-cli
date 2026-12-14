@@ -163,12 +163,10 @@ void main() {
 
     setUp(() {
       vc = _MockVoiceController();
-      when(
-        () => vc.setParticipantVolume(any(), any(), any()),
-      ).thenAnswer((_) async {});
-      when(
-        () => vc.setParticipantNoiseSuppression(any(), any(), any()),
-      ).thenAnswer((_) async {});
+      when(() => vc.setParticipantVolume(any(), any(), any()))
+          .thenAnswer((_) async {});
+      when(() => vc.setParticipantNoiseSuppression(any(), any(), any()))
+          .thenAnswer((_) async {});
     });
 
     const remoteParticipant = VoiceParticipant(
@@ -201,18 +199,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('200%'), findsNWidgets(2)); // 現在値 + 目盛りラベル
-      verify(
-        () => vc.setParticipantVolume('@bob:example.org', 'BBB', 2.0),
-      ).called(1);
+      verify(() => vc.setParticipantVolume('@bob:example.org', 'BBB', 2.0))
+          .called(1);
 
       // 目盛りの 100% をタップして等倍にリセット。
       await tester.tap(find.text('100%'));
       await tester.pumpAndSettle();
 
       expect(tester.widget<Slider>(find.byType(Slider)).value, 1.0);
-      verify(
-        () => vc.setParticipantVolume('@bob:example.org', 'BBB', 1.0),
-      ).called(1);
+      verify(() => vc.setParticipantVolume('@bob:example.org', 'BBB', 1.0))
+          .called(1);
     });
 
     testWidgets('ローカルミュート ON/OFF で 100% 超のゲイン値が保持される', (tester) async {
@@ -229,16 +225,14 @@ void main() {
       // ミュート ON → 0.0 を適用。
       await tester.tap(find.text('ローカルミュート（自分だけ消音）'));
       await tester.pumpAndSettle();
-      verify(
-        () => vc.setParticipantVolume('@bob:example.org', 'BBB', 0.0),
-      ).called(1);
+      verify(() => vc.setParticipantVolume('@bob:example.org', 'BBB', 0.0))
+          .called(1);
 
       // ミュート OFF → 元の 1.5 に復帰。
       await tester.tap(find.text('ローカルミュート（自分だけ消音）'));
       await tester.pumpAndSettle();
-      verify(
-        () => vc.setParticipantVolume('@bob:example.org', 'BBB', 1.5),
-      ).called(1);
+      verify(() => vc.setParticipantVolume('@bob:example.org', 'BBB', 1.5))
+          .called(1);
     });
 
     testWidgets('初期音量 0.0 はミュート扱いになりスライダー・100% リセットが無効', (tester) async {

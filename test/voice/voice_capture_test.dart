@@ -8,7 +8,8 @@ import 'package:matrix_voice/features/voice/voice_controller.dart';
 import 'package:matrix_voice/features/voice/voice_models.dart';
 
 bool? _findOptionalFlag(Map<String, dynamic> constraints, String key) {
-  final optional = (constraints['optional'] as List).cast<Map<String, dynamic>>();
+  final optional = (constraints['optional'] as List)
+      .cast<Map<String, dynamic>>();
   for (final entry in optional) {
     if (entry.containsKey(key)) return entry[key] as bool?;
   }
@@ -78,7 +79,10 @@ void main() {
       );
       // 送信用は WebRTC 標準の取り込み。
       expect(
-        buildAudioCaptureOptions(settings, rnnoiseAvailable: true).usesCustomCapturer,
+        buildAudioCaptureOptions(
+          settings,
+          rnnoiseAvailable: true,
+        ).usesCustomCapturer,
         isFalse,
       );
       final opts = buildMeterCaptureOptions(settings, rnnoiseAvailable: true);
@@ -102,7 +106,9 @@ void main() {
     });
 
     test('カスタムキャプチャがない環境（非対応 OS 等）では送信用と同じ', () {
-      const settings = AudioSettings(noiseSuppressionMode: NoiseSuppressionMode.off);
+      const settings = AudioSettings(
+        noiseSuppressionMode: NoiseSuppressionMode.off,
+      );
       final send = buildAudioCaptureOptions(settings, rnnoiseAvailable: false);
       final meter = buildMeterCaptureOptions(settings, rnnoiseAvailable: false);
       expect(meter.usesCustomCapturer, isFalse);
@@ -153,7 +159,10 @@ void main() {
       expect(_findOptionalFlag(constraints, 'googNoiseSuppression'), isFalse);
       expect(_findOptionalFlag(constraints, 'googNoiseSuppression2'), isFalse);
       expect(_findOptionalFlag(constraints, 'voiceIsolation'), isFalse);
-      expect(_findOptionalFlag(constraints, 'googTypingNoiseDetection'), isFalse);
+      expect(
+        _findOptionalFlag(constraints, 'googTypingNoiseDetection'),
+        isFalse,
+      );
       expect(_findOptionalFlag(constraints, 'echoCancellation'), isTrue);
       expect(_findOptionalFlag(constraints, 'autoGainControl'), isFalse);
     });
@@ -181,29 +190,32 @@ void main() {
       expect(_findOptionalFlag(constraints, 'echoCancellation'), isFalse);
     });
 
-    test('rnnoise 時（Android: disablesAec=false）は WebRTC AEC を維持しつつ rnnoise=true', () {
-      const settings = AudioSettings(
-        noiseSuppressionMode: NoiseSuppressionMode.rnnoise,
-        echoCancellation: true,
-        autoGainControl: true,
-        inputGainDb: 6.0,
-      );
-      final opts = buildAudioCaptureOptions(
-        settings,
-        rnnoiseAvailable: true,
-        disablesAec: false,
-      );
-      expect(opts.rnnoise, isTrue);
-      expect(opts.noiseSuppression, isFalse);
-      expect(opts.echoCancellation, isTrue);
-      expect(opts.inputGainDb, 6.0);
+    test(
+      'rnnoise 時（Android: disablesAec=false）は WebRTC AEC を維持しつつ rnnoise=true',
+      () {
+        const settings = AudioSettings(
+          noiseSuppressionMode: NoiseSuppressionMode.rnnoise,
+          echoCancellation: true,
+          autoGainControl: true,
+          inputGainDb: 6.0,
+        );
+        final opts = buildAudioCaptureOptions(
+          settings,
+          rnnoiseAvailable: true,
+          disablesAec: false,
+        );
+        expect(opts.rnnoise, isTrue);
+        expect(opts.noiseSuppression, isFalse);
+        expect(opts.echoCancellation, isTrue);
+        expect(opts.inputGainDb, 6.0);
 
-      final constraints = opts.toMediaConstraintsMap();
-      expect(constraints['rnnoise'], isTrue);
-      expect(constraints['inputGainDb'], 6.0);
-      expect(_findOptionalFlag(constraints, 'noiseSuppression'), isFalse);
-      expect(_findOptionalFlag(constraints, 'echoCancellation'), isTrue);
-    });
+        final constraints = opts.toMediaConstraintsMap();
+        expect(constraints['rnnoise'], isTrue);
+        expect(constraints['inputGainDb'], 6.0);
+        expect(_findOptionalFlag(constraints, 'noiseSuppression'), isFalse);
+        expect(_findOptionalFlag(constraints, 'echoCancellation'), isTrue);
+      },
+    );
 
     test('rnnoise 時（非対応環境）は WebRTC NS にフォールバックする', () {
       const settings = AudioSettings(

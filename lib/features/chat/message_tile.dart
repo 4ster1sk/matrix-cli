@@ -249,9 +249,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 if (last != null) ...[
                   const SizedBox(width: 12),
                   Text(
-                    l10n.chatThreadLastUpdated(
-                      formatRelativeTime(last, l10n),
-                    ),
+                    l10n.chatThreadLastUpdated(formatRelativeTime(last, l10n)),
                     style: MvText.time,
                   ),
                 ],
@@ -483,7 +481,10 @@ class _TimelineEventBuilderState extends State<TimelineEventBuilder> {
   /// 見つからなかった（null）ときは取り直さない。
   Future<Event?> _load() {
     late final Future<Event?> future;
-    future = widget.timeline.getEventById(widget.eventId).catchError((Object e, StackTrace s) {
+    future = widget.timeline.getEventById(widget.eventId).catchError((
+      Object e,
+      StackTrace s,
+    ) {
       log('chat').fine('イベントを取得できません: ${widget.eventId}', e, s);
       if (identical(_future, future)) _future = null;
       return null;
@@ -534,13 +535,23 @@ class _SendError extends StatelessWidget {
             style: const TextStyle(color: MvColors.danger, fontSize: 12),
           ),
           TextButton(
-            onPressed: () => unawaited(runUiAction(context, () => event.sendAgain(),
-                errorMessage: l10n.chatResendFailed)),
+            onPressed: () => unawaited(
+              runUiAction(
+                context,
+                () => event.sendAgain(),
+                errorMessage: l10n.chatResendFailed,
+              ),
+            ),
             child: Text(l10n.chatResend),
           ),
           TextButton(
-            onPressed: () => unawaited(runUiAction(context, () => event.cancelSend(),
-                errorMessage: l10n.chatDiscardFailed)),
+            onPressed: () => unawaited(
+              runUiAction(
+                context,
+                () => event.cancelSend(),
+                errorMessage: l10n.chatDiscardFailed,
+              ),
+            ),
             child: Text(l10n.chatDiscard),
           ),
         ],
@@ -562,7 +573,9 @@ class SystemEventTile extends StatelessWidget {
     final l10n = context.l10n;
     final who = event.senderFromMemoryOrFallback.calcDisplayname();
     final call = callPresence;
-    final (icon, text) = call != null ? _call(who, call, l10n) : _other(who, l10n);
+    final (icon, text) = call != null
+        ? _call(who, call, l10n)
+        : _other(who, l10n);
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 6, 16, 6),
       child: Row(
@@ -640,15 +653,9 @@ class SystemEventTile extends StatelessWidget {
         l10n.chatSystemKicked(who, target),
       ),
       'leave' => (Icons.logout, l10n.chatSystemLeft(target)),
-      'invite' => (
-        Icons.person_add_alt,
-        l10n.chatSystemInvited(who, target),
-      ),
+      'invite' => (Icons.person_add_alt, l10n.chatSystemInvited(who, target)),
       'ban' => (Icons.gavel, l10n.chatSystemBanned(who, target)),
-      _ => (
-        Icons.person_outline,
-        l10n.chatSystemMembershipChanged(target),
-      ),
+      _ => (Icons.person_outline, l10n.chatSystemMembershipChanged(target)),
     };
   }
 }

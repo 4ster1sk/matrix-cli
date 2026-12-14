@@ -75,40 +75,41 @@ class AudioSettings {
     bool? echoCancellation,
     bool? autoGainControl,
     VoiceJoinMuteMode? joinMuteMode,
-  }) =>
-      AudioSettings(
-        inputDeviceId:
-            clearInputDevice ? null : (inputDeviceId ?? this.inputDeviceId),
-        outputDeviceId:
-            clearOutputDevice ? null : (outputDeviceId ?? this.outputDeviceId),
-        inputMode: inputMode ?? this.inputMode,
-        vadThresholdDb: vadThresholdDb ?? this.vadThresholdDb,
-        pttKey: pttKey ?? this.pttKey,
-        noiseSuppressionMode: noiseSuppressionMode ?? this.noiseSuppressionMode,
-        defaultRemoteNoiseSuppression:
-            defaultRemoteNoiseSuppression ?? this.defaultRemoteNoiseSuppression,
-        inputGainDb: inputGainDb != null
-            ? clampMicInputGainDb(inputGainDb)
-            : this.inputGainDb,
-        echoCancellation: echoCancellation ?? this.echoCancellation,
-        autoGainControl: autoGainControl ?? this.autoGainControl,
-        joinMuteMode: joinMuteMode ?? this.joinMuteMode,
-      );
+  }) => AudioSettings(
+    inputDeviceId: clearInputDevice
+        ? null
+        : (inputDeviceId ?? this.inputDeviceId),
+    outputDeviceId: clearOutputDevice
+        ? null
+        : (outputDeviceId ?? this.outputDeviceId),
+    inputMode: inputMode ?? this.inputMode,
+    vadThresholdDb: vadThresholdDb ?? this.vadThresholdDb,
+    pttKey: pttKey ?? this.pttKey,
+    noiseSuppressionMode: noiseSuppressionMode ?? this.noiseSuppressionMode,
+    defaultRemoteNoiseSuppression:
+        defaultRemoteNoiseSuppression ?? this.defaultRemoteNoiseSuppression,
+    inputGainDb: inputGainDb != null
+        ? clampMicInputGainDb(inputGainDb)
+        : this.inputGainDb,
+    echoCancellation: echoCancellation ?? this.echoCancellation,
+    autoGainControl: autoGainControl ?? this.autoGainControl,
+    joinMuteMode: joinMuteMode ?? this.joinMuteMode,
+  );
 
   Map<String, Object?> toJson() => {
-        'inputDeviceId': inputDeviceId,
-        'outputDeviceId': outputDeviceId,
-        'inputMode': inputMode.name,
-        'vadThresholdDb': vadThresholdDb,
-        'pttKey': pttKey,
-        'noiseSuppressionMode': noiseSuppressionMode.name,
-        'noiseSuppression': noiseSuppressionMode != NoiseSuppressionMode.off,
-        'defaultRemoteNoiseSuppression': defaultRemoteNoiseSuppression,
-        'inputGainDb': inputGainDb,
-        'echoCancellation': echoCancellation,
-        'autoGainControl': autoGainControl,
-        'joinMuteMode': joinMuteMode.name,
-      };
+    'inputDeviceId': inputDeviceId,
+    'outputDeviceId': outputDeviceId,
+    'inputMode': inputMode.name,
+    'vadThresholdDb': vadThresholdDb,
+    'pttKey': pttKey,
+    'noiseSuppressionMode': noiseSuppressionMode.name,
+    'noiseSuppression': noiseSuppressionMode != NoiseSuppressionMode.off,
+    'defaultRemoteNoiseSuppression': defaultRemoteNoiseSuppression,
+    'inputGainDb': inputGainDb,
+    'echoCancellation': echoCancellation,
+    'autoGainControl': autoGainControl,
+    'joinMuteMode': joinMuteMode.name,
+  };
 
   /// 保存済み JSON から復元する。型が合わないフィールドは例外にせず既定値を使う。
   factory AudioSettings.fromJson(Map<String, Object?> json) {

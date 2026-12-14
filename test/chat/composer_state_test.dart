@@ -93,7 +93,8 @@ void main() {
     addTearDown(stateChanged.close);
     final voice = _MockVoiceController();
     when(() => voice.state).thenReturn(const VoiceCallState());
-    when(() => voice.roomParticipantsChanged).thenAnswer((_) => roomChanged.stream);
+    when(() => voice.roomParticipantsChanged)
+        .thenAnswer((_) => roomChanged.stream);
     when(() => voice.stateStream).thenAnswer((_) => stateChanged.stream);
 
     final container = ProviderContainer(

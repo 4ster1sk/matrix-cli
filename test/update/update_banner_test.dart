@@ -15,7 +15,11 @@ import 'package:matrix_voice/features/update/update_providers.dart';
 import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _current = BuildInfo(buildNumber: 100, commitSha: 'aaaaaaa', repository: 'o/r');
+const _current = BuildInfo(
+  buildNumber: 100,
+  commitSha: 'aaaaaaa',
+  repository: 'o/r',
+);
 
 final _remote = RemoteBuild(
   buildNumber: 120,
@@ -53,13 +57,17 @@ void main() {
     expect(find.text('本体'), findsOneWidget);
 
     // 確認の結果を直接入れる。
-    container.read(updateCheckProvider.notifier).state = UpdateStatus(latest: _remote);
+    container.read(updateCheckProvider.notifier).state = UpdateStatus(
+      latest: _remote,
+    );
     await tester.pump();
     expect(find.textContaining('新しい Nightly ビルドがあります: 120'), findsOneWidget);
     expect(find.text('本体'), findsOneWidget);
 
     await tester.tap(find.byTooltip('このビルドの通知を閉じる'));
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
     await tester.pump();
     expect(find.textContaining('新しい Nightly ビルドがあります'), findsNothing);
   });
@@ -70,11 +78,16 @@ void main() {
       final container = ProviderContainer.test(
         overrides: [
           buildInfoProvider.overrideWithValue(_current),
-          updateSettingsProvider.overrideWithBuild((ref, notifier) async => const UpdateSettings()),
+          updateSettingsProvider.overrideWithBuild(
+            (ref, notifier) async => const UpdateSettings(),
+          ),
           updateHttpClientProvider.overrideWithValue(
             MockClient((_) async {
               calls++;
-              return http.Response(jsonEncode({'build': 1, 'commit': 'x'}), 200);
+              return http.Response(
+                jsonEncode({'build': 1, 'commit': 'x'}),
+                200,
+              );
             }),
           ),
         ],

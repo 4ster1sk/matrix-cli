@@ -29,7 +29,10 @@ class TrayCallState {
 
   @override
   bool operator ==(Object other) =>
-      other is TrayCallState && other.inCall == inCall && other.muted == muted && other.roomName == roomName;
+      other is TrayCallState &&
+      other.inCall == inCall &&
+      other.muted == muted &&
+      other.roomName == roomName;
 
   @override
   int get hashCode => Object.hash(inCall, muted, roomName);
@@ -113,7 +116,8 @@ class DesktopShell {
     }
   }
 
-  String _iconPath({required bool muted}) => muted ? 'assets/icons/tray_muted.png' : 'assets/icons/tray.png';
+  String _iconPath({required bool muted}) =>
+      muted ? 'assets/icons/tray_muted.png' : 'assets/icons/tray.png';
 
   String _tooltipFor(TrayCallState state) => state.inCall
       ? _l10n().trayTooltipInCall(AppConfig.appName, state.roomName ?? '')
@@ -121,12 +125,17 @@ class DesktopShell {
 
   Future<void> updateCall(TrayCallState state) async {
     if (state == _call) return;
-    final iconChanged = state.muted != _call.muted || state.inCall != _call.inCall;
+    final iconChanged =
+        state.muted != _call.muted || state.inCall != _call.inCall;
     _call = state;
     final tray = _tray;
     if (tray == null) return;
     try {
-      if (iconChanged) tray.icon = ImageAsset.fromAsset(_iconPath(muted: state.inCall && state.muted));
+      if (iconChanged) {
+        tray.icon = ImageAsset.fromAsset(
+          _iconPath(muted: state.inCall && state.muted),
+        );
+      }
       tray.setTooltip(_tooltipFor(state));
       _rebuildMenu();
     } on Object catch (e) {
@@ -161,7 +170,9 @@ class DesktopShell {
       final i = MenuItem.createWithLabelAndType(label, type);
       if (i == null) return;
       i.isEnabled = enabled;
-      if (checked != null) i.state = checked ? MenuItemState.checked : MenuItemState.unchecked;
+      if (checked != null) {
+        i.state = checked ? MenuItemState.checked : MenuItemState.unchecked;
+      }
       i.addListener((event) {
         if (event is MenuItemClickedEvent) onClick();
       });
@@ -172,7 +183,12 @@ class DesktopShell {
     menu.addSeparator();
     if (_call.inCall) {
       item(l10n.trayInCall(_call.roomName ?? ''), () {}, enabled: false);
-      item(l10n.trayMuteMic, onToggleMute, type: MenuItemType.checkbox, checked: _call.muted);
+      item(
+        l10n.trayMuteMic,
+        onToggleMute,
+        type: MenuItemType.checkbox,
+        checked: _call.muted,
+      );
       item(l10n.trayDisconnect, onDisconnect);
       menu.addSeparator();
     }

@@ -27,7 +27,9 @@ class ResponsiveShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return UpdateBannerHost(
-      child: isCompactLayout(context) ? const _MobileShell() : const _DesktopShell(),
+      child: isCompactLayout(context)
+          ? const _MobileShell()
+          : const _DesktopShell(),
     );
   }
 }
@@ -39,8 +41,12 @@ class _DesktopShell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final nav = ref.watch(navProvider);
     final roomId = nav.roomId;
-    final showRight = roomId != null && nav.showRightPanel && nav.mainView == MainView.chat;
-    final showVoiceChat = roomId != null && nav.mainView == MainView.voice && nav.showVoiceChatPane;
+    final showRight =
+        roomId != null && nav.showRightPanel && nav.mainView == MainView.chat;
+    final showVoiceChat =
+        roomId != null &&
+        nav.mainView == MainView.voice &&
+        nav.showVoiceChatPane;
     return Scaffold(
       backgroundColor: MvColors.base,
       body: SafeArea(
@@ -118,11 +124,16 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(MvSize.gap),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const ServerRail(),
-              const SizedBox(width: MvSize.gap),
-              ChannelSidebar(onNavigate: () => _scaffold.currentState?.closeDrawer()),
-            ]),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const ServerRail(),
+                const SizedBox(width: MvSize.gap),
+                ChannelSidebar(
+                  onNavigate: () => _scaffold.currentState?.closeDrawer(),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -157,7 +168,12 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
 }
 
 class _MainArea extends ConsumerWidget {
-  const _MainArea({required this.roomId, required this.view, this.onOpenDrawer, this.onOpenMembers});
+  const _MainArea({
+    required this.roomId,
+    required this.view,
+    this.onOpenDrawer,
+    this.onOpenMembers,
+  });
   final String? roomId;
   final MainView view;
   final VoidCallback? onOpenDrawer;
@@ -192,21 +208,33 @@ class _Welcome extends StatelessWidget {
   final VoidCallback? onOpenDrawer;
 
   @override
-  Widget build(BuildContext context) => Stack(children: [
-        if (onOpenDrawer != null)
-          Positioned(
-            left: 8,
-            top: 8,
-            child: IconButton(onPressed: onOpenDrawer, icon: const Icon(Icons.menu)),
+  Widget build(BuildContext context) => Stack(
+    children: [
+      if (onOpenDrawer != null)
+        Positioned(
+          left: 8,
+          top: 8,
+          child: IconButton(
+            onPressed: onOpenDrawer,
+            icon: const Icon(Icons.menu),
           ),
-        Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.forum_outlined, size: 48, color: MvColors.accentBright),
+        ),
+      Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.forum_outlined,
+              size: 48,
+              color: MvColors.accentBright,
+            ),
             const SizedBox(height: 12),
             Text(context.l10n.shellWelcomeTitle, style: MvText.header),
             const SizedBox(height: 4),
             Text(context.l10n.shellWelcomeBody, style: MvText.dim),
-          ]),
+          ],
         ),
-      ]);
+      ),
+    ],
+  );
 }
