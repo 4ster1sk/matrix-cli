@@ -4,8 +4,10 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix_voice/features/voice/audio_settings.dart';
@@ -21,6 +23,42 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 class _MockVoiceController extends Mock implements VoiceController {}
 
 class _FakeAudioSettings extends Fake implements AudioSettings {}
+
+class _FakeMediaStreamTrack extends Fake implements rtc.MediaStreamTrack {
+  @override
+  bool enabled = true;
+}
+
+class _FakeRemoteAudioTrack extends Fake implements lk.RemoteAudioTrack {
+  _FakeRemoteAudioTrack(this._mediaStreamTrack, {this.active = false});
+
+  final _FakeMediaStreamTrack _mediaStreamTrack;
+  bool active;
+  int disableCalls = 0;
+  int enableCalls = 0;
+
+  @override
+  rtc.MediaStreamTrack get mediaStreamTrack => _mediaStreamTrack;
+
+  @override
+  bool get isActive => active;
+
+  @override
+  Future<void> disable() async {
+    disableCalls++;
+    if (active) {
+      _mediaStreamTrack.enabled = false;
+    }
+  }
+
+  @override
+  Future<void> enable() async {
+    enableCalls++;
+    if (active) {
+      _mediaStreamTrack.enabled = true;
+    }
+  }
+}
 
 void main() {
   setUpAll(() {
@@ -256,6 +294,80 @@ void main() {
       expect(vc.state.selfMuted, isTrue);
       expect(vc.state.selfDeafened, isFalse);
     });
+
+    test('shouldSubscribeParticipantAudio は未 deafen のみ true を返す', () {
+      expect(
+        VoiceController.shouldSubscribeParticipantAudio(deafened: true),
+        isFalse,
+      );
+      expect(
+        VoiceController.shouldSubscribeParticipantAudio(deafened: false),
+        isTrue,
+      );
+    });
+
+    test(
+      'speakerMuted 中に未開始（isActive == false）のリモート音声を受信しても無音化され、解除後は音量が復元される',
+      () async {
+        final appliedVolumes = <double>[];
+        final vc = VoiceController(
+          client,
+          settings: const AudioSettings(
+            joinMuteMode: VoiceJoinMuteMode.speakerMuted,
+          ),
+          httpClient: MockClient((_) async => http.Response('', 500)),
+          applyRemoteVolume: (volume, _) async => appliedVolumes.add(volume),
+          applyRemoteNoiseSuppression: (_, _, {double volume = 1.0}) async =>
+              false,
+        );
+        addTearDown(vc.dispose);
+
+        await vc.join(room);
+        expect(vc.state.selfDeafened, isTrue);
+
+        // livekit_client は TrackSubscribedEvent を track.start() より前に発火するため
+        // active == false の状態で _applyRemoteAudio が呼ばれる。
+        final mediaTrack = _FakeMediaStreamTrack();
+        final remoteTrack = _FakeRemoteAudioTrack(mediaTrack, active: false);
+
+        await vc.applyRemoteAudioForTest(
+          '@bob:example.org:DEV1',
+          remoteTrack,
+          source: lk.TrackSource.microphone,
+        );
+
+        expect(mediaTrack.enabled, isFalse);
+        expect(remoteTrack.disableCalls, 1);
+        expect(appliedVolumes, [0.0]);
+
+        // 配信音声（screenShareAudio）も同様に無音化される。
+        final screenMediaTrack = _FakeMediaStreamTrack();
+        final screenRemoteTrack = _FakeRemoteAudioTrack(
+          screenMediaTrack,
+          active: false,
+        );
+        await vc.applyRemoteAudioForTest(
+          '@bob:example.org:DEV1',
+          screenRemoteTrack,
+          source: lk.TrackSource.screenShareAudio,
+        );
+        expect(screenMediaTrack.enabled, isFalse);
+        expect(screenRemoteTrack.disableCalls, 1);
+        expect(appliedVolumes, [0.0, 0.0]);
+
+        // スピーカーミュート解除後は有効化され既定音量（1.0）に戻る。
+        await vc.setDeafened(false);
+        remoteTrack.active = true;
+        await vc.applyRemoteAudioForTest(
+          '@bob:example.org:DEV1',
+          remoteTrack,
+          source: lk.TrackSource.microphone,
+        );
+        expect(mediaTrack.enabled, isTrue);
+        expect(remoteTrack.enableCalls, 1);
+        expect(appliedVolumes, [0.0, 0.0, kDefaultParticipantVolume]);
+      },
+    );
   });
 
   group('VoiceSettingsPage joinMuteMode dropdown', () {

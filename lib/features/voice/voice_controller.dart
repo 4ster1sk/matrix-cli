@@ -1437,6 +1437,14 @@ class VoiceController {
     _rebuildParticipants();
   }
 
+  /// テスト用: 受信したリモート音声トラックへのミュート・音量・RNNoise 適用を直接実行する。
+  @visibleForTesting
+  Future<void> applyRemoteAudioForTest(
+    String identity,
+    lk.RemoteAudioTrack track, {
+    required lk.TrackSource source,
+  }) => _applyRemoteAudio(identity, track, source: source);
+
   Future<void> _applyRemoteAudio(
     String identity,
     lk.RemoteAudioTrack track, {
@@ -1450,25 +1458,30 @@ class VoiceController {
         if (_deafened ||
             !_watchedStreamIds.contains(streamId) ||
             _mutedStreamAudios.contains(streamId)) {
+          track.mediaStreamTrack.enabled = false;
           await track.disable();
-          await rtc.Helper.setVolume(0, track.mediaStreamTrack);
+          await _applyRemoteVolume(0, track.mediaStreamTrack);
         } else {
+          track.mediaStreamTrack.enabled = true;
           await track.enable();
           final v = _streamAudioVolumes[streamId] ?? kDefaultParticipantVolume;
-          await rtc.Helper.setVolume(v, track.mediaStreamTrack);
+          await _applyRemoteVolume(v, track.mediaStreamTrack);
         }
         return;
       }
       if (_deafened) {
+        track.mediaStreamTrack.enabled = false;
         await track.disable();
+        await _applyRemoteVolume(0, track.mediaStreamTrack);
       } else {
+        track.mediaStreamTrack.enabled = true;
         await track.enable();
         final v = _volumes[participantKey];
         final userId = _userIdFromParticipantKey(participantKey);
         final nsEnabled = effectiveParticipantNoiseSuppression(userId);
         await _applyRemoteMicAudioProcessing(
           track.mediaStreamTrack,
-          volume: v,
+          volume: v ?? kDefaultParticipantVolume,
           noiseSuppression: nsEnabled,
         );
       }
@@ -2150,6 +2163,11 @@ class VoiceController {
     }
   }
 
+  /// 参加者マイク音声トラックを購読すべきかを返す。
+  @visibleForTesting
+  static bool shouldSubscribeParticipantAudio({required bool deafened}) =>
+      !deafened;
+
   /// 指定の配信映像トラックを購読すべきかを返す。
   @visibleForTesting
   static bool shouldSubscribeStreamVideo({
@@ -2178,7 +2196,7 @@ class VoiceController {
     }
   }
 
-  /// 参加者マイクは常に購読し、配信映像・配信音声は視聴中のものだけ購読する。
+  /// スピーカーミュート中は音声トラックを購読せず、配信映像・配信音声は視聴中のものだけ購読する。
   void _syncTrackSubscriptions() {
     for (final r in _allLkRooms) {
       if (r.connectionState != lk.ConnectionState.connected) continue;
@@ -2232,8 +2250,8 @@ class VoiceController {
           muted: _mutedStreamAudios.contains(streamId),
         );
       } else {
-        // 参加者マイク音声は常に購読する。
-        want = true;
+        // スピーカーミュート中は参加者マイク音声も購読しない。
+        want = shouldSubscribeParticipantAudio(deafened: _deafened);
       }
     } else {
       return;
