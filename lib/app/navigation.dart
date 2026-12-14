@@ -245,13 +245,23 @@ class NavLocationStore {
 }
 
 class NavController extends Notifier<NavState> {
+  /// ログアウト直後の空状態を保存しないためのフラグ。
+  /// 次のユーザー操作（スペース / ルームの選択）で再び有効になる。
+  bool _saveEnabled = true;
+
   @override
   NavState build() {
     // 画面位置が変わったら次回起動用に保存する（初回ビルドでは保存しない）。
     listenSelf((previous, next) {
       if (previous == null) return;
-      if (previous.location == next.location) return;
-      unawaited(ref.read(navLocationStoreProvider).save(next.location));
+      final location = next.location;
+      if (!_saveEnabled) {
+        // ログアウトで初期化しただけの空状態は保存しない。
+        if (location.isEmpty) return;
+        _saveEnabled = true;
+      }
+      if (previous.location == location) return;
+      unawaited(ref.read(navLocationStoreProvider).save(location));
     });
     return const NavState();
   }
@@ -260,6 +270,16 @@ class NavController extends Notifier<NavState> {
   void restore(NavLocation location) {
     if (location.isEmpty) return;
     state = NavState.fromLocation(location);
+  }
+
+  /// ログアウト / アカウント切り替え時に画面位置を初期化する。
+  ///
+  /// `invalidate` を使うと再ビルドで空の状態が保存キューに積まれ、
+  /// 直後の [NavLocationStore.clear] を上書きするおそれがあるため、
+  /// 状態だけを戻して空状態の保存を抑止する。
+  void resetForLogout() {
+    _saveEnabled = false;
+    state = const NavState();
   }
 
   void selectSpace(String? spaceId) {

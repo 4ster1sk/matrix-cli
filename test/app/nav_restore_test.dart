@@ -440,6 +440,19 @@ void main() {
       expect(await loadStartupNavLocation(client, NavLocationStore()), isNull);
     });
 
+    test('roomsLoading が null でもルームが見つからなければ復元しない', () async {
+      await NavLocationStore()
+          .save(const NavLocation(roomId: '!room:example.org'));
+      final client = _clientWith([]);
+      when(() => client.isLogged()).thenReturn(true);
+      when(() => client.roomsLoading).thenReturn(null);
+
+      expect(
+        await loadStartupNavLocation(client, NavLocationStore()),
+        const NavLocation(),
+      );
+    });
+
     test('roomsLoading が失敗したら復元しない', () async {
       await NavLocationStore()
           .save(const NavLocation(roomId: '!room:example.org'));

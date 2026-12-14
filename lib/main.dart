@@ -32,11 +32,20 @@ Future<void> main() async {
 
   // 前回開いていた場所を復元する。失敗しても起動は続ける。
   try {
+    // DB の読み込みが固まっても起動できないままにならないよう打ち切る。
     final startup = await loadStartupNavLocation(
       manager.client,
       container.read(navLocationStoreProvider),
+    ).timeout(
+      const Duration(seconds: 3),
+      onTimeout: () {
+        log('navigation').warning(
+          '前回の場所の読み込みが時間内に終わらないため、ホームで起動します',
+        );
+        return null;
+      },
     );
-    if (startup != null && !startup.isEmpty) {
+    if (startup != null) {
       container.read(navProvider.notifier).restore(startup);
     }
   } catch (e, s) {
