@@ -6,6 +6,7 @@
 
 - 設計の原本は `docs/design/implementation_plan.md`、UI デザイン案は `docs/design/implementation_plan.svg`。
 - **コミットメッセージは日本語**で書く。1 行目は要約（50 文字程度）、空行のあとに必要なら詳細を書く。
+- **コミットする前に必ず `dart format` を実行する**。追跡対象の Dart ファイル全体を整形し（`git ls-files -z -- '*.dart' | xargs -0 -r dart format`）、整形差分も同じコミットに含める。FVM 環境では `dart` を `fvm dart` に読み替える。
 - フェーズ（P0〜P6）の区切りごとにコミットする。
 - push はリモートが指定された場合だけ行う。
 
