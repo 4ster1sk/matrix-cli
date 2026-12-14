@@ -29,11 +29,7 @@ class _FakeMatrixFile extends Fake implements MatrixFile {}
 class _FakeMatrixLocalizations extends Fake implements MatrixLocalizations {}
 
 final class _FakePlatformFile extends PlatformFile {
-  _FakePlatformFile({
-    required this.name,
-    this.bytes,
-    this.readError,
-  });
+  _FakePlatformFile({required this.name, this.bytes, this.readError});
 
   @override
   final String name;
@@ -128,11 +124,13 @@ void main() {
     when(() => ev.eventId).thenReturn(EventId(id));
     when(() => ev.body).thenReturn(body);
     when(() => ev.content).thenReturn({'body': body});
-    when(() => ev.calcLocalizedBody(
-          any(),
-          hideReply: any(named: 'hideReply'),
-          hideEdit: any(named: 'hideEdit'),
-        )).thenReturn(body);
+    when(
+      () => ev.calcLocalizedBody(
+        any(),
+        hideReply: any(named: 'hideReply'),
+        hideEdit: any(named: 'hideEdit'),
+      ),
+    ).thenReturn(body);
     when(() => ev.senderFromMemoryOrFallback).thenReturn(user);
     return ev;
   }
@@ -145,22 +143,22 @@ void main() {
         locale: const Locale('ja'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: Composer(room: room),
-        ),
+        home: Scaffold(body: Composer(room: room)),
       ),
     );
   }
 
   testWidgets('テキスト送信失敗時に本文と返信先が復元される', (tester) async {
     final replyEvent = mockEvent(r'$reply1', '元のメッセージ');
-    when(() => room.sendTextEvent(
-          any(),
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        )).thenThrow(Exception('network error'));
+    when(
+      () => room.sendTextEvent(
+        any(),
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    ).thenThrow(Exception('network error'));
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -175,7 +173,9 @@ void main() {
     await tester.tap(find.byKey(const Key('composer.send')));
     await tester.pumpAndSettle();
 
-    final tf = tester.widget<TextField>(find.byKey(const Key('composer.input')));
+    final tf = tester.widget<TextField>(
+      find.byKey(const Key('composer.input')),
+    );
     expect(tf.controller!.text, '送信したい本文');
     expect(
       container.read(composerTargetProvider('!room:example.org')).replyTo,
@@ -186,13 +186,15 @@ void main() {
 
   testWidgets('編集送信失敗時に元本文ではなく編集中の下書きと編集対象が復元される', (tester) async {
     final editEvent = mockEvent(r'$edit1', '編集前の本文');
-    when(() => room.sendTextEvent(
-          any(),
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        )).thenThrow(Exception('edit failed'));
+    when(
+      () => room.sendTextEvent(
+        any(),
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    ).thenThrow(Exception('edit failed'));
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -207,7 +209,9 @@ void main() {
     await tester.tap(find.byKey(const Key('composer.send')));
     await tester.pumpAndSettle();
 
-    final tf = tester.widget<TextField>(find.byKey(const Key('composer.input')));
+    final tf = tester.widget<TextField>(
+      find.byKey(const Key('composer.input')),
+    );
     expect(tf.controller!.text, '編集後の下書き');
     expect(
       container.read(composerTargetProvider('!room:example.org')).editing,
@@ -222,12 +226,14 @@ void main() {
     ];
 
     var callCount = 0;
-    when(() => room.sendFileEvent(
-          any(),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-          shrinkImageMaxDimension: any(named: 'shrinkImageMaxDimension'),
-        )).thenAnswer((_) async {
+    when(
+      () => room.sendFileEvent(
+        any(),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+        shrinkImageMaxDimension: any(named: 'shrinkImageMaxDimension'),
+      ),
+    ).thenAnswer((_) async {
       callCount++;
       if (callCount == 1) return const EventId(r'$sent1');
       throw Exception('upload failed');
@@ -243,13 +249,18 @@ void main() {
     expect(find.textContaining('first.png'), findsOneWidget);
     expect(find.textContaining('second.png'), findsOneWidget);
 
-    await tester.enterText(find.byKey(const Key('composer.input')), '画像付きメッセージ');
+    await tester.enterText(
+      find.byKey(const Key('composer.input')),
+      '画像付きメッセージ',
+    );
     await tester.tap(find.byKey(const Key('composer.send')));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('first.png'), findsNothing);
     expect(find.textContaining('second.png'), findsOneWidget);
-    final tf = tester.widget<TextField>(find.byKey(const Key('composer.input')));
+    final tf = tester.widget<TextField>(
+      find.byKey(const Key('composer.input')),
+    );
     expect(tf.controller!.text, '画像付きメッセージ');
   });
 
@@ -257,19 +268,23 @@ void main() {
     fakePicker.nextFiles = [
       _FakePlatformFile(name: 'ok.txt', bytes: Uint8List.fromList([65, 66])),
     ];
-    when(() => room.sendFileEvent(
-          any(),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-          shrinkImageMaxDimension: any(named: 'shrinkImageMaxDimension'),
-        )).thenAnswer((_) async => const EventId(r'$file1'));
-    when(() => room.sendTextEvent(
-          any(),
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        )).thenAnswer((_) async => const EventId(r'$text1'));
+    when(
+      () => room.sendFileEvent(
+        any(),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+        shrinkImageMaxDimension: any(named: 'shrinkImageMaxDimension'),
+      ),
+    ).thenAnswer((_) async => const EventId(r'$file1'));
+    when(
+      () => room.sendTextEvent(
+        any(),
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    ).thenAnswer((_) async => const EventId(r'$text1'));
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -283,12 +298,13 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('ok.txt'), findsNothing);
-    final tf = tester.widget<TextField>(find.byKey(const Key('composer.input')));
+    final tf = tester.widget<TextField>(
+      find.byKey(const Key('composer.input')),
+    );
     expect(tf.controller!.text, isEmpty);
   });
 
-  testWidgets('ファイル選択時に一部ファイル読込が失敗しても他ファイルは添付されエラー通知される',
-      (tester) async {
+  testWidgets('ファイル選択時に一部ファイル読込が失敗しても他ファイルは添付されエラー通知される', (tester) async {
     fakePicker.nextFiles = [
       _FakePlatformFile(name: 'bad.bin', readError: Exception('read error')),
       _FakePlatformFile(name: 'good.txt', bytes: Uint8List.fromList([7, 8, 9])),
@@ -308,13 +324,15 @@ void main() {
 
   testWidgets('送信中に dispose された後に失敗しても FocusNode 例外が起きない', (tester) async {
     final completer = Completer<EventId?>();
-    when(() => room.sendTextEvent(
-          any(),
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        )).thenAnswer((_) => completer.future);
+    when(
+      () => room.sendTextEvent(
+        any(),
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    ).thenAnswer((_) => completer.future);
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -342,19 +360,20 @@ void main() {
     expect(find.textContaining('送信できませんでした'), findsOneWidget);
   });
 
-  testWidgets('送信中に新規入力・新規添付を追加した状態で失敗しても新規入力と返信先を上書きしない',
-      (tester) async {
+  testWidgets('送信中に新規入力・新規添付を追加した状態で失敗しても新規入力と返信先を上書きしない', (tester) async {
     final replyEvent = mockEvent(r'$reply1', '元のメッセージ');
     final completer = Completer<EventId?>();
     fakePicker.nextFiles = [
       _FakePlatformFile(name: 'old.png', bytes: Uint8List.fromList([1, 2])),
     ];
-    when(() => room.sendFileEvent(
-          any(),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-          shrinkImageMaxDimension: any(named: 'shrinkImageMaxDimension'),
-        )).thenAnswer((_) => completer.future);
+    when(
+      () => room.sendFileEvent(
+        any(),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+        shrinkImageMaxDimension: any(named: 'shrinkImageMaxDimension'),
+      ),
+    ).thenAnswer((_) => completer.future);
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -382,7 +401,9 @@ void main() {
     completer.completeError(Exception('upload failed'));
     await tester.pumpAndSettle();
 
-    final tf = tester.widget<TextField>(find.byKey(const Key('composer.input')));
+    final tf = tester.widget<TextField>(
+      find.byKey(const Key('composer.input')),
+    );
     expect(tf.controller!.text, '新しい入力');
     expect(
       container.read(composerTargetProvider('!room:example.org')).isEmpty,
@@ -392,25 +413,30 @@ void main() {
     expect(find.textContaining('new.png'), findsOneWidget);
   });
 
-  testWidgets('添付送信成功後にテキスト送信のみ失敗した場合、送信済み添付は再添付されず本文と返信先のみ復元される',
-      (tester) async {
+  testWidgets('添付送信成功後にテキスト送信のみ失敗した場合、送信済み添付は再添付されず本文と返信先のみ復元される', (
+    tester,
+  ) async {
     final replyEvent = mockEvent(r'$reply2', '返信対象');
     fakePicker.nextFiles = [
       _FakePlatformFile(name: 'sent.png', bytes: Uint8List.fromList([1, 2])),
     ];
-    when(() => room.sendFileEvent(
-          any(),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-          shrinkImageMaxDimension: any(named: 'shrinkImageMaxDimension'),
-        )).thenAnswer((_) async => const EventId(r'$file_ok'));
-    when(() => room.sendTextEvent(
-          any(),
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        )).thenThrow(Exception('text failed'));
+    when(
+      () => room.sendFileEvent(
+        any(),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+        shrinkImageMaxDimension: any(named: 'shrinkImageMaxDimension'),
+      ),
+    ).thenAnswer((_) async => const EventId(r'$file_ok'));
+    when(
+      () => room.sendTextEvent(
+        any(),
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    ).thenThrow(Exception('text failed'));
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -428,7 +454,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('sent.png'), findsNothing);
-    final tf = tester.widget<TextField>(find.byKey(const Key('composer.input')));
+    final tf = tester.widget<TextField>(
+      find.byKey(const Key('composer.input')),
+    );
     expect(tf.controller!.text, '失敗する本文');
     expect(
       container.read(composerTargetProvider('!room:example.org')).replyTo,
@@ -441,12 +469,14 @@ void main() {
     fakePicker.nextFiles = [
       _FakePlatformFile(name: 'only_file.png', bytes: Uint8List.fromList([1])),
     ];
-    when(() => room.sendFileEvent(
-          any(),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-          shrinkImageMaxDimension: any(named: 'shrinkImageMaxDimension'),
-        )).thenThrow(Exception('upload failed'));
+    when(
+      () => room.sendFileEvent(
+        any(),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+        shrinkImageMaxDimension: any(named: 'shrinkImageMaxDimension'),
+      ),
+    ).thenThrow(Exception('upload failed'));
 
     final container = ProviderContainer();
     addTearDown(container.dispose);
@@ -464,7 +494,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('only_file.png'), findsOneWidget);
-    final tf = tester.widget<TextField>(find.byKey(const Key('composer.input')));
+    final tf = tester.widget<TextField>(
+      find.byKey(const Key('composer.input')),
+    );
     expect(tf.controller!.text, isEmpty);
     expect(
       container.read(composerTargetProvider('!room:example.org')).isEmpty,

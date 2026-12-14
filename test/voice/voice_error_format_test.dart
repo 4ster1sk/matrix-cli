@@ -15,18 +15,34 @@ void main() {
   test('LivekitTokenErrorCode をすべて文言へ変換する', () {
     String format(LivekitTokenErrorCode code, {int? statusCode}) =>
         formatVoiceError(
-          LivekitTokenException('diagnostic', code: code, statusCode: statusCode),
+          LivekitTokenException(
+            'diagnostic',
+            code: code,
+            statusCode: statusCode,
+          ),
           l10n,
         );
 
-    expect(format(LivekitTokenErrorCode.openIdFailed), l10n.voiceErrorOpenIdFailed);
-    expect(format(LivekitTokenErrorCode.jwtUnavailable), l10n.voiceErrorJwtUnavailable);
+    expect(
+      format(LivekitTokenErrorCode.openIdFailed),
+      l10n.voiceErrorOpenIdFailed,
+    );
+    expect(
+      format(LivekitTokenErrorCode.jwtUnavailable),
+      l10n.voiceErrorJwtUnavailable,
+    );
     expect(
       format(LivekitTokenErrorCode.homeserverUrlMissing),
       l10n.voiceErrorHomeserverUrlMissing,
     );
-    expect(format(LivekitTokenErrorCode.invalidResponse), l10n.voiceErrorInvalidResponse);
-    expect(format(LivekitTokenErrorCode.requestFailed), l10n.voiceErrorRequestFailed);
+    expect(
+      format(LivekitTokenErrorCode.invalidResponse),
+      l10n.voiceErrorInvalidResponse,
+    );
+    expect(
+      format(LivekitTokenErrorCode.requestFailed),
+      l10n.voiceErrorRequestFailed,
+    );
     expect(
       format(LivekitTokenErrorCode.endpointUnsupported),
       l10n.voiceErrorEndpointUnsupported,

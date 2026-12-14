@@ -133,20 +133,19 @@ class VoiceParticipant {
     VoiceQuality? quality,
     double? volume,
     bool? noiseSuppression,
-  }) =>
-      VoiceParticipant(
-        userId: userId,
-        deviceId: deviceId,
-        displayName: displayName ?? this.displayName,
-        avatarUrl: avatarUrl ?? this.avatarUrl,
-        isLocal: isLocal ?? this.isLocal,
-        isSpeaking: isSpeaking ?? this.isSpeaking,
-        isMuted: isMuted ?? this.isMuted,
-        isDeafened: isDeafened ?? this.isDeafened,
-        quality: quality ?? this.quality,
-        volume: volume ?? this.volume,
-        noiseSuppression: noiseSuppression ?? this.noiseSuppression,
-      );
+  }) => VoiceParticipant(
+    userId: userId,
+    deviceId: deviceId,
+    displayName: displayName ?? this.displayName,
+    avatarUrl: avatarUrl ?? this.avatarUrl,
+    isLocal: isLocal ?? this.isLocal,
+    isSpeaking: isSpeaking ?? this.isSpeaking,
+    isMuted: isMuted ?? this.isMuted,
+    isDeafened: isDeafened ?? this.isDeafened,
+    quality: quality ?? this.quality,
+    volume: volume ?? this.volume,
+    noiseSuppression: noiseSuppression ?? this.noiseSuppression,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -164,12 +163,23 @@ class VoiceParticipant {
       other.noiseSuppression == noiseSuppression;
 
   @override
-  int get hashCode => Object.hash(userId, deviceId, displayName, avatarUrl,
-      isLocal, isSpeaking, isMuted, isDeafened, quality, volume,
-      noiseSuppression);
+  int get hashCode => Object.hash(
+    userId,
+    deviceId,
+    displayName,
+    avatarUrl,
+    isLocal,
+    isSpeaking,
+    isMuted,
+    isDeafened,
+    quality,
+    volume,
+    noiseSuppression,
+  );
 
   @override
-  String toString() => 'VoiceParticipant($userId/$deviceId'
+  String toString() =>
+      'VoiceParticipant($userId/$deviceId'
       '${isSpeaking ? ' speaking' : ''}${isMuted ? ' muted' : ''})';
 }
 
@@ -406,26 +416,25 @@ class VoiceCallState {
     int? latencyMs,
     String? error,
     bool clearError = false,
-  }) =>
-      VoiceCallState(
-        roomId: clearRoomId ? null : (roomId ?? this.roomId),
-        status: status ?? this.status,
-        participants: participants ?? this.participants,
-        videoStreams: videoStreams ?? this.videoStreams,
-        watchedStreamIds: watchedStreamIds ?? this.watchedStreamIds,
-        focusedStreamId: clearFocusedStreamId
-            ? null
-            : (focusedStreamId ?? this.focusedStreamId),
-        selfMuted: selfMuted ?? this.selfMuted,
-        selfDeafened: selfDeafened ?? this.selfDeafened,
-        inputMode: inputMode ?? this.inputMode,
-        pttPressed: pttPressed ?? this.pttPressed,
-        transmitting: transmitting ?? this.transmitting,
-        e2ee: e2ee ?? this.e2ee,
-        cameraEnabled: cameraEnabled ?? this.cameraEnabled,
-        cameraBusy: cameraBusy ?? this.cameraBusy,
-        cameraFacing: cameraFacing ?? this.cameraFacing,
-        latencyMs: latencyMs ?? this.latencyMs,
-        error: clearError ? null : (error ?? this.error),
-      );
+  }) => VoiceCallState(
+    roomId: clearRoomId ? null : (roomId ?? this.roomId),
+    status: status ?? this.status,
+    participants: participants ?? this.participants,
+    videoStreams: videoStreams ?? this.videoStreams,
+    watchedStreamIds: watchedStreamIds ?? this.watchedStreamIds,
+    focusedStreamId: clearFocusedStreamId
+        ? null
+        : (focusedStreamId ?? this.focusedStreamId),
+    selfMuted: selfMuted ?? this.selfMuted,
+    selfDeafened: selfDeafened ?? this.selfDeafened,
+    inputMode: inputMode ?? this.inputMode,
+    pttPressed: pttPressed ?? this.pttPressed,
+    transmitting: transmitting ?? this.transmitting,
+    e2ee: e2ee ?? this.e2ee,
+    cameraEnabled: cameraEnabled ?? this.cameraEnabled,
+    cameraBusy: cameraBusy ?? this.cameraBusy,
+    cameraFacing: cameraFacing ?? this.cameraFacing,
+    latencyMs: latencyMs ?? this.latencyMs,
+    error: clearError ? null : (error ?? this.error),
+  );
 }

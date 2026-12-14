@@ -93,9 +93,8 @@ void main() {
     when(() => controller.startMicTest()).thenAnswer((_) async {});
     when(() => controller.stopMicTest()).thenAnswer((_) async {});
     when(() => controller.updateSettings(any())).thenAnswer((_) async {});
-    when(
-      () => controller.updateBroadcastSettings(any()),
-    ).thenAnswer((_) async {});
+    when(() => controller.updateBroadcastSettings(any()))
+        .thenAnswer((_) async {});
     when(() => controller.setCameraEnabled(any())).thenAnswer((_) async {});
     when(() => controller.switchCamera()).thenAnswer((_) async {});
     when(() => controller.videoTrackFor(any())).thenReturn(null);
@@ -181,12 +180,11 @@ void main() {
   Future<ProviderContainer> pumpCameraSettings(
     WidgetTester tester, {
     required BroadcastSettings initial,
-  }) =>
-      pumpSettingsPage(
-        tester,
-        const CameraSettingsPage(),
-        broadcastSettings: initial,
-      );
+  }) => pumpSettingsPage(
+    tester,
+    const CameraSettingsPage(),
+    broadcastSettings: initial,
+  );
 
   Future<ProviderContainer> pumpCall(
     WidgetTester tester, {
@@ -205,9 +203,8 @@ void main() {
         syncTickProvider.overrideWith((ref) => const Stream<int>.empty()),
         voiceControllerProvider.overrideWithValue(controller),
         voiceCallStateProvider.overrideWith((ref) => Stream.value(callState)),
-        roomVoiceParticipantsProvider(
-          roomId,
-        ).overrideWith((ref) => Stream.value(callState.participants)),
+        roomVoiceParticipantsProvider(roomId)
+            .overrideWith((ref) => Stream.value(callState.participants)),
         audioSettingsProvider.overrideWith(
           () => _FixedAudioSettingsNotifier(const AudioSettings()),
         ),
@@ -238,9 +235,10 @@ void main() {
     return container;
   }
 
-  MvRoundButton cameraButton(WidgetTester tester) => tester.widget<MvRoundButton>(
-    find.byKey(const Key('voiceChannelView.cameraButton')),
-  );
+  MvRoundButton cameraButton(WidgetTester tester) =>
+      tester.widget<MvRoundButton>(
+        find.byKey(const Key('voiceChannelView.cameraButton')),
+      );
 
   group('CameraSettingsPage カメラ', () {
     testWidgets('カメラセクションが表示され、トグルで設定が変わる', (tester) async {
@@ -275,9 +273,8 @@ void main() {
         container.read(broadcastSettingsProvider).value?.defaultCameraFacing,
         VoiceCameraFacing.front,
       );
-      verify(
-        () => controller.updateBroadcastSettings(any()),
-      ).called(greaterThan(0));
+      verify(() => controller.updateBroadcastSettings(any()))
+          .called(greaterThan(0));
     });
 
     testWidgets('無効にしたカメラは初期カメラ向きで選べない', (tester) async {
@@ -299,7 +296,10 @@ void main() {
         const Key('voiceSettings.defaultCameraFacing.front'),
       );
       expect(
-        find.descendant(of: frontSeg, matching: find.byIcon(Icons.lock_outline)),
+        find.descendant(
+          of: frontSeg,
+          matching: find.byIcon(Icons.lock_outline),
+        ),
         findsOneWidget,
       );
 
@@ -468,9 +468,7 @@ void main() {
         callState: joinedState(),
         broadcastSettings: const BroadcastSettings(),
       );
-      when(
-        () => controller.setCameraEnabled(any()),
-      ).thenThrow(
+      when(() => controller.setCameraEnabled(any())).thenThrow(
         const VoiceCameraException(VoiceCameraErrorCode.permissionDenied),
       );
 
@@ -478,10 +476,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(
-        find.text(l10n.voiceErrorCameraPermissionDenied),
-        findsOneWidget,
-      );
+      expect(find.text(l10n.voiceErrorCameraPermissionDenied), findsOneWidget);
       expect(find.byType(VoiceChannelView), findsOneWidget);
     });
   });
@@ -542,14 +537,8 @@ void main() {
       await tester.tap(switchButton);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.text(l10n.voiceCameraSwitchConfirmTitle),
-        findsOneWidget,
-      );
-      expect(
-        find.text(l10n.voiceCameraSwitchConfirmToFront),
-        findsOneWidget,
-      );
+      expect(find.text(l10n.voiceCameraSwitchConfirmTitle), findsOneWidget);
+      expect(find.text(l10n.voiceCameraSwitchConfirmToFront), findsOneWidget);
       await tester.tap(find.text(l10n.commonCancel));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -575,9 +564,9 @@ void main() {
         ),
         broadcastSettings: const BroadcastSettings(),
       );
-      when(
-        () => controller.switchCamera(),
-      ).thenThrow(const VoiceCameraException(VoiceCameraErrorCode.switchFailed));
+      when(() => controller.switchCamera()).thenThrow(
+        const VoiceCameraException(VoiceCameraErrorCode.switchFailed),
+      );
 
       await tester.tap(
         find.byKey(const Key('voiceChannelView.switchCameraButton')),

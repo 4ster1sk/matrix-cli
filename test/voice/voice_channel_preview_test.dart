@@ -73,15 +73,14 @@ void main() {
     when(() => room.highlightCount).thenReturn(0);
 
     when(() => client.getRoomById(const RoomId(roomId))).thenReturn(room);
-    when(() => client.joinRoom(any())).thenAnswer((_) async => const RoomId(roomId));
-    when(
-      () => client.waitForRoomInSync(const RoomId(roomId), join: true),
-    ).thenAnswer((_) async => SyncUpdate(nextBatch: ''));
+    when(() => client.joinRoom(any()))
+        .thenAnswer((_) async => const RoomId(roomId));
+    when(() => client.waitForRoomInSync(const RoomId(roomId), join: true))
+        .thenAnswer((_) async => SyncUpdate(nextBatch: ''));
     when(() => voiceController.join(any())).thenAnswer((_) async {});
     when(() => voiceController.leave()).thenAnswer((_) async {});
-    when(
-      () => voiceController.updateBroadcastSettings(any()),
-    ).thenAnswer((_) async {});
+    when(() => voiceController.updateBroadcastSettings(any()))
+        .thenAnswer((_) async {});
   });
 
   Future<ProviderContainer> pumpVoiceView(
@@ -128,8 +127,9 @@ void main() {
         overrides: [
           clientProvider.overrideWithValue(client),
           voiceControllerProvider.overrideWithValue(voiceController),
-          voiceCallStateProvider
-              .overrideWith((ref) => Stream.value(const VoiceCallState())),
+          voiceCallStateProvider.overrideWith(
+            (ref) => Stream.value(const VoiceCallState()),
+          ),
           roomVoiceParticipantsProvider(roomId)
               .overrideWith((ref) => Stream.value(const [alice])),
         ],
@@ -180,8 +180,9 @@ void main() {
         overrides: [
           clientProvider.overrideWithValue(client),
           voiceControllerProvider.overrideWithValue(voiceController),
-          voiceCallStateProvider
-              .overrideWith((ref) => Stream.value(const VoiceCallState())),
+          voiceCallStateProvider.overrideWith(
+            (ref) => Stream.value(const VoiceCallState()),
+          ),
           roomVoiceParticipantsProvider(roomId)
               .overrideWith((ref) => Stream.value(const [])),
         ],
@@ -226,8 +227,9 @@ void main() {
   });
 
   group('VoiceChannelView プレビュー', () {
-    testWidgets('未参加・参加者あり: ユーザー一覧と下部の「通話に参加」ボタンを表示し、プレビュー中は音量メニューを開かない',
-        (tester) async {
+    testWidgets('未参加・参加者あり: ユーザー一覧と下部の「通話に参加」ボタンを表示し、プレビュー中は音量メニューを開かない', (
+      tester,
+    ) async {
       await pumpVoiceView(
         tester,
         callState: const VoiceCallState(),
@@ -252,8 +254,9 @@ void main() {
       verify(() => voiceController.join(room)).called(1);
     });
 
-    testWidgets('未参加・参加者なし: 空状態メッセージを表示し「通話に参加」ボタンは下部に 1 つだけ表示する',
-        (tester) async {
+    testWidgets('未参加・参加者なし: 空状態メッセージを表示し「通話に参加」ボタンは下部に 1 つだけ表示する', (
+      tester,
+    ) async {
       await pumpVoiceView(
         tester,
         callState: const VoiceCallState(),
@@ -272,10 +275,12 @@ void main() {
       verify(() => voiceController.join(room)).called(1);
     });
 
-    testWidgets('別ルーム通話中・未参加: 下部ボタンは「この通話に移動」となり処理中の連打を抑止して移動する',
-        (tester) async {
+    testWidgets('別ルーム通話中・未参加: 下部ボタンは「この通話に移動」となり処理中の連打を抑止して移動する', (
+      tester,
+    ) async {
       final completer = Completer<void>();
-      when(() => voiceController.join(room)).thenAnswer((_) => completer.future);
+      when(() => voiceController.join(room))
+          .thenAnswer((_) => completer.future);
 
       await pumpVoiceView(
         tester,
@@ -335,30 +340,40 @@ void main() {
         participants: const [alice],
       );
 
-      expect(find.byKey(const Key('voiceChannelView.joinButton')), findsNothing);
+      expect(
+        find.byKey(const Key('voiceChannelView.joinButton')),
+        findsNothing,
+      );
       expect(find.text('通話に参加'), findsNothing);
       expect(find.byIcon(Icons.call_end), findsOneWidget);
     });
 
-    testWidgets('モバイル（compact）UI で下部の「この通話ルームのチャットを開く」は表示されず、ヘッダーのチャットボタンから遷移できる',
-        (tester) async {
-      final container = await pumpVoiceView(
-        tester,
-        callState: const VoiceCallState(),
-        participants: const [alice],
-        surfaceSize: const Size(390, 844),
-      );
-      container.read(navProvider.notifier).openRoom(roomId, view: MainView.voice);
-      await tester.pump();
+    testWidgets(
+      'モバイル（compact）UI で下部の「この通話ルームのチャットを開く」は表示されず、ヘッダーのチャットボタンから遷移できる',
+      (tester) async {
+        final container = await pumpVoiceView(
+          tester,
+          callState: const VoiceCallState(),
+          participants: const [alice],
+          surfaceSize: const Size(390, 844),
+        );
+        container
+            .read(navProvider.notifier)
+            .openRoom(roomId, view: MainView.voice);
+        await tester.pump();
 
-      expect(find.text('この通話ルームのチャットを開く'), findsNothing);
-      expect(find.byType(ListTile), findsNothing);
-      expect(find.byKey(const Key('voiceChannelView.joinButton')), findsOneWidget);
+        expect(find.text('この通話ルームのチャットを開く'), findsNothing);
+        expect(find.byType(ListTile), findsNothing);
+        expect(
+          find.byKey(const Key('voiceChannelView.joinButton')),
+          findsOneWidget,
+        );
 
-      await tester.tap(find.byIcon(Icons.chat_bubble_outline));
-      await tester.pump();
-      expect(container.read(navProvider).mainView, MainView.chat);
-    });
+        await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+        await tester.pump();
+        expect(container.read(navProvider).mainView, MainView.chat);
+      },
+    );
   });
 
   group('NavController スペース切替時の MainView 復元', () {
@@ -367,7 +382,11 @@ void main() {
       addTearDown(container.dispose);
 
       final nav = container.read(navProvider.notifier);
-      nav.openRoom(roomId, view: MainView.voice, spaceId: '!space1:example.org');
+      nav.openRoom(
+        roomId,
+        view: MainView.voice,
+        spaceId: '!space1:example.org',
+      );
       expect(container.read(navProvider).mainView, MainView.voice);
 
       nav.selectSpace('!space2:example.org');

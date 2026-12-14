@@ -29,7 +29,12 @@ import 'voice_settings_page.dart';
 import 'zoomable_video_viewport.dart';
 
 class VoiceChannelView extends ConsumerWidget {
-  const VoiceChannelView({super.key, required this.roomId, this.onOpenDrawer, this.onOpenMembers});
+  const VoiceChannelView({
+    super.key,
+    required this.roomId,
+    this.onOpenDrawer,
+    this.onOpenMembers,
+  });
   final String roomId;
   final VoidCallback? onOpenDrawer;
   final VoidCallback? onOpenMembers;
@@ -39,11 +44,14 @@ class VoiceChannelView extends ConsumerWidget {
     final client = ref.watch(clientProvider);
     final room = client.getRoomById(RoomId(roomId));
     if (room == null) return const SizedBox.shrink();
-    final call = ref.watch(voiceCallStateProvider).value ?? const VoiceCallState();
-    final participants = ref.watch(roomVoiceParticipantsProvider(roomId)).value ?? const [];
+    final call =
+        ref.watch(voiceCallStateProvider).value ?? const VoiceCallState();
+    final participants =
+        ref.watch(roomVoiceParticipantsProvider(roomId)).value ?? const [];
     final joined = call.roomId == roomId && call.isActive;
     final compact = isCompactLayout(context);
-    final audioSettings = ref.watch(audioSettingsProvider).value ?? const AudioSettings();
+    final audioSettings =
+        ref.watch(audioSettingsProvider).value ?? const AudioSettings();
     final broadcastSettings =
         ref.watch(broadcastSettingsProvider).value ?? const BroadcastSettings();
     final ptt = audioSettings.inputMode == VoiceInputMode.pushToTalk;
@@ -51,16 +59,15 @@ class VoiceChannelView extends ConsumerWidget {
 
     final streams = joined ? call.videoStreams : const <VoiceVideoStream>[];
     final focusedStream = joined && call.focusedStreamId != null
-        ? streams
-              .where((s) => s.streamId == call.focusedStreamId)
-              .firstOrNull
+        ? streams.where((s) => s.streamId == call.focusedStreamId).firstOrNull
         : null;
 
     final statusLine = joined
         ? [
             switch (call.status) {
               VoiceConnectionStatus.connected => l10n.voiceStatusConnected,
-              VoiceConnectionStatus.reconnecting => l10n.voiceStatusReconnecting,
+              VoiceConnectionStatus.reconnecting =>
+                l10n.voiceStatusReconnecting,
               _ => l10n.voiceStatusConnecting,
             },
             if (call.e2ee) 'E2EE',
@@ -68,88 +75,115 @@ class VoiceChannelView extends ConsumerWidget {
             if (streams.isNotEmpty) l10n.voiceStreamCount(streams.length),
           ].join(' ・ ')
         : participants.isEmpty
-            ? l10n.voiceNoParticipants
-            : l10n.voiceParticipantsActive(participants.length);
+        ? l10n.voiceNoParticipants
+        : l10n.voiceParticipantsActive(participants.length);
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        height: 60,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Row(children: [
-            if (onOpenDrawer != null) IconButton(onPressed: onOpenDrawer, icon: const Icon(Icons.menu)),
-            const Icon(Icons.volume_up, color: MvColors.accentBright),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(room.getLocalizedDisplayname(),
-                    overflow: TextOverflow.ellipsis, style: MvText.header.copyWith(fontSize: 16)),
-                Text(
-                  statusLine,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: MvText.dim.copyWith(color: joined ? MvColors.accentText : MvColors.textMuted),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 60,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                if (onOpenDrawer != null)
+                  IconButton(
+                    onPressed: onOpenDrawer,
+                    icon: const Icon(Icons.menu),
+                  ),
+                const Icon(Icons.volume_up, color: MvColors.accentBright),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        room.getLocalizedDisplayname(),
+                        overflow: TextOverflow.ellipsis,
+                        style: MvText.header.copyWith(fontSize: 16),
+                      ),
+                      Text(
+                        statusLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MvText.dim.copyWith(
+                          color: joined
+                              ? MvColors.accentText
+                              : MvColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ]),
-            ),
-            _VoiceChatButton(room: room, compact: compact),
-            if (onOpenMembers != null) ...[
-              const SizedBox(width: 6),
-              MvRoundButton(icon: Icons.group_outlined, tooltip: l10n.voiceMembers, onPressed: onOpenMembers),
-            ],
-          ]),
-        ),
-      ),
-      const Divider(),
-      if (call.error != null && call.roomId == roomId)
-        Container(
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          padding: const EdgeInsets.all(10),
-          decoration: const BoxDecoration(color: MvColors.dangerSurface, borderRadius: MvRadius.brLg),
-          child: Text(call.error!, style: const TextStyle(fontSize: 12.5)),
-        ),
-      Expanded(
-        child: participants.isEmpty && !joined
-            ? const _EmptyCall()
-            : streams.isEmpty
-            ? _ParticipantGrid(
-                participants: participants,
-                compact: compact,
-                enableAudioMenu: joined,
-              )
-            : focusedStream != null
-            ? _FocusedStreamLayout(
-                roomId: roomId,
-                focused: focusedStream,
-                otherStreams: [
-                  for (final s in streams)
-                    if (s.streamId != focusedStream.streamId) s,
+                _VoiceChatButton(room: room, compact: compact),
+                if (onOpenMembers != null) ...[
+                  const SizedBox(width: 6),
+                  MvRoundButton(
+                    icon: Icons.group_outlined,
+                    tooltip: l10n.voiceMembers,
+                    onPressed: onOpenMembers,
+                  ),
                 ],
-                watchedStreamIds: call.watchedStreamIds,
-                participants: participants,
-                broadcastSettings: broadcastSettings,
-                status: call.status,
-                cameraBusy: call.cameraBusy,
-                compact: compact,
-              )
-            : _StreamSelectorLayout(
-                roomId: roomId,
-                streams: streams,
-                watchedStreamIds: call.watchedStreamIds,
-                participants: participants,
-                broadcastSettings: broadcastSettings,
-                status: call.status,
-                cameraBusy: call.cameraBusy,
-                compact: compact,
-              ),
-      ),
-      _Controls(room: room, call: call, joined: joined),
-      if (joined && ptt && (compact || Platform.isAndroid))
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: _PttButton(pressed: call.pttPressed),
+              ],
+            ),
+          ),
         ),
-    ]);
+        const Divider(),
+        if (call.error != null && call.roomId == roomId)
+          Container(
+            margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.all(10),
+            decoration: const BoxDecoration(
+              color: MvColors.dangerSurface,
+              borderRadius: MvRadius.brLg,
+            ),
+            child: Text(call.error!, style: const TextStyle(fontSize: 12.5)),
+          ),
+        Expanded(
+          child: participants.isEmpty && !joined
+              ? const _EmptyCall()
+              : streams.isEmpty
+              ? _ParticipantGrid(
+                  participants: participants,
+                  compact: compact,
+                  enableAudioMenu: joined,
+                )
+              : focusedStream != null
+              ? _FocusedStreamLayout(
+                  roomId: roomId,
+                  focused: focusedStream,
+                  otherStreams: [
+                    for (final s in streams)
+                      if (s.streamId != focusedStream.streamId) s,
+                  ],
+                  watchedStreamIds: call.watchedStreamIds,
+                  participants: participants,
+                  broadcastSettings: broadcastSettings,
+                  status: call.status,
+                  cameraBusy: call.cameraBusy,
+                  compact: compact,
+                )
+              : _StreamSelectorLayout(
+                  roomId: roomId,
+                  streams: streams,
+                  watchedStreamIds: call.watchedStreamIds,
+                  participants: participants,
+                  broadcastSettings: broadcastSettings,
+                  status: call.status,
+                  cameraBusy: call.cameraBusy,
+                  compact: compact,
+                ),
+        ),
+        _Controls(room: room, call: call, joined: joined),
+        if (joined && ptt && (compact || Platform.isAndroid))
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: _PttButton(pressed: call.pttPressed),
+          ),
+      ],
+    );
   }
 }
 
@@ -204,9 +238,9 @@ Future<void> _confirmAndSwitchCamera(
     await ref.read(voiceControllerProvider).switchCamera();
   } on Object catch (e) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(formatVoiceError(e, context.l10n))),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(formatVoiceError(e, context.l10n))));
   }
 }
 
@@ -222,9 +256,9 @@ Future<void> _setCameraEnabledWithFeedback(
     await ref.read(voiceControllerProvider).setCameraEnabled(enabled);
   } on Object catch (e) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(formatVoiceError(e, context.l10n))),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(formatVoiceError(e, context.l10n))));
   }
 }
 
@@ -293,11 +327,7 @@ class _StreamSelectorLayout extends ConsumerWidget {
     void openFullscreen(VoiceVideoStream stream) {
       controller.setFocusedStream(stream.streamId);
       unawaited(
-        openFullscreenVideo(
-          context,
-          roomId: roomId,
-          streamId: stream.streamId,
-        ),
+        openFullscreenVideo(context, roomId: roomId, streamId: stream.streamId),
       );
     }
 
@@ -358,11 +388,7 @@ class _StreamSelectorLayout extends ConsumerWidget {
                         : null,
                     onStopWatching: isLocal
                         ? () => unawaited(
-                            _setCameraEnabledWithFeedback(
-                              context,
-                              ref,
-                              false,
-                            ),
+                            _setCameraEnabledWithFeedback(context, ref, false),
                           )
                         : watched
                         ? () => controller.unwatchStream(s.streamId)
@@ -710,7 +736,9 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: MvColors.background.withValues(alpha: 0.74),
+                              color: MvColors.background.withValues(
+                                alpha: 0.74,
+                              ),
                               borderRadius: MvRadius.brPill,
                             ),
                             child: Text(
@@ -788,11 +816,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                         : null,
                     onStopWatching: isLocal
                         ? () => unawaited(
-                            _setCameraEnabledWithFeedback(
-                              context,
-                              ref,
-                              false,
-                            ),
+                            _setCameraEnabledWithFeedback(context, ref, false),
                           )
                         : watched
                         ? () => controller.unwatchStream(s.streamId)
@@ -813,8 +837,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                   ),
                 );
               }
-              final p =
-                  widget.participants[index - widget.otherStreams.length];
+              final p = widget.participants[index - widget.otherStreams.length];
               return SizedBox(
                 width: participantWidth,
                 child: ParticipantTile(
@@ -911,25 +934,44 @@ class _EmptyCall extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: MvCard(
-            shadow: false,
-            padding: const EdgeInsets.all(28),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.headset_mic_outlined, size: 44, color: MvColors.accentBright),
-              const SizedBox(height: 12),
-              Text(context.l10n.voiceEmptyTitle, style: MvText.header, textAlign: TextAlign.center),
-              const SizedBox(height: 4),
-              Text(context.l10n.voiceEmptyBody, style: MvText.dim, textAlign: TextAlign.center),
-            ]),
-          ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: MvCard(
+        shadow: false,
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.headset_mic_outlined,
+              size: 44,
+              color: MvColors.accentBright,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              context.l10n.voiceEmptyTitle,
+              style: MvText.header,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              context.l10n.voiceEmptyBody,
+              style: MvText.dim,
+              textAlign: TextAlign.center,
+            ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class _Controls extends ConsumerStatefulWidget {
-  const _Controls({required this.room, required this.call, required this.joined});
+  const _Controls({
+    required this.room,
+    required this.call,
+    required this.joined,
+  });
   final Room room;
   final VoiceCallState call;
   final bool joined;
@@ -974,22 +1016,24 @@ class _ControlsState extends ConsumerState<_Controls> {
             key: const Key('voiceChannelView.joinButton'),
             onPressed: _joining ? null : () => unawaited(_handleJoin()),
             icon: const Icon(Icons.call),
-            label: Text(call.isActive ? context.l10n.voiceMoveToCall : context.l10n.voiceJoinCall),
+            label: Text(
+              call.isActive
+                  ? context.l10n.voiceMoveToCall
+                  : context.l10n.voiceJoinCall,
+            ),
           ),
         ),
       );
     }
     final broadcastSettings =
-        ref.watch(broadcastSettingsProvider).value ??
-        const BroadcastSettings();
+        ref.watch(broadcastSettingsProvider).value ?? const BroadcastSettings();
     final cameraUiSupported = ref.watch(voiceCameraUiSupportedProvider);
     final cameraUnavailable =
         !call.cameraEnabled && !broadcastSettings.anyCameraEnabled;
     final cameraDisabled =
         cameraUnavailable ||
         call.cameraBusy ||
-        (!call.cameraEnabled &&
-            call.status != VoiceConnectionStatus.connected);
+        (!call.cameraEnabled && call.status != VoiceConnectionStatus.connected);
     final cameraTooltip = cameraUnavailable
         ? context.l10n.voiceCameraDisabledTooltip
         : call.cameraEnabled
@@ -998,68 +1042,77 @@ class _ControlsState extends ConsumerState<_Controls> {
     final effectiveMuted = call.selfMuted || call.selfDeafened;
     return Padding(
       padding: const EdgeInsets.only(bottom: 18, top: 6),
-      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        MvRoundButton(
-          icon: effectiveMuted ? Icons.mic_off : Icons.mic_none,
-          tooltip: effectiveMuted ? context.l10n.voiceUnmute : context.l10n.voiceMute,
-          active: effectiveMuted,
-          size: 48,
-          iconSize: 22,
-          onPressed: () => unawaited(c.setMuted(!effectiveMuted)),
-        ),
-        const SizedBox(width: 14),
-        MvRoundButton(
-          icon: call.selfDeafened ? Icons.headset_off : Icons.headset_outlined,
-          tooltip: call.selfDeafened ? context.l10n.voiceUndeafen : context.l10n.voiceDeafen,
-          active: call.selfDeafened,
-          size: 48,
-          iconSize: 22,
-          onPressed: () => unawaited(c.setDeafened(!call.selfDeafened)),
-        ),
-        // カメラは下部バーでは ON/OFF のみ。向きの切替は配信カードから行う（誤タップ防止）。
-        if (cameraUiSupported) ...[
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          MvRoundButton(
+            icon: effectiveMuted ? Icons.mic_off : Icons.mic_none,
+            tooltip: effectiveMuted
+                ? context.l10n.voiceUnmute
+                : context.l10n.voiceMute,
+            active: effectiveMuted,
+            size: 48,
+            iconSize: 22,
+            onPressed: () => unawaited(c.setMuted(!effectiveMuted)),
+          ),
           const SizedBox(width: 14),
-          Opacity(
-            opacity: cameraDisabled ? 0.4 : 1,
-            child: MvRoundButton(
-              key: const Key('voiceChannelView.cameraButton'),
-              icon: call.cameraEnabled
-                  ? Icons.videocam
-                  : Icons.videocam_off_outlined,
-              tooltip: cameraTooltip,
-              size: 48,
-              iconSize: 22,
-              background: call.cameraEnabled
-                  ? MvColors.accentSurface
-                  : MvColors.input,
-              foreground: call.cameraEnabled
-                  ? MvColors.accentText
-                  : MvColors.text,
-              onPressed: cameraDisabled
-                  ? null
-                  : () => unawaited(_toggleCamera(call)),
+          MvRoundButton(
+            icon: call.selfDeafened
+                ? Icons.headset_off
+                : Icons.headset_outlined,
+            tooltip: call.selfDeafened
+                ? context.l10n.voiceUndeafen
+                : context.l10n.voiceDeafen,
+            active: call.selfDeafened,
+            size: 48,
+            iconSize: 22,
+            onPressed: () => unawaited(c.setDeafened(!call.selfDeafened)),
+          ),
+          // カメラは下部バーでは ON/OFF のみ。向きの切替は配信カードから行う（誤タップ防止）。
+          if (cameraUiSupported) ...[
+            const SizedBox(width: 14),
+            Opacity(
+              opacity: cameraDisabled ? 0.4 : 1,
+              child: MvRoundButton(
+                key: const Key('voiceChannelView.cameraButton'),
+                icon: call.cameraEnabled
+                    ? Icons.videocam
+                    : Icons.videocam_off_outlined,
+                tooltip: cameraTooltip,
+                size: 48,
+                iconSize: 22,
+                background: call.cameraEnabled
+                    ? MvColors.accentSurface
+                    : MvColors.input,
+                foreground: call.cameraEnabled
+                    ? MvColors.accentText
+                    : MvColors.text,
+                onPressed: cameraDisabled
+                    ? null
+                    : () => unawaited(_toggleCamera(call)),
+              ),
             ),
+          ],
+          const SizedBox(width: 14),
+          MvRoundButton(
+            icon: Icons.settings_outlined,
+            tooltip: context.l10n.voiceSettings,
+            size: 48,
+            iconSize: 22,
+            onPressed: () => unawaited(openVoiceSettings(context)),
+          ),
+          const SizedBox(width: 14),
+          MvRoundButton(
+            icon: Icons.call_end,
+            tooltip: context.l10n.voiceDisconnect,
+            size: 48,
+            iconSize: 22,
+            background: MvColors.danger,
+            foreground: Colors.white,
+            onPressed: () => unawaited(c.leave()),
           ),
         ],
-        const SizedBox(width: 14),
-        MvRoundButton(
-          icon: Icons.settings_outlined,
-          tooltip: context.l10n.voiceSettings,
-          size: 48,
-          iconSize: 22,
-          onPressed: () => unawaited(openVoiceSettings(context)),
-        ),
-        const SizedBox(width: 14),
-        MvRoundButton(
-          icon: Icons.call_end,
-          tooltip: context.l10n.voiceDisconnect,
-          size: 48,
-          iconSize: 22,
-          background: MvColors.danger,
-          foreground: Colors.white,
-          onPressed: () => unawaited(c.leave()),
-        ),
-      ]),
+      ),
     );
   }
 }
@@ -1088,12 +1141,23 @@ class _PttButton extends ConsumerWidget {
               : null,
         ),
         alignment: Alignment.center,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.mic, color: MvColors.onAccent),
-          const SizedBox(width: 8),
-          Text(pressed ? context.l10n.voicePttSending : context.l10n.voicePttHoldToTalk,
-              style: const TextStyle(color: MvColors.onAccent, fontWeight: FontWeight.w800, fontSize: 15)),
-        ]),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.mic, color: MvColors.onAccent),
+            const SizedBox(width: 8),
+            Text(
+              pressed
+                  ? context.l10n.voicePttSending
+                  : context.l10n.voicePttHoldToTalk,
+              style: const TextStyle(
+                color: MvColors.onAccent,
+                fontWeight: FontWeight.w800,
+                fontSize: 15,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

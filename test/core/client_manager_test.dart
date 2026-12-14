@@ -14,8 +14,7 @@ void main() {
     ffi.sqfliteFfiInit();
   });
 
-  test('prepareFileStorageDir は files ディレクトリを作成し MatrixSdkDatabase.storeFile が成功する',
-      () async {
+  test('prepareFileStorageDir は files ディレクトリを作成し MatrixSdkDatabase.storeFile が成功する', () async {
     final tmpDir = await Directory.systemTemp.createTemp('mv_client_mgr_test_');
     addTearDown(() async {
       if (await tmpDir.exists()) {
@@ -40,14 +39,14 @@ void main() {
       await sdkDb.close();
     });
 
-    final uri = Uri(scheme: 'cache', host: 'file', path: 'Matrix Voice-1-12345');
+    final uri = Uri(
+      scheme: 'cache',
+      host: 'file',
+      path: 'Matrix Voice-1-12345',
+    );
     final payload = Uint8List.fromList([1, 2, 3, 4, 5]);
 
-    await sdkDb.storeFile(
-      uri,
-      payload,
-      DateTime.now().millisecondsSinceEpoch,
-    );
+    await sdkDb.storeFile(uri, payload, DateTime.now().millisecondsSinceEpoch);
 
     final loaded = await sdkDb.getFile(uri);
     expect(loaded, payload);

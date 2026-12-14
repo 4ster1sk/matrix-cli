@@ -27,7 +27,8 @@ void main() {
   group('MxcImage', () {
     testWidgets('サムネイル URI 解決の初回失敗はキャッシュされず、自動リトライで表示される', (tester) async {
       final client = _MockClient();
-      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
       when(() => client.accessToken).thenReturn('tok1');
 
       var resolveCalls = 0;
@@ -65,7 +66,8 @@ void main() {
 
     testWidgets('画像取得エラー (401/404/504) 後に自動リトライし成功する', (tester) async {
       final client = _MockClient();
-      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
       when(() => client.accessToken).thenReturn('tok1');
 
       var renderCount = 0;
@@ -80,7 +82,8 @@ void main() {
                 size: 40,
                 placeholder: const Text('FALLBACK'),
                 retryDelay: (_) => const Duration(milliseconds: 50),
-                evictCache: (url, {cacheKey}) async => evicted.add(cacheKey ?? url),
+                evictCache: (url, {cacheKey}) async =>
+                    evicted.add(cacheKey ?? url),
                 resolveUri: (_, _, _) async =>
                     Uri.parse('https://example.org/media/xyz'),
                 imageBuilder: (_, url, _, _, fallback, onError) {
@@ -109,32 +112,33 @@ void main() {
 
     testWidgets('親の再ビルドではバックオフをバイパスせず maxRetries で停止する', (tester) async {
       final client = _MockClient();
-      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
       when(() => client.accessToken).thenReturn('tok1');
 
       var resolveCalls = 0;
       Widget buildTree(int tick) => ProviderScope(
-            overrides: [clientProvider.overrideWithValue(client)],
-            child: MaterialApp(
-              home: Scaffold(
-                body: Column(
-                  children: [
-                    Text('tick:$tick'),
-                    MxcImage(
-                      uri: Uri.parse('mxc://example.org/always_fail'),
-                      size: 40,
-                      placeholder: const Text('FALLBACK'),
-                      retryDelay: (_) => const Duration(milliseconds: 50),
-                      resolveUri: (_, _, _) async {
-                        resolveCalls++;
-                        throw Exception('fail');
-                      },
-                    ),
-                  ],
+        overrides: [clientProvider.overrideWithValue(client)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                Text('tick:$tick'),
+                MxcImage(
+                  uri: Uri.parse('mxc://example.org/always_fail'),
+                  size: 40,
+                  placeholder: const Text('FALLBACK'),
+                  retryDelay: (_) => const Duration(milliseconds: 50),
+                  resolveUri: (_, _, _) async {
+                    resolveCalls++;
+                    throw Exception('fail');
+                  },
                 ),
-              ),
+              ],
             ),
-          );
+          ),
+        ),
+      );
 
       await tester.pumpWidget(buildTree(0));
       await tester.pump();
@@ -156,34 +160,35 @@ void main() {
     testWidgets('accessToken が null から非 null に変わると即座に再試行される', (tester) async {
       final client = _MockClient();
       String? token;
-      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
       when(() => client.accessToken).thenAnswer((_) => token);
 
       var renderCount = 0;
       Widget buildTree() => ProviderScope(
-            overrides: [clientProvider.overrideWithValue(client)],
-            child: MaterialApp(
-              home: Scaffold(
-                body: MxcImage(
-                  uri: Uri.parse('mxc://example.org/auth_retry'),
-                  size: 40,
-                  placeholder: const Text('FALLBACK'),
-                  retryDelay: (_) => const Duration(seconds: 30),
-                  evictCache: (_, {cacheKey}) async {},
-                  resolveUri: (_, _, _) async =>
-                      Uri.parse('https://example.org/media/auth_retry'),
-                  imageBuilder: (_, url, _, headers, fallback, onError) {
-                    renderCount++;
-                    if (headers['authorization'] == null) {
-                      onError();
-                      return fallback;
-                    }
-                    return Text('OK:${headers['authorization']}');
-                  },
-                ),
-              ),
+        overrides: [clientProvider.overrideWithValue(client)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MxcImage(
+              uri: Uri.parse('mxc://example.org/auth_retry'),
+              size: 40,
+              placeholder: const Text('FALLBACK'),
+              retryDelay: (_) => const Duration(seconds: 30),
+              evictCache: (_, {cacheKey}) async {},
+              resolveUri: (_, _, _) async =>
+                  Uri.parse('https://example.org/media/auth_retry'),
+              imageBuilder: (_, url, _, headers, fallback, onError) {
+                renderCount++;
+                if (headers['authorization'] == null) {
+                  onError();
+                  return fallback;
+                }
+                return Text('OK:${headers['authorization']}');
+              },
             ),
-          );
+          ),
+        ),
+      );
 
       await tester.pumpWidget(buildTree());
       await tester.pump();
@@ -199,7 +204,8 @@ void main() {
 
     testWidgets('空 URI が返った場合はキャッシュせずリトライで成功する', (tester) async {
       final client = _MockClient();
-      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
       when(() => client.accessToken).thenReturn('tok1');
 
       var calls = 0;
@@ -238,8 +244,9 @@ void main() {
     test('プロフィール取得失敗は永続キャッシュされず次回再試行で成功する', () async {
       final client = _MockClient();
       var calls = 0;
-      when(() => client.getProfileFromUserId(const UserId('@alice:example.org')))
-          .thenAnswer((_) async {
+      when(
+        () => client.getProfileFromUserId(const UserId('@alice:example.org')),
+      ).thenAnswer((_) async {
         calls++;
         if (calls == 1) throw Exception('temporary error');
         return Profile(
@@ -261,8 +268,9 @@ void main() {
 
       // autoDispose により破棄されるため、再購読時に再試行して成功する
       await Future<void>.delayed(Duration.zero);
-      final uri = await container
-          .read(userAvatarFallbackProvider('@alice:example.org').future);
+      final uri = await container.read(
+        userAvatarFallbackProvider('@alice:example.org').future,
+      );
       expect(uri, Uri.parse('mxc://example.org/alice'));
       expect(calls, 2);
     });
@@ -275,10 +283,7 @@ void main() {
           overrides: [clientProvider.overrideWithValue(client)],
           child: const MaterialApp(
             home: Scaffold(
-              body: MvAvatar(
-                name: 'General',
-                seed: '!room:example.org',
-              ),
+              body: MvAvatar(name: 'General', seed: '!room:example.org'),
             ),
           ),
         ),
@@ -289,37 +294,44 @@ void main() {
       expect(find.text('G'), findsOneWidget);
     });
 
-    test('resetSessionProviders が userAvatarFallbackProvider を invalidate する', () async {
-      final client = _MockClient();
-      var calls = 0;
-      when(() => client.getProfileFromUserId(const UserId('@alice:example.org')))
-          .thenAnswer((_) async {
-        calls++;
-        return Profile(
-          userId: const UserId('@alice:example.org'),
-          avatarUrl: Uri.parse('mxc://example.org/v$calls'),
+    test(
+      'resetSessionProviders が userAvatarFallbackProvider を invalidate する',
+      () async {
+        final client = _MockClient();
+        var calls = 0;
+        when(
+          () => client.getProfileFromUserId(const UserId('@alice:example.org')),
+        ).thenAnswer((_) async {
+          calls++;
+          return Profile(
+            userId: const UserId('@alice:example.org'),
+            avatarUrl: Uri.parse('mxc://example.org/v$calls'),
+          );
+        });
+
+        final container = ProviderContainer(
+          overrides: [clientProvider.overrideWithValue(client)],
         );
-      });
+        addTearDown(container.dispose);
 
-      final container = ProviderContainer(
-        overrides: [clientProvider.overrideWithValue(client)],
-      );
-      addTearDown(container.dispose);
-
-      expect(
-        await container.read(userAvatarFallbackProvider('@alice:example.org').future),
-        Uri.parse('mxc://example.org/v1'),
-      );
-      resetSessionProviders(container);
-      expect(
-        await container.read(userAvatarFallbackProvider('@alice:example.org').future),
-        Uri.parse('mxc://example.org/v2'),
-      );
-    });
+        expect(
+          await container.read(
+            userAvatarFallbackProvider('@alice:example.org').future,
+          ),
+          Uri.parse('mxc://example.org/v1'),
+        );
+        resetSessionProviders(container);
+        expect(
+          await container.read(
+            userAvatarFallbackProvider('@alice:example.org').future,
+          ),
+          Uri.parse('mxc://example.org/v2'),
+        );
+      },
+    );
   });
 
-  test('VoiceController は m.room.member のプロフィール更新で roomParticipantsChanged を通知し新アバターを返す',
-      () async {
+  test('VoiceController は m.room.member のプロフィール更新で roomParticipantsChanged を通知し新アバターを返す', () async {
     final client = Client(
       'voice-avatar-test',
       database: await MatrixSdkDatabase.init(

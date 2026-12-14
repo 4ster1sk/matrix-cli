@@ -37,8 +37,9 @@ class BuildInfo {
   /// CI でビルドされ、新しいビルドを確かめられるか。
   bool get isCiBuild => buildNumber != null && repository != null;
 
-  String? get shortSha =>
-      commitSha == null || commitSha!.length < 7 ? commitSha : commitSha!.substring(0, 7);
+  String? get shortSha => commitSha == null || commitSha!.length < 7
+      ? commitSha
+      : commitSha!.substring(0, 7);
 
   /// 「ビルド 123（abc1234）」「開発ビルド」。
   String label(AppLocalizations l10n) {

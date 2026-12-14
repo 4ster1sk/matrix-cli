@@ -16,7 +16,12 @@ import 'composer_state.dart';
 import 'reactions.dart';
 
 class MessageActionsHandler {
-  MessageActionsHandler(this.ref, this.event, this.timeline, {this.threadRootId});
+  MessageActionsHandler(
+    this.ref,
+    this.event,
+    this.timeline, {
+    this.threadRootId,
+  });
 
   final WidgetRef ref;
   final Event event;
@@ -29,7 +34,9 @@ class MessageActionsHandler {
   bool get isMine => event.senderId == room.client.userID;
   bool get canReply => room.canSendDefaultMessages;
   bool get canEdit =>
-      isMine && event.type == EventTypes.Message && event.messageType == MessageTypes.Text ||
+      isMine &&
+          event.type == EventTypes.Message &&
+          event.messageType == MessageTypes.Text ||
       isMine && event.messageType == MessageTypes.Emote ||
       isMine && event.messageType == MessageTypes.Notice;
   bool get canDelete => event.canRedact && !event.redacted;
@@ -43,20 +50,25 @@ class MessageActionsHandler {
   void openThread() => ref.read(navProvider.notifier).openThread(event.eventId);
 
   Future<void> react(BuildContext context) => runUiAction(context, () async {
-        final emoji = await pickEmoji(context);
-        if (emoji != null) await toggleReaction(event, timeline, emoji);
-      }, errorMessage: context.l10n.chatReactionFailed);
+    final emoji = await pickEmoji(context);
+    if (emoji != null) await toggleReaction(event, timeline, emoji);
+  }, errorMessage: context.l10n.chatReactionFailed);
 
   Future<void> quickReact(BuildContext context, String emoji) => runUiAction(
-      context, () => toggleReaction(event, timeline, emoji),
-      errorMessage: context.l10n.chatReactionFailed);
+    context,
+    () => toggleReaction(event, timeline, emoji),
+    errorMessage: context.l10n.chatReactionFailed,
+  );
 
-  Future<void> copyText() =>
-      Clipboard.setData(ClipboardData(text: event.getDisplayEvent(timeline).body));
+  Future<void> copyText() => Clipboard.setData(
+    ClipboardData(text: event.getDisplayEvent(timeline).body),
+  );
 
   Future<void> delete(BuildContext context) => runUiAction(
-      context, () => _confirmAndDelete(context),
-      errorMessage: context.l10n.chatDeleteMessageFailed);
+    context,
+    () => _confirmAndDelete(context),
+    errorMessage: context.l10n.chatDeleteMessageFailed,
+  );
 
   Future<void> _confirmAndDelete(BuildContext context) async {
     final l10n = context.l10n;
@@ -71,7 +83,10 @@ class MessageActionsHandler {
             child: Text(l10n.commonCancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: MvColors.danger, foregroundColor: Colors.white),
+            style: FilledButton.styleFrom(
+              backgroundColor: MvColors.danger,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(l10n.chatDelete),
           ),
@@ -89,7 +104,8 @@ class HoverToolbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget btn(IconData icon, String tip, VoidCallback onTap, {Color? color}) => Tooltip(
+    Widget btn(IconData icon, String tip, VoidCallback onTap, {Color? color}) =>
+        Tooltip(
           message: tip,
           child: InkWell(
             borderRadius: MvRadius.brSm,
@@ -106,34 +122,58 @@ class HoverToolbar extends StatelessWidget {
         color: MvColors.cardRaised,
         borderRadius: MvRadius.brPill,
         border: Border.all(color: MvColors.borderStrong),
-        boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 8, offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x40000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (actions.canReact)
-          btn(Icons.add_reaction_outlined, context.l10n.chatReaction,
-              () => unawaited(actions.react(context))),
-        if (actions.canReply)
-          btn(Icons.reply, context.l10n.chatReply, actions.reply),
-        if (actions.canThread)
-          btn(Icons.forum_outlined, context.l10n.chatCreateThread, actions.openThread),
-        if (actions.canEdit)
-          btn(Icons.edit_outlined, context.l10n.chatEdit, actions.edit),
-        if (actions.canDelete)
-          btn(Icons.delete_outline, context.l10n.chatDelete,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (actions.canReact)
+            btn(
+              Icons.add_reaction_outlined,
+              context.l10n.chatReaction,
+              () => unawaited(actions.react(context)),
+            ),
+          if (actions.canReply)
+            btn(Icons.reply, context.l10n.chatReply, actions.reply),
+          if (actions.canThread)
+            btn(
+              Icons.forum_outlined,
+              context.l10n.chatCreateThread,
+              actions.openThread,
+            ),
+          if (actions.canEdit)
+            btn(Icons.edit_outlined, context.l10n.chatEdit, actions.edit),
+          if (actions.canDelete)
+            btn(
+              Icons.delete_outline,
+              context.l10n.chatDelete,
               () => unawaited(actions.delete(context)),
-              color: MvColors.danger),
-      ]),
+              color: MvColors.danger,
+            ),
+        ],
+      ),
     );
   }
 }
 
 /// モバイルの長押しメニュー。
-Future<void> showMessageActionSheet(BuildContext context, MessageActionsHandler a) {
+Future<void> showMessageActionSheet(
+  BuildContext context,
+  MessageActionsHandler a,
+) {
   return showModalBottomSheet<void>(
     context: context,
     backgroundColor: MvColors.card,
     showDragHandle: true,
-    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: MvRadius.card)),
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: MvRadius.card),
+    ),
     builder: (context) {
       final l10n = context.l10n;
       void run(FutureOr<void> Function() f) {
@@ -142,66 +182,83 @@ Future<void> showMessageActionSheet(BuildContext context, MessageActionsHandler 
       }
 
       return SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (a.canReact)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final e in quickReactions)
-                    InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () {
-                        Navigator.pop(context);
-                        unawaited(a.quickReact(context, e));
-                      },
-                      child: CircleAvatar(
-                        radius: 22,
-                        backgroundColor: MvColors.input,
-                        child: Text(e, style: const TextStyle(fontSize: 20)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (a.canReact)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    for (final e in quickReactions)
+                      InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () {
+                          Navigator.pop(context);
+                          unawaited(a.quickReact(context, e));
+                        },
+                        child: CircleAvatar(
+                          radius: 22,
+                          backgroundColor: MvColors.input,
+                          child: Text(e, style: const TextStyle(fontSize: 20)),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          if (a.canReact)
-            ListTile(
+            if (a.canReact)
+              ListTile(
                 leading: const Icon(Icons.add_reaction_outlined),
                 title: Text(l10n.chatChooseReaction),
                 onTap: () {
                   Navigator.pop(context);
                   unawaited(a.react(context));
-                }),
-          if (a.canReply)
-            ListTile(
+                },
+              ),
+            if (a.canReply)
+              ListTile(
                 leading: const Icon(Icons.reply),
                 title: Text(l10n.chatReply),
-                onTap: () => run(a.reply)),
-          if (a.canThread)
-            ListTile(
+                onTap: () => run(a.reply),
+              ),
+            if (a.canThread)
+              ListTile(
                 leading: const Icon(Icons.forum_outlined),
                 title: Text(l10n.chatCreateThread),
-                onTap: () => run(a.openThread)),
-          if (a.canEdit)
-            ListTile(
+                onTap: () => run(a.openThread),
+              ),
+            if (a.canEdit)
+              ListTile(
                 leading: const Icon(Icons.edit_outlined),
                 title: Text(l10n.chatEdit),
-                onTap: () => run(a.edit)),
-          ListTile(
+                onTap: () => run(a.edit),
+              ),
+            ListTile(
               leading: const Icon(Icons.copy),
               title: Text(l10n.chatCopyText),
-              onTap: () => run(a.copyText)),
-          if (a.canDelete)
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: MvColors.danger),
-              title: Text(l10n.chatDelete, style: const TextStyle(color: MvColors.danger)),
-              onTap: () {
-                Navigator.pop(context);
-                unawaited(a.delete(context));
-              },
+              onTap: () => run(a.copyText),
             ),
-        ]),
+            if (a.canDelete)
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: MvColors.danger,
+                ),
+                title: Text(
+                  l10n.chatDelete,
+                  style: const TextStyle(color: MvColors.danger),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  unawaited(a.delete(context));
+                },
+              ),
+          ],
+        ),
       );
     },
   );

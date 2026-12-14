@@ -34,16 +34,19 @@ void main() {
     when(() => room.getParticipants()).thenReturn([]);
     when(() => client.userID).thenReturn(const UserId('@me:example.org'));
     when(() => client.encryptionEnabled).thenReturn(true);
-    when(() => room.sendTextEvent(
-          any(),
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        )).thenAnswer((_) async => const EventId(r'$sent'));
+    when(
+      () => room.sendTextEvent(
+        any(),
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    ).thenAnswer((_) async => const EventId(r'$sent'));
   });
 
-  Widget buildComposer(ProviderContainer container) => UncontrolledProviderScope(
+  Widget buildComposer(ProviderContainer container) =>
+      UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
           scaffoldMessengerKey: rootMessengerKey,
@@ -76,13 +79,15 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
 
-    verifyNever(() => room.sendTextEvent(
-          any(),
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        ));
+    verifyNever(
+      () => room.sendTextEvent(
+        any(),
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    );
 
     // IME 変換確定後（composing が空または collapsed に戻った後）の Enter では送信される
     tf.controller!.value = const TextEditingValue(
@@ -95,59 +100,68 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
 
-    verify(() => room.sendTextEvent(
-          '日本語',
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        )).called(1);
+    verify(
+      () => room.sendTextEvent(
+        '日本語',
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    ).called(1);
   });
 
-  testWidgets('既定の SendKeyMode.enter では Shift+Enter で送信されず、通常 Enter で送信・KeyRepeat で改行挿入されない',
-      (tester) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+  testWidgets(
+    '既定の SendKeyMode.enter では Shift+Enter で送信されず、通常 Enter で送信・KeyRepeat で改行挿入されない',
+    (tester) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
 
-    await tester.pumpWidget(buildComposer(container));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(buildComposer(container));
+      await tester.pumpAndSettle();
 
-    final inputFinder = find.byKey(const Key('composer.input'));
-    await tester.enterText(inputFinder, '既定モード送信');
-    await tester.pump();
+      final inputFinder = find.byKey(const Key('composer.input'));
+      await tester.enterText(inputFinder, '既定モード送信');
+      await tester.pump();
 
-    // Shift+Enter では送信されない
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.pumpAndSettle();
-    verifyNever(() => room.sendTextEvent(
+      // Shift+Enter では送信されない
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      verifyNever(
+        () => room.sendTextEvent(
           any(),
           inReplyTo: any(named: 'inReplyTo'),
           editEventId: any(named: 'editEventId'),
           threadRootEventId: any(named: 'threadRootEventId'),
           threadLastEventId: any(named: 'threadLastEventId'),
-        ));
+        ),
+      );
 
-    // Enter の KeyDown + KeyRepeat で 1 回のみ送信され、入力欄に改行が残らない
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
+      // Enter の KeyDown + KeyRepeat で 1 回のみ送信され、入力欄に改行が残らない
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
 
-    verify(() => room.sendTextEvent(
+      verify(
+        () => room.sendTextEvent(
           '既定モード送信',
           inReplyTo: any(named: 'inReplyTo'),
           editEventId: any(named: 'editEventId'),
           threadRootEventId: any(named: 'threadRootEventId'),
           threadLastEventId: any(named: 'threadLastEventId'),
-        )).called(1);
-    final tf = tester.widget<TextField>(inputFinder);
-    expect(tf.controller!.text, isEmpty);
-  });
+        ),
+      ).called(1);
+      final tf = tester.widget<TextField>(inputFinder);
+      expect(tf.controller!.text, isEmpty);
+    },
+  );
 
-  testWidgets('SendKeyMode.ctrlEnter では Enter で送信されず Ctrl+Enter で送信される',
-      (tester) async {
+  testWidgets('SendKeyMode.ctrlEnter では Enter で送信されず Ctrl+Enter で送信される', (
+    tester,
+  ) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
@@ -164,13 +178,15 @@ void main() {
     // 通常の Enter では送信されない
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    verifyNever(() => room.sendTextEvent(
-          any(),
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        ));
+    verifyNever(
+      () => room.sendTextEvent(
+        any(),
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    );
 
     // Ctrl+Enter で送信される
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
@@ -178,17 +194,20 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
 
-    verify(() => room.sendTextEvent(
-          'テスト本文',
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        )).called(1);
+    verify(
+      () => room.sendTextEvent(
+        'テスト本文',
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    ).called(1);
   });
 
-  testWidgets('SendKeyMode.shiftEnter では Enter で送信されず Shift+Enter で送信される',
-      (tester) async {
+  testWidgets('SendKeyMode.shiftEnter では Enter で送信されず Shift+Enter で送信される', (
+    tester,
+  ) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
 
@@ -205,13 +224,15 @@ void main() {
     // 通常の Enter では送信されない
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
-    verifyNever(() => room.sendTextEvent(
-          any(),
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        ));
+    verifyNever(
+      () => room.sendTextEvent(
+        any(),
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    );
 
     // Shift+Enter で送信される
     await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
@@ -219,18 +240,21 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
     await tester.pumpAndSettle();
 
-    verify(() => room.sendTextEvent(
-          'シフト送信',
-          inReplyTo: any(named: 'inReplyTo'),
-          editEventId: any(named: 'editEventId'),
-          threadRootEventId: any(named: 'threadRootEventId'),
-          threadLastEventId: any(named: 'threadLastEventId'),
-        )).called(1);
+    verify(
+      () => room.sendTextEvent(
+        'シフト送信',
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    ).called(1);
   });
 
   testWidgets('設定画面のチャットセクションで送信キーを切り替えられる', (tester) async {
     when(() => client.fetchOwnProfile()).thenAnswer(
-      (_) async => Profile(userId: const UserId('@me:example.org'), displayName: 'Me'),
+      (_) async =>
+          Profile(userId: const UserId('@me:example.org'), displayName: 'Me'),
     );
     when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
     when(() => client.deviceID).thenReturn(const DeviceId('DEV1'));
@@ -274,10 +298,10 @@ void main() {
     );
   });
 
-  testWidgets('設定画面の狭幅レイアウトでもチャットセクションへ遷移して送信キーを切り替えられる',
-      (tester) async {
+  testWidgets('設定画面の狭幅レイアウトでもチャットセクションへ遷移して送信キーを切り替えられる', (tester) async {
     when(() => client.fetchOwnProfile()).thenAnswer(
-      (_) async => Profile(userId: const UserId('@me:example.org'), displayName: 'Me'),
+      (_) async =>
+          Profile(userId: const UserId('@me:example.org'), displayName: 'Me'),
     );
     when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
     when(() => client.deviceID).thenReturn(const DeviceId('DEV1'));

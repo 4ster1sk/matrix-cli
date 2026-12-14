@@ -178,9 +178,8 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
                     onExpandFromSidePane: () => ref
                         .read(navProvider.notifier)
                         .setMainView(MainView.chat),
-                    onCloseSidePane: () => ref
-                        .read(navProvider.notifier)
-                        .setVoiceChatPane(false),
+                    onCloseSidePane: () =>
+                        ref.read(navProvider.notifier).setVoiceChatPane(false),
                   ),
           ),
         ),

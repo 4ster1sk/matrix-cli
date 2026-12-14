@@ -176,7 +176,9 @@ class VideoStreamTile extends StatelessWidget {
                     ),
                   ],
                   if (showStopWatching) ...[
-                    if (showSwitchCamera || showAudioMute || onFullscreen != null)
+                    if (showSwitchCamera ||
+                        showAudioMute ||
+                        onFullscreen != null)
                       const SizedBox(width: 6),
                     StreamStopWatchingButton(
                       compact: compact,
@@ -202,10 +204,7 @@ class VideoStreamTile extends StatelessWidget {
 }
 
 class _StreamPlaceholderBody extends StatelessWidget {
-  const _StreamPlaceholderBody({
-    required this.stream,
-    required this.compact,
-  });
+  const _StreamPlaceholderBody({required this.stream, required this.compact});
 
   final VoiceVideoStream stream;
   final bool compact;
@@ -214,12 +213,7 @@ class _StreamPlaceholderBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final avatarSize = compact ? 24.0 : 44.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        8,
-        compact ? 16 : 24,
-        8,
-        compact ? 18 : 28,
-      ),
+      padding: EdgeInsets.fromLTRB(8, compact ? 16 : 24, 8, compact ? 18 : 28),
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -605,10 +599,7 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
             ),
             if (!widget.stream.hasAudio) ...[
               const SizedBox(height: 8),
-              Text(
-                context.l10n.voiceNoStreamAudio,
-                style: MvText.dim,
-              ),
+              Text(context.l10n.voiceNoStreamAudio, style: MvText.dim),
             ] else ...[
               Slider(
                 min: kMinParticipantVolume,

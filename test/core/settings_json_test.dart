@@ -54,7 +54,10 @@ void main() {
 
     test('旧キー noiseSuppression の型も不正なら既定のノイズ抑制モードになる', () async {
       final s = await loadWith('{"noiseSuppression": "off"}');
-      expect(s.noiseSuppressionMode, const AudioSettings().noiseSuppressionMode);
+      expect(
+        s.noiseSuppressionMode,
+        const AudioSettings().noiseSuppressionMode,
+      );
     });
   });
 
@@ -99,12 +102,21 @@ void main() {
       return c.read(notificationSettingsProvider.future);
     }
 
-    List<bool> flags(NotificationSettings s) =>
-        [s.enabled, s.mentionsAndDmsOnly, s.playSound, s.closeToTray];
+    List<bool> flags(NotificationSettings s) => [
+      s.enabled,
+      s.mentionsAndDmsOnly,
+      s.playSound,
+      s.closeToTray,
+    ];
 
     test('壊れた JSON / Map 以外の JSON は既定値になる', () async {
       for (final raw in ['{broken', '[]', '[1, 2]', '"text"', 'true', 'null']) {
-        expect(flags(await loadWith(raw)), [true, true, true, true], reason: raw);
+        expect(flags(await loadWith(raw)), [
+          true,
+          true,
+          true,
+          true,
+        ], reason: raw);
       }
     });
 
@@ -118,7 +130,13 @@ void main() {
 
   group('ChatSettingsNotifier.build', () {
     test('Map 以外の JSON や型が不正な sendKeyMode は既定値になる', () async {
-      for (final raw in ['[]', '"text"', 'null', '{"sendKeyMode": 1}', '{"sendKeyMode": ["ctrlEnter"]}']) {
+      for (final raw in [
+        '[]',
+        '"text"',
+        'null',
+        '{"sendKeyMode": 1}',
+        '{"sendKeyMode": ["ctrlEnter"]}',
+      ]) {
         SharedPreferences.setMockInitialValues({'chat_settings.v1': raw});
         final c = ProviderContainer();
         addTearDown(c.dispose);

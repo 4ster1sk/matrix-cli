@@ -33,10 +33,8 @@ void main() {
     when(() => client.deviceName).thenReturn('device');
     when(() => client.deviceID).thenReturn(const DeviceId('DEV1'));
     when(() => client.fetchOwnProfile()).thenAnswer(
-      (_) async => Profile(
-        userId: const UserId('@me:example.org'),
-        displayName: 'Me',
-      ),
+      (_) async =>
+          Profile(userId: const UserId('@me:example.org'), displayName: 'Me'),
     );
   });
 
@@ -112,7 +110,10 @@ void main() {
     await tester.tap(find.text(l10n.settingsSectionCamera));
     await tester.pumpAndSettle();
 
-    expect(find.widgetWithText(AppBar, l10n.settingsSectionCamera), findsOneWidget);
+    expect(
+      find.widgetWithText(AppBar, l10n.settingsSectionCamera),
+      findsOneWidget,
+    );
     expect(find.byType(CameraSettingsPage), findsOneWidget);
     expect(find.text(l10n.voiceCameraSettingsDescription), findsOneWidget);
     // AppBar の「カメラ」と本文の「カメラ設定」が重複しない。
@@ -139,10 +140,10 @@ void main() {
     await pumpSettings(tester, cameraUiSupported: true);
 
     final voiceY = tester.getTopLeft(find.text(l10n.settingsSectionVoice)).dy;
-    final cameraY =
-        tester.getTopLeft(find.text(l10n.settingsSectionCamera)).dy;
-    final notificationsY =
-        tester.getTopLeft(find.text(l10n.settingsSectionNotifications)).dy;
+    final cameraY = tester.getTopLeft(find.text(l10n.settingsSectionCamera)).dy;
+    final notificationsY = tester
+        .getTopLeft(find.text(l10n.settingsSectionNotifications))
+        .dy;
     expect(voiceY, lessThan(cameraY));
     expect(cameraY, lessThan(notificationsY));
   });

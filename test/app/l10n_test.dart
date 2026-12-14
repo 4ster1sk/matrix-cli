@@ -60,7 +60,10 @@ void main() {
       const settings = LocaleSettings(localeTag: 'ja-JP');
       final restored = LocaleSettings.fromJson(settings.toJson());
       expect(restored.localeTag, 'ja-JP');
-      expect(restored.locale, const Locale.fromSubtags(languageCode: 'ja', countryCode: 'JP'));
+      expect(
+        restored.locale,
+        const Locale.fromSubtags(languageCode: 'ja', countryCode: 'JP'),
+      );
     });
   });
 

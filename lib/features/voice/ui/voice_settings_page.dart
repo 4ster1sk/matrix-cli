@@ -20,11 +20,15 @@ import '../voice_models.dart';
 import '../voice_providers.dart';
 import 'voice_settings_widgets.dart';
 
-Future<void> openVoiceSettings(BuildContext context) => Navigator.of(context).push(
+Future<void> openVoiceSettings(BuildContext context) =>
+    Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => Scaffold(
           backgroundColor: MvColors.base,
-          appBar: AppBar(title: Text(context.l10n.voiceSettings), backgroundColor: MvColors.base),
+          appBar: AppBar(
+            title: Text(context.l10n.voiceSettings),
+            backgroundColor: MvColors.base,
+          ),
           // AppBar があるため上は詰めず、ナビゲーションバー分の下余白だけ確保する。
           body: const SafeArea(top: false, child: VoiceSettingsPage()),
         ),
@@ -43,7 +47,8 @@ class VoiceSettingsPage extends ConsumerStatefulWidget {
   ConsumerState<VoiceSettingsPage> createState() => _VoiceSettingsPageState();
 }
 
-class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with WidgetsBindingObserver {
+class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
+    with WidgetsBindingObserver {
   List<VoiceAudioDevice> _devices = const [];
   StreamSubscription<void>? _devSub;
   late final VoiceController _controller;
@@ -57,7 +62,9 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
     _controller = ref.read(voiceControllerProvider);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_loadDevices());
-    _devSub = _controller.audioDevicesChanged.listen((_) => unawaited(_loadDevices()));
+    _devSub = _controller.audioDevicesChanged.listen(
+      (_) => unawaited(_loadDevices()),
+    );
     // 設定画面を開いている間はマイクのレベルを測る（通話中でなくても使える）。
     unawaited(_controller.startMicTest());
     if (Platform.isAndroid) unawaited(_loadBatteryOptimizations());
@@ -99,212 +106,328 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
   Future<void> _update(
     AudioSettings Function(AudioSettings) f, {
     bool persist = true,
-  }) =>
-      ref.read(audioSettingsProvider.notifier).change(f, persist: persist);
+  }) => ref.read(audioSettingsProvider.notifier).change(f, persist: persist);
 
   @override
   Widget build(BuildContext context) {
-    final settings = ref.watch(audioSettingsProvider).value ?? const AudioSettings();
+    final settings =
+        ref.watch(audioSettingsProvider).value ?? const AudioSettings();
     final inputs = _devices.where((d) => d.isInput).toList();
     final outputs = _devices.where((d) => !d.isInput).toList();
     final wide = MediaQuery.sizeOf(context).width >= 700;
 
-    Widget deviceBox(String title, List<VoiceAudioDevice> list, String? value,
-            ValueChanged<String?> onChanged) =>
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: MvText.dim),
-          const SizedBox(height: 6),
-          DropdownButtonFormField<String?>(
-            initialValue: list.any((d) => d.id == value) ? value : null,
-            isExpanded: true,
-            dropdownColor: MvColors.cardRaised,
-            items: [
-              DropdownMenuItem(value: null, child: Text(context.l10n.voiceDefaultDevice)),
-              for (final d in list)
-                DropdownMenuItem(value: d.id, child: Text(d.label, overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: onChanged,
-          ),
-        ]);
-
-    final inDev = deviceBox(context.l10n.voiceInputDevice, inputs, settings.inputDeviceId,
-        (v) => unawaited(_update((s) => s.copyWith(inputDeviceId: v, clearInputDevice: v == null))));
-    final outDev = deviceBox(context.l10n.voiceOutputDevice, outputs, settings.outputDeviceId,
-        (v) => unawaited(_update((s) => s.copyWith(outputDeviceId: v, clearOutputDevice: v == null))));
-
-    final body = ListView(padding: const EdgeInsets.all(24), children: [
-      Text(context.l10n.voiceSettings, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-      const SizedBox(height: 2),
-      Text(context.l10n.voiceSettingsDescription, style: MvText.dim),
-      const SizedBox(height: 20),
-      if (!audioBackendAvailable) ...[
-        MvCard(
-          shadow: false,
-          color: MvColors.cardRaised,
-          padding: const EdgeInsets.all(12),
-          child: Row(children: [
-            const Icon(Icons.warning_amber_rounded, color: MvColors.warning, size: 18),
-            const SizedBox(width: 8),
-            Expanded(child: Text(formatVoiceError(const NoAudioBackendException(), context.l10n), style: const TextStyle(fontSize: 12.5))),
-          ]),
-        ),
-        const SizedBox(height: 16),
-      ],
-      if (wide)
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(child: inDev),
-          const SizedBox(width: 16),
-          Expanded(child: outDev),
-        ])
-      else ...[inDev, const SizedBox(height: 14), outDev],
-      const SizedBox(height: 22),
-      Text(context.l10n.voiceInputMode, style: MvText.dim),
-      const SizedBox(height: 6),
-      _ModeSwitch(
-        value: settings.inputMode,
-        onChanged: (m) => unawaited(_update((s) => s.copyWith(inputMode: m))),
-      ),
-      const SizedBox(height: 22),
-      if (settings.inputMode == VoiceInputMode.vad) ...[
-        Row(children: [
-          Expanded(
-            child: Text.rich(TextSpan(children: [
-              TextSpan(text: context.l10n.voiceInputSensitivityPrefix, style: MvText.dim),
-              TextSpan(text: context.l10n.voiceVadThresholdLabel, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-              TextSpan(text: context.l10n.voiceInputSensitivitySuffix, style: MvText.dim),
-            ])),
-          ),
-          Text('${settings.vadThresholdDb.round()} dB', style: MvText.code),
-        ]),
-        const SizedBox(height: 8),
-        _VadMeter(
-          level: _controller.inputLevelDb,
-          threshold: settings.vadThresholdDb,
-          onChanged: (v) => unawaited(_update((s) => s.copyWith(vadThresholdDb: v))),
-        ),
-        const SizedBox(height: 4),
-        Text(context.l10n.voiceVadBelowThreshold, style: MvText.dim),
-      ] else
-        _PttKeyBox(
-          keyName: settings.pttKey,
-          onChanged: (k) => unawaited(_update((s) => s.copyWith(pttKey: k))),
-        ),
-      const SizedBox(height: 24),
-      Text(context.l10n.voiceNoiseSuppression, style: MvText.dim),
-      const SizedBox(height: 6),
-      _NoiseSuppressionSwitch(
-        value: settings.noiseSuppressionMode,
-        rnnoiseEnabled: rnnoiseSupported,
-        onChanged: (m) => unawaited(_update((s) => s.copyWith(noiseSuppressionMode: m))),
-      ),
-      if (settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise && rnnoiseSupported) ...[
+    Widget deviceBox(
+      String title,
+      List<VoiceAudioDevice> list,
+      String? value,
+      ValueChanged<String?> onChanged,
+    ) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: MvText.dim),
         const SizedBox(height: 6),
-        Text(
-          rnnoiseDisablesAec
-              ? context.l10n.voiceRnnoiseNote
-              : context.l10n.voiceRnnoiseWithAecNote,
-          style: TextStyle(
-            fontSize: 11,
-            color: rnnoiseDisablesAec ? MvColors.warning : MvColors.textDim,
-          ),
-        ),
-      ],
-      const SizedBox(height: 16),
-      _InputGainCard(
-        gainDb: settings.inputGainDb,
-        enabled: rnnoiseSupported,
-        liveUpdate: !rnnoiseDisablesAec ||
-            settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise,
-        onChanged: (v) => unawaited(
-          _update((s) => s.copyWith(inputGainDb: v), persist: false),
-        ),
-        onChangeEnd: (v) => unawaited(_update((s) => s.copyWith(inputGainDb: v))),
-      ),
-      const SizedBox(height: 16),
-      LayoutBuilder(builder: (context, c) {
-        final customCapturerActive = rnnoiseDisablesAec &&
-            (settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise ||
-                settings.inputGainDb.abs() > 0.05);
-        final cards = [
-          VoiceSettingsToggleCard(
-            title: context.l10n.voiceEchoCancellation,
-            sub: customCapturerActive ? context.l10n.voiceRnnoiseGainDisablesAec : context.l10n.voiceWebrtcAec,
-            value: customCapturerActive ? false : settings.echoCancellation,
-            onChanged: customCapturerActive
-                ? null
-                : (v) => unawaited(_update((s) => s.copyWith(echoCancellation: v))),
-          ),
-          VoiceSettingsToggleCard(
-            title: context.l10n.voiceAutoGain,
-            sub: context.l10n.voiceWebrtcAgc,
-            value: settings.autoGainControl,
-            onChanged: (v) => unawaited(_update((s) => s.copyWith(autoGainControl: v))),
-          ),
-        ];
-        if (c.maxWidth < 520) {
-          return Column(children: [for (final w in cards) Padding(padding: const EdgeInsets.only(bottom: 10), child: w)]);
-        }
-        return Row(children: [
-          for (final (i, w) in cards.indexed) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Expanded(child: w),
-          ],
-        ]);
-      }),
-      const SizedBox(height: 16),
-      KeyedSubtree(
-        key: const Key('voiceSettings.defaultRemoteNoiseSuppression'),
-        child: VoiceSettingsToggleCard(
-          title: context.l10n.voiceOtherUsersNoiseDefault,
-          sub: context.l10n.voiceOtherUsersNoiseDefaultSub,
-          value: settings.defaultRemoteNoiseSuppression,
-          onChanged: (v) => unawaited(
-            _update((s) => s.copyWith(defaultRemoteNoiseSuppression: v)),
-          ),
-        ),
-      ),
-      const SizedBox(height: 24),
-      Text(context.l10n.voiceJoinInitialState, style: MvText.dim),
-      const SizedBox(height: 6),
-      KeyedSubtree(
-        key: const Key('voiceSettings.joinMuteMode'),
-        child: DropdownButtonFormField<VoiceJoinMuteMode>(
-          key: ValueKey(settings.joinMuteMode),
-          initialValue: settings.joinMuteMode,
+        DropdownButtonFormField<String?>(
+          initialValue: list.any((d) => d.id == value) ? value : null,
           isExpanded: true,
           dropdownColor: MvColors.cardRaised,
           items: [
             DropdownMenuItem(
-              value: VoiceJoinMuteMode.speakerMuted,
-              child: Text(context.l10n.voiceJoinSpeakerMuted, overflow: TextOverflow.ellipsis),
+              value: null,
+              child: Text(context.l10n.voiceDefaultDevice),
             ),
-            DropdownMenuItem(
-              value: VoiceJoinMuteMode.micMuted,
-              child: Text(context.l10n.voiceJoinMicMuted, overflow: TextOverflow.ellipsis),
-            ),
-            DropdownMenuItem(
-              value: VoiceJoinMuteMode.none,
-              child: Text(context.l10n.voiceJoinNone, overflow: TextOverflow.ellipsis),
-            ),
+            for (final d in list)
+              DropdownMenuItem(
+                value: d.id,
+                child: Text(d.label, overflow: TextOverflow.ellipsis),
+              ),
           ],
-          onChanged: (v) {
-            if (v != null) {
-              unawaited(_update((s) => s.copyWith(joinMuteMode: v)));
-            }
-          },
-        ),
-      ),
-      if (Platform.isAndroid) ...[
-        const SizedBox(height: 24),
-        Text(context.l10n.voiceSettingsBackgroundCallTitle, style: MvText.dim),
-        const SizedBox(height: 6),
-        _BatteryOptimizationCard(
-          ignoring: _ignoringBatteryOptimizations,
-          onOpenSettings: () => unawaited(_openBatteryOptimizationSettings()),
+          onChanged: onChanged,
         ),
       ],
-    ]);
-    return widget.embedded ? body : Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 760), child: body));
+    );
+
+    final inDev = deviceBox(
+      context.l10n.voiceInputDevice,
+      inputs,
+      settings.inputDeviceId,
+      (v) => unawaited(
+        _update(
+          (s) => s.copyWith(inputDeviceId: v, clearInputDevice: v == null),
+        ),
+      ),
+    );
+    final outDev = deviceBox(
+      context.l10n.voiceOutputDevice,
+      outputs,
+      settings.outputDeviceId,
+      (v) => unawaited(
+        _update(
+          (s) => s.copyWith(outputDeviceId: v, clearOutputDevice: v == null),
+        ),
+      ),
+    );
+
+    final body = ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text(
+          context.l10n.voiceSettings,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 2),
+        Text(context.l10n.voiceSettingsDescription, style: MvText.dim),
+        const SizedBox(height: 20),
+        if (!audioBackendAvailable) ...[
+          MvCard(
+            shadow: false,
+            color: MvColors.cardRaised,
+            padding: const EdgeInsets.all(12),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.warning_amber_rounded,
+                  color: MvColors.warning,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    formatVoiceError(
+                      const NoAudioBackendException(),
+                      context.l10n,
+                    ),
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: inDev),
+              const SizedBox(width: 16),
+              Expanded(child: outDev),
+            ],
+          )
+        else ...[
+          inDev,
+          const SizedBox(height: 14),
+          outDev,
+        ],
+        const SizedBox(height: 22),
+        Text(context.l10n.voiceInputMode, style: MvText.dim),
+        const SizedBox(height: 6),
+        _ModeSwitch(
+          value: settings.inputMode,
+          onChanged: (m) => unawaited(_update((s) => s.copyWith(inputMode: m))),
+        ),
+        const SizedBox(height: 22),
+        if (settings.inputMode == VoiceInputMode.vad) ...[
+          Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: context.l10n.voiceInputSensitivityPrefix,
+                        style: MvText.dim,
+                      ),
+                      TextSpan(
+                        text: context.l10n.voiceVadThresholdLabel,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      TextSpan(
+                        text: context.l10n.voiceInputSensitivitySuffix,
+                        style: MvText.dim,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Text('${settings.vadThresholdDb.round()} dB', style: MvText.code),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _VadMeter(
+            level: _controller.inputLevelDb,
+            threshold: settings.vadThresholdDb,
+            onChanged: (v) =>
+                unawaited(_update((s) => s.copyWith(vadThresholdDb: v))),
+          ),
+          const SizedBox(height: 4),
+          Text(context.l10n.voiceVadBelowThreshold, style: MvText.dim),
+        ] else
+          _PttKeyBox(
+            keyName: settings.pttKey,
+            onChanged: (k) => unawaited(_update((s) => s.copyWith(pttKey: k))),
+          ),
+        const SizedBox(height: 24),
+        Text(context.l10n.voiceNoiseSuppression, style: MvText.dim),
+        const SizedBox(height: 6),
+        _NoiseSuppressionSwitch(
+          value: settings.noiseSuppressionMode,
+          rnnoiseEnabled: rnnoiseSupported,
+          onChanged: (m) =>
+              unawaited(_update((s) => s.copyWith(noiseSuppressionMode: m))),
+        ),
+        if (settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise &&
+            rnnoiseSupported) ...[
+          const SizedBox(height: 6),
+          Text(
+            rnnoiseDisablesAec
+                ? context.l10n.voiceRnnoiseNote
+                : context.l10n.voiceRnnoiseWithAecNote,
+            style: TextStyle(
+              fontSize: 11,
+              color: rnnoiseDisablesAec ? MvColors.warning : MvColors.textDim,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        _InputGainCard(
+          gainDb: settings.inputGainDb,
+          enabled: rnnoiseSupported,
+          liveUpdate:
+              !rnnoiseDisablesAec ||
+              settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise,
+          onChanged: (v) => unawaited(
+            _update((s) => s.copyWith(inputGainDb: v), persist: false),
+          ),
+          onChangeEnd: (v) =>
+              unawaited(_update((s) => s.copyWith(inputGainDb: v))),
+        ),
+        const SizedBox(height: 16),
+        LayoutBuilder(
+          builder: (context, c) {
+            final customCapturerActive =
+                rnnoiseDisablesAec &&
+                (settings.noiseSuppressionMode ==
+                        NoiseSuppressionMode.rnnoise ||
+                    settings.inputGainDb.abs() > 0.05);
+            final cards = [
+              VoiceSettingsToggleCard(
+                title: context.l10n.voiceEchoCancellation,
+                sub: customCapturerActive
+                    ? context.l10n.voiceRnnoiseGainDisablesAec
+                    : context.l10n.voiceWebrtcAec,
+                value: customCapturerActive ? false : settings.echoCancellation,
+                onChanged: customCapturerActive
+                    ? null
+                    : (v) => unawaited(
+                        _update((s) => s.copyWith(echoCancellation: v)),
+                      ),
+              ),
+              VoiceSettingsToggleCard(
+                title: context.l10n.voiceAutoGain,
+                sub: context.l10n.voiceWebrtcAgc,
+                value: settings.autoGainControl,
+                onChanged: (v) =>
+                    unawaited(_update((s) => s.copyWith(autoGainControl: v))),
+              ),
+            ];
+            if (c.maxWidth < 520) {
+              return Column(
+                children: [
+                  for (final w in cards)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: w,
+                    ),
+                ],
+              );
+            }
+            return Row(
+              children: [
+                for (final (i, w) in cards.indexed) ...[
+                  if (i > 0) const SizedBox(width: 10),
+                  Expanded(child: w),
+                ],
+              ],
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        KeyedSubtree(
+          key: const Key('voiceSettings.defaultRemoteNoiseSuppression'),
+          child: VoiceSettingsToggleCard(
+            title: context.l10n.voiceOtherUsersNoiseDefault,
+            sub: context.l10n.voiceOtherUsersNoiseDefaultSub,
+            value: settings.defaultRemoteNoiseSuppression,
+            onChanged: (v) => unawaited(
+              _update((s) => s.copyWith(defaultRemoteNoiseSuppression: v)),
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(context.l10n.voiceJoinInitialState, style: MvText.dim),
+        const SizedBox(height: 6),
+        KeyedSubtree(
+          key: const Key('voiceSettings.joinMuteMode'),
+          child: DropdownButtonFormField<VoiceJoinMuteMode>(
+            key: ValueKey(settings.joinMuteMode),
+            initialValue: settings.joinMuteMode,
+            isExpanded: true,
+            dropdownColor: MvColors.cardRaised,
+            items: [
+              DropdownMenuItem(
+                value: VoiceJoinMuteMode.speakerMuted,
+                child: Text(
+                  context.l10n.voiceJoinSpeakerMuted,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DropdownMenuItem(
+                value: VoiceJoinMuteMode.micMuted,
+                child: Text(
+                  context.l10n.voiceJoinMicMuted,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              DropdownMenuItem(
+                value: VoiceJoinMuteMode.none,
+                child: Text(
+                  context.l10n.voiceJoinNone,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+            onChanged: (v) {
+              if (v != null) {
+                unawaited(_update((s) => s.copyWith(joinMuteMode: v)));
+              }
+            },
+          ),
+        ),
+        if (Platform.isAndroid) ...[
+          const SizedBox(height: 24),
+          Text(
+            context.l10n.voiceSettingsBackgroundCallTitle,
+            style: MvText.dim,
+          ),
+          const SizedBox(height: 6),
+          _BatteryOptimizationCard(
+            ignoring: _ignoringBatteryOptimizations,
+            onOpenSettings: () => unawaited(_openBatteryOptimizationSettings()),
+          ),
+        ],
+      ],
+    );
+    return widget.embedded
+        ? body
+        : Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: body,
+            ),
+          );
   }
 }
 
@@ -328,12 +451,14 @@ class _ModeSwitch extends StatelessWidget {
               borderRadius: MvRadius.brPill,
             ),
             alignment: Alignment.center,
-            child: Text('${on ? '●' : '○'} $label',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  color: on ? MvColors.onAccent : MvColors.textMuted,
-                )),
+            child: Text(
+              '${on ? '●' : '○'} $label',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: on ? MvColors.onAccent : MvColors.textMuted,
+              ),
+            ),
           ),
         ),
       );
@@ -346,85 +471,110 @@ class _ModeSwitch extends StatelessWidget {
         borderRadius: MvRadius.brPill,
         border: Border.all(color: MvColors.border),
       ),
-      child: Row(children: [
-        seg(VoiceInputMode.vad, context.l10n.voiceInputModeVad),
-        seg(VoiceInputMode.pushToTalk, context.l10n.voiceInputModePtt),
-      ]),
+      child: Row(
+        children: [
+          seg(VoiceInputMode.vad, context.l10n.voiceInputModeVad),
+          seg(VoiceInputMode.pushToTalk, context.l10n.voiceInputModePtt),
+        ],
+      ),
     );
   }
 }
 
 /// 入力レベル（グラデーション）としきい値つまみ。
 class _VadMeter extends StatelessWidget {
-  const _VadMeter({required this.level, required this.threshold, required this.onChanged});
+  const _VadMeter({
+    required this.level,
+    required this.threshold,
+    required this.onChanged,
+  });
   final Stream<double> level;
   final double threshold;
   final ValueChanged<double> onChanged;
 
-  double _frac(double db) => ((db - _minDb) / (_maxDb - _minDb)).clamp(0.0, 1.0);
+  double _frac(double db) =>
+      ((db - _minDb) / (_maxDb - _minDb)).clamp(0.0, 1.0);
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, c) {
-      final w = c.maxWidth;
-      void set(double dx) => onChanged((_minDb + (dx / w).clamp(0, 1) * (_maxDb - _minDb)).roundToDouble());
-      return GestureDetector(
-        onTapDown: (d) => set(d.localPosition.dx),
-        onHorizontalDragUpdate: (d) => set(d.localPosition.dx),
-        child: SizedBox(
-          height: 26,
-          child: StreamBuilder<double>(
-            stream: level,
-            builder: (context, snap) {
-              final lv = _frac(snap.data ?? _minDb);
-              final th = _frac(threshold);
-              return Stack(alignment: Alignment.centerLeft, clipBehavior: Clip.none, children: [
-                Container(
-                  height: 12,
-                  decoration: const BoxDecoration(color: MvColors.input, borderRadius: MvRadius.brPill),
-                ),
-                ClipRRect(
-                  borderRadius: MvRadius.brPill,
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: lv,
-                    child: Container(
-                      width: w,
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        void set(double dx) => onChanged(
+          (_minDb + (dx / w).clamp(0, 1) * (_maxDb - _minDb)).roundToDouble(),
+        );
+        return GestureDetector(
+          onTapDown: (d) => set(d.localPosition.dx),
+          onHorizontalDragUpdate: (d) => set(d.localPosition.dx),
+          child: SizedBox(
+            height: 26,
+            child: StreamBuilder<double>(
+              stream: level,
+              builder: (context, snap) {
+                final lv = _frac(snap.data ?? _minDb);
+                final th = _frac(threshold);
+                return Stack(
+                  alignment: Alignment.centerLeft,
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
                       height: 12,
-                      decoration: const BoxDecoration(gradient: MvColors.meterGradient),
+                      decoration: const BoxDecoration(
+                        color: MvColors.input,
+                        borderRadius: MvRadius.brPill,
+                      ),
                     ),
-                  ),
-                ),
-                // しきい値より下は暗くする。
-                Positioned(
-                  left: 0,
-                  width: w * th,
-                  child: Container(
-                    height: 12,
-                    decoration: BoxDecoration(
-                      color: MvColors.background.withValues(alpha: 0.55),
-                      borderRadius: const BorderRadius.horizontal(left: MvRadius.pill),
+                    ClipRRect(
+                      borderRadius: MvRadius.brPill,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        widthFactor: lv,
+                        child: Container(
+                          width: w,
+                          height: 12,
+                          decoration: const BoxDecoration(
+                            gradient: MvColors.meterGradient,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                Positioned(
-                  left: (w * th - 11).clamp(0, w - 22),
-                  child: Container(
-                    width: 22,
-                    height: 22,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: MvColors.accentBright, width: 3),
+                    // しきい値より下は暗くする。
+                    Positioned(
+                      left: 0,
+                      width: w * th,
+                      child: Container(
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: MvColors.background.withValues(alpha: 0.55),
+                          borderRadius: const BorderRadius.horizontal(
+                            left: MvRadius.pill,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              ]);
-            },
+                    Positioned(
+                      left: (w * th - 11).clamp(0, w - 22),
+                      child: Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: MvColors.accentBright,
+                            width: 3,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
-        ),
-      );
-    });
+        );
+      },
+    );
   }
 }
 
@@ -452,8 +602,8 @@ class _PttKeyBoxState extends State<_PttKeyBox> {
     final note = Platform.isAndroid
         ? context.l10n.voicePttAndroidNote
         : isWayland
-            ? context.l10n.voicePttWaylandNote
-            : context.l10n.voicePttGlobalNote;
+        ? context.l10n.voicePttWaylandNote
+        : context.l10n.voicePttGlobalNote;
     return MvCard(
       shadow: false,
       color: MvColors.cardRaised,
@@ -466,27 +616,52 @@ class _PttKeyBoxState extends State<_PttKeyBox> {
           setState(() => _recording = false);
           return KeyEventResult.handled;
         },
-        child: Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 12, runSpacing: 8, children: [
-          Text(context.l10n.voicePttShortcut, style: const TextStyle(fontSize: 13)),
-          InkWell(
-            borderRadius: MvRadius.brPill,
-            onTap: () {
-              setState(() => _recording = true);
-              _focus.requestFocus();
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-              decoration: BoxDecoration(
-                color: MvColors.accentSurface,
-                borderRadius: MvRadius.brPill,
-                border: Border.all(color: _recording ? MvColors.warning : MvColors.accentBright),
-              ),
-              child: Text(_recording ? context.l10n.voicePttPressKey : PttKeys.label(widget.keyName),
-                  style: MvText.code.copyWith(fontSize: 12, fontWeight: FontWeight.w700)),
+        child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            Text(
+              context.l10n.voicePttShortcut,
+              style: const TextStyle(fontSize: 13),
             ),
-          ),
-          Text(note, style: const TextStyle(fontSize: 11, color: MvColors.warning)),
-        ]),
+            InkWell(
+              borderRadius: MvRadius.brPill,
+              onTap: () {
+                setState(() => _recording = true);
+                _focus.requestFocus();
+              },
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: MvColors.accentSurface,
+                  borderRadius: MvRadius.brPill,
+                  border: Border.all(
+                    color: _recording
+                        ? MvColors.warning
+                        : MvColors.accentBright,
+                  ),
+                ),
+                child: Text(
+                  _recording
+                      ? context.l10n.voicePttPressKey
+                      : PttKeys.label(widget.keyName),
+                  style: MvText.code.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+            Text(
+              note,
+              style: const TextStyle(fontSize: 11, color: MvColors.warning),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -528,8 +703,8 @@ class _NoiseSuppressionSwitch extends StatelessWidget {
                   color: on
                       ? MvColors.onAccent
                       : enabled
-                          ? MvColors.textMuted
-                          : MvColors.textDim,
+                      ? MvColors.textMuted
+                      : MvColors.textDim,
                 ),
               ),
             ),
@@ -545,13 +720,17 @@ class _NoiseSuppressionSwitch extends StatelessWidget {
         borderRadius: MvRadius.brPill,
         border: Border.all(color: MvColors.border),
       ),
-      child: Row(children: [
-        seg(NoiseSuppressionMode.off, context.l10n.voiceOff),
-        seg(
-          NoiseSuppressionMode.rnnoise,
-          rnnoiseEnabled ? 'RNNoise' : context.l10n.voiceNoiseSuppressionWebrtc,
-        ),
-      ]),
+      child: Row(
+        children: [
+          seg(NoiseSuppressionMode.off, context.l10n.voiceOff),
+          seg(
+            NoiseSuppressionMode.rnnoise,
+            rnnoiseEnabled
+                ? 'RNNoise'
+                : context.l10n.voiceNoiseSuppressionWebrtc,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -597,86 +776,106 @@ class _InputGainCardState extends State<_InputGainCard> {
       shadow: false,
       color: MvColors.cardRaised,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Text(context.l10n.voiceMicGain, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-          ),
-          Text(
-            _formatDb(clamped),
-            style: boosted ? MvText.code.copyWith(color: MvColors.warning) : MvText.code,
-          ),
-        ]),
-        Slider(
-          min: kMinMicInputGainDb,
-          max: kMaxMicInputGainDb,
-          value: clamped,
-          activeColor: boosted ? MvColors.warning : null,
-          onChanged: widget.enabled
-              ? (v) {
-                  final rounded = _roundHalfDb(v);
-                  if (rounded == clamped) return;
-                  if (widget.liveUpdate) {
-                    widget.onChanged(rounded);
-                  } else {
-                    setState(() => _draggingDb = rounded);
-                  }
-                }
-              : null,
-          onChangeEnd: widget.enabled
-              ? (v) {
-                  final rounded = _roundHalfDb(v);
-                  if (_draggingDb != null) setState(() => _draggingDb = null);
-                  widget.onChangeEnd(rounded);
-                }
-              : null,
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Text('-24 dB', style: MvText.handle),
-              InkWell(
-                borderRadius: MvRadius.brSm,
-                onTap: widget.enabled
-                    ? () {
-                        if (_draggingDb != null) setState(() => _draggingDb = null);
-                        widget.onChangeEnd(kDefaultMicInputGainDb);
-                      }
-                    : null,
-                child: Tooltip(
-                  message: context.l10n.voiceResetGain,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    child: Text(
-                      '0 dB',
-                      style: widget.enabled
-                          ? MvText.handle.copyWith(color: MvColors.textMuted)
-                          : MvText.handle,
-                    ),
+              Expanded(
+                child: Text(
+                  context.l10n.voiceMicGain,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              Text('+24 dB', style: MvText.handle),
+              Text(
+                _formatDb(clamped),
+                style: boosted
+                    ? MvText.code.copyWith(color: MvColors.warning)
+                    : MvText.code,
+              ),
             ],
           ),
-        ),
-        if (!widget.enabled) ...[
-          const SizedBox(height: 6),
-          Text(
-            context.l10n.voiceMicGainUnsupported,
-            style: const TextStyle(fontSize: 11, color: MvColors.textDim),
+          Slider(
+            min: kMinMicInputGainDb,
+            max: kMaxMicInputGainDb,
+            value: clamped,
+            activeColor: boosted ? MvColors.warning : null,
+            onChanged: widget.enabled
+                ? (v) {
+                    final rounded = _roundHalfDb(v);
+                    if (rounded == clamped) return;
+                    if (widget.liveUpdate) {
+                      widget.onChanged(rounded);
+                    } else {
+                      setState(() => _draggingDb = rounded);
+                    }
+                  }
+                : null,
+            onChangeEnd: widget.enabled
+                ? (v) {
+                    final rounded = _roundHalfDb(v);
+                    if (_draggingDb != null) setState(() => _draggingDb = null);
+                    widget.onChangeEnd(rounded);
+                  }
+                : null,
           ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('-24 dB', style: MvText.handle),
+                InkWell(
+                  borderRadius: MvRadius.brSm,
+                  onTap: widget.enabled
+                      ? () {
+                          if (_draggingDb != null)
+                            setState(() => _draggingDb = null);
+                          widget.onChangeEnd(kDefaultMicInputGainDb);
+                        }
+                      : null,
+                  child: Tooltip(
+                    message: context.l10n.voiceResetGain,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        '0 dB',
+                        style: widget.enabled
+                            ? MvText.handle.copyWith(color: MvColors.textMuted)
+                            : MvText.handle,
+                      ),
+                    ),
+                  ),
+                ),
+                Text('+24 dB', style: MvText.handle),
+              ],
+            ),
+          ),
+          if (!widget.enabled) ...[
+            const SizedBox(height: 6),
+            Text(
+              context.l10n.voiceMicGainUnsupported,
+              style: const TextStyle(fontSize: 11, color: MvColors.textDim),
+            ),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
 
 /// Android のバッテリー最適化（Doze）除外状態と設定画面への導線。
 class _BatteryOptimizationCard extends StatelessWidget {
-  const _BatteryOptimizationCard({required this.ignoring, required this.onOpenSettings});
+  const _BatteryOptimizationCard({
+    required this.ignoring,
+    required this.onOpenSettings,
+  });
 
   /// 除外済みなら true、未除外なら false、読み込み中は null。
   final bool? ignoring;
@@ -687,52 +886,67 @@ class _BatteryOptimizationCard extends StatelessWidget {
     final l10n = context.l10n;
     final (icon, color, message) = switch (ignoring) {
       true => (
-          Icons.battery_saver_rounded,
-          MvColors.online,
-          l10n.voiceSettingsBatteryExempt,
-        ),
+        Icons.battery_saver_rounded,
+        MvColors.online,
+        l10n.voiceSettingsBatteryExempt,
+      ),
       false => (
-          Icons.battery_alert_rounded,
-          MvColors.warning,
-          l10n.voiceSettingsBatteryNotExempt,
-        ),
+        Icons.battery_alert_rounded,
+        MvColors.warning,
+        l10n.voiceSettingsBatteryNotExempt,
+      ),
       null => (
-          Icons.battery_unknown_rounded,
-          MvColors.textDim,
-          l10n.voiceSettingsBatteryChecking,
-        ),
+        Icons.battery_unknown_rounded,
+        MvColors.textDim,
+        l10n.voiceSettingsBatteryChecking,
+      ),
     };
     return MvCard(
       shadow: false,
       color: MvColors.cardRaised,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Icon(icon, color: color, size: 18),
-          const SizedBox(width: 8),
-          Expanded(child: Text(message, style: const TextStyle(fontSize: 12.5))),
-        ]),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerRight,
-          child: InkWell(
-            borderRadius: MvRadius.brPill,
-            onTap: onOpenSettings,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: MvColors.accentSurface,
-                borderRadius: MvRadius.brPill,
-                border: Border.all(color: MvColors.accentBright),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: color, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(message, style: const TextStyle(fontSize: 12.5)),
               ),
-              child: Text(
-                l10n.voiceSettingsOpenBatterySettings,
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: MvColors.accentText),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: InkWell(
+              borderRadius: MvRadius.brPill,
+              onTap: onOpenSettings,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: MvColors.accentSurface,
+                  borderRadius: MvRadius.brPill,
+                  border: Border.all(color: MvColors.accentBright),
+                ),
+                child: Text(
+                  l10n.voiceSettingsOpenBatterySettings,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: MvColors.accentText,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }

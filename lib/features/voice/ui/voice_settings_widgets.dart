@@ -22,17 +22,22 @@ class VoiceSettingsToggleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MvCard(
-        shadow: false,
-        color: MvColors.cardRaised,
-        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    shadow: false,
+    color: MvColors.cardRaised,
+    padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+    child: Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(title, style: const TextStyle(fontSize: 13)),
               Text(sub, style: MvText.handle),
-            ]),
+            ],
           ),
-          Switch(value: value, onChanged: onChanged),
-        ]),
-      );
+        ),
+        Switch(value: value, onChanged: onChanged),
+      ],
+    ),
+  );
 }

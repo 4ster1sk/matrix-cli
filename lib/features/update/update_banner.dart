@@ -61,18 +61,30 @@ class UpdateBanner extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
           child: Row(
             children: [
-              const Icon(Icons.system_update_alt, size: 18, color: MvColors.accentBright),
+              const Icon(
+                Icons.system_update_alt,
+                size: 18,
+                color: MvColors.accentBright,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(
-                      text: l10n.updateBannerAvailable(update.buildNumber),
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: MvColors.textStrong),
-                    ),
-                    if (title != null && !compact)
-                      TextSpan(text: '  $title', style: const TextStyle(color: MvColors.textSoft)),
-                  ]),
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: l10n.updateBannerAvailable(update.buildNumber),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: MvColors.textStrong,
+                        ),
+                      ),
+                      if (title != null && !compact)
+                        TextSpan(
+                          text: '  $title',
+                          style: const TextStyle(color: MvColors.textSoft),
+                        ),
+                    ],
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 13),
@@ -81,14 +93,20 @@ class UpdateBanner extends ConsumerWidget {
               const SizedBox(width: 8),
               TextButton(
                 onPressed: () => unawaited(openBuildPage(update)),
-                child: Text(compact ? l10n.updateBannerOpenCompact : l10n.updateOpenDownloadPage),
+                child: Text(
+                  compact
+                      ? l10n.updateBannerOpenCompact
+                      : l10n.updateOpenDownloadPage,
+                ),
               ),
               IconButton(
                 tooltip: l10n.updateBannerDismissTooltip,
                 iconSize: 18,
                 icon: const Icon(Icons.close),
                 onPressed: () => unawaited(
-                  ref.read(updateSettingsProvider.notifier).dismiss(update.buildNumber),
+                  ref
+                      .read(updateSettingsProvider.notifier)
+                      .dismiss(update.buildNumber),
                 ),
               ),
             ],

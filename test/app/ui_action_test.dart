@@ -9,14 +9,18 @@ import 'package:matrix_voice/app/ui_action.dart';
 void main() {
   Future<BuildContext> pump(WidgetTester tester, {Widget? child}) async {
     late BuildContext ctx;
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Builder(builder: (context) {
-          ctx = context;
-          return child ?? const SizedBox();
-        }),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              ctx = context;
+              return child ?? const SizedBox();
+            },
+          ),
+        ),
       ),
-    ));
+    );
     return ctx;
   }
 
@@ -33,7 +37,11 @@ void main() {
 
   testWidgets('同期的に投げた例外も捕まえる', (tester) async {
     final ctx = await pump(tester);
-    await runUiAction(ctx, () => throw StateError('sync'), errorMessage: '削除できませんでした');
+    await runUiAction(
+      ctx,
+      () => throw StateError('sync'),
+      errorMessage: '削除できませんでした',
+    );
     await tester.pump();
     expect(find.text('削除できませんでした'), findsOneWidget);
   });
@@ -47,15 +55,25 @@ void main() {
     expect(find.byType(SnackBar), findsNothing);
   });
 
-  testWidgets('呼び出し元のウィジェットが破棄されても、ScaffoldMessenger が残っていれば表示する',
-      (tester) async {
+  testWidgets('呼び出し元のウィジェットが破棄されても、ScaffoldMessenger が残っていれば表示する', (
+    tester,
+  ) async {
     late BuildContext inner;
-    await pump(tester, child: Builder(builder: (context) {
-      inner = context;
-      return const SizedBox();
-    }));
+    await pump(
+      tester,
+      child: Builder(
+        builder: (context) {
+          inner = context;
+          return const SizedBox();
+        },
+      ),
+    );
     final completer = Completer<void>();
-    final done = runUiAction(inner, () => completer.future, errorMessage: '参加できませんでした');
+    final done = runUiAction(
+      inner,
+      () => completer.future,
+      errorMessage: '参加できませんでした',
+    );
     // ボトムシートを閉じたときのように、呼び出し元だけを破棄する。
     await pump(tester);
     expect(inner.mounted, isFalse);

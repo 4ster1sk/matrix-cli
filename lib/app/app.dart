@@ -64,12 +64,12 @@ class _AuthGate extends ConsumerWidget {
     });
     final login = ref.watch(loginStateProvider);
     return switch (login) {
-      AsyncData(value: LoginState.loggedIn) => const _ClientListeners(child: _E2eeGate()),
+      AsyncData(value: LoginState.loggedIn) => const _ClientListeners(
+        child: _E2eeGate(),
+      ),
       AsyncData() => const LoginPage(),
       AsyncError(:final error) => Scaffold(
-        body: SafeArea(
-          child: Center(child: Text('$error')),
-        ),
+        body: SafeArea(child: Center(child: Text('$error'))),
       ),
       _ => const _Splash(),
     };
@@ -138,30 +138,39 @@ class _ClientListenersState extends ConsumerState<_ClientListeners> {
   void initState() {
     super.initState();
     final client = ref.read(clientProvider);
-    _subs.add(client.onUiaRequest.stream.listen((uia) {
-      final ctx = rootNavigatorKey.currentContext;
-      if (ctx != null && ctx.mounted) unawaited(handleUiaRequest(ctx, client, uia));
-    }));
-    _subs.add(client.onKeyVerificationRequest.stream.listen((request) {
-      final ctx = rootNavigatorKey.currentContext;
-      if (ctx == null || !ctx.mounted) return;
-      unawaited(showVerificationDialog(ctx, request).then((ok) {
-        if (!ok) return;
-        ref.invalidate(cryptoSetupInfoProvider);
-        final keyManager = client.encryption?.keyManager;
-        if (keyManager != null) {
-          unawaited(keyManager.loadAllKeys().catchError((Object _) {}));
+    _subs.add(
+      client.onUiaRequest.stream.listen((uia) {
+        final ctx = rootNavigatorKey.currentContext;
+        if (ctx != null && ctx.mounted)
+          unawaited(handleUiaRequest(ctx, client, uia));
+      }),
+    );
+    _subs.add(
+      client.onKeyVerificationRequest.stream.listen((request) {
+        final ctx = rootNavigatorKey.currentContext;
+        if (ctx == null || !ctx.mounted) return;
+        unawaited(
+          showVerificationDialog(ctx, request).then((ok) {
+            if (!ok) return;
+            ref.invalidate(cryptoSetupInfoProvider);
+            final keyManager = client.encryption?.keyManager;
+            if (keyManager != null) {
+              unawaited(keyManager.loadAllKeys().catchError((Object _) {}));
+            }
+          }),
+        );
+      }),
+    );
+    _subs.add(
+      cryptoStateChanges(client).listen((change) {
+        final current = ref.read(cryptoSetupInfoProvider).value?.status;
+        if (shouldRefreshCryptoState(change, current)) {
+          _scheduleCryptoRefresh();
+        } else {
+          unawaited(_maybeLoadBackupKeys(client));
         }
-      }));
-    }));
-    _subs.add(cryptoStateChanges(client).listen((change) {
-      final current = ref.read(cryptoSetupInfoProvider).value?.status;
-      if (shouldRefreshCryptoState(change, current)) {
-        _scheduleCryptoRefresh();
-      } else {
-        unawaited(_maybeLoadBackupKeys(client));
-      }
-    }));
+      }),
+    );
   }
 
   @override
@@ -187,22 +196,24 @@ class _Splash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: MvColors.background,
-        // AppBar がないため status bar / ナビゲーションバーの両方を避ける。
-        body: SafeArea(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox.square(
-                    dimension: 28, child: CircularProgressIndicator(strokeWidth: 3)),
-                if (label != null) ...[
-                  const SizedBox(height: 14),
-                  Text(label!, style: MvText.dim),
-                ],
-              ],
+    backgroundColor: MvColors.background,
+    // AppBar がないため status bar / ナビゲーションバーの両方を避ける。
+    body: SafeArea(
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox.square(
+              dimension: 28,
+              child: CircularProgressIndicator(strokeWidth: 3),
             ),
-          ),
+            if (label != null) ...[
+              const SizedBox(height: 14),
+              Text(label!, style: MvText.dim),
+            ],
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

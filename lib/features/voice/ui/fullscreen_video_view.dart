@@ -246,11 +246,7 @@ class _ZoomResetPill extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              const Icon(
-                Icons.refresh,
-                size: 14,
-                color: MvColors.accentText,
-              ),
+              const Icon(Icons.refresh, size: 14, color: MvColors.accentText),
             ],
           ),
         ),
@@ -272,7 +268,8 @@ class FullscreenVideoPage extends ConsumerStatefulWidget {
   final String streamId;
 
   @override
-  ConsumerState<FullscreenVideoPage> createState() => _FullscreenVideoPageState();
+  ConsumerState<FullscreenVideoPage> createState() =>
+      _FullscreenVideoPageState();
 }
 
 class _FullscreenVideoPageState extends ConsumerState<FullscreenVideoPage> {
@@ -296,9 +293,7 @@ class _FullscreenVideoPageState extends ConsumerState<FullscreenVideoPage> {
 
   Widget _buildWaiting() {
     return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _close,
-      },
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
       child: Focus(
         autofocus: true,
         child: Material(
@@ -379,8 +374,7 @@ Future<void> openFullscreenVideo(
   BuildContext context, {
   required String roomId,
   required String streamId,
-  @visibleForTesting
-  Future<VideoFullscreenSession> Function()? enterFullscreen,
+  @visibleForTesting Future<VideoFullscreenSession> Function()? enterFullscreen,
 }) async {
   final navigator = Navigator.of(context, rootNavigator: true);
   final route = ModalRoute.of(context);

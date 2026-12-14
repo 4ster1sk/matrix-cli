@@ -142,9 +142,7 @@ void main() {
     });
 
     test('壊れた JSON は null を返し例外を投げない', () async {
-      SharedPreferences.setMockInitialValues({
-        'nav_location.v1': '{not json',
-      });
+      SharedPreferences.setMockInitialValues({'nav_location.v1': '{not json'});
 
       expect(await NavLocationStore().load(), isNull);
     });
@@ -161,7 +159,9 @@ void main() {
       final store = NavLocationStore();
 
       final first = store.save(const NavLocation(roomId: '!first:example.org'));
-      final second = store.save(const NavLocation(roomId: '!second:example.org'));
+      final second = store.save(
+        const NavLocation(roomId: '!second:example.org'),
+      );
       await store.idle;
 
       await first;
@@ -269,11 +269,15 @@ void main() {
     });
 
     test('spaceId / roomId / mainView と最後に開いていたルームを復元する', () async {
-      container.read(navProvider.notifier).restore(const NavLocation(
-            spaceId: '!space:example.org',
-            roomId: '!room:example.org',
-            mainView: MainView.voice,
-          ));
+      container
+          .read(navProvider.notifier)
+          .restore(
+            const NavLocation(
+              spaceId: '!space:example.org',
+              roomId: '!room:example.org',
+              mainView: MainView.voice,
+            ),
+          );
 
       final nav = container.read(navProvider);
       expect(nav.spaceId, '!space:example.org');
@@ -318,10 +322,12 @@ void main() {
       final nav = container.read(navProvider.notifier);
       nav.openRoom('!manual:example.org', spaceId: '!space:example.org');
 
-      final restored = nav.restore(const NavLocation(
-        spaceId: '!saved-space:example.org',
-        roomId: '!saved:example.org',
-      ));
+      final restored = nav.restore(
+        const NavLocation(
+          spaceId: '!saved-space:example.org',
+          roomId: '!saved:example.org',
+        ),
+      );
 
       expect(restored, isFalse);
       expect(container.read(navProvider).spaceId, '!space:example.org');
@@ -353,8 +359,11 @@ void main() {
 
     test('招待中のルームは捨ててスペースは残す', () {
       final space = _room('!space:example.org', isSpace: true);
-      final room =
-          _room('!room:example.org', isSpace: false, membership: Membership.invite);
+      final room = _room(
+        '!room:example.org',
+        isSpace: false,
+        membership: Membership.invite,
+      );
       final client = _clientWith([space, room]);
 
       expect(
@@ -480,7 +489,10 @@ void main() {
 
       expect(
         resolveStartupNavLocation(
-          const NavLocation(roomId: '!room:example.org', mainView: MainView.voice),
+          const NavLocation(
+            roomId: '!room:example.org',
+            mainView: MainView.voice,
+          ),
           client,
         ),
         const NavLocation(roomId: '!room:example.org'),
@@ -497,8 +509,9 @@ void main() {
 
   group('loadStartupNavLocation', () {
     test('未ログインなら保存値があっても null', () async {
-      await NavLocationStore()
-          .save(const NavLocation(roomId: '!room:example.org'));
+      await NavLocationStore().save(
+        const NavLocation(roomId: '!room:example.org'),
+      );
       final client = _MockClient();
       when(() => client.isLogged()).thenReturn(false);
 
@@ -508,15 +521,15 @@ void main() {
     test('保存値がなければ null', () async {
       final client = _MockClient();
       when(() => client.isLogged()).thenReturn(true);
-      when(() => client.roomsLoading)
-          .thenAnswer((_) => Future<void>.value());
+      when(() => client.roomsLoading).thenAnswer((_) => Future<void>.value());
 
       expect(await loadStartupNavLocation(client, NavLocationStore()), isNull);
     });
 
     test('roomsLoading が null でもルームが見つからなければ復元しない', () async {
-      await NavLocationStore()
-          .save(const NavLocation(roomId: '!room:example.org'));
+      await NavLocationStore().save(
+        const NavLocation(roomId: '!room:example.org'),
+      );
       final client = _clientWith([]);
       when(() => client.isLogged()).thenReturn(true);
       when(() => client.roomsLoading).thenReturn(null);
@@ -528,8 +541,9 @@ void main() {
     });
 
     test('roomsLoading が失敗したら復元しない', () async {
-      await NavLocationStore()
-          .save(const NavLocation(roomId: '!room:example.org'));
+      await NavLocationStore().save(
+        const NavLocation(roomId: '!room:example.org'),
+      );
       final client = _MockClient();
       when(() => client.isLogged()).thenReturn(true);
       when(() => client.roomsLoading)
@@ -542,8 +556,7 @@ void main() {
       final room = _room('!room:example.org', isSpace: false);
       final client = _clientWith([room]);
       when(() => client.isLogged()).thenReturn(true);
-      when(() => client.roomsLoading)
-          .thenAnswer((_) => Future<void>.value());
+      when(() => client.roomsLoading).thenAnswer((_) => Future<void>.value());
       final store = NavLocationStore();
       await store.save(const NavLocation(roomId: '!room:example.org'));
 

@@ -44,12 +44,12 @@ Locale localeFromTag(String tag) {
 
 /// ロケールの自称表記（言語選択の一覧に出す）。
 String localeNativeName(Locale locale) => switch (locale.languageCode) {
-      'ja' => '日本語',
-      'en' => 'English',
-      'zh' => '中文',
-      'ko' => '한국어',
-      _ => locale.toLanguageTag(),
-    };
+  'ja' => '日本語',
+  'en' => 'English',
+  'zh' => '中文',
+  'ko' => '한국어',
+  _ => locale.toLanguageTag(),
+};
 
 /// 言語設定。`localeTag` が null ならシステム既定に従う。
 @immutable
@@ -114,8 +114,8 @@ class LocaleSettingsNotifier extends AsyncNotifier<LocaleSettings> {
 
 final localeSettingsProvider =
     AsyncNotifierProvider<LocaleSettingsNotifier, LocaleSettings>(
-  LocaleSettingsNotifier.new,
-);
+      LocaleSettingsNotifier.new,
+    );
 
 /// OS のロケール一覧。[PlatformIntegration.didChangeLocales] から更新する。
 class SystemLocalesNotifier extends Notifier<List<Locale>> {
@@ -130,8 +130,8 @@ class SystemLocalesNotifier extends Notifier<List<Locale>> {
 
 final systemLocalesProvider =
     NotifierProvider<SystemLocalesNotifier, List<Locale>>(
-  SystemLocalesNotifier.new,
-);
+      SystemLocalesNotifier.new,
+    );
 
 /// 対応ロケールの中から [locale] に合うものを返す（言語コード優先）。
 Locale? _matchSupported(Locale locale) {

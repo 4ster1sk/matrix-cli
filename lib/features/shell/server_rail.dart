@@ -44,69 +44,80 @@ class ServerRail extends ConsumerWidget {
       shadow: false,
       child: SizedBox(
         width: MvSize.serverRail,
-        child: Column(children: [
-          const SizedBox(height: 10),
-          _RailItem(
-            selected: nav.spaceId == null,
-            unread: home,
-            tooltip: l10n.shellHomeTooltip,
-            onTap: () => select(null),
-            child: const Text('DM',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            child: Divider(),
-          ),
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                for (final s in spaces)
-                  _RailItem(
-                    key: ValueKey(s.id),
-                    selected: nav.spaceId == s.id,
-                    unread: unreadOfSpace(s, client),
-                    tooltip: s.getLocalizedDisplayname(),
-                    onTap: () => select(s.id),
-                    avatar: s.avatar,
-                    name: s.getLocalizedDisplayname(),
-                    seed: s.id,
-                  ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: Center(
-                    child: Tooltip(
-                      message: l10n.shellAddSpace,
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => unawaited(showAddSpaceDialog(context, ref)),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(color: MvColors.accent, width: 1.4),
+        child: Column(
+          children: [
+            const SizedBox(height: 10),
+            _RailItem(
+              selected: nav.spaceId == null,
+              unread: home,
+              tooltip: l10n.shellHomeTooltip,
+              onTap: () => select(null),
+              child: const Text(
+                'DM',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Divider(),
+            ),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  for (final s in spaces)
+                    _RailItem(
+                      key: ValueKey(s.id),
+                      selected: nav.spaceId == s.id,
+                      unread: unreadOfSpace(s, client),
+                      tooltip: s.getLocalizedDisplayname(),
+                      onTap: () => select(s.id),
+                      avatar: s.avatar,
+                      name: s.getLocalizedDisplayname(),
+                      seed: s.id,
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Center(
+                      child: Tooltip(
+                        message: l10n.shellAddSpace,
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () =>
+                              unawaited(showAddSpaceDialog(context, ref)),
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: MvColors.accent,
+                                width: 1.4,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.add,
+                              color: MvColors.accentBright,
+                            ),
                           ),
-                          child: const Icon(Icons.add, color: MvColors.accentBright),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          MvRoundButton(
-            icon: Icons.settings_outlined,
-            tooltip: l10n.shellSettings,
-            size: 40,
-            onPressed: () => unawaited(openSettings(context)),
-          ),
-          const SizedBox(height: 12),
-          const _SelfAvatar(),
-          const SizedBox(height: 14),
-        ]),
+            MvRoundButton(
+              icon: Icons.settings_outlined,
+              tooltip: l10n.shellSettings,
+              size: 40,
+              onPressed: () => unawaited(openSettings(context)),
+            ),
+            const SizedBox(height: 12),
+            const _SelfAvatar(),
+            const SizedBox(height: 14),
+          ],
+        ),
       ),
     );
   }
@@ -163,7 +174,9 @@ class _RailItemState extends State<_RailItem> {
             ),
             alignment: Alignment.center,
             child: DefaultTextStyle.merge(
-              style: TextStyle(color: selected ? MvColors.onAccent : MvColors.text),
+              style: TextStyle(
+                color: selected ? MvColors.onAccent : MvColors.text,
+              ),
               child: widget.child!,
             ),
           );
@@ -174,7 +187,9 @@ class _RailItemState extends State<_RailItem> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: selected && widget.name != null ? MvColors.accentBright : Colors.transparent,
+          color: selected && widget.name != null
+              ? MvColors.accentBright
+              : Colors.transparent,
           width: 2,
         ),
       ),
@@ -205,10 +220,14 @@ class _RailItemState extends State<_RailItem> {
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 120),
                       width: 4,
-                      height: selected ? 36 : (_hover ? 18 : (widget.unread.unread ? 8 : 0)),
+                      height: selected
+                          ? 36
+                          : (_hover ? 18 : (widget.unread.unread ? 8 : 0)),
                       decoration: const BoxDecoration(
                         color: MvColors.accentBright,
-                        borderRadius: BorderRadius.horizontal(right: Radius.circular(4)),
+                        borderRadius: BorderRadius.horizontal(
+                          right: Radius.circular(4),
+                        ),
                       ),
                     ),
                   ),
@@ -253,16 +272,26 @@ class _SelfAvatar extends ConsumerWidget {
           itemBuilder: (context) => [
             PopupMenuItem(
               enabled: false,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name, style: MvText.user),
-                Text(client.userID ?? '', style: MvText.handle),
-              ]),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: MvText.user),
+                  Text(client.userID ?? '', style: MvText.handle),
+                ],
+              ),
             ),
             const PopupMenuDivider(),
-            PopupMenuItem(value: 'settings', child: Text(context.l10n.shellSettings)),
             PopupMenuItem(
-                value: 'logout',
-                child: Text(context.l10n.shellLogout, style: const TextStyle(color: MvColors.danger))),
+              value: 'settings',
+              child: Text(context.l10n.shellSettings),
+            ),
+            PopupMenuItem(
+              value: 'logout',
+              child: Text(
+                context.l10n.shellLogout,
+                style: const TextStyle(color: MvColors.danger),
+              ),
+            ),
           ],
           child: MvAvatar(
             name: name,

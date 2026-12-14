@@ -37,8 +37,9 @@ final voiceControllerProvider = Provider<VoiceController>((ref) {
 ///
 /// ウィジェット内で `Platform.isAndroid` / `Platform.isIOS` を直接見ると
 /// テストできないため、このプロバイダー経由で判定する（テストでは override する）。
-final voiceCameraUiSupportedProvider =
-    Provider<bool>((_) => !kIsWeb && (Platform.isAndroid || Platform.isIOS));
+final voiceCameraUiSupportedProvider = Provider<bool>(
+  (_) => !kIsWeb && (Platform.isAndroid || Platform.isIOS),
+);
 
 /// 自分の通話の状態。
 final voiceCallStateProvider = StreamProvider<VoiceCallState>((ref) async* {
@@ -50,34 +51,34 @@ final voiceCallStateProvider = StreamProvider<VoiceCallState>((ref) async* {
 /// あるルームの通話参加者（自分が参加していなくても分かる）。
 /// 自分が参加中のルームは LiveKit の情報（発話中・ミュート）で補完される。
 /// 誰も見なくなったら購読を解除する。
-final roomVoiceParticipantsProvider =
-    StreamProvider.autoDispose.family<List<VoiceParticipant>, String>((ref, roomId) async* {
-  final c = ref.watch(voiceControllerProvider);
-  final client = ref.watch(clientProvider);
-  List<VoiceParticipant> current() {
-    final room = client.getRoomById(RoomId(roomId));
-    if (room == null) return const [];
-    final state = c.state;
-    if (state.roomId == roomId && state.isActive) return state.participants;
-    return c.roomParticipants(room);
-  }
+final roomVoiceParticipantsProvider = StreamProvider.autoDispose
+    .family<List<VoiceParticipant>, String>((ref, roomId) async* {
+      final c = ref.watch(voiceControllerProvider);
+      final client = ref.watch(clientProvider);
+      List<VoiceParticipant> current() {
+        final room = client.getRoomById(RoomId(roomId));
+        if (room == null) return const [];
+        final state = c.state;
+        if (state.roomId == roomId && state.isActive) return state.participants;
+        return c.roomParticipants(room);
+      }
 
-  yield current();
-  final merged = StreamController<void>();
-  final subs = [
-    c.roomParticipantsChanged.listen((_) => merged.add(null)),
-    c.stateStream.listen((_) => merged.add(null)),
-  ];
-  ref.onDispose(() {
-    for (final s in subs) {
-      unawaited(s.cancel());
-    }
-    unawaited(merged.close());
-  });
-  await for (final _ in merged.stream) {
-    yield current();
-  }
-});
+      yield current();
+      final merged = StreamController<void>();
+      final subs = [
+        c.roomParticipantsChanged.listen((_) => merged.add(null)),
+        c.stateStream.listen((_) => merged.add(null)),
+      ];
+      ref.onDispose(() {
+        for (final s in subs) {
+          unawaited(s.cancel());
+        }
+        unawaited(merged.close());
+      });
+      await for (final _ in merged.stream) {
+        yield current();
+      }
+    });
 
 /// 音声設定（保存済みの値を読み込み、変更すると保存して VoiceController に反映する）。
 class AudioSettingsNotifier extends AsyncNotifier<AudioSettings> {
@@ -104,7 +105,9 @@ class AudioSettingsNotifier extends AsyncNotifier<AudioSettings> {
 }
 
 final audioSettingsProvider =
-    AsyncNotifierProvider<AudioSettingsNotifier, AudioSettings>(AudioSettingsNotifier.new);
+    AsyncNotifierProvider<AudioSettingsNotifier, AudioSettings>(
+      AudioSettingsNotifier.new,
+    );
 
 /// 配信設定（カメラ・将来の画面共有。保存済みの値を読み込み、変更すると保存して
 /// VoiceController に反映する）。
@@ -157,8 +160,10 @@ final voiceRuntimeProvider = Provider<void>((ref) {
   if (voice.settings != settings) {
     unawaited(voice.updateSettings(settings));
   }
-  unawaited(service.configure(
-    keyName: settings.pttKey,
-    enabled: settings.inputMode == VoiceInputMode.pushToTalk,
-  ));
+  unawaited(
+    service.configure(
+      keyName: settings.pttKey,
+      enabled: settings.inputMode == VoiceInputMode.pushToTalk,
+    ),
+  );
 });

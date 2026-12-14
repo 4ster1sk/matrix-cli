@@ -31,64 +31,71 @@ class CameraSettingsPage extends ConsumerWidget {
       unawaited(ref.read(broadcastSettingsProvider.notifier).change(f));
     }
 
-    final body = ListView(padding: const EdgeInsets.all(24), children: [
-      Text(
-        context.l10n.voiceCameraSettingsTitle,
-        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-      ),
-      const SizedBox(height: 2),
-      Text(context.l10n.voiceCameraSettingsDescription, style: MvText.dim),
-      const SizedBox(height: 20),
-      // テストキーは音声設定にあった頃の voiceSettings.* を互換のため維持する。
-      Column(children: [
-        KeyedSubtree(
-          key: const Key('voiceSettings.backCameraEnabled'),
-          child: VoiceSettingsToggleCard(
-            title: context.l10n.voiceCameraBackTitle,
-            sub: context.l10n.voiceCameraBackSub,
-            value: settings.backCameraEnabled,
-            onChanged: (v) => update((s) => s.copyWith(backCameraEnabled: v)),
-          ),
-        ),
-        const SizedBox(height: 10),
-        KeyedSubtree(
-          key: const Key('voiceSettings.frontCameraEnabled'),
-          child: VoiceSettingsToggleCard(
-            title: context.l10n.voiceCameraFrontTitle,
-            sub: context.l10n.voiceCameraFrontSub,
-            value: settings.frontCameraEnabled,
-            onChanged: (v) => update((s) => s.copyWith(frontCameraEnabled: v)),
-          ),
-        ),
-      ]),
-      const SizedBox(height: 14),
-      Text(context.l10n.voiceCameraDefaultFacingTitle, style: MvText.dim),
-      const SizedBox(height: 6),
-      _CameraFacingSwitch(
-        key: const Key('voiceSettings.defaultCameraFacing'),
-        value: settings.defaultCameraFacing,
-        backEnabled: settings.backCameraEnabled,
-        frontEnabled: settings.frontCameraEnabled,
-        onChanged: (f) => update((s) => s.copyWith(defaultCameraFacing: f)),
-      ),
-      if (!settings.anyCameraEnabled) ...[
-        const SizedBox(height: 6),
+    final body = ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
         Text(
-          context.l10n.voiceCameraAllDisabledHint,
-          style: const TextStyle(fontSize: 11, color: MvColors.warning),
+          context.l10n.voiceCameraSettingsTitle,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 2),
+        Text(context.l10n.voiceCameraSettingsDescription, style: MvText.dim),
+        const SizedBox(height: 20),
+        // テストキーは音声設定にあった頃の voiceSettings.* を互換のため維持する。
+        Column(
+          children: [
+            KeyedSubtree(
+              key: const Key('voiceSettings.backCameraEnabled'),
+              child: VoiceSettingsToggleCard(
+                title: context.l10n.voiceCameraBackTitle,
+                sub: context.l10n.voiceCameraBackSub,
+                value: settings.backCameraEnabled,
+                onChanged: (v) =>
+                    update((s) => s.copyWith(backCameraEnabled: v)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            KeyedSubtree(
+              key: const Key('voiceSettings.frontCameraEnabled'),
+              child: VoiceSettingsToggleCard(
+                title: context.l10n.voiceCameraFrontTitle,
+                sub: context.l10n.voiceCameraFrontSub,
+                value: settings.frontCameraEnabled,
+                onChanged: (v) =>
+                    update((s) => s.copyWith(frontCameraEnabled: v)),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Text(context.l10n.voiceCameraDefaultFacingTitle, style: MvText.dim),
+        const SizedBox(height: 6),
+        _CameraFacingSwitch(
+          key: const Key('voiceSettings.defaultCameraFacing'),
+          value: settings.defaultCameraFacing,
+          backEnabled: settings.backCameraEnabled,
+          frontEnabled: settings.frontCameraEnabled,
+          onChanged: (f) => update((s) => s.copyWith(defaultCameraFacing: f)),
+        ),
+        if (!settings.anyCameraEnabled) ...[
+          const SizedBox(height: 6),
+          Text(
+            context.l10n.voiceCameraAllDisabledHint,
+            style: const TextStyle(fontSize: 11, color: MvColors.warning),
+          ),
+        ],
+        const SizedBox(height: 12),
+        MvCard(
+          shadow: false,
+          color: MvColors.cardRaised,
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Text(
+            context.l10n.voiceCameraBackgroundNote,
+            style: const TextStyle(fontSize: 11, color: MvColors.textMuted),
+          ),
         ),
       ],
-      const SizedBox(height: 12),
-      MvCard(
-        shadow: false,
-        color: MvColors.cardRaised,
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        child: Text(
-          context.l10n.voiceCameraBackgroundNote,
-          style: const TextStyle(fontSize: 11, color: MvColors.textMuted),
-        ),
-      ),
-    ]);
+    );
     return embedded
         ? body
         : Center(
@@ -157,8 +164,8 @@ class _CameraFacingSwitch extends StatelessWidget {
                       color: on
                           ? MvColors.onAccent
                           : enabled
-                              ? MvColors.textMuted
-                              : MvColors.textDim,
+                          ? MvColors.textMuted
+                          : MvColors.textDim,
                     ),
                   ),
                 ],
@@ -176,18 +183,20 @@ class _CameraFacingSwitch extends StatelessWidget {
         borderRadius: MvRadius.brPill,
         border: Border.all(color: MvColors.border),
       ),
-      child: Row(children: [
-        seg(
-          VoiceCameraFacing.back,
-          context.l10n.voiceCameraFacingBack,
-          backEnabled,
-        ),
-        seg(
-          VoiceCameraFacing.front,
-          context.l10n.voiceCameraFacingFront,
-          frontEnabled,
-        ),
-      ]),
+      child: Row(
+        children: [
+          seg(
+            VoiceCameraFacing.back,
+            context.l10n.voiceCameraFacingBack,
+            backEnabled,
+          ),
+          seg(
+            VoiceCameraFacing.front,
+            context.l10n.voiceCameraFacingFront,
+            frontEnabled,
+          ),
+        ],
+      ),
     );
   }
 }

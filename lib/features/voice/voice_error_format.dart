@@ -41,7 +41,8 @@ class VoiceCameraException implements Exception {
   final Object? detail;
 
   @override
-  String toString() => 'VoiceCameraException(${code.name}'
+  String toString() =>
+      'VoiceCameraException(${code.name}'
       '${detail == null ? '' : ': $detail'})';
 }
 
@@ -80,8 +81,7 @@ String formatVoiceError(Object error, AppLocalizations l10n) {
       VoiceCameraErrorCode.permissionDenied =>
         l10n.voiceErrorCameraPermissionDenied,
       VoiceCameraErrorCode.unavailable => l10n.voiceErrorCameraUnavailable,
-      VoiceCameraErrorCode.publishFailed =>
-        l10n.voiceErrorCameraPublishFailed,
+      VoiceCameraErrorCode.publishFailed => l10n.voiceErrorCameraPublishFailed,
       VoiceCameraErrorCode.switchFailed => l10n.voiceErrorCameraSwitchFailed,
     };
   }

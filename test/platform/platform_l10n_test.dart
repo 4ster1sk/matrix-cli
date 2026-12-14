@@ -10,7 +10,10 @@ void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
 
   test('トレイの文言が従来どおり', () {
-    expect(l10n.trayTooltipInCall(AppConfig.appName, 'room'), '${AppConfig.appName} — 通話中: room');
+    expect(
+      l10n.trayTooltipInCall(AppConfig.appName, 'room'),
+      '${AppConfig.appName} — 通話中: room',
+    );
     expect(l10n.trayShowApp(AppConfig.appName), '${AppConfig.appName} を表示');
     expect(l10n.trayInCall('room'), '通話中: room');
     expect(l10n.trayMuteMic, 'マイクをミュート');

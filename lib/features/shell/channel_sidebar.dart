@@ -29,23 +29,26 @@ class ChannelSidebar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nav = ref.watch(navProvider);
-    final call = ref.watch(voiceCallStateProvider).value ?? const VoiceCallState();
+    final call =
+        ref.watch(voiceCallStateProvider).value ?? const VoiceCallState();
     return SizedBox(
       width: MvSize.channelSidebar,
-      child: Column(children: [
-        Expanded(
-          child: MvCard(
-            shadow: false,
-            child: nav.spaceId == null
-                ? _HomeList(onNavigate: onNavigate)
-                : _SpaceList(spaceId: nav.spaceId!, onNavigate: onNavigate),
+      child: Column(
+        children: [
+          Expanded(
+            child: MvCard(
+              shadow: false,
+              child: nav.spaceId == null
+                  ? _HomeList(onNavigate: onNavigate)
+                  : _SpaceList(spaceId: nav.spaceId!, onNavigate: onNavigate),
+            ),
           ),
-        ),
-        if (call.isActive || call.status == VoiceConnectionStatus.failed) ...[
-          const SizedBox(height: MvSize.gap),
-          const VoiceStatusBar(),
+          if (call.isActive || call.status == VoiceConnectionStatus.failed) ...[
+            const SizedBox(height: MvSize.gap),
+            const VoiceStatusBar(),
+          ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -64,32 +67,41 @@ class _SpaceList extends ConsumerWidget {
     final space = client.getRoomById(RoomId(spaceId));
     if (space == null) {
       return Center(
-          child: Text(context.l10n.shellSpaceNotFound, style: MvText.dim));
+        child: Text(context.l10n.shellSpaceNotFound, style: MvText.dim),
+      );
     }
-    final hierarchy = ref.watch(spaceHierarchyProvider(spaceId)).value ?? const {};
-    final tree = buildSpaceTree(space, client,
-        l10n: context.l10n, hierarchy: hierarchy);
+    final hierarchy =
+        ref.watch(spaceHierarchyProvider(spaceId)).value ?? const {};
+    final tree = buildSpaceTree(
+      space,
+      client,
+      l10n: context.l10n,
+      hierarchy: hierarchy,
+    );
     final canManage = space.canChangeStateEvent(EventTypes.SpaceChild);
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _SpaceHeader(space: space),
-      const Divider(),
-      Expanded(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-          children: [
-            for (final cat in tree)
-              if (cat.channels.isNotEmpty || (cat.isDefault && canManage))
-                _CategorySection(
-                  category: cat,
-                  space: space,
-                  canManage: canManage,
-                  onNavigate: onNavigate,
-                ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SpaceHeader(space: space),
+        const Divider(),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+            children: [
+              for (final cat in tree)
+                if (cat.channels.isNotEmpty || (cat.isDefault && canManage))
+                  _CategorySection(
+                    category: cat,
+                    space: space,
+                    canManage: canManage,
+                    onNavigate: onNavigate,
+                  ),
+            ],
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -108,7 +120,12 @@ class _SpaceHeader extends ConsumerWidget {
           case 'text':
             await showCreateChannelDialog(context, ref, parent: space);
           case 'voice':
-            await showCreateChannelDialog(context, ref, parent: space, kind: ChannelKind.voice);
+            await showCreateChannelDialog(
+              context,
+              ref,
+              parent: space,
+              kind: ChannelKind.voice,
+            );
           case 'invite':
             final link = await space.matrixToInviteLink();
             if (context.mounted) {
@@ -117,7 +134,12 @@ class _SpaceHeader extends ConsumerWidget {
                 builder: (context) => AlertDialog(
                   title: Text(l10n.shellInviteLink),
                   content: SelectableText(link.toString()),
-                  actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(l10n.shellClose))],
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: Text(l10n.shellClose),
+                    ),
+                  ],
                 ),
               );
             }
@@ -132,30 +154,53 @@ class _SpaceHeader extends ConsumerWidget {
       },
       itemBuilder: (_) => [
         if (space.canChangeStateEvent(EventTypes.SpaceChild)) ...[
-          PopupMenuItem(value: 'text', child: Text(l10n.shellCreateTextChannel)),
-          PopupMenuItem(value: 'voice', child: Text(l10n.shellCreateVoiceChannel)),
+          PopupMenuItem(
+            value: 'text',
+            child: Text(l10n.shellCreateTextChannel),
+          ),
+          PopupMenuItem(
+            value: 'voice',
+            child: Text(l10n.shellCreateVoiceChannel),
+          ),
         ],
         PopupMenuItem(value: 'invite', child: Text(l10n.shellInviteLink)),
         const PopupMenuDivider(),
-        PopupMenuItem(value: 'leave', child: Text(l10n.shellLeaveSpace, style: const TextStyle(color: MvColors.danger))),
+        PopupMenuItem(
+          value: 'leave',
+          child: Text(
+            l10n.shellLeaveSpace,
+            style: const TextStyle(color: MvColors.danger),
+          ),
+        ),
       ],
       child: SizedBox(
         height: 56,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(children: [
-            Expanded(
-              child: Row(children: [
-                Flexible(
-                  child: Text(space.getLocalizedDisplayname(),
-                      overflow: TextOverflow.ellipsis, style: MvText.header.copyWith(fontSize: 15)),
+          child: Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        space.getLocalizedDisplayname(),
+                        overflow: TextOverflow.ellipsis,
+                        style: MvText.header.copyWith(fontSize: 15),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const MvTag('m.space', mono: true),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                const MvTag('m.space', mono: true),
-              ]),
-            ),
-            const Icon(Icons.expand_more, size: 18, color: MvColors.textMuted),
-          ]),
+              ),
+              const Icon(
+                Icons.expand_more,
+                size: 18,
+                color: MvColors.textMuted,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -187,49 +232,69 @@ class _CategorySectionState extends ConsumerState<_CategorySection> {
     final cat = widget.category;
     final nav = ref.watch(navProvider);
     final client = ref.watch(clientProvider);
-    final parent = cat.isDefault ? widget.space : client.getRoomById(RoomId(cat.id));
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-        child: Row(children: [
-          Expanded(
-            child: InkWell(
-              onTap: () => setState(() => _collapsed = !_collapsed),
-              child: Text('${_collapsed ? '▶' : '▼'} ${cat.name}', style: MvText.category),
-            ),
-          ),
-          if (widget.canManage && parent != null)
-            InkWell(
-              customBorder: const CircleBorder(),
-              onTap: () => unawaited(showCreateChannelDialog(context, ref,
-                  parent: parent, kind: cat.kind ?? ChannelKind.text)),
-              child: const Padding(
-                padding: EdgeInsets.all(2),
-                child: Icon(Icons.add, size: 16, color: MvColors.textDim),
-              ),
-            ),
-        ]),
-      ),
-      if (!_collapsed)
-        for (final ch in cat.channels)
-          ch.kind == ChannelKind.voice
-              ? VoiceChannelTile(
-                  entry: ch,
-                  selected: nav.roomId == ch.roomId,
-                  onNavigate: widget.onNavigate,
-                )
-              : _TextChannelTile(
-                  entry: ch,
-                  selected: nav.roomId == ch.roomId,
-                  onNavigate: widget.onNavigate,
+    final parent = cat.isDefault
+        ? widget.space
+        : client.getRoomById(RoomId(cat.id));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: () => setState(() => _collapsed = !_collapsed),
+                  child: Text(
+                    '${_collapsed ? '▶' : '▼'} ${cat.name}',
+                    style: MvText.category,
+                  ),
                 ),
-    ]);
+              ),
+              if (widget.canManage && parent != null)
+                InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => unawaited(
+                    showCreateChannelDialog(
+                      context,
+                      ref,
+                      parent: parent,
+                      kind: cat.kind ?? ChannelKind.text,
+                    ),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(2),
+                    child: Icon(Icons.add, size: 16, color: MvColors.textDim),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (!_collapsed)
+          for (final ch in cat.channels)
+            ch.kind == ChannelKind.voice
+                ? VoiceChannelTile(
+                    entry: ch,
+                    selected: nav.roomId == ch.roomId,
+                    onNavigate: widget.onNavigate,
+                  )
+                : _TextChannelTile(
+                    entry: ch,
+                    selected: nav.roomId == ch.roomId,
+                    onNavigate: widget.onNavigate,
+                  ),
+      ],
+    );
   }
 }
 
 /// 未参加なら参加してから開く。参加できなければスナックバーで知らせて false を返す。
-Future<bool> _openOrJoin(BuildContext context, WidgetRef ref, ChannelEntry ch,
-    {MainView view = MainView.chat}) async {
+Future<bool> _openOrJoin(
+  BuildContext context,
+  WidgetRef ref,
+  ChannelEntry ch, {
+  MainView view = MainView.chat,
+}) async {
   final client = ref.read(clientProvider);
   final nav = ref.read(navProvider.notifier);
   var ok = false;
@@ -245,7 +310,11 @@ Future<bool> _openOrJoin(BuildContext context, WidgetRef ref, ChannelEntry ch,
 }
 
 class _TextChannelTile extends ConsumerWidget {
-  const _TextChannelTile({required this.entry, required this.selected, this.onNavigate});
+  const _TextChannelTile({
+    required this.entry,
+    required this.selected,
+    this.onNavigate,
+  });
   final ChannelEntry entry;
   final bool selected;
   final VoidCallback? onNavigate;
@@ -254,30 +323,47 @@ class _TextChannelTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = entry.unread > 0 || entry.highlight > 0;
     final style = selected
-        ? MvText.channel.copyWith(color: MvColors.accentText, fontWeight: FontWeight.w700)
+        ? MvText.channel.copyWith(
+            color: MvColors.accentText,
+            fontWeight: FontWeight.w700,
+          )
         : unread
-            ? MvText.channel.copyWith(color: MvColors.textStrong, fontWeight: FontWeight.w700)
-            : entry.joined
-                ? MvText.channel
-                : MvText.channel.copyWith(color: MvColors.textDim);
+        ? MvText.channel.copyWith(
+            color: MvColors.textStrong,
+            fontWeight: FontWeight.w700,
+          )
+        : entry.joined
+        ? MvText.channel
+        : MvText.channel.copyWith(color: MvColors.textDim);
     return _SidebarTile(
       selected: selected,
       onTap: () async {
         if (!await _openOrJoin(context, ref, entry)) return;
         onNavigate?.call();
       },
-      leading: Text('#',
-          style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: selected ? MvColors.accentBright : MvColors.textDim)),
+      leading: Text(
+        '#',
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: selected ? MvColors.accentBright : MvColors.textDim,
+        ),
+      ),
       unreadDot: unread && !selected,
       title: Text(entry.name, overflow: TextOverflow.ellipsis, style: style),
       trailing: [
         if (entry.highlight > 0) MvCountBadge(entry.highlight),
         if (selected && entry.encrypted)
-          const Icon(Icons.lock_outline, size: 14, color: MvColors.accentBright),
-        if (!entry.joined) Text(context.l10n.shellJoin, style: const TextStyle(fontSize: 10.5, color: MvColors.textDim)),
+          const Icon(
+            Icons.lock_outline,
+            size: 14,
+            color: MvColors.accentBright,
+          ),
+        if (!entry.joined)
+          Text(
+            context.l10n.shellJoin,
+            style: const TextStyle(fontSize: 10.5, color: MvColors.textDim),
+          ),
       ],
     );
   }
@@ -285,31 +371,48 @@ class _TextChannelTile extends ConsumerWidget {
 
 /// ボイスチャンネルと、その下の参加者（自分が参加していなくても表示する）。
 class VoiceChannelTile extends ConsumerWidget {
-  const VoiceChannelTile({super.key, required this.entry, required this.selected, this.onNavigate});
+  const VoiceChannelTile({
+    super.key,
+    required this.entry,
+    required this.selected,
+    this.onNavigate,
+  });
   final ChannelEntry entry;
   final bool selected;
   final VoidCallback? onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final participants = ref.watch(roomVoiceParticipantsProvider(entry.roomId)).value ?? const [];
-    final call = ref.watch(voiceCallStateProvider).value ?? const VoiceCallState();
+    final participants =
+        ref.watch(roomVoiceParticipantsProvider(entry.roomId)).value ??
+        const [];
+    final call =
+        ref.watch(voiceCallStateProvider).value ?? const VoiceCallState();
     final inThis = call.roomId == entry.roomId && call.isActive;
     final active = participants.isNotEmpty;
 
     final header = _SidebarTile(
       selected: selected && !active,
       onTap: () async {
-        if (!await _openOrJoin(context, ref, entry, view: MainView.voice)) return;
+        if (!await _openOrJoin(context, ref, entry, view: MainView.voice))
+          return;
         onNavigate?.call();
       },
-      leading: Icon(Icons.volume_up_outlined,
-          size: 17, color: inThis || selected ? MvColors.accentBright : MvColors.textDim),
-      title: Text(entry.name,
-          overflow: TextOverflow.ellipsis,
-          style: inThis || selected
-              ? MvText.channel.copyWith(color: MvColors.accentText, fontWeight: FontWeight.w700)
-              : MvText.channel),
+      leading: Icon(
+        Icons.volume_up_outlined,
+        size: 17,
+        color: inThis || selected ? MvColors.accentBright : MvColors.textDim,
+      ),
+      title: Text(
+        entry.name,
+        overflow: TextOverflow.ellipsis,
+        style: inThis || selected
+            ? MvText.channel.copyWith(
+                color: MvColors.accentText,
+                fontWeight: FontWeight.w700,
+              )
+            : MvText.channel,
+      ),
       trailing: [
         if (active)
           Container(
@@ -318,17 +421,21 @@ class VoiceChannelTile extends ConsumerWidget {
               color: inThis ? MvColors.accentSurface : MvColors.input,
               borderRadius: MvRadius.brPill,
             ),
-            child: Text(context.l10n.shellParticipantCount(participants.length),
-                style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: inThis ? MvColors.accentText : MvColors.textMuted)),
+            child: Text(
+              context.l10n.shellParticipantCount(participants.length),
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: inThis ? MvColors.accentText : MvColors.textMuted,
+              ),
+            ),
           ),
       ],
     );
 
     final list = [
-      for (final p in participants) _VoiceParticipantRow(participant: p, roomId: entry.roomId),
+      for (final p in participants)
+        _VoiceParticipantRow(participant: p, roomId: entry.roomId),
     ];
 
     if (!active) return header;
@@ -339,19 +446,26 @@ class VoiceChannelTile extends ConsumerWidget {
         color: inThis
             ? MvColors.accentSurface.withValues(alpha: 0.35)
             : selected
-                ? MvColors.accentSurface.withValues(alpha: 0.2)
-                : MvColors.cardRaised,
+            ? MvColors.accentSurface.withValues(alpha: 0.2)
+            : MvColors.cardRaised,
         borderRadius: MvRadius.brLg,
         border: Border.all(
           color: inThis
               ? MvColors.accent
               : selected
-                  ? MvColors.accent.withValues(alpha: 0.6)
-                  : MvColors.border,
-          width: inThis ? 1.5 : selected ? 1.2 : 1,
+              ? MvColors.accent.withValues(alpha: 0.6)
+              : MvColors.border,
+          width: inThis
+              ? 1.5
+              : selected
+              ? 1.2
+              : 1,
         ),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [header, ...list]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [header, ...list],
+      ),
     );
   }
 }
@@ -366,24 +480,35 @@ class _VoiceParticipantRow extends StatelessWidget {
     final p = participant;
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 3, 8, 3),
-      child: Row(children: [
-        MvAvatar(name: p.displayName, seed: p.userId, mxc: p.avatarUrl, size: 22, speaking: p.isSpeaking),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(p.displayName,
+      child: Row(
+        children: [
+          MvAvatar(
+            name: p.displayName,
+            seed: p.userId,
+            mxc: p.avatarUrl,
+            size: 22,
+            speaking: p.isSpeaking,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              p.displayName,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                  fontSize: 12.5,
-                  color: p.isSpeaking ? MvColors.textStrong : MvColors.textSoft,
-                  fontWeight: p.isSpeaking ? FontWeight.w600 : FontWeight.w500)),
-        ),
-        if (p.isSpeaking)
-          MvTag(context.l10n.shellSpeaking)
-        else if (p.isDeafened)
-          const Icon(Icons.headset_off, size: 14, color: MvColors.danger)
-        else if (p.isMuted)
-          const Icon(Icons.mic_off, size: 14, color: MvColors.danger),
-      ]),
+                fontSize: 12.5,
+                color: p.isSpeaking ? MvColors.textStrong : MvColors.textSoft,
+                fontWeight: p.isSpeaking ? FontWeight.w600 : FontWeight.w500,
+              ),
+            ),
+          ),
+          if (p.isSpeaking)
+            MvTag(context.l10n.shellSpeaking)
+          else if (p.isDeafened)
+            const Icon(Icons.headset_off, size: 14, color: MvColors.danger)
+          else if (p.isMuted)
+            const Icon(Icons.mic_off, size: 14, color: MvColors.danger),
+        ],
+      ),
     );
   }
 }
@@ -411,10 +536,14 @@ class _SidebarTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Material(
-        color: selected ? MvColors.accentSurface.withValues(alpha: 0.5) : Colors.transparent,
+        color: selected
+            ? MvColors.accentSurface.withValues(alpha: 0.5)
+            : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: MvRadius.brMd,
-          side: selected ? const BorderSide(color: MvColors.accent, width: 1.3) : BorderSide.none,
+          side: selected
+              ? const BorderSide(color: MvColors.accent, width: 1.3)
+              : BorderSide.none,
         ),
         child: InkWell(
           borderRadius: MvRadius.brMd,
@@ -422,25 +551,30 @@ class _SidebarTile extends StatelessWidget {
           onTap: onTap,
           child: SizedBox(
             height: 34,
-            child: Row(children: [
-              SizedBox(
-                width: 10,
-                child: unreadDot
-                    ? Center(
-                        child: Container(
-                          width: 5,
-                          height: 5,
-                          decoration: const BoxDecoration(color: MvColors.accentBright, shape: BoxShape.circle),
-                        ),
-                      )
-                    : null,
-              ),
-              SizedBox(width: 18, child: Center(child: leading)),
-              const SizedBox(width: 8),
-              Expanded(child: title),
-              for (final t in trailing) ...[t, const SizedBox(width: 6)],
-              const SizedBox(width: 4),
-            ]),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 10,
+                  child: unreadDot
+                      ? Center(
+                          child: Container(
+                            width: 5,
+                            height: 5,
+                            decoration: const BoxDecoration(
+                              color: MvColors.accentBright,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
+                SizedBox(width: 18, child: Center(child: leading)),
+                const SizedBox(width: 8),
+                Expanded(child: title),
+                for (final t in trailing) ...[t, const SizedBox(width: 6)],
+                const SizedBox(width: 4),
+              ],
+            ),
           ),
         ),
       ),
@@ -460,15 +594,21 @@ class _HomeList extends ConsumerWidget {
     ref.watch(syncTickProvider);
     final nav = ref.watch(navProvider);
     final l10n = context.l10n;
-    final invites = client.rooms.where((r) => r.membership == Membership.invite).toList();
+    final invites = client.rooms
+        .where((r) => r.membership == Membership.invite)
+        .toList();
     final dms = client.rooms
         .where((r) => r.membership == Membership.join && r.isDirectChat)
         .toList();
     final others = orphanRooms(client);
 
     void open(Room r) {
-      ref.read(navProvider.notifier).openRoom(r.id,
-          view: isVoiceRoom(r) ? MainView.voice : MainView.chat);
+      ref
+          .read(navProvider.notifier)
+          .openRoom(
+            r.id,
+            view: isVoiceRoom(r) ? MainView.voice : MainView.chat,
+          );
       onNavigate?.call();
     }
 
@@ -481,69 +621,103 @@ class _HomeList extends ConsumerWidget {
         onTap: () => open(r),
         unreadDot: u.unread && !selected,
         leading: dm
-            ? MvAvatar(name: name, seed: r.directChatMatrixID ?? r.id, mxc: r.avatar, size: 22)
+            ? MvAvatar(
+                name: name,
+                seed: r.directChatMatrixID ?? r.id,
+                mxc: r.avatar,
+                size: 22,
+              )
             : isVoiceRoom(r)
-                ? const Icon(Icons.volume_up_outlined, size: 17, color: MvColors.textDim)
-                : const Text('#', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: MvColors.textDim)),
-        title: Text(name,
-            overflow: TextOverflow.ellipsis,
-            style: selected
-                ? MvText.channel.copyWith(color: MvColors.accentText, fontWeight: FontWeight.w700)
-                : u.unread
-                    ? MvText.channel.copyWith(color: MvColors.textStrong, fontWeight: FontWeight.w700)
-                    : MvText.channel),
+            ? const Icon(
+                Icons.volume_up_outlined,
+                size: 17,
+                color: MvColors.textDim,
+              )
+            : const Text(
+                '#',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: MvColors.textDim,
+                ),
+              ),
+        title: Text(
+          name,
+          overflow: TextOverflow.ellipsis,
+          style: selected
+              ? MvText.channel.copyWith(
+                  color: MvColors.accentText,
+                  fontWeight: FontWeight.w700,
+                )
+              : u.unread
+              ? MvText.channel.copyWith(
+                  color: MvColors.textStrong,
+                  fontWeight: FontWeight.w700,
+                )
+              : MvText.channel,
+        ),
         trailing: [if (u.mentions > 0) MvCountBadge(u.mentions)],
       );
     }
 
     Widget section(String title, {VoidCallback? onAdd}) => Padding(
-          padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-          child: Row(children: [
-            Expanded(child: Text(title, style: MvText.category)),
-            if (onAdd != null)
-              InkWell(
-                customBorder: const CircleBorder(),
-                onTap: onAdd,
-                child: const Padding(
-                  padding: EdgeInsets.all(2),
-                  child: Icon(Icons.add, size: 16, color: MvColors.textDim),
-                ),
+      padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+      child: Row(
+        children: [
+          Expanded(child: Text(title, style: MvText.category)),
+          if (onAdd != null)
+            InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onAdd,
+              child: const Padding(
+                padding: EdgeInsets.all(2),
+                child: Icon(Icons.add, size: 16, color: MvColors.textDim),
               ),
-          ]),
-        );
+            ),
+        ],
+      ),
+    );
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SizedBox(
-        height: 56,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Align(alignment: Alignment.centerLeft, child: Text(l10n.shellHome, style: MvText.header)),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 56,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(l10n.shellHome, style: MvText.header),
+            ),
+          ),
         ),
-      ),
-      const Divider(),
-      Expanded(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
-          children: [
-            if (invites.isNotEmpty) ...[
-              section(l10n.shellInviteSection(invites.length)),
-              for (final r in invites) roomTile(r, dm: r.isDirectChat),
-            ],
-            section(l10n.shellDirectMessages,
-                onAdd: () => unawaited(showStartDirectChatDialog(context, ref))),
-            if (dms.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text(l10n.shellNoDms, style: MvText.dim),
+        const Divider(),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+            children: [
+              if (invites.isNotEmpty) ...[
+                section(l10n.shellInviteSection(invites.length)),
+                for (final r in invites) roomTile(r, dm: r.isDirectChat),
+              ],
+              section(
+                l10n.shellDirectMessages,
+                onAdd: () => unawaited(showStartDirectChatDialog(context, ref)),
               ),
-            for (final r in dms) roomTile(r, dm: true),
-            if (others.isNotEmpty) ...[
-              section(l10n.shellOtherRooms),
-              for (final r in others) roomTile(r),
+              if (dms.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(l10n.shellNoDms, style: MvText.dim),
+                ),
+              for (final r in dms) roomTile(r, dm: true),
+              if (others.isNotEmpty) ...[
+                section(l10n.shellOtherRooms),
+                for (final r in others) roomTile(r),
+              ],
             ],
-          ],
+          ),
         ),
-      ),
-    ]);
+      ],
+    );
   }
 }

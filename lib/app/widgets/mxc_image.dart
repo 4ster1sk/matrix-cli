@@ -41,17 +41,20 @@ Future<Uri> _thumbnailUri(
           height: size,
           method: ThumbnailMethod.crop,
         );
-  wrapped = raw.then((uri) {
-    if (uri.toString().isEmpty && identical(_thumbCache[key], wrapped)) {
-      _thumbCache.remove(key);
-    }
-    return uri;
-  }, onError: (Object error, StackTrace stackTrace) {
-    if (identical(_thumbCache[key], wrapped)) {
-      _thumbCache.remove(key);
-    }
-    Error.throwWithStackTrace(error, stackTrace);
-  });
+  wrapped = raw.then(
+    (uri) {
+      if (uri.toString().isEmpty && identical(_thumbCache[key], wrapped)) {
+        _thumbCache.remove(key);
+      }
+      return uri;
+    },
+    onError: (Object error, StackTrace stackTrace) {
+      if (identical(_thumbCache[key], wrapped)) {
+        _thumbCache.remove(key);
+      }
+      Error.throwWithStackTrace(error, stackTrace);
+    },
+  );
 
   _thumbCache[key] = wrapped;
   while (_thumbCache.length > _maxThumbCacheEntries) {
@@ -71,8 +74,8 @@ Future<void> _dedupedEvict({
   final future = evict(url, cacheKey: cacheKey)
       .timeout(const Duration(seconds: 2))
       .whenComplete(() {
-    _inFlightEvictions.remove(k);
-  });
+        _inFlightEvictions.remove(k);
+      });
   _inFlightEvictions[k] = future;
   return future;
 }
@@ -113,10 +116,10 @@ class MxcImage extends ConsumerStatefulWidget {
   static const maxRetries = 3;
 
   static Duration defaultRetryDelay(int attempt) => switch (attempt) {
-        0 => const Duration(seconds: 2),
-        1 => const Duration(seconds: 6),
-        _ => const Duration(seconds: 18),
-      };
+    0 => const Duration(seconds: 2),
+    1 => const Duration(seconds: 6),
+    _ => const Duration(seconds: 18),
+  };
 
   @override
   ConsumerState<MxcImage> createState() => _MxcImageState();
@@ -169,7 +172,8 @@ class _MxcImageState extends ConsumerState<MxcImage> {
     _retryTimer = Timer(delay, () async {
       if (evictUrl != null && evictUrl.isNotEmpty) {
         try {
-          final evict = widget.evictCache ??
+          final evict =
+              widget.evictCache ??
               ((String url, {String? cacheKey}) =>
                   CachedNetworkImage.evictFromCache(url, cacheKey: cacheKey));
           await _dedupedEvict(
@@ -252,7 +256,14 @@ class _MxcImageState extends ConsumerState<MxcImage> {
         if (builder != null) {
           return KeyedSubtree(
             key: ValueKey('$cacheKey#$_reloadNonce'),
-            child: builder(context, url, cacheKey, headers, fallback, onImageError),
+            child: builder(
+              context,
+              url,
+              cacheKey,
+              headers,
+              fallback,
+              onImageError,
+            ),
           );
         }
 

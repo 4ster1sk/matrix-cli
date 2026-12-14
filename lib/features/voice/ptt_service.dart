@@ -19,8 +19,11 @@ import 'voice_controller.dart';
 /// `altRight` のようなキー名と PhysicalKeyboardKey の相互変換。
 abstract final class PttKeys {
   static String nameOf(PhysicalKeyboardKey key) {
-    final words = (key.debugName ?? 'key${key.usbHidUsage}').split(RegExp(r'\s+'));
-    return words.first.toLowerCase() + words.skip(1).map((w) => w[0].toUpperCase() + w.substring(1)).join();
+    final words = (key.debugName ?? 'key${key.usbHidUsage}').split(
+      RegExp(r'\s+'),
+    );
+    return words.first.toLowerCase() +
+        words.skip(1).map((w) => w[0].toUpperCase() + w.substring(1)).join();
   }
 
   static PhysicalKeyboardKey? fromName(String name) {
@@ -46,10 +49,12 @@ abstract final class PttKeys {
 /// Wayland セッションかどうか（グローバルホットキーが使えない）。
 bool get isWayland =>
     Platform.isLinux &&
-    ((Platform.environment['XDG_SESSION_TYPE'] ?? '').toLowerCase() == 'wayland' ||
+    ((Platform.environment['XDG_SESSION_TYPE'] ?? '').toLowerCase() ==
+            'wayland' ||
         (Platform.environment['WAYLAND_DISPLAY'] ?? '').isNotEmpty);
 
-bool get globalPttSupported => (Platform.isWindows || Platform.isLinux) && !isWayland;
+bool get globalPttSupported =>
+    (Platform.isWindows || Platform.isLinux) && !isWayland;
 
 typedef HotKeyRegisterFn = Future<void> Function(
   HotKey hotKey, {
@@ -64,9 +69,9 @@ class PttService with WidgetsBindingObserver {
     @visibleForTesting bool? globalSupported,
     @visibleForTesting HotKeyRegisterFn? registerHotKey,
     @visibleForTesting HotKeyUnregisterFn? unregisterHotKey,
-  })  : _globalSupported = globalSupported ?? globalPttSupported,
-        _registerHotKey = registerHotKey ?? hotKeyManager.register,
-        _unregisterHotKey = unregisterHotKey ?? hotKeyManager.unregister;
+  }) : _globalSupported = globalSupported ?? globalPttSupported,
+       _registerHotKey = registerHotKey ?? hotKeyManager.register,
+       _unregisterHotKey = unregisterHotKey ?? hotKeyManager.unregister;
 
   final VoiceController _controller;
   final bool _globalSupported;
@@ -86,11 +91,9 @@ class PttService with WidgetsBindingObserver {
   Future<void> configure({required String keyName, required bool enabled}) {
     final gen = ++_configureGen;
     _detachLocalAndResetPressed();
-    final op = _opChain.then((_) => _configureSerialized(
-          gen: gen,
-          keyName: keyName,
-          enabled: enabled,
-        ));
+    final op = _opChain.then(
+      (_) => _configureSerialized(gen: gen, keyName: keyName, enabled: enabled),
+    );
     _opChain = op.catchError((Object _) {});
     return op;
   }

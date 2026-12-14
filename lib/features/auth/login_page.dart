@@ -58,8 +58,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     } on HomeserverFormatException catch (e) {
       _error = switch (e.reason) {
         HomeserverFormatError.empty => l10n.authHomeserverRequired,
-        HomeserverFormatError.invalidUrl =>
-          l10n.authHomeserverInvalidUrl(e.input ?? ''),
+        HomeserverFormatError.invalidUrl => l10n.authHomeserverInvalidUrl(
+          e.input ?? '',
+        ),
       };
     } on MatrixException catch (e) {
       _error = _describeMatrixError(e, l10n);
@@ -125,7 +126,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                     children: [
                       const _Logo(),
                       const SizedBox(height: 24),
-                      if (_info == null) ..._buildServerStep() else ..._buildMethodStep(_info!),
+                      if (_info == null)
+                        ..._buildServerStep()
+                      else
+                        ..._buildMethodStep(_info!),
                       if (_error != null) ...[
                         const SizedBox(height: 16),
                         _ErrorBox(message: _error!),
@@ -136,8 +140,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             const SizedBox.square(
-                                dimension: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2)),
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
                             const SizedBox(width: 10),
                             Text(_busyLabel ?? '', style: MvText.dim),
                           ],
@@ -155,28 +160,28 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   List<Widget> _buildServerStep() => [
-        Text(context.l10n.authHomeserverLabel, style: MvText.section),
-        const SizedBox(height: 8),
-        TextField(
-          key: const Key('login.homeserver'),
-          controller: _homeserver,
-          enabled: !_busy,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'matrix.org',
-            prefixIcon: Icon(Icons.dns_outlined, size: 18),
-          ),
-          onSubmitted: (_) => _discover(),
-        ),
-        const SizedBox(height: 6),
-        Text(context.l10n.authHomeserverHelp, style: MvText.dim),
-        const SizedBox(height: 20),
-        FilledButton(
-          key: const Key('login.continue'),
-          onPressed: _busy ? null : _discover,
-          child: Text(context.l10n.authContinue),
-        ),
-      ];
+    Text(context.l10n.authHomeserverLabel, style: MvText.section),
+    const SizedBox(height: 8),
+    TextField(
+      key: const Key('login.homeserver'),
+      controller: _homeserver,
+      enabled: !_busy,
+      autofocus: true,
+      decoration: const InputDecoration(
+        hintText: 'matrix.org',
+        prefixIcon: Icon(Icons.dns_outlined, size: 18),
+      ),
+      onSubmitted: (_) => _discover(),
+    ),
+    const SizedBox(height: 6),
+    Text(context.l10n.authHomeserverHelp, style: MvText.dim),
+    const SizedBox(height: 20),
+    FilledButton(
+      key: const Key('login.continue'),
+      onPressed: _busy ? null : _discover,
+      child: Text(context.l10n.authContinue),
+    ),
+  ];
 
   List<Widget> _buildMethodStep(HomeserverInfo info) {
     final client = _client;
@@ -184,19 +189,25 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     return [
       Row(
         children: [
-          const Icon(Icons.dns_outlined, size: 16, color: MvColors.accentBright),
+          const Icon(
+            Icons.dns_outlined,
+            size: 16,
+            color: MvColors.accentBright,
+          ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(info.baseUrl.host,
-                style: MvText.code.copyWith(fontSize: 12.5)),
+            child: Text(
+              info.baseUrl.host,
+              style: MvText.code.copyWith(fontSize: 12.5),
+            ),
           ),
           TextButton(
             onPressed: _busy
                 ? null
                 : () => setState(() {
-                      _info = null;
-                      _error = null;
-                    }),
+                    _info = null;
+                    _error = null;
+                  }),
             child: Text(l10n.authChange),
           ),
         ],
@@ -207,14 +218,19 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           key: const Key('login.oauth'),
           onPressed: _busy
               ? null
-              : () => _run(l10n.authCompleteBrowserLogin,
-                  () => loginWithOAuth(client, l10n)),
+              : () => _run(
+                  l10n.authCompleteBrowserLogin,
+                  () => loginWithOAuth(client, l10n),
+                ),
           icon: const Icon(Icons.open_in_browser, size: 18),
           label: Text(l10n.authBrowserLogin),
         ),
         const SizedBox(height: 6),
-        Text(l10n.authOauthDescription,
-            style: MvText.dim, textAlign: TextAlign.center),
+        Text(
+          l10n.authOauthDescription,
+          style: MvText.dim,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 12),
       ],
       if (!info.methods.contains(LoginMethod.oauth) &&
@@ -223,8 +239,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           FilledButton.icon(
             onPressed: _busy
                 ? null
-                : () => _run(l10n.authCompleteBrowserLogin,
-                    () => loginWithSso(client, l10n)),
+                : () => _run(
+                    l10n.authCompleteBrowserLogin,
+                    () => loginWithSso(client, l10n),
+                  ),
             icon: const Icon(Icons.open_in_browser, size: 18),
             label: Text(l10n.authSsoLogin),
           )
@@ -235,9 +253,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               child: OutlinedButton(
                 onPressed: _busy
                     ? null
-                    : () => _run(l10n.authCompleteBrowserLogin,
-                        () => loginWithSso(client, l10n,
-                            identityProviderId: idp.id)),
+                    : () => _run(
+                        l10n.authCompleteBrowserLogin,
+                        () => loginWithSso(
+                          client,
+                          l10n,
+                          identityProviderId: idp.id,
+                        ),
+                      ),
                 child: Text(l10n.authSsoProviderLogin(idp.name)),
               ),
             ),
@@ -249,15 +272,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             onPressed: () => setState(() => _showPassword = true),
             child: Text(l10n.authPasswordLogin),
           )
-        else ..._buildPasswordForm(client),
+        else
+          ..._buildPasswordForm(client),
       ],
     ];
   }
 
   List<Widget> _buildPasswordForm(Client client) {
     final l10n = context.l10n;
-    Future<void> submit() => _run(l10n.authLoggingIn,
-        () => loginWithPassword(client, _user.text, _password.text));
+    Future<void> submit() => _run(
+      l10n.authLoggingIn,
+      () => loginWithPassword(client, _user.text, _password.text),
+    );
     return [
       const Divider(height: 24),
       TextField(
@@ -306,14 +332,21 @@ class _Logo extends StatelessWidget {
             borderRadius: MvRadius.brXl,
           ),
           alignment: Alignment.center,
-          child: const Icon(Icons.graphic_eq, color: MvColors.onAccent, size: 30),
+          child: const Icon(
+            Icons.graphic_eq,
+            color: MvColors.onAccent,
+            size: 30,
+          ),
         ),
         const SizedBox(height: 14),
-        const Text(AppConfig.appName,
-            style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: MvColors.textStrong)),
+        const Text(
+          AppConfig.appName,
+          style: TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: MvColors.textStrong,
+          ),
+        ),
         const SizedBox(height: 4),
         Text(context.l10n.authTagline, style: MvText.dim),
       ],
@@ -327,21 +360,23 @@ class _ErrorBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: const BoxDecoration(
-          color: MvColors.dangerSurface,
-          borderRadius: MvRadius.brLg,
+    padding: const EdgeInsets.all(12),
+    decoration: const BoxDecoration(
+      color: MvColors.dangerSurface,
+      borderRadius: MvRadius.brLg,
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.error_outline, size: 18, color: MvColors.danger),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            message,
+            style: const TextStyle(color: MvColors.text, fontSize: 12.5),
+          ),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.error_outline, size: 18, color: MvColors.danger),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(message,
-                  style: const TextStyle(color: MvColors.text, fontSize: 12.5)),
-            ),
-          ],
-        ),
-      );
+      ],
+    ),
+  );
 }

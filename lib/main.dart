@@ -32,10 +32,12 @@ Future<void> main() async {
     overrides: [clientProvider.overrideWithValue(manager.client)],
   );
 
-  runApp(UncontrolledProviderScope(
-    container: container,
-    child: const PlatformIntegration(child: MatrixVoiceApp()),
-  ));
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: const PlatformIntegration(child: MatrixVoiceApp()),
+    ),
+  );
 
   // 前回開いていた場所の復元は、初回フレームを妨げないよう非同期で行う。
   // ルーム一覧の読み込みが遅いアカウントでも、起動後に復元できる。

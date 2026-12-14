@@ -886,7 +886,8 @@ Map<String, RtcSubscriberTarget> selectSubscriberTransports({
         if (!merged.contains(t)) merged.add(t);
       }
       // 明示的な server_name を持つ後続メンバーがあればそれを優先して補完する。
-      final nextServer = explicitServer ?? existing.ownerServerName ?? inferredServer;
+      final nextServer =
+          explicitServer ?? existing.ownerServerName ?? inferredServer;
       result[key] = RtcSubscriberTarget(
         key: key,
         transports: List.unmodifiable(merged),
