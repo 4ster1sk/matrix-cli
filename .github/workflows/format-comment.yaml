@@ -1,0 +1,62 @@
+name: format-comment
+
+on:
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 整形に失敗した PR にコメント
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          # fork PR では workflow_run.pull_requests が空になるため、head SHA から PR を引く。
+          if [ -z "$PR_NUMBER" ]; then
+            PR_NUMBER=$(gh api "repos/${REPO}/commits/${HEAD_SHA}/pulls" \
+              --jq 'map(select(.state == "open")) | .[0].number // empty' 2>/dev/null || true)
+          fi
+          if [ -z "$PR_NUMBER" ]; then
+            echo "PR 番号を取得できないため終了します。"
+            exit 0
+          fi
+          conclusion=$(gh api "repos/${REPO}/actions/runs/${RUN_ID}/jobs" --paginate \
+            --jq '.jobs[] | select(.name == "analyze-test") | .steps[] | select(.name == "整形を確認") | .conclusion' | head -n1)
+          if [ "$conclusion" != "failure" ]; then
+            echo "整形チェックは失敗していないため終了します。"
+            exit 0
+          fi
+          body="$(printf '%s\n' \
+            '<!-- dart-format-check -->' \
+            '## dart format のチェックに失敗しました' \
+            '' \
+            '`dart format` で整形されていない Dart ファイルがあります。リポジトリのルートで次を実行し、差分をコミットしてください。' \
+            '' \
+            '```sh' \
+            "git ls-files -z -- '*.dart' | xargs -0 dart format" \
+            '```' \
+            '' \
+            "対象ファイルは[実行結果](${RUN_URL})の「整形を確認」ステップのログに表示されています。")"
+          if ! ids=$(gh api --paginate "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            --jq '.[] | select(.body | contains("<!-- dart-format-check -->")) | .id'); then
+            echo "::warning::既存コメントの取得に失敗したため、コメントを投稿できませんでした。"
+            exit 0
+          fi
+          id=$(printf '%s\n' "$ids" | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/${REPO}/issues/comments/${id}" -f body="$body" >/dev/null
+          else
+            gh api -X POST "repos/${REPO}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
+          fi

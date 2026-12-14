@@ -15,7 +15,6 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -31,39 +30,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: 整形を確認
-        id: format
         run: git ls-files -z -- '*.dart' | xargs -0 -r dart format --output=none --set-exit-if-changed
-      - name: 整形に失敗したら PR にコメント
-        if: failure() && steps.format.outcome == 'failure' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          body="$(cat <<'EOF'
-          <!-- dart-format-check -->
-          ## dart format のチェックに失敗しました
-
-          `dart format` で整形されていない Dart ファイルがあります。リポジトリのルートで次を実行し、差分をコミットしてください。
-
-          ```sh
-          git ls-files -z -- '*.dart' | xargs -0 dart format
-          ```
-
-          対象ファイルは「整形を確認」ステップのログに表示されています。
-          EOF
-          )"
-          if ! ids=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-            --jq '.[] | select(.body | contains("<!-- dart-format-check -->")) | .id'); then
-            echo "::warning::既存コメントの取得に失敗したため、コメントを投稿できませんでした。"
-            exit 0
-          fi
-          id=$(printf '%s\n' "$ids" | head -n1)
-          if [ -n "$id" ]; then
-            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" -f body="$body" >/dev/null
-          else
-            gh api -X POST "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
-          fi
       - run: flutter analyze
       - run: flutter test
       - name: 統合テスト（xvfb）
