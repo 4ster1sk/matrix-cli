@@ -106,6 +106,41 @@ void main() {
     verify(() => firstVoice.dispose()).called(1);
   });
 
+  test('resetSessionProviders が保存した画面位置を消し、次の操作から保存を再開する', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final store = container.read(navLocationStoreProvider);
+    // 実アプリでは platform_init が navProvider を listen し続けている。
+    final sub = container.listen(navProvider, (_, _) {});
+    addTearDown(sub.close);
+
+    container
+        .read(navProvider.notifier)
+        .openRoom('!room:example.org', spaceId: '!space:example.org');
+    await store.idle;
+    expect(await store.load(), isNotNull);
+
+    resetSessionProviders(container);
+    // リセット後も画面は navProvider を読む。ここで空の位置が保存されないこと。
+    expect(container.read(navProvider).roomId, isNull);
+    await store.idle;
+    expect(await store.load(), isNull);
+
+    // 再ログイン後の操作で保存が再開する。
+    container
+        .read(navProvider.notifier)
+        .openRoom('!after:example.org', spaceId: '!space:example.org');
+    await store.idle;
+    expect(
+      await store.load(),
+      const NavLocation(
+        spaceId: '!space:example.org',
+        roomId: '!after:example.org',
+      ),
+    );
+  });
+
   test('performLogout は通話中なら client.logout() より先に voice.leave() を呼び状態をリセットする',
       () async {
     final callOrder = <String>[];
