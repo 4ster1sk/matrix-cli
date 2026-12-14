@@ -232,6 +232,49 @@ void main() {
       expect(calls, 2);
       expect(find.text('IMG:https://example.org/media/ok'), findsOneWidget);
     });
+
+    testWidgets('thumbnailMethod と useOriginal でキャッシュキーが分かれる', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver).thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+
+      final keys = <String>[];
+      Widget image(ThumbnailMethod method, bool original) => MxcImage(
+            uri: Uri.parse('mxc://example.org/shared'),
+            size: 20,
+            thumbnailMethod: method,
+            useOriginal: original,
+            resolveUri: (_, _, _) async =>
+                Uri.parse('https://example.org/media/shared'),
+            imageBuilder: (_, url, cacheKey, _, _, _) {
+              keys.add(cacheKey);
+              return Text(cacheKey);
+            },
+          );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  image(ThumbnailMethod.crop, false),
+                  image(ThumbnailMethod.scale, false),
+                  image(ThumbnailMethod.scale, true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(keys.toSet(), hasLength(3));
+      expect(keys.any((k) => k.contains('#crop')), isTrue);
+      expect(keys.any((k) => k.contains('#scale')), isTrue);
+      expect(keys.any((k) => k.contains('-original')), isTrue);
+    });
   });
 
   group('userAvatarFallbackProvider / MvAvatar', () {

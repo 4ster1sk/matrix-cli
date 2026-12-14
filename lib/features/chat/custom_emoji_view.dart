@@ -1,0 +1,262 @@
+// カスタム絵文字のインライン表示。
+//
+// Markdown の inline syntax で `:shortcode:` / `:pack~shortcode:` を独自要素に変換し、
+// MarkdownElementBuilder が WidgetSpan を返す。返した Text.rich は前後のテキストと
+// 1 つの RichText にマージされるので、インラインで自然に折り返される。
+
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:markdown/markdown.dart' as md;
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart' show ThumbnailMethod;
+
+import '../../app/theme.dart';
+import '../../app/widgets/mxc_image.dart';
+import 'emoji_packs.dart';
+
+/// 本文中のインライン表示に使うカスタム絵文字の大きさ。
+const kCustomEmoteInlineSize = 20.0;
+
+/// 絵文字だけのメッセージ（ジャンボ表示）に使う大きさ。
+const kCustomEmoteJumboSize = 36.0;
+
+/// カスタム絵文字の Markdown 要素のタグ。
+const kCustomEmoteTag = 'x-custom-emote';
+
+/// `:shortcode:` / `:pack~shortcode:` を独自要素へ置き換える inline syntax。
+///
+/// 未知の shortcode は元の文字列のまま残す。コードスパン内は Markdown パーサーが
+/// 先に処理するため置換されない。
+class CustomEmoteSyntax extends md.InlineSyntax {
+  CustomEmoteSyntax(this.catalog)
+    : super(customEmotePattern.pattern, startCharacter: 0x3a);
+
+  final EmojiCatalog catalog;
+
+  @override
+  bool onMatch(md.InlineParser parser, Match match) {
+    final raw = match[0]!;
+    final pack = match[2] == null ? null : match[1]!;
+    final shortcode = match[2] ?? match[1]!;
+    final image = catalog.resolve(shortcode, pack: pack);
+    if (image == null) {
+      // 未知の shortcode はテキストとしてそのまま残す。
+      parser.addNode(md.Text(raw));
+      return true;
+    }
+
+    final element = md.Element.text(kCustomEmoteTag, raw)
+      ..attributes['shortcode'] = image.shortcode
+      ..attributes['mxc'] = image.mxc.toString();
+    final body = image.body;
+    if (body != null) element.attributes['body'] = body;
+    if (image.width != null) element.attributes['w'] = '${image.width}';
+    if (image.height != null) element.attributes['h'] = '${image.height}';
+    if (image.animated) element.attributes['animated'] = 'true';
+    parser.addNode(element);
+    return true;
+  }
+}
+
+/// 独自要素を WidgetSpan に変換する。
+class CustomEmoteBuilder extends MarkdownElementBuilder {
+  CustomEmoteBuilder({
+    required this.catalog,
+    this.size = kCustomEmoteInlineSize,
+    @visibleForTesting this.imageBuilder,
+  });
+
+  final EmojiCatalog catalog;
+  final double size;
+  final MxcImageBuilder? imageBuilder;
+
+  @override
+  Widget? visitElementAfterWithContext(
+    BuildContext context,
+    md.Element element,
+    TextStyle? preferredStyle,
+    TextStyle? parentStyle,
+  ) {
+    final mxc = Uri.tryParse(element.attributes['mxc'] ?? '');
+    if (mxc == null || mxc.scheme != 'mxc') return null;
+    final known = catalog.resolveByMxc(mxc);
+    final shortcode =
+        element.attributes['shortcode'] ??
+        known?.shortcode ??
+        element.textContent;
+    final image = CustomEmoteImage(
+      mxc: mxc,
+      shortcode: shortcode,
+      body: element.attributes['body'],
+      width: int.tryParse(element.attributes['w'] ?? ''),
+      height: int.tryParse(element.attributes['h'] ?? ''),
+      animated: element.attributes['animated'] == 'true',
+      size: size,
+      imageBuilder: imageBuilder,
+    );
+    return Text.rich(
+      TextSpan(
+        children: [
+          WidgetSpan(alignment: PlaceholderAlignment.middle, child: image),
+        ],
+      ),
+    );
+  }
+}
+
+/// mxc のカスタム絵文字 1 個。読み込み中・失敗時は `:shortcode:` を出す。
+class CustomEmoteImage extends StatelessWidget {
+  const CustomEmoteImage({
+    super.key,
+    required this.mxc,
+    required this.shortcode,
+    this.body,
+    this.width,
+    this.height,
+    this.animated = false,
+    required this.size,
+    this.tooltip = true,
+    @visibleForTesting this.imageBuilder,
+  });
+
+  factory CustomEmoteImage.of(
+    EmojiImage image, {
+    Key? key,
+    required double size,
+    bool tooltip = true,
+    MxcImageBuilder? imageBuilder,
+  }) => CustomEmoteImage(
+    key: key,
+    mxc: image.mxc,
+    shortcode: image.shortcode,
+    body: image.body,
+    width: image.width,
+    height: image.height,
+    animated: image.animated,
+    size: size,
+    tooltip: tooltip,
+    imageBuilder: imageBuilder,
+  );
+
+  final Uri mxc;
+  final String shortcode;
+  final String? body;
+  final int? width;
+  final int? height;
+  final bool animated;
+  final double size;
+  final bool tooltip;
+  final MxcImageBuilder? imageBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = _aspectRatio.clamp(0.25, 4.0);
+    final w = ratio >= 1 ? size : size * ratio;
+    final h = ratio >= 1 ? size / ratio : size;
+    final fallback = Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          ':$shortcode:',
+          style: TextStyle(fontSize: size * 0.5, color: MvColors.textMuted),
+        ),
+      ),
+    );
+    final image = SizedBox(
+      width: w,
+      height: h,
+      child: MxcImage(
+        uri: mxc,
+        size: size,
+        fit: BoxFit.contain,
+        thumbnailMethod: ThumbnailMethod.scale,
+        useOriginal: animated,
+        placeholder: fallback,
+        // テストで画像リクエストを差し替えるためのフック。
+        // ignore: invalid_use_of_visible_for_testing_member
+        imageBuilder: imageBuilder,
+      ),
+    );
+    final labeled = Semantics(
+      image: true,
+      label: body != null && body!.trim().isNotEmpty ? body : ':$shortcode:',
+      child: image,
+    );
+    if (!tooltip) return labeled;
+    return Tooltip(message: ':$shortcode:', child: labeled);
+  }
+
+  double get _aspectRatio {
+    final w = width;
+    final h = height;
+    if (w == null || h == null || w <= 0 || h <= 0) return 1;
+    return w / h;
+  }
+}
+
+/// 絵文字だけのメッセージを大きく表示する（Markdown を通さない）。
+///
+/// `#️⃣` や `*️⃣` が見出し・強調として解釈されるのを避けるため、書記素クラスタと
+/// カスタム絵文字の WidgetSpan を直接並べる。
+class JumboEmoteText extends StatelessWidget {
+  const JumboEmoteText({
+    super.key,
+    required this.body,
+    required this.catalog,
+    this.size = kCustomEmoteJumboSize,
+    @visibleForTesting this.imageBuilder,
+  });
+
+  final String body;
+  final EmojiCatalog catalog;
+  final double size;
+  final MxcImageBuilder? imageBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text.rich(
+      TextSpan(children: _spans()),
+      style: const TextStyle(fontSize: kCustomEmoteJumboSize),
+    );
+  }
+
+  List<InlineSpan> _spans() {
+    final spans = <InlineSpan>[];
+    final buffer = StringBuffer();
+
+    void flush() {
+      if (buffer.isEmpty) return;
+      spans.add(TextSpan(text: buffer.toString()));
+      buffer.clear();
+    }
+
+    var i = 0;
+    while (i < body.length) {
+      final match = customEmotePattern.matchAsPrefix(body, i);
+      if (match != null) {
+        final pack = match[2] == null ? null : match[1]!;
+        final shortcode = match[2] ?? match[1]!;
+        final emote = catalog.resolve(shortcode, pack: pack);
+        if (emote != null) {
+          flush();
+          spans.add(
+            WidgetSpan(
+              alignment: PlaceholderAlignment.middle,
+              child: CustomEmoteImage.of(
+                emote,
+                size: size,
+                imageBuilder: imageBuilder,
+              ),
+            ),
+          );
+          i += match[0]!.length;
+          continue;
+        }
+      }
+      final cluster = body.substring(i).characters.first;
+      buffer.write(cluster);
+      i += cluster.length;
+    }
+    flush();
+    return spans;
+  }
+}

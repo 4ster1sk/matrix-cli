@@ -61,4 +61,59 @@ void main() {
     expect(isJumboEmoji('😀😀😀'), isTrue);
     expect(isJumboEmoji('😀😀😀😀'), isFalse);
   });
+
+  group('カスタム絵文字', () {
+    const known = {'wave', 'party'};
+
+    test('既知の shortcode を 1 個として数える', () {
+      expect(emojiOnlyCount(':wave:', customShortcodes: known), 1);
+      expect(emojiOnlyCount(':wave: :party:', customShortcodes: known), 2);
+      expect(
+        emojiOnlyCount(':wave: 😀 :party:', customShortcodes: known),
+        3,
+      );
+    });
+
+    test('パック指定つき shortcode も数える', () {
+      expect(
+        emojiOnlyCount(':my-pack~wave:', customShortcodes: known),
+        1,
+      );
+      expect(
+        emojiOnlyCount(':my-pack~wave: :other~party:', customShortcodes: known),
+        2,
+      );
+    });
+
+    test('未知の shortcode はテキスト扱い', () {
+      expect(emojiOnlyCount(':unknown:', customShortcodes: known), isNull);
+      expect(emojiOnlyCount('😀 :unknown:', customShortcodes: known), isNull);
+      expect(emojiOnlyCount(':wave:', customShortcodes: const {}), isNull);
+    });
+
+    test('テキストが混ざっていれば null', () {
+      expect(
+        emojiOnlyCount('hello :wave:', customShortcodes: known),
+        isNull,
+      );
+      expect(
+        emojiOnlyCount(':wave: あ', customShortcodes: known),
+        isNull,
+      );
+    });
+
+    test('カスタム絵文字も 3 個までジャンボ、4 個以上は通常表示', () {
+      expect(
+        isJumboEmoji(':wave: :party: :wave:', customShortcodes: known),
+        isTrue,
+      );
+      expect(
+        isJumboEmoji(
+          ':wave: :party: :wave: :party:',
+          customShortcodes: known,
+        ),
+        isFalse,
+      );
+    });
+  });
 }

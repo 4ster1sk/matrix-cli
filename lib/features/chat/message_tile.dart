@@ -19,7 +19,10 @@ import '../../l10n/generated/app_localizations.dart';
 import '../spaces/space_tree.dart';
 import 'attachments.dart';
 import 'call_presence.dart';
+import 'custom_emoji_view.dart';
 import 'emoji_only.dart';
+import 'emoji_packs.dart';
+import 'emoji_packs_provider.dart';
 import 'message_actions.dart';
 import 'message_grouping.dart';
 import 'reactions.dart';
@@ -91,6 +94,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
       widget.timeline,
       RelationshipTypes.edit,
     );
+    final emojiCatalog = ref.watch(emojiCatalogProvider(event.room.id));
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -120,7 +124,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             timeline: widget.timeline,
             eventId: replyId,
           ),
-        _Body(event: event, display: display),
+        _Body(event: event, display: display, catalog: emojiCatalog),
         if (!widget.isGroupStart && edited)
           Text(l10n.chatEditedMarker, style: MvText.time),
         if (reactions.isNotEmpty) ...[
@@ -129,6 +133,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             event: event,
             timeline: widget.timeline,
             groups: reactions,
+            catalog: emojiCatalog,
             onPickMore: () => unawaited(actions.react(context)),
           ),
         ],
@@ -276,9 +281,10 @@ String _hm(DateTime t) {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.event, required this.display});
+  const _Body({required this.event, required this.display, required this.catalog});
   final Event event;
   final Event display;
+  final EmojiCatalog catalog;
 
   @override
   Widget build(BuildContext context) {
@@ -305,7 +311,7 @@ class _Body extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (caption != null) _MarkdownText(caption),
+            if (caption != null) _MarkdownText(caption, catalog: catalog),
             AttachmentView(event: display),
           ],
         ),
@@ -315,21 +321,26 @@ class _Body extends StatelessWidget {
     if (display.messageType == MessageTypes.Emote) {
       return _MarkdownText(
         '*${display.senderFromMemoryOrFallback.calcDisplayname()}* $body',
+        catalog: catalog,
       );
     }
     if (display.messageType == MessageTypes.Notice) {
-      return Opacity(opacity: 0.75, child: _MarkdownText(body));
+      return Opacity(
+        opacity: 0.75,
+        child: _MarkdownText(body, catalog: catalog),
+      );
     }
-    if (isJumboEmoji(body)) {
-      return Text(body, style: const TextStyle(fontSize: 36));
+    if (isJumboEmoji(body, customShortcodes: catalog.shortcodes)) {
+      return JumboEmoteText(body: body, catalog: catalog);
     }
-    return _MarkdownText(body);
+    return _MarkdownText(body, catalog: catalog);
   }
 }
 
 class _MarkdownText extends StatelessWidget {
-  const _MarkdownText(this.data);
+  const _MarkdownText(this.data, {this.catalog});
   final String data;
+  final EmojiCatalog? catalog;
 
   @override
   Widget build(BuildContext context) {
@@ -337,10 +348,19 @@ class _MarkdownText extends StatelessWidget {
       fontSize: 12.5,
       color: MvColors.accentCode,
     );
+    final catalog = this.catalog;
     return SelectionArea(
       child: MarkdownBody(
+        key: ValueKey(catalog?.signature ?? ''),
         data: data,
         softLineBreak: true,
+        inlineSyntaxes: [
+          if (catalog != null && !catalog.isEmpty) CustomEmoteSyntax(catalog),
+        ],
+        builders: {
+          if (catalog != null && !catalog.isEmpty)
+            kCustomEmoteTag: CustomEmoteBuilder(catalog: catalog),
+        },
         onTapLink: (text, href, title) {
           final uri = href == null ? null : Uri.tryParse(href);
           if (uri != null) {

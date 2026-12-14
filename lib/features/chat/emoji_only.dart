@@ -6,6 +6,8 @@
 
 import 'package:flutter/widgets.dart' show StringCharacters;
 
+import 'emoji_packs.dart';
+
 /// 大きく表示する絵文字の最大個数。
 const kJumboEmojiMax = 3;
 
@@ -24,9 +26,26 @@ final _emojiCluster = RegExp(
 );
 
 /// 本文が絵文字（と空白）だけなら絵文字の個数を、そうでなければ null を返す。
-int? emojiOnlyCount(String body) {
+///
+/// [customShortcodes] に含まれる shortcode の `:shortcode:` / `:pack~shortcode:` も
+/// 1 個として数える。含まれない shortcode はただのテキストとして扱う。
+int? emojiOnlyCount(
+  String body, {
+  Set<String> customShortcodes = const {},
+}) {
   var count = 0;
-  for (final cluster in body.characters) {
+  var i = 0;
+  while (i < body.length) {
+    final custom = customEmotePattern.matchAsPrefix(body, i);
+    if (custom != null) {
+      final shortcode = custom[2] ?? custom[1]!;
+      if (!customShortcodes.contains(shortcode)) return null;
+      count++;
+      i += custom[0]!.length;
+      continue;
+    }
+    final cluster = body.substring(i).characters.first;
+    i += cluster.length;
     if (cluster.trim().isEmpty) continue;
     if (!_emojiCluster.hasMatch(cluster)) return null;
     count++;
@@ -35,7 +54,10 @@ int? emojiOnlyCount(String body) {
 }
 
 /// 絵文字だけで、かつ [kJumboEmojiMax] 個以下なら大きく表示する。
-bool isJumboEmoji(String body) {
-  final count = emojiOnlyCount(body);
+bool isJumboEmoji(
+  String body, {
+  Set<String> customShortcodes = const {},
+}) {
+  final count = emojiOnlyCount(body, customShortcodes: customShortcodes);
   return count != null && count <= kJumboEmojiMax;
 }
