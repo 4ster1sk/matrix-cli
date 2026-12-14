@@ -95,6 +95,8 @@ class _MessageTileState extends ConsumerState<MessageTile> {
       RelationshipTypes.edit,
     );
     final emojiCatalog = ref.watch(emojiCatalogProvider(event.room.id));
+    // 送信者が formatted_body の img[data-mx-emoticon] で指定した画像を優先する。
+    final senderEmotes = parseSenderEmotes(display.formattedText);
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -124,7 +126,12 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             timeline: widget.timeline,
             eventId: replyId,
           ),
-        _Body(event: event, display: display, catalog: emojiCatalog),
+        _Body(
+          event: event,
+          display: display,
+          catalog: emojiCatalog,
+          senderEmotes: senderEmotes,
+        ),
         if (!widget.isGroupStart && edited)
           Text(l10n.chatEditedMarker, style: MvText.time),
         if (reactions.isNotEmpty) ...[
@@ -281,10 +288,17 @@ String _hm(DateTime t) {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.event, required this.display, required this.catalog});
+  const _Body({
+    required this.event,
+    required this.display,
+    required this.catalog,
+    required this.senderEmotes,
+  });
+
   final Event event;
   final Event display;
   final EmojiCatalog catalog;
+  final SenderEmoteSet senderEmotes;
 
   @override
   Widget build(BuildContext context) {
@@ -311,7 +325,12 @@ class _Body extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (caption != null) _MarkdownText(caption, catalog: catalog),
+            if (caption != null)
+              _MarkdownText(
+                caption,
+                catalog: catalog,
+                senderEmotes: senderEmotes,
+              ),
             AttachmentView(event: display),
           ],
         ),
@@ -322,25 +341,39 @@ class _Body extends StatelessWidget {
       return _MarkdownText(
         '*${display.senderFromMemoryOrFallback.calcDisplayname()}* $body',
         catalog: catalog,
+        senderEmotes: senderEmotes,
       );
     }
     if (display.messageType == MessageTypes.Notice) {
       return Opacity(
         opacity: 0.75,
-        child: _MarkdownText(body, catalog: catalog),
+        child: _MarkdownText(
+          body,
+          catalog: catalog,
+          senderEmotes: senderEmotes,
+        ),
       );
     }
-    if (isJumboEmoji(body, catalog: catalog)) {
-      return JumboEmoteText(body: body, catalog: catalog);
+    if (isJumboEmoji(body, catalog: catalog, senderEmotes: senderEmotes)) {
+      return JumboEmoteText(
+        body: body,
+        catalog: catalog,
+        senderEmotes: senderEmotes,
+      );
     }
-    return _MarkdownText(body, catalog: catalog);
+    return _MarkdownText(
+      body,
+      catalog: catalog,
+      senderEmotes: senderEmotes,
+    );
   }
 }
 
 class _MarkdownText extends StatelessWidget {
-  const _MarkdownText(this.data, {this.catalog});
+  const _MarkdownText(this.data, {this.catalog, this.senderEmotes});
   final String data;
   final EmojiCatalog? catalog;
+  final SenderEmoteSet? senderEmotes;
 
   @override
   Widget build(BuildContext context) {
@@ -348,18 +381,21 @@ class _MarkdownText extends StatelessWidget {
       fontSize: 12.5,
       color: MvColors.accentCode,
     );
-    final catalog = this.catalog;
+    final catalog = this.catalog ?? EmojiCatalog.empty;
+    final hasEmotes = !catalog.isEmpty || (senderEmotes?.isNotEmpty ?? false);
     return SelectionArea(
       child: MarkdownBody(
-        key: ValueKey(catalog?.signature ?? ''),
+        key: ValueKey(
+          '${catalog.signature}|${senderEmotes?.signature ?? ''}',
+        ),
         data: data,
         softLineBreak: true,
         inlineSyntaxes: [
-          if (catalog != null && !catalog.isEmpty) CustomEmoteSyntax(catalog),
+          if (hasEmotes)
+            CustomEmoteSyntax(catalog, senderEmotes: senderEmotes),
         ],
         builders: {
-          if (catalog != null && !catalog.isEmpty)
-            kCustomEmoteTag: CustomEmoteBuilder(catalog: catalog),
+          if (hasEmotes) kCustomEmoteTag: CustomEmoteBuilder(catalog: catalog),
         },
         onTapLink: (text, href, title) {
           final uri = href == null ? null : Uri.tryParse(href);

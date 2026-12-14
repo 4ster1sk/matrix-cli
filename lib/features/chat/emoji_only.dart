@@ -27,9 +27,14 @@ final _emojiCluster = RegExp(
 
 /// 本文が絵文字（と空白）だけなら絵文字の個数を、そうでなければ null を返す。
 ///
-/// [catalog] で解決できる `:shortcode:` / `:pack~shortcode:` も 1 個として数える。
+/// [catalog] または [senderEmotes] で解決できる
+/// `:shortcode:` / `:pack~shortcode:` も 1 個として数える。
 /// 解決できない shortcode はただのテキストとして扱う。
-int? emojiOnlyCount(String body, {EmojiCatalog? catalog}) {
+int? emojiOnlyCount(
+  String body, {
+  EmojiCatalog? catalog,
+  SenderEmoteSet? senderEmotes,
+}) {
   var count = 0;
   // カスタム絵文字のトークンを 1 つ読んだら、その範囲の書記素クラスタを飛ばす。
   var skipUntil = 0;
@@ -44,7 +49,8 @@ int? emojiOnlyCount(String body, {EmojiCatalog? catalog}) {
       if (custom != null) {
         final pack = custom[1];
         final shortcode = custom[2]!;
-        if (catalog.resolve(shortcode, pack: pack) != null) {
+        if ((senderEmotes?.has(shortcode) ?? false) ||
+            catalog.resolve(shortcode, pack: pack) != null) {
           count++;
           skipUntil = start + custom[0]!.length;
           continue;
@@ -60,7 +66,15 @@ int? emojiOnlyCount(String body, {EmojiCatalog? catalog}) {
 }
 
 /// 絵文字だけで、かつ [kJumboEmojiMax] 個以下なら大きく表示する。
-bool isJumboEmoji(String body, {EmojiCatalog? catalog}) {
-  final count = emojiOnlyCount(body, catalog: catalog);
+bool isJumboEmoji(
+  String body, {
+  EmojiCatalog? catalog,
+  SenderEmoteSet? senderEmotes,
+}) {
+  final count = emojiOnlyCount(
+    body,
+    catalog: catalog,
+    senderEmotes: senderEmotes,
+  );
   return count != null && count <= kJumboEmojiMax;
 }

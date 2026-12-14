@@ -32,8 +32,13 @@ EmojiCatalog _catalog() => EmojiCatalog([
   ),
 ]);
 
-List<md.Node> _parseInline(String text, EmojiCatalog catalog) =>
-    md.Document(inlineSyntaxes: [CustomEmoteSyntax(catalog)]).parseInline(text);
+List<md.Node> _parseInline(
+  String text,
+  EmojiCatalog catalog, {
+  SenderEmoteSet? senderEmotes,
+}) => md.Document(
+  inlineSyntaxes: [CustomEmoteSyntax(catalog, senderEmotes: senderEmotes)],
+).parseInline(text);
 
 Iterable<md.Element> _elements(md.Node node) sync* {
   if (node is! md.Element) return;
@@ -70,6 +75,17 @@ void main() {
     final nodes = _parseInline(':nope~wave:', _catalog());
     expect(nodes.whereType<md.Element>(), isEmpty);
     expect(nodes.map((n) => n.textContent).join(), ':nope~wave:');
+  });
+
+  test('送信者が formatted_body で指定した画像をカタログより優先する', () {
+    final sender = parseSenderEmotes(
+      '<img data-mx-emoticon src="mxc://example.org/sender-wave" '
+      'title="wave">',
+    );
+    final nodes = _parseInline(':wave:', _catalog(), senderEmotes: sender);
+    final element = nodes.whereType<md.Element>().single;
+    expect(element.tag, kCustomEmoteTag);
+    expect(element.attributes['mxc'], 'mxc://example.org/sender-wave');
   });
 
   test('インラインコード内は置換しない', () {

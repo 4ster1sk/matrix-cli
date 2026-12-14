@@ -27,17 +27,23 @@ const kCustomEmoteTag = 'x-custom-emote';
 /// 未知の shortcode は元の文字列のまま残す。コードスパン内は Markdown パーサーが
 /// 先に処理するため置換されない。
 class CustomEmoteSyntax extends md.InlineSyntax {
-  CustomEmoteSyntax(this.catalog)
-    : super(customEmotePattern.pattern, startCharacter: 0x3a);
+  CustomEmoteSyntax(this.catalog, {SenderEmoteSet? senderEmotes})
+    : _senderCursor = senderEmotes?.cursor(),
+      super(customEmotePattern.pattern, startCharacter: 0x3a);
 
   final EmojiCatalog catalog;
+
+  /// 送信者が `formatted_body` で指定した画像。あればカタログより優先する。
+  final SenderEmoteCursor? _senderCursor;
 
   @override
   bool onMatch(md.InlineParser parser, Match match) {
     final raw = match[0]!;
     final pack = match[1];
     final shortcode = match[2]!;
-    final image = catalog.resolve(shortcode, pack: pack);
+    final image =
+        _senderCursor?.take(shortcode) ??
+        catalog.resolve(shortcode, pack: pack);
     if (image == null) {
       // 未知の shortcode はテキストとしてそのまま残す。
       parser.addNode(md.Text(raw));
@@ -86,10 +92,12 @@ class CustomEmoteBuilder extends MarkdownElementBuilder {
     final image = CustomEmoteImage(
       mxc: mxc,
       shortcode: shortcode,
-      body: element.attributes['body'],
-      width: int.tryParse(element.attributes['w'] ?? ''),
-      height: int.tryParse(element.attributes['h'] ?? ''),
-      animated: element.attributes['animated'] == 'true',
+      body: element.attributes['body'] ?? known?.body,
+      width: int.tryParse(element.attributes['w'] ?? '') ?? known?.width,
+      height: int.tryParse(element.attributes['h'] ?? '') ?? known?.height,
+      animated:
+          element.attributes['animated'] == 'true' ||
+          (known?.animated ?? false),
       size: size,
       imageBuilder: imageBuilder,
     );
@@ -151,7 +159,7 @@ class CustomEmoteImage extends StatelessWidget {
   Widget build(BuildContext context) {
     // 本文の文字サイズ設定に合わせる。
     final scaledSize = MediaQuery.textScalerOf(context).scale(size);
-    final ratio = _aspectRatio.clamp(0.25, 4.0);
+    final ratio = emoteAspectRatio(width, height).clamp(0.25, 4.0);
     final w = ratio >= 1 ? scaledSize : scaledSize * ratio;
     final h = ratio >= 1 ? scaledSize / ratio : scaledSize;
     final fallback = Center(
@@ -183,7 +191,7 @@ class CustomEmoteImage extends StatelessWidget {
     );
     final labeled = Semantics(
       image: true,
-      label: body != null && body!.trim().isNotEmpty ? body : ':$shortcode:',
+      label: emoteSemanticsLabel(shortcode, body),
       child: image,
     );
     if (!tooltip) return labeled;
@@ -193,13 +201,6 @@ class CustomEmoteImage extends StatelessWidget {
       triggerMode: TooltipTriggerMode.manual,
       child: labeled,
     );
-  }
-
-  double get _aspectRatio {
-    final w = width;
-    final h = height;
-    if (w == null || h == null || w <= 0 || h <= 0) return 1;
-    return w / h;
   }
 }
 
@@ -212,12 +213,14 @@ class JumboEmoteText extends StatelessWidget {
     super.key,
     required this.body,
     required this.catalog,
+    this.senderEmotes,
     this.size = kCustomEmoteJumboSize,
     @visibleForTesting this.imageBuilder,
   });
 
   final String body;
   final EmojiCatalog catalog;
+  final SenderEmoteSet? senderEmotes;
   final double size;
   final MxcImageBuilder? imageBuilder;
 
@@ -232,6 +235,7 @@ class JumboEmoteText extends StatelessWidget {
   List<InlineSpan> _spans() {
     final spans = <InlineSpan>[];
     final buffer = StringBuffer();
+    final senderCursor = senderEmotes?.cursor();
 
     void flush() {
       if (buffer.isEmpty) return;
@@ -251,7 +255,9 @@ class JumboEmoteText extends StatelessWidget {
         if (match != null) {
           final pack = match[1];
           final shortcode = match[2]!;
-          final emote = catalog.resolve(shortcode, pack: pack);
+          final emote =
+              senderCursor?.take(shortcode) ??
+              catalog.resolve(shortcode, pack: pack);
           if (emote != null) {
             flush();
             spans.add(

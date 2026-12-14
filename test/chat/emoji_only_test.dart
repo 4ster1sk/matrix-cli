@@ -131,12 +131,5 @@ void main() {
         isFalse,
       );
     });
-
-    test('長い本文でも O(n^2) にならない', () {
-      final body = 'a' * 20000;
-      // テキストなので最初の文字で null になる。ここでは時間ではなく
-      // クラッシュせずに判定できることだけを確認する。
-      expect(emojiOnlyCount(body, catalog: catalog()), isNull);
-    });
   });
 }

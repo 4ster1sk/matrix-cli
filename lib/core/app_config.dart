@@ -17,6 +17,10 @@ abstract final class AppConfig {
   static const imagePackEventType = 'm.room.image_pack';
   static const imagePackRoomsAccountDataType = 'm.image_pack.rooms';
 
+  /// 個人パック。MSC2545 の stable 仕様には含まれないが、実装している
+  /// クライアントがあるため legacy の `im.ponies.user_emotes` と併読する。
+  static const imagePackAccountDataType = 'm.image_pack';
+
   /// 画像パック（legacy / Element などが使う im.ponies.*）。
   static const legacyRoomEmotesEventType = 'im.ponies.room_emotes';
   static const legacyEmoteRoomsAccountDataType = 'im.ponies.emote_rooms';

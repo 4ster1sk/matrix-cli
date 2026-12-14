@@ -4,6 +4,8 @@
 // stable（MSC2545 / Matrix v1.19）と legacy の両方をここで読む。Matrix SDK に依存しない
 // 純粋なロジックにして、JSON の解釈だけをテストできるようにしている。
 
+import 'package:html/parser.dart' as html_parser;
+
 /// shortcode として受け付ける文字（1〜100 文字）。
 final _shortcodePattern = RegExp(r'^[A-Za-z0-9_-]{1,100}$');
 
@@ -21,6 +23,18 @@ final customEmotePattern = RegExp(
 /// WebP は静止画のことが多いため、mimetype だけでは animated と判定しない。
 /// アニメーション WebP は `is_animated` で判定する。
 const _animatedMimeTypes = {'image/gif', 'image/apng'};
+
+/// 幅 / 高さからアスペクト比を求める。分からなければ 1（正方形）。
+double emoteAspectRatio(int? width, int? height) {
+  if (width == null || height == null || width <= 0 || height <= 0) return 1;
+  return width / height;
+}
+
+/// 読み上げ用のラベル。body が空なら shortcode を使う。
+String emoteSemanticsLabel(String shortcode, String? body) {
+  final b = body;
+  return b != null && b.trim().isNotEmpty ? b : ':$shortcode:';
+}
 
 /// 画像パック 1 枚分のカスタム絵文字。
 class EmojiImage {
@@ -60,18 +74,100 @@ class EmojiImage {
   final bool animated;
 
   /// 幅 / 高さ。分からなければ 1（正方形）を返す。
-  double get aspectRatio {
-    final w = width;
-    final h = height;
-    if (w == null || h == null || w <= 0 || h <= 0) return 1;
-    return w / h;
-  }
+  double get aspectRatio => emoteAspectRatio(width, height);
 
   /// 読み上げ用のラベル。
-  String get semanticsLabel {
-    final b = body;
-    return b != null && b.trim().isNotEmpty ? b : ':$shortcode:';
+  String get semanticsLabel => emoteSemanticsLabel(shortcode, body);
+}
+
+/// 送信者が `formatted_body` の `<img data-mx-emoticon>` で指定した絵文字。
+///
+/// 受信側のパックで同じ shortcode が別の画像を指していても、送信者が
+/// 意図した mxc を優先して表示するために使う。
+class SenderEmoteSet {
+  SenderEmoteSet._(this._byShortcode);
+
+  /// 何もないセット。
+  static final empty = SenderEmoteSet._(const {});
+
+  final Map<String, List<EmojiImage>> _byShortcode;
+
+  bool get isNotEmpty => _byShortcode.isNotEmpty;
+
+  bool has(String shortcode) => _byShortcode[shortcode]?.isNotEmpty ?? false;
+
+  /// 内容の指紋。Markdown の再パースが必要かを判定するために使う。
+  late final String signature = _computeSignature();
+
+  String _computeSignature() {
+    final buffer = StringBuffer();
+    for (final entry in _byShortcode.entries) {
+      buffer
+        ..write(entry.key)
+        ..write('\u0000');
+      for (final image in entry.value) {
+        buffer
+          ..write(image.mxc)
+          ..write('\u0000')
+          ..write(image.body ?? '')
+          ..write('\u0001');
+      }
+    }
+    return buffer.toString();
   }
+
+  /// 1 回の描画で使うカーソルを作る。
+  SenderEmoteCursor cursor() => SenderEmoteCursor._(this);
+}
+
+/// 本文に現れた順に送信者の画像を取り出すカーソル。
+///
+/// 同じメッセージを再描画しても画像が欠けないよう、カーソルは描画ごとに作る。
+class SenderEmoteCursor {
+  SenderEmoteCursor._(this._set);
+
+  final SenderEmoteSet _set;
+  final _cursors = <String, int>{};
+
+  EmojiImage? take(String shortcode) {
+    final images = _set._byShortcode[shortcode];
+    if (images == null || images.isEmpty) return null;
+    final index = _cursors[shortcode] ?? 0;
+    if (index >= images.length) return null;
+    _cursors[shortcode] = index + 1;
+    return images[index];
+  }
+}
+
+/// `formatted_body` から `img[data-mx-emoticon]` を取り出す。
+SenderEmoteSet parseSenderEmotes(String? formattedBody) {
+  if (formattedBody == null || formattedBody.isEmpty) {
+    return SenderEmoteSet.empty;
+  }
+  final fragment = html_parser.parseFragment(formattedBody);
+  final byShortcode = <String, List<EmojiImage>>{};
+  for (final img in fragment.querySelectorAll('img')) {
+    if (!img.attributes.containsKey('data-mx-emoticon')) continue;
+    final mxc = _mxcUri(img.attributes['src']);
+    if (mxc == null) continue;
+    final title =
+        _normalizeShortcode(img.attributes['title'] ?? '') ??
+        _normalizeShortcode(img.attributes['alt'] ?? '');
+    if (title == null) continue;
+    byShortcode
+        .putIfAbsent(title, () => [])
+        .add(
+          EmojiImage(
+            shortcode: title,
+            mxc: mxc,
+            packId: 'event',
+            packDisplayName: '',
+            body: _nonEmptyString(img.attributes['alt']),
+          ),
+        );
+  }
+  if (byShortcode.isEmpty) return SenderEmoteSet.empty;
+  return SenderEmoteSet._(byShortcode);
 }
 
 /// 画像パック 1 つ分。

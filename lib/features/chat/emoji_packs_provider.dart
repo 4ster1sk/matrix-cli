@@ -41,7 +41,9 @@ final emojiPackRevisionProvider = StreamProvider<int>((ref) {
   final controller = StreamController<int>();
   controller.add(revision);
   final sub = client.onSync.stream.listen((update) {
-    if (_touchesEmojiPacks(update)) controller.add(++revision);
+    if (touchesEmojiPacks(update, userId: client.userID)) {
+      controller.add(++revision);
+    }
   });
   ref.onDispose(() {
     unawaited(sub.cancel());
@@ -56,34 +58,54 @@ const _packStateTypes = {
 };
 
 const _packAccountDataTypes = {
+  AppConfig.imagePackAccountDataType,
   AppConfig.imagePackRoomsAccountDataType,
   AppConfig.legacyEmoteRoomsAccountDataType,
   AppConfig.legacyUserEmotesAccountDataType,
 };
 
-bool _touchesEmojiPacks(SyncUpdate update) {
+/// 画像パックのカタログを作り直す必要がある sync か。
+///
+/// incremental sync では、timeline の範囲内で起きた state 変更が
+/// `timeline.events` 側で届くため、`state` だけでなく `timeline` も見る。
+/// テストから直接呼べるように public にしている。
+bool touchesEmojiPacks(SyncUpdate update, {String? userId}) {
   if (update.accountData?.any((e) => _packAccountDataTypes.contains(e.type)) ??
       false) {
     return true;
   }
 
+  bool eventTouches(MatrixEvent event) {
+    if (_packStateTypes.contains(event.type) ||
+        event.type == EventTypes.SpaceChild ||
+        event.type == EventTypes.SpaceParent) {
+      return true;
+    }
+    if (event.type == EventTypes.RoomMember &&
+        userId != null &&
+        event.stateKey == userId) {
+      final membership = event.content['membership'];
+      return membership == 'join' ||
+          membership == 'leave' ||
+          membership == 'ban';
+    }
+    return false;
+  }
+
   bool stateTouches(List<MatrixEvent>? state) =>
-      state?.any(
-        (e) =>
-            _packStateTypes.contains(e.type) ||
-            e.type == EventTypes.SpaceChild ||
-            e.type == EventTypes.SpaceParent,
-      ) ??
-      false;
+      state?.any(eventTouches) ?? false;
+  bool timelineTouches(TimelineUpdate? timeline) =>
+      timeline?.events?.any(eventTouches) ?? false;
 
   final rooms = update.rooms;
   if (rooms == null) return false;
   for (final room in rooms.join?.values ?? const <JoinedRoomUpdate>[]) {
-    if (stateTouches(room.state)) return true;
+    if (stateTouches(room.state) || timelineTouches(room.timeline)) {
+      return true;
+    }
   }
-  for (final room in rooms.leave?.values ?? const <LeftRoomUpdate>[]) {
-    if (stateTouches(room.state)) return true;
-  }
+  // 退出したルーム（参照パックやスペースから抜けた）もカタログに影響する。
+  if (rooms.leave?.isNotEmpty ?? false) return true;
   return false;
 }
 
@@ -195,7 +217,12 @@ EmojiCatalog _collectCatalog(
     }
   }
 
-  // 1. 個人のパック
+  // 1. 個人のパック（stable 名と legacy 名の両方）
+  addAccountDataPack(
+    AppConfig.imagePackAccountDataType,
+    slugHint: 'user',
+    fallbackDisplayName: 'user',
+  );
   addAccountDataPack(
     AppConfig.legacyUserEmotesAccountDataType,
     slugHint: 'user',

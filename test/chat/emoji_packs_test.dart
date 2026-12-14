@@ -198,6 +198,44 @@ void main() {
     });
   });
 
+  group('parseSenderEmotes', () {
+    test('formatted_body の img[data-mx-emoticon] を読む', () {
+      final emotes = parseSenderEmotes(
+        '<p>hello <img data-mx-emoticon src="mxc://example.org/cat" '
+        'alt="a cat" title="cat"> world</p>',
+      );
+
+      expect(emotes.isNotEmpty, isTrue);
+      expect(emotes.has('cat'), isTrue);
+      final cursor = emotes.cursor();
+      final image = cursor.take('cat')!;
+      expect(image.mxc, Uri.parse('mxc://example.org/cat'));
+      expect(image.body, 'a cat');
+      expect(cursor.take('cat'), isNull);
+    });
+
+    test('title がなければ alt の shortcode を使う', () {
+      final emotes = parseSenderEmotes(
+        '<img data-mx-emoticon src="mxc://example.org/dog" alt=":dog:">',
+      );
+      expect(emotes.has('dog'), isTrue);
+    });
+
+    test('data-mx-emoticon なし・mxc 以外・shortcode なしは無視する', () {
+      final emotes = parseSenderEmotes(
+        '<img src="mxc://example.org/a" title="a">'
+        '<img data-mx-emoticon src="https://example.org/b" title="b">'
+        '<img data-mx-emoticon src="mxc://example.org/c" alt="a cat">',
+      );
+      expect(emotes.isNotEmpty, isFalse);
+    });
+
+    test('空の formatted_body は空のセット', () {
+      expect(parseSenderEmotes(null).isNotEmpty, isFalse);
+      expect(parseSenderEmotes('').isNotEmpty, isFalse);
+    });
+  });
+
   group('EmojiCatalog', () {
     EmojiPack pack(String slug, Map<String, String> images) => EmojiPack(
       id: slug,
@@ -292,6 +330,97 @@ void main() {
     });
   });
 
+  group('touchesEmojiPacks', () {
+    MatrixEvent event(
+      String type, {
+      String? stateKey,
+      Map<String, Object?> content = const {},
+    }) => MatrixEvent(
+      type: type,
+      content: content,
+      senderId: const UserId('@alice:example.org'),
+      stateKey: stateKey,
+      eventId: const EventId(r'$event'),
+      originServerTs: DateTime.utc(2026),
+    );
+
+    SyncUpdate syncWithTimeline(MatrixEvent timelineEvent) => SyncUpdate(
+      nextBatch: 's',
+      rooms: RoomsUpdate(
+        join: {
+          '!room:example.org': JoinedRoomUpdate(
+            timeline: TimelineUpdate(events: [timelineEvent]),
+          ),
+        },
+      ),
+    );
+
+    test('timeline の画像パック state 変更を検出する', () {
+      expect(
+        touchesEmojiPacks(
+          syncWithTimeline(
+            event(AppConfig.imagePackEventType, stateKey: 'cats'),
+          ),
+          userId: '@me:example.org',
+        ),
+        isTrue,
+      );
+    });
+
+    test('timeline の m.space.child を検出する', () {
+      expect(
+        touchesEmojiPacks(
+          syncWithTimeline(
+            event(EventTypes.SpaceChild, stateKey: '!child:example.org'),
+          ),
+          userId: '@me:example.org',
+        ),
+        isTrue,
+      );
+    });
+
+    test('ルーム退出の sync を検出する', () {
+      expect(
+        touchesEmojiPacks(
+          SyncUpdate(
+            nextBatch: 's',
+            rooms: RoomsUpdate(leave: {'!pack:example.org': LeftRoomUpdate()}),
+          ),
+          userId: '@me:example.org',
+        ),
+        isTrue,
+      );
+    });
+
+    test('画像パック account data の変更を検出する', () {
+      expect(
+        touchesEmojiPacks(
+          SyncUpdate(
+            nextBatch: 's',
+            accountData: [
+              BasicEvent(
+                type: AppConfig.imagePackRoomsAccountDataType,
+                content: const {},
+              ),
+            ],
+          ),
+          userId: '@me:example.org',
+        ),
+        isTrue,
+      );
+    });
+
+    test('無関係なメッセージだけなら false', () {
+      expect(
+        touchesEmojiPacks(
+          syncWithTimeline(event('m.room.message')),
+          userId: '@me:example.org',
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('emojiCatalogProvider', () {
     late _MockClient client;
     late _MockRoom room;
@@ -374,6 +503,21 @@ void main() {
       );
       expect(catalog.resolve('wave', pack: 'stable_pack'), isNotNull);
       expect(catalog.resolve('legacy', pack: 'extra'), isNotNull);
+    });
+
+    test('stable の個人パック m.image_pack を読む', () {
+      when(() => client.accountData).thenReturn({
+        AppConfig.imagePackAccountDataType: BasicEvent(
+          type: AppConfig.imagePackAccountDataType,
+          content: {
+            'pack': {'display_name': 'My Emoji'},
+            'images': {'mine': _image('mxc://example.org/mine')},
+          },
+        ),
+      });
+
+      final catalog = container().read(emojiCatalogProvider(_roomId));
+      expect(catalog.resolve('mine')!.mxc, Uri.parse('mxc://example.org/mine'));
     });
 
     test('個人パックはルームのパックより優先される', () {
