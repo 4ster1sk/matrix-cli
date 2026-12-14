@@ -11,6 +11,7 @@ import 'package:matrix_voice/core/client_manager.dart';
 import 'package:matrix_voice/features/shell/channel_sidebar.dart';
 import 'package:matrix_voice/features/spaces/space_tree.dart';
 import 'package:matrix_voice/features/voice/audio_settings.dart';
+import 'package:matrix_voice/features/voice/broadcast_settings.dart';
 import 'package:matrix_voice/features/voice/ui/participant_tile.dart';
 import 'package:matrix_voice/features/voice/ui/voice_channel_view.dart';
 import 'package:matrix_voice/features/voice/voice_controller.dart';
@@ -30,6 +31,8 @@ class _FixedAudioSettingsNotifier extends AudioSettingsNotifier {
   @override
   Future<AudioSettings> build() async => const AudioSettings();
 }
+
+class _FakeBroadcastSettings extends Fake implements BroadcastSettings {}
 
 void main() {
   const roomId = '!voice:example.org';
@@ -52,6 +55,7 @@ void main() {
   setUpAll(() {
     registerFallbackValue(const RoomId(roomId));
     registerFallbackValue(_MockRoom());
+    registerFallbackValue(_FakeBroadcastSettings());
   });
 
   setUp(() {
@@ -75,6 +79,9 @@ void main() {
     ).thenAnswer((_) async => SyncUpdate(nextBatch: ''));
     when(() => voiceController.join(any())).thenAnswer((_) async {});
     when(() => voiceController.leave()).thenAnswer((_) async {});
+    when(
+      () => voiceController.updateBroadcastSettings(any()),
+    ).thenAnswer((_) async {});
   });
 
   Future<ProviderContainer> pumpVoiceView(

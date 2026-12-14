@@ -1,6 +1,6 @@
 import 'dart:async';
 
-// 設定画面（アカウント・暗号化・チャット・言語・音声・通知・ログアウト）。
+// 設定画面（アカウント・暗号化・チャット・言語・音声・カメラ・通知・ログアウト）。
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +26,9 @@ import '../e2ee/verification_dialog.dart';
 import '../update/update_banner.dart';
 import '../update/update_checker.dart';
 import '../update/update_providers.dart';
+import '../voice/ui/camera_settings_page.dart';
 import '../voice/ui/voice_settings_page.dart';
+import '../voice/voice_providers.dart';
 
 Future<void> openSettings(BuildContext context) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
@@ -68,7 +70,7 @@ Future<void> confirmLogout(BuildContext context, Client client) async {
   }
 }
 
-enum _Section { account, security, chat, language, voice, notifications, about }
+enum _Section { account, security, chat, language, voice, camera, notifications, about }
 
 class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
@@ -84,8 +86,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final wide = MediaQuery.sizeOf(context).width >= 760;
+    // カメラは Android のみ意味があるため、非対応プラットフォームでは節ごと隠す。
+    final showCamera = ref.watch(voiceCameraUiSupportedProvider);
+    final sections = [
+      for (final s in _Section.values)
+        if (s != _Section.camera || showCamera) s,
+    ];
     final nav = _Nav(
       selected: _section,
+      sections: sections,
       onSelect: (s) {
         setState(() => _section = s);
         if (!wide) {
@@ -131,6 +140,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     _Section.chat => const _ChatSection(),
     _Section.language => const _LanguageSection(),
     _Section.voice => const VoiceSettingsPage(embedded: true),
+    _Section.camera => const CameraSettingsPage(embedded: true),
     _Section.notifications => const _NotificationSection(),
     _Section.about => const _AboutSection(),
   };
@@ -142,13 +152,17 @@ String _titleOf(AppLocalizations l10n, _Section s) => switch (s) {
   _Section.chat => l10n.settingsSectionChat,
   _Section.language => l10n.settingsSectionLanguage,
   _Section.voice => l10n.settingsSectionVoice,
+  _Section.camera => l10n.settingsSectionCamera,
   _Section.notifications => l10n.settingsSectionNotifications,
   _Section.about => l10n.settingsSectionAbout,
 };
 
 class _Nav extends StatelessWidget {
-  const _Nav({required this.selected, required this.onSelect});
+  const _Nav({required this.selected, required this.sections, required this.onSelect});
   final _Section selected;
+
+  /// 表示するセクション（非対応プラットフォームの節は含まれない）。
+  final List<_Section> sections;
   final ValueChanged<_Section> onSelect;
 
   @override
@@ -160,6 +174,7 @@ class _Nav extends StatelessWidget {
       _Section.chat: Icons.chat_bubble_outline,
       _Section.language: Icons.language,
       _Section.voice: Icons.mic_none,
+      _Section.camera: Icons.videocam_outlined,
       _Section.notifications: Icons.notifications_none,
       _Section.about: Icons.info_outline,
     };
@@ -168,7 +183,7 @@ class _Nav extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.all(8),
         children: [
-          for (final s in _Section.values)
+          for (final s in sections)
             ListTile(
               selected: s == selected,
               selectedTileColor: MvColors.accentSurface,

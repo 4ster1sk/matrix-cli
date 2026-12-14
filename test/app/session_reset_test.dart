@@ -14,6 +14,7 @@ import 'package:matrix_voice/features/chat/composer_state.dart';
 import 'package:matrix_voice/features/e2ee/bootstrap_wizard.dart';
 import 'package:matrix_voice/features/e2ee/key_backup.dart';
 import 'package:matrix_voice/features/voice/audio_settings.dart';
+import 'package:matrix_voice/features/voice/broadcast_settings.dart';
 import 'package:matrix_voice/features/voice/ptt_service.dart';
 import 'package:matrix_voice/features/voice/voice_controller.dart';
 import 'package:matrix_voice/features/voice/voice_models.dart';
@@ -33,9 +34,12 @@ class _FakeDb extends Fake implements DatabaseApi {}
 
 class _FakeAudioSettings extends Fake implements AudioSettings {}
 
+class _FakeBroadcastSettings extends Fake implements BroadcastSettings {}
+
 void main() {
   setUpAll(() {
     registerFallbackValue(_FakeAudioSettings());
+    registerFallbackValue(_FakeBroadcastSettings());
   });
 
   test('resetSessionProviders が E2EE スキップ・ナビ・コンポーザ・暗号化情報・VoiceController をすべて初期化する',
@@ -305,6 +309,8 @@ void main() {
 
     const customSettings = AudioSettings(inputMode: VoiceInputMode.pushToTalk);
     await AudioSettingsStore().save(customSettings);
+    const customBroadcast = BroadcastSettings(frontCameraEnabled: false);
+    await BroadcastSettingsStore().save(customBroadcast);
 
     final container = ProviderContainer(
       overrides: [
@@ -324,11 +330,17 @@ void main() {
         voiceControllerProvider.overrideWith((ref) {
           final v = _MockVoiceController();
           var currentSettings = const AudioSettings();
+          var currentBroadcast = const BroadcastSettings();
           when(() => v.state).thenReturn(const VoiceCallState());
           when(() => v.stateStream).thenAnswer((_) => const Stream.empty());
           when(() => v.settings).thenAnswer((_) => currentSettings);
+          when(() => v.broadcastSettings).thenAnswer((_) => currentBroadcast);
           when(() => v.updateSettings(any())).thenAnswer((inv) async {
             currentSettings = inv.positionalArguments.first as AudioSettings;
+          });
+          when(() => v.updateBroadcastSettings(any())).thenAnswer((inv) async {
+            currentBroadcast =
+                inv.positionalArguments.first as BroadcastSettings;
           });
           when(() => v.dispose()).thenAnswer((_) async {});
           voices.add(v);
@@ -381,5 +393,8 @@ void main() {
 
     expect(voices.length, 2);
     verify(() => voices.last.updateSettings(customSettings)).called(1);
+    verify(
+      () => voices.last.updateBroadcastSettings(customBroadcast),
+    ).called(1);
   });
 }

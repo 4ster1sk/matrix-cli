@@ -18,6 +18,7 @@ import '../voice_controller.dart';
 import '../voice_error_format.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
+import 'voice_settings_widgets.dart';
 
 Future<void> openVoiceSettings(BuildContext context) => Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -225,7 +226,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
             (settings.noiseSuppressionMode == NoiseSuppressionMode.rnnoise ||
                 settings.inputGainDb.abs() > 0.05);
         final cards = [
-          _ToggleCard(
+          VoiceSettingsToggleCard(
             title: context.l10n.voiceEchoCancellation,
             sub: customCapturerActive ? context.l10n.voiceRnnoiseGainDisablesAec : context.l10n.voiceWebrtcAec,
             value: customCapturerActive ? false : settings.echoCancellation,
@@ -233,7 +234,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
                 ? null
                 : (v) => unawaited(_update((s) => s.copyWith(echoCancellation: v))),
           ),
-          _ToggleCard(
+          VoiceSettingsToggleCard(
             title: context.l10n.voiceAutoGain,
             sub: context.l10n.voiceWebrtcAgc,
             value: settings.autoGainControl,
@@ -253,7 +254,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage> with Widg
       const SizedBox(height: 16),
       KeyedSubtree(
         key: const Key('voiceSettings.defaultRemoteNoiseSuppression'),
-        child: _ToggleCard(
+        child: VoiceSettingsToggleCard(
           title: context.l10n.voiceOtherUsersNoiseDefault,
           sub: context.l10n.voiceOtherUsersNoiseDefaultSub,
           value: settings.defaultRemoteNoiseSuppression,
@@ -671,35 +672,6 @@ class _InputGainCardState extends State<_InputGainCard> {
       ]),
     );
   }
-}
-
-class _ToggleCard extends StatelessWidget {
-  const _ToggleCard({
-    required this.title,
-    required this.sub,
-    required this.value,
-    required this.onChanged,
-  });
-  final String title;
-  final String sub;
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) => MvCard(
-        shadow: false,
-        color: MvColors.cardRaised,
-        padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-        child: Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 13)),
-              Text(sub, style: MvText.handle),
-            ]),
-          ),
-          Switch(value: value, onChanged: onChanged),
-        ]),
-      );
 }
 
 /// Android のバッテリー最適化（Doze）除外状態と設定画面への導線。

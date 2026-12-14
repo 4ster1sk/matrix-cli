@@ -25,6 +25,7 @@ class VideoStreamTile extends StatelessWidget {
     this.onOpenAudioMenu,
     this.onFullscreen,
     this.onStopWatching,
+    this.onSwitchCamera,
     this.compact = false,
   });
 
@@ -38,7 +39,12 @@ class VideoStreamTile extends StatelessWidget {
   final VoidCallback? onFullscreen;
 
   /// 視聴中タイル右上の「視聴を終了（×）」ボタンを押したときの動作。null なら出さない。
+  ///
+  /// ローカルカメラ配信では「カメラをオフ」として使う。
   final VoidCallback? onStopWatching;
+
+  /// ローカルカメラ配信の向きを切り替えるボタン。null なら出さない。
+  final VoidCallback? onSwitchCamera;
   final bool compact;
 
   @override
@@ -48,6 +54,14 @@ class VideoStreamTile extends StatelessWidget {
     final showAudioMute =
         !isPlaceholder && stream.hasAudio && onToggleAudioMute != null;
     final showStopWatching = !isPlaceholder && onStopWatching != null;
+    final showSwitchCamera = !isPlaceholder && onSwitchCamera != null;
+    final nameLabel = stream.isLocal && stream.cameraFacing != null
+        ? '${stream.displayName} '
+              '(${switch (stream.cameraFacing!) {
+                VoiceCameraFacing.back => context.l10n.voiceCameraFacingBack,
+                VoiceCameraFacing.front => context.l10n.voiceCameraFacingFront,
+              }})'
+        : stream.displayName;
     final card = Material(
       color: isPlaceholder ? MvColors.cardRaised : MvColors.background,
       shape: RoundedRectangleBorder(
@@ -113,7 +127,7 @@ class VideoStreamTile extends StatelessWidget {
                           borderRadius: MvRadius.brPill,
                         ),
                         child: Text(
-                          stream.displayName,
+                          nameLabel,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: compact ? 11 : 12,
@@ -128,32 +142,47 @@ class VideoStreamTile extends StatelessWidget {
               ),
             ),
           ),
-          // 右上: 配信音声ミュート・フルスクリーン・視聴終了（InkWell / Semantics の外に置き入れ子を避ける）
-          if (showAudioMute || onFullscreen != null || showStopWatching)
+          // 右上: カメラ切替・配信音声ミュート・フルスクリーン・視聴終了（InkWell / Semantics の外に置き入れ子を避ける）
+          if (showSwitchCamera ||
+              showAudioMute ||
+              onFullscreen != null ||
+              showStopWatching)
             Positioned(
               right: 8,
               top: 8,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (showAudioMute)
+                  if (showSwitchCamera)
+                    StreamCameraSwitchButton(
+                      key: const Key('voiceChannelView.switchCameraButton'),
+                      compact: compact,
+                      onPressed: onSwitchCamera!,
+                    ),
+                  if (showAudioMute) ...[
+                    if (showSwitchCamera) const SizedBox(width: 6),
                     StreamAudioMuteButton(
                       muted: stream.isAudioMuted,
                       compact: compact,
                       onPressed: onToggleAudioMute!,
                     ),
+                  ],
                   if (onFullscreen != null) ...[
-                    if (showAudioMute) const SizedBox(width: 6),
+                    if (showSwitchCamera || showAudioMute)
+                      const SizedBox(width: 6),
                     StreamFullscreenButton(
                       compact: compact,
                       onPressed: onFullscreen!,
                     ),
                   ],
                   if (showStopWatching) ...[
-                    if (showAudioMute || onFullscreen != null)
+                    if (showSwitchCamera || showAudioMute || onFullscreen != null)
                       const SizedBox(width: 6),
                     StreamStopWatchingButton(
                       compact: compact,
+                      tooltip: stream.isLocal
+                          ? context.l10n.voiceCameraStop
+                          : null,
                       onPressed: onStopWatching!,
                     ),
                   ],
@@ -365,21 +394,73 @@ class StreamFullscreenButton extends StatelessWidget {
   }
 }
 
-/// 配信の視聴（購読）を終了する丸ボタン。
-class StreamStopWatchingButton extends StatelessWidget {
-  const StreamStopWatchingButton({
+/// ローカルカメラ配信の向きを切り替える丸ボタン。
+///
+/// [onPressed] が null のときはグレーアウトして押せなくする（切替処理中など）。
+class StreamCameraSwitchButton extends StatelessWidget {
+  const StreamCameraSwitchButton({
     super.key,
     required this.onPressed,
     this.compact = false,
   });
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final size = compact ? 32.0 : 36.0;
-    final label = context.l10n.voiceStreamStopWatching;
+    final enabled = onPressed != null;
+    final label = context.l10n.voiceCameraSwitch;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: Tooltip(
+        message: label,
+        child: Material(
+          color: MvColors.background.withValues(alpha: 0.84),
+          shape: const CircleBorder(
+            side: BorderSide(color: MvColors.borderStrong),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Icon(
+                Icons.cameraswitch_outlined,
+                size: compact ? 16 : 18,
+                color: enabled ? MvColors.text : MvColors.textDim,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 配信の視聴（購読）を終了する丸ボタン。ローカルカメラでは「カメラをオフ」に使う。
+class StreamStopWatchingButton extends StatelessWidget {
+  const StreamStopWatchingButton({
+    super.key,
+    required this.onPressed,
+    this.compact = false,
+    this.tooltip,
+  });
+
+  final VoidCallback onPressed;
+  final bool compact;
+
+  /// ツールチップの文言。null なら「視聴を終了」。
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = compact ? 32.0 : 36.0;
+    final label = tooltip ?? context.l10n.voiceStreamStopWatching;
     return Semantics(
       button: true,
       label: label,

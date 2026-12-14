@@ -25,6 +25,21 @@ Future<void> initPlatformBeforeRun() async {
   if (Platform.isAndroid) AndroidCallService.initBeforeRun();
 }
 
+/// アプリのライフサイクル変化でカメラ配信を自動停止すべきか。
+///
+/// Android / iOS で完全にバックグラウンド（[AppLifecycleState.paused]）へ移行したときだけ
+/// 止める。`inactive` は通知シェードや権限ダイアログの表示でも発火するため使わない。
+/// [cameraActive] は「配信中または開始処理中」を渡す（生成・権限ダイアログ・publish の
+/// 途中でバックグラウンドへ移っても公開されないようにするため）。
+/// 音声通話（Android は `microphone` 型フォアグラウンドサービス、iOS は音声セッション）は
+/// そのまま継続する。
+@visibleForTesting
+bool shouldStopCameraOnLifecycle(
+  AppLifecycleState state, {
+  required bool isMobile,
+  required bool cameraActive,
+}) => isMobile && state == AppLifecycleState.paused && cameraActive;
+
 /// デスクトップ終了時のクリーンアップ（通話退出・PTT 解除・通知停止・DB クローズ）。
 ///
 /// 各処理は個別のタイムアウトと try/catch で保護し、通話退出が遅延・失敗しても
@@ -143,6 +158,17 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appResumed = state == AppLifecycleState.resumed;
+    // Android / iOS でバックグラウンドへ移行したらカメラ配信だけを止める（音声通話は継続）。
+    // 生成〜publish の途中でも中断できるよう、開始処理中（cameraBusy）も対象にする。
+    if (mounted &&
+        shouldStopCameraOnLifecycle(
+          state,
+          isMobile: Platform.isAndroid || Platform.isIOS,
+          cameraActive:
+              _voice.state.cameraEnabled || _voice.state.cameraBusy,
+        )) {
+      unawaited(_voice.setCameraEnabled(false));
+    }
     // 復帰時にサービスが止まっていれば通話中でも開始し直す（OS による停止対策）。
     final android = _android;
     if (state == AppLifecycleState.resumed && android != null && mounted) {

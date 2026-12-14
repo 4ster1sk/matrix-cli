@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix_voice/features/chat/chat_settings.dart';
 import 'package:matrix_voice/features/voice/audio_settings.dart';
+import 'package:matrix_voice/features/voice/broadcast_settings.dart';
 import 'package:matrix_voice/features/voice/voice_models.dart';
 import 'package:matrix_voice/platform/notification_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,6 +55,39 @@ void main() {
     test('旧キー noiseSuppression の型も不正なら既定のノイズ抑制モードになる', () async {
       final s = await loadWith('{"noiseSuppression": "off"}');
       expect(s.noiseSuppressionMode, const AudioSettings().noiseSuppressionMode);
+    });
+  });
+
+  group('BroadcastSettingsStore.load', () {
+    Future<BroadcastSettings> loadWith(String raw) {
+      SharedPreferences.setMockInitialValues({'broadcast_settings.v1': raw});
+      return BroadcastSettingsStore().load();
+    }
+
+    test('保存キー broadcast_settings.v1 で往復できる', () async {
+      SharedPreferences.setMockInitialValues({});
+      const s = BroadcastSettings(frontCameraEnabled: false);
+      await BroadcastSettingsStore().save(s);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('broadcast_settings.v1'), isNotNull);
+      expect(await BroadcastSettingsStore().load(), s);
+    });
+
+    test('壊れた JSON / Map 以外の JSON は既定値になる', () async {
+      for (final raw in ['{broken', '[]', '"text"', '42', 'null']) {
+        expect(await loadWith(raw), const BroadcastSettings(), reason: raw);
+      }
+    });
+
+    test('未知の enum や型が不正なフィールドだけ既定値にし、他は保持する', () async {
+      final s = await loadWith('''{
+        "backCameraEnabled": "yes",
+        "frontCameraEnabled": false,
+        "defaultCameraFacing": "sideways"
+      }''');
+      expect(s.backCameraEnabled, isTrue);
+      expect(s.frontCameraEnabled, isFalse);
+      expect(s.defaultCameraFacing, VoiceCameraFacing.back);
     });
   });
 

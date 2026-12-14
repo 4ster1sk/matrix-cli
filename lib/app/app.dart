@@ -175,7 +175,7 @@ class _ClientListenersState extends ConsumerState<_ClientListeners> {
 
   @override
   Widget build(BuildContext context) {
-    // 音声設定の読み込みと PTT の登録を常駐させる。
+    // 音声・配信設定の読み込みと PTT の登録を常駐させる。
     ref.watch(voiceRuntimeProvider);
     return widget.child;
   }

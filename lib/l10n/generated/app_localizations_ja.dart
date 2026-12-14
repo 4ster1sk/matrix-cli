@@ -62,6 +62,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSectionVoice => '音声';
 
   @override
+  String get settingsSectionCamera => 'カメラ';
+
+  @override
   String get settingsSectionNotifications => '通知';
 
   @override
@@ -1058,6 +1061,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceSourceCamera => 'カメラ';
 
   @override
+  String get voiceCameraStart => 'カメラをオン';
+
+  @override
+  String get voiceCameraStop => 'カメラをオフ';
+
+  @override
+  String get voiceCameraSwitch => 'カメラを切り替え';
+
+  @override
+  String get voiceCameraSwitchConfirmTitle => 'カメラを切り替えますか？';
+
+  @override
+  String get voiceCameraSwitchConfirmToFront => '配信中の映像がフロントカメラに切り替わります。';
+
+  @override
+  String get voiceCameraSwitchConfirmToBack => '配信中の映像がリアカメラに切り替わります。';
+
+  @override
+  String get voiceCameraSwitchConfirmAction => '切り替える';
+
+  @override
+  String get voiceCameraDisabledTooltip => '設定でカメラが無効になっています';
+
+  @override
   String get voiceStatusConnected => '接続済み';
 
   @override
@@ -1308,6 +1335,54 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get voiceMicGainUnsupported =>
       '※ マイク入力ゲインは現在 Linux / Windows のみ対応しています';
+
+  @override
+  String get voiceCameraSettingsTitle => 'カメラ設定';
+
+  @override
+  String get voiceCameraSettingsDescription => 'カメラ配信に使用するカメラと初期の向きを設定します。';
+
+  @override
+  String get voiceCameraBackTitle => 'リアカメラ';
+
+  @override
+  String get voiceCameraBackSub => '背面カメラでの配信を有効にする';
+
+  @override
+  String get voiceCameraFrontTitle => 'フロントカメラ';
+
+  @override
+  String get voiceCameraFrontSub => '前面カメラでの配信を有効にする';
+
+  @override
+  String get voiceCameraDefaultFacingTitle => '初期カメラの向き';
+
+  @override
+  String get voiceCameraFacingBack => 'リア';
+
+  @override
+  String get voiceCameraFacingFront => 'フロント';
+
+  @override
+  String get voiceCameraAllDisabledHint => 'すべてのカメラが無効のため配信できません';
+
+  @override
+  String get voiceCameraBackgroundNote => 'バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。';
+
+  @override
+  String get voiceErrorCameraDisabled => '設定でカメラが無効になっています';
+
+  @override
+  String get voiceErrorCameraPermissionDenied => 'カメラの権限が許可されていません';
+
+  @override
+  String get voiceErrorCameraUnavailable => '利用可能なカメラが見つかりません';
+
+  @override
+  String get voiceErrorCameraPublishFailed => 'カメラ配信の開始に失敗しました';
+
+  @override
+  String get voiceErrorCameraSwitchFailed => 'カメラの切り替えに失敗しました';
 
   @override
   String get voicePttShortcut => 'PTT ショートカット';

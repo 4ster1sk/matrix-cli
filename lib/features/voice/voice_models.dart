@@ -182,6 +182,15 @@ enum VoiceVideoSource {
   camera,
 }
 
+/// カメラの向き（スマートフォンの前面／背面カメラ）。
+enum VoiceCameraFacing {
+  /// 背面（外カメラ）。
+  back,
+
+  /// 前面（インカメラ）。ローカルプレビューはミラー表示にする。
+  front,
+}
+
 /// 通話中に受信している映像配信 1 本（画面共有またはカメラ）。
 @immutable
 class VoiceVideoStream {
@@ -196,6 +205,8 @@ class VoiceVideoStream {
     this.hasAudio = false,
     this.isAudioMuted = false,
     this.audioVolume = kDefaultParticipantVolume,
+    this.isLocal = false,
+    this.cameraFacing,
   });
 
   /// 配信を一意に識別する ID（`'$userId|$deviceId|${source.name}'`）。
@@ -208,6 +219,14 @@ class VoiceVideoStream {
 
   /// 映像トラックの識別子（再接続・トラック差し替え時の再描画検知用）。
   final String? trackId;
+
+  /// この端末自身が配信しているローカルカメラかどうか。
+  final bool isLocal;
+
+  /// ローカルカメラ配信時のカメラ向き（リモート配信では null）。
+  ///
+  /// ローカルプレビューのミラー表示判定に使う。
+  final VoiceCameraFacing? cameraFacing;
 
   /// 配信専用の独立音声トラック（`TrackSource.screenShareAudio`）が存在するか。
   final bool hasAudio;
@@ -233,6 +252,8 @@ class VoiceVideoStream {
     bool? hasAudio,
     bool? isAudioMuted,
     double? audioVolume,
+    bool? isLocal,
+    VoiceCameraFacing? cameraFacing,
   }) => VoiceVideoStream(
     streamId: streamId,
     userId: userId,
@@ -244,6 +265,8 @@ class VoiceVideoStream {
     hasAudio: hasAudio ?? this.hasAudio,
     isAudioMuted: isAudioMuted ?? this.isAudioMuted,
     audioVolume: audioVolume ?? this.audioVolume,
+    isLocal: isLocal ?? this.isLocal,
+    cameraFacing: cameraFacing ?? this.cameraFacing,
   );
 
   @override
@@ -258,7 +281,9 @@ class VoiceVideoStream {
       other.trackId == trackId &&
       other.hasAudio == hasAudio &&
       other.isAudioMuted == isAudioMuted &&
-      other.audioVolume == audioVolume;
+      other.audioVolume == audioVolume &&
+      other.isLocal == isLocal &&
+      other.cameraFacing == cameraFacing;
 
   @override
   int get hashCode => Object.hash(
@@ -272,11 +297,14 @@ class VoiceVideoStream {
     hasAudio,
     isAudioMuted,
     audioVolume,
+    isLocal,
+    cameraFacing,
   );
 
   @override
   String toString() =>
-      'VoiceVideoStream($streamId hasAudio=$hasAudio muted=$isAudioMuted)';
+      'VoiceVideoStream($streamId hasAudio=$hasAudio muted=$isAudioMuted'
+      '${isLocal ? ' local' : ''}${cameraFacing == null ? '' : ' ${cameraFacing!.name}'})';
 }
 
 /// 自分の通話の状態。VoiceController が流す。
@@ -295,6 +323,9 @@ class VoiceCallState {
     this.pttPressed = false,
     this.transmitting = false,
     this.e2ee = false,
+    this.cameraEnabled = false,
+    this.cameraBusy = false,
+    this.cameraFacing = VoiceCameraFacing.back,
     this.latencyMs,
     this.error,
   });
@@ -332,6 +363,18 @@ class VoiceCallState {
   /// メディアが E2EE で暗号化されているか。
   final bool e2ee;
 
+  /// ローカルカメラを配信しているか。
+  final bool cameraEnabled;
+
+  /// カメラの開始・停止・切替の処理中か（連打防止用）。
+  final bool cameraBusy;
+
+  /// 最後に配信したカメラの向き（停止後も保持される）。
+  ///
+  /// 配信していないときは「最後に使った向き」であり、再開始時はこの値ではなく
+  /// 設定の初期向き（`BroadcastSettings.effectiveDefaultCameraFacing`）を使う。
+  final VoiceCameraFacing cameraFacing;
+
   /// SFU との往復遅延（分かる場合）。
   final int? latencyMs;
 
@@ -357,6 +400,9 @@ class VoiceCallState {
     bool? pttPressed,
     bool? transmitting,
     bool? e2ee,
+    bool? cameraEnabled,
+    bool? cameraBusy,
+    VoiceCameraFacing? cameraFacing,
     int? latencyMs,
     String? error,
     bool clearError = false,
@@ -376,6 +422,9 @@ class VoiceCallState {
         pttPressed: pttPressed ?? this.pttPressed,
         transmitting: transmitting ?? this.transmitting,
         e2ee: e2ee ?? this.e2ee,
+        cameraEnabled: cameraEnabled ?? this.cameraEnabled,
+        cameraBusy: cameraBusy ?? this.cameraBusy,
+        cameraFacing: cameraFacing ?? this.cameraFacing,
         latencyMs: latencyMs ?? this.latencyMs,
         error: clearError ? null : (error ?? this.error),
       );

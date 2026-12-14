@@ -24,6 +24,16 @@ const _stream = VoiceVideoStream(
   hasAudio: true,
 );
 
+const _localCameraStream = VoiceVideoStream(
+  streamId: '@me:example.org|DEV0|camera',
+  userId: '@me:example.org',
+  deviceId: 'DEV0',
+  displayName: '自分',
+  source: VoiceVideoSource.camera,
+  isLocal: true,
+  cameraFacing: VoiceCameraFacing.back,
+);
+
 Widget _buildView({required VoidCallback onExit}) => MaterialApp(
   locale: const Locale('ja'),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -116,6 +126,69 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(exits, 1);
+    });
+  });
+
+  group('FullscreenVideoPage 音量メニュー', () {
+    Future<void> openPage(
+      WidgetTester tester,
+      VoiceVideoStream stream,
+    ) async {
+      final controller = VoiceController(
+        Client(
+          'matrix_voice_fullscreen_menu_${stream.streamId.hashCode}',
+          database: _FakeDb(),
+        ),
+      );
+      addTearDown(controller.dispose);
+      const roomId = '!room:example.org';
+      final call = VoiceCallState(
+        roomId: roomId,
+        status: VoiceConnectionStatus.connected,
+        videoStreams: [stream],
+      );
+
+      await tester.pumpWidget(
+        _buildOpenApp(
+          controller: controller,
+          states: Stream.value(call),
+          onOpen: (context) => unawaited(
+            openFullscreenVideo(
+              context,
+              roomId: roomId,
+              streamId: stream.streamId,
+              enterFullscreen: () async => _FakeFullscreenSession(() {}),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(FullscreenVideoView), findsOneWidget);
+    }
+
+    testWidgets('ローカル配信では長押ししても音量メニューを開かない', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      await openPage(tester, _localCameraStream);
+
+      await tester.longPress(find.byType(ZoomableVideoViewport));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(l10n.voiceStreamVolume('自分')), findsNothing);
+      expect(find.byType(FullscreenVideoView), findsOneWidget);
+    });
+
+    testWidgets('リモート配信では長押しで音量メニューを開く', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      await openPage(tester, _stream);
+
+      await tester.longPress(find.byType(ZoomableVideoViewport));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(l10n.voiceStreamVolume('Alice')), findsOneWidget);
     });
   });
 
