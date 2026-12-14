@@ -301,13 +301,14 @@ class AndroidCallService {
           // サービスが既に止まっていれば開始からやり直す。それ以外は次回更新を再試行する。
           if (result.error is ServiceNotStartedException) {
             _running = false;
-            if (retry)
+            if (retry) {
               await _apply(
                 inCall: inCall,
                 muted: muted,
                 roomName: roomName,
                 retry: false,
               );
+            }
           }
           return;
         }

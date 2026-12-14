@@ -17,8 +17,9 @@ bool _probe() {
   if ((env['PULSE_SERVER'] ?? '').isNotEmpty) return true;
   final runtime = env['XDG_RUNTIME_DIR'] ?? '/run/user/${_uid()}';
   for (final p in ['$runtime/pulse/native', '$runtime/pipewire-0']) {
-    if (FileSystemEntity.typeSync(p) != FileSystemEntityType.notFound)
+    if (FileSystemEntity.typeSync(p) != FileSystemEntityType.notFound) {
       return true;
+    }
   }
   // サウンドサーバーなしで ALSA を直接使う場合
   try {

@@ -394,8 +394,9 @@ class VoiceChannelTile extends ConsumerWidget {
     final header = _SidebarTile(
       selected: selected && !active,
       onTap: () async {
-        if (!await _openOrJoin(context, ref, entry, view: MainView.voice))
+        if (!await _openOrJoin(context, ref, entry, view: MainView.voice)) {
           return;
+        }
         onNavigate?.call();
       },
       leading: Icon(

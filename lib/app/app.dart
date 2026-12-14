@@ -141,8 +141,9 @@ class _ClientListenersState extends ConsumerState<_ClientListeners> {
     _subs.add(
       client.onUiaRequest.stream.listen((uia) {
         final ctx = rootNavigatorKey.currentContext;
-        if (ctx != null && ctx.mounted)
+        if (ctx != null && ctx.mounted) {
           unawaited(handleUiaRequest(ctx, client, uia));
+        }
       }),
     );
     _subs.add(

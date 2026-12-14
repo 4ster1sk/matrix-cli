@@ -131,10 +131,11 @@ class DesktopShell {
     final tray = _tray;
     if (tray == null) return;
     try {
-      if (iconChanged)
+      if (iconChanged) {
         tray.icon = ImageAsset.fromAsset(
           _iconPath(muted: state.inCall && state.muted),
         );
+      }
       tray.setTooltip(_tooltipFor(state));
       _rebuildMenu();
     } on Object catch (e) {
@@ -169,8 +170,9 @@ class DesktopShell {
       final i = MenuItem.createWithLabelAndType(label, type);
       if (i == null) return;
       i.isEnabled = enabled;
-      if (checked != null)
+      if (checked != null) {
         i.state = checked ? MenuItemState.checked : MenuItemState.unchecked;
+      }
       i.addListener((event) {
         if (event is MenuItemClickedEvent) onClick();
       });

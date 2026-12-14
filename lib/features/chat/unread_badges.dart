@@ -40,8 +40,9 @@ UnreadInfo unreadOfSpace(Room space, Client client, {int depth = 2}) {
     final room = client.getRoomById(RoomId(id));
     if (room == null || room.membership != Membership.join) continue;
     if (room.isSpace) {
-      if (depth > 1)
+      if (depth > 1) {
         total = total + unreadOfSpace(room, client, depth: depth - 1);
+      }
     } else {
       total = total + unreadOf(room);
     }
@@ -53,8 +54,9 @@ UnreadInfo unreadOfSpace(Room space, Client client, {int depth = 2}) {
 UnreadInfo unreadOfDirectChats(Client client) {
   var total = UnreadInfo.none;
   for (final r in client.rooms) {
-    if (r.membership == Membership.join && r.isDirectChat)
+    if (r.membership == Membership.join && r.isDirectChat) {
       total = total + unreadOf(r);
+    }
     if (r.membership == Membership.invite && !r.isSpace) {
       total = total + const UnreadInfo(unread: true, mentions: 1);
     }

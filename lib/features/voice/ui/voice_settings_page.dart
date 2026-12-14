@@ -832,8 +832,9 @@ class _InputGainCardState extends State<_InputGainCard> {
                   borderRadius: MvRadius.brSm,
                   onTap: widget.enabled
                       ? () {
-                          if (_draggingDb != null)
+                          if (_draggingDb != null) {
                             setState(() => _draggingDb = null);
+                          }
                           widget.onChangeEnd(kDefaultMicInputGainDb);
                         }
                       : null,

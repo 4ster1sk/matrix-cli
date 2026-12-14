@@ -20,8 +20,9 @@ double clampVoiceChatPaneWidth(double width, {double? maxAvailable}) {
       ? MvSize.voiceChatPaneMax
       : math.min(MvSize.voiceChatPaneMax, maxAvailable);
   final upper = math.max(MvSize.voiceChatPaneMin, rawMax);
-  if (width.isNaN)
+  if (width.isNaN) {
     return MvSize.voiceChatPane.clamp(MvSize.voiceChatPaneMin, upper);
+  }
   return width.clamp(MvSize.voiceChatPaneMin, upper).toDouble();
 }
 

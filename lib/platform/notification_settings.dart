@@ -20,9 +20,10 @@ class NotificationSettings {
     bool flag(String key) {
       final v = j[key];
       if (v is bool) return v;
-      if (v != null)
+      if (v != null) {
         log('notifications')
             .fine('通知設定の $key の型が不正なため既定値を使います: ${v.runtimeType}');
+      }
       return true;
     }
 

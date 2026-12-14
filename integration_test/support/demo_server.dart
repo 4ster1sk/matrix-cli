@@ -120,8 +120,9 @@ class DemoServer {
       }
       return json({'event_id': eventId});
     }
-    if (path.contains('/keys/query'))
+    if (path.contains('/keys/query')) {
       return json({'device_keys': <String, Object?>{}});
+    }
     if (path.contains('/keys/upload')) {
       final body = (jsonDecode(req.body) as Map).cast<String, Object?>();
       final otks = (body['one_time_keys'] as Map?)?.length ?? 0;
@@ -130,19 +131,22 @@ class DemoServer {
         'one_time_key_counts': {'signed_curve25519': _uploadedOtks},
       });
     }
-    if (path.contains('/pushrules'))
+    if (path.contains('/pushrules')) {
       return json({'global': <String, Object?>{}});
+    }
     if (path.contains('/profile/')) {
       final id = Uri.decodeComponent(
         path.split('/profile/').last.split('/').first,
       );
       return json({'displayname': _names[id] ?? id});
     }
-    if (path.contains('/members'))
+    if (path.contains('/members')) {
       return json({'chunk': _memberEvents(generalId)});
+    }
     if (path.contains('/hierarchy')) return json({'rooms': <Object?>[]});
-    if (path.contains('/messages'))
+    if (path.contains('/messages')) {
       return json({'chunk': <Object?>[], 'start': 't0'});
+    }
     if (path.contains('/relations/')) return json({'chunk': _threadReplies()});
     if (path.contains('/read_markers') ||
         path.contains('/receipt/') ||

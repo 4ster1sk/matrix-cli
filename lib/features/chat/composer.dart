@@ -78,8 +78,9 @@ class _ComposerState extends ConsumerState<Composer> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
-    if (e is! KeyDownEvent && e is! KeyRepeatEvent)
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
+    }
     // IME 変換中は変換確定 Enter や候補移動キーを横取りしない。
     final isComposing =
         _controller.value.isComposingRangeValid &&
@@ -190,15 +191,17 @@ class _ComposerState extends ConsumerState<Composer> {
   void _updateMentions() {
     final sel = _controller.selection;
     if (!sel.isValid || !sel.isCollapsed) {
-      if (_mentionCandidates.isNotEmpty)
+      if (_mentionCandidates.isNotEmpty) {
         setState(() => _mentionCandidates = const []);
+      }
       return;
     }
     final before = _controller.text.substring(0, sel.baseOffset);
     final m = RegExp(r'(?:^|\s)@([^\s@]*)$').firstMatch(before);
     if (m == null) {
-      if (_mentionCandidates.isNotEmpty)
+      if (_mentionCandidates.isNotEmpty) {
         setState(() => _mentionCandidates = const []);
+      }
       return;
     }
     final q = m.group(1)!.toLowerCase();
