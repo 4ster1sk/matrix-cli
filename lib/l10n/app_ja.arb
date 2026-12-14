@@ -18,6 +18,7 @@
   "settingsSectionLanguage": "言語",
   "settingsSectionVoice": "音声",
   "settingsSectionCamera": "カメラ",
+  "settingsSectionScreenShare": "画面共有",
   "settingsSectionNotifications": "通知",
   "settingsSectionAbout": "このアプリについて",
   "settingsLogoutConfirmTitle": "ログアウトしますか？",
@@ -951,6 +952,65 @@
   "voiceErrorCameraUnavailable": "利用可能なカメラが見つかりません",
   "voiceErrorCameraPublishFailed": "カメラ配信の開始に失敗しました",
   "voiceErrorCameraSwitchFailed": "カメラの切り替えに失敗しました",
+  "voiceErrorScreenShareCancelled": "画面共有がキャンセルされました",
+  "voiceErrorScreenSharePermissionDenied": "画面共有の権限が許可されていません",
+  "voiceErrorScreenShareSourceNotFound": "共有する画面が見つかりません",
+  "voiceErrorScreenShareUnavailable": "画面共有を開始できません",
+  "voiceErrorScreenSharePublishFailed": "画面共有の配信に失敗しました",
+  "voiceScreenSharePickerTitle": "画面を共有",
+  "voiceScreenShareStart": "画面共有を開始",
+  "voiceScreenShareStop": "画面共有を停止",
+  "voiceScreenShareStopWithSource": "画面共有を停止（{source}）",
+  "@voiceScreenShareStopWithSource": {
+    "description": "共有中のソース名を含む画面共有停止ボタンのツールチップ",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceScreenShareNotConnected": "通話に接続していないため画面共有を開始できません",
+  "voiceScreenShareSettingsTitle": "画面共有設定",
+  "voiceScreenShareSettingsDescription": "共有する画面の解像度や画質を設定します",
+  "voiceScreenShareTabScreens": "画面",
+  "voiceScreenShareTabWindows": "ウィンドウ",
+  "voiceScreenShareReload": "キャプチャ元を再読み込み",
+  "voiceScreenShareEmptyScreens": "共有できる画面が見つかりません",
+  "voiceScreenShareEmptyWindows": "共有できるウィンドウが見つかりません",
+  "voiceScreenShareSourcesError": "共有できる画面を取得できません",
+  "voiceScreenShareStartAction": "共有を開始",
+  "voiceScreenShareRetry": "再試行",
+  "voiceScreenShareQuickSettingsTitle": "開始前の設定",
+  "voiceScreenShareResolutionTitle": "解像度",
+  "voiceScreenShareResolutionSource": "元の解像度",
+  "voiceScreenShareResolution720": "720p",
+  "voiceScreenShareResolution1080": "1080p",
+  "voiceScreenShareResolution1440": "1440p",
+  "voiceScreenShareFpsTitle": "フレームレート",
+  "voiceScreenShareFpsValue": "{value} fps",
+  "@voiceScreenShareFpsValue": {
+    "description": "画面共有のフレームレートの現在値（ピッカー・設定画面）",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceScreenShareBitrateTitle": "ビットレート",
+  "voiceScreenShareBitrateValue": "{value} kbps",
+  "@voiceScreenShareBitrateValue": {
+    "description": "画面共有のビットレートの現在値（ピッカー・設定画面）",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceScreenShareAudioTitle": "システム音声を共有",
+  "voiceScreenShareAudioSub": "PC で再生している音も一緒に配信します",
+  "voiceScreenShareCursorTitle": "カーソルを表示",
+  "voiceScreenShareCursorSub": "共有映像にマウスカーソルを含めます",
+  "voiceScreenShareApplyNote": "解像度・システム音声・カーソルとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます",
   "voicePttShortcut": "PTT ショートカット",
   "voicePttPressKey": "キーを押してください…",
   "voicePttAndroidNote": "※ Android では通話画面の PTT ボタンを使います",

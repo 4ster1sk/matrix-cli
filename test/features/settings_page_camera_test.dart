@@ -55,6 +55,9 @@ void main() {
           _FixedBroadcastSettingsNotifier.new,
         ),
         voiceCameraUiSupportedProvider.overrideWithValue(cameraUiSupported),
+        // このファイルはカメラ節のテストなので、ホスト OS によって
+        // 画面共有の節が増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
       ],
     );
     addTearDown(container.dispose);

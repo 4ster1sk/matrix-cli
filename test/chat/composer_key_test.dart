@@ -10,6 +10,7 @@ import 'package:matrix_voice/core/client_manager.dart';
 import 'package:matrix_voice/features/chat/chat_settings.dart';
 import 'package:matrix_voice/features/chat/composer.dart';
 import 'package:matrix_voice/features/settings/settings_page.dart';
+import 'package:matrix_voice/features/voice/voice_providers.dart';
 import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -260,7 +261,12 @@ void main() {
     when(() => client.deviceID).thenReturn(const DeviceId('DEV1'));
 
     final container = ProviderContainer(
-      overrides: [clientProvider.overrideWithValue(client)],
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        // このファイルはチャット節のテストなので、ホスト OS によって画面共有の
+        // 節が増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
+      ],
     );
     addTearDown(container.dispose);
 
@@ -307,7 +313,11 @@ void main() {
     when(() => client.deviceID).thenReturn(const DeviceId('DEV1'));
 
     final container = ProviderContainer(
-      overrides: [clientProvider.overrideWithValue(client)],
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        // ホスト OS によって画面共有の節が増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
+      ],
     );
     addTearDown(container.dispose);
 

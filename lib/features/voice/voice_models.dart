@@ -3,6 +3,8 @@
 // UI はこのファイルの型だけを見て描画する。LiveKit や MatrixRTC の詳細は
 // voice_controller.dart と rtc/ の中に閉じ込める。
 
+import 'dart:typed_data';
+
 import 'package:meta/meta.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -230,7 +232,7 @@ class VoiceVideoStream {
   /// 映像トラックの識別子（再接続・トラック差し替え時の再描画検知用）。
   final String? trackId;
 
-  /// この端末自身が配信しているローカルカメラかどうか。
+  /// この端末自身が配信しているローカル映像（カメラ・画面共有）かどうか。
   final bool isLocal;
 
   /// ローカルカメラ配信時のカメラ向き（リモート配信では null）。
@@ -317,6 +319,51 @@ class VoiceVideoStream {
       '${isLocal ? ' local' : ''}${cameraFacing == null ? '' : ' ${cameraFacing!.name}'})';
 }
 
+/// 画面共有のキャプチャ元（モニターまたはウィンドウ）1 件。
+///
+/// `flutter_webrtc` の `DesktopCapturerSource` を UI 側へ漏らさないための不変モデル。
+/// UI はこの型だけを見てソース選択ピッカーを描画する。
+@immutable
+class VoiceScreenShareSource {
+  const VoiceScreenShareSource({
+    required this.id,
+    required this.name,
+    required this.isWindow,
+    this.thumbnail,
+  });
+
+  /// キャプチャ開始時に渡すソース ID（`ScreenShareCaptureOptions.deviceId`）。
+  final String id;
+
+  /// 表示名（モニター名またはウィンドウタイトル）。
+  final String name;
+
+  /// ウィンドウかどうか（false ならモニター全体）。
+  final bool isWindow;
+
+  /// JPEG エンコード済みのサムネイル。取得できなかった場合は null。
+  ///
+  /// 同じソースでも取得のたびに新しいバイト列になるため、比較は同一性で行う。
+  final Uint8List? thumbnail;
+
+  @override
+  bool operator ==(Object other) =>
+      other is VoiceScreenShareSource &&
+      other.id == id &&
+      other.name == name &&
+      other.isWindow == isWindow &&
+      identical(other.thumbnail, thumbnail);
+
+  // Uint8List の hashCode は同一性ベースなので [==] と整合する。
+  @override
+  int get hashCode => Object.hash(id, name, isWindow, thumbnail);
+
+  @override
+  String toString() =>
+      'VoiceScreenShareSource($id ${isWindow ? 'window' : 'screen'} $name'
+      '${thumbnail == null ? '' : ' +thumbnail'})';
+}
+
 /// 自分の通話の状態。VoiceController が流す。
 @immutable
 class VoiceCallState {
@@ -336,6 +383,9 @@ class VoiceCallState {
     this.cameraEnabled = false,
     this.cameraBusy = false,
     this.cameraFacing = VoiceCameraFacing.back,
+    this.screenShareEnabled = false,
+    this.screenShareBusy = false,
+    this.screenShareSourceName,
     this.latencyMs,
     this.error,
   });
@@ -385,6 +435,17 @@ class VoiceCallState {
   /// 設定の初期向き（`BroadcastSettings.effectiveDefaultCameraFacing`）を使う。
   final VoiceCameraFacing cameraFacing;
 
+  /// ローカル画面共有を配信しているか。
+  final bool screenShareEnabled;
+
+  /// 画面共有の開始・停止の処理中か（連打防止用）。
+  final bool screenShareBusy;
+
+  /// 共有中のキャプチャ元の表示名（モニター名・ウィンドウタイトル）。
+  ///
+  /// 共有していないときは null。
+  final String? screenShareSourceName;
+
   /// SFU との往復遅延（分かる場合）。
   final int? latencyMs;
 
@@ -413,6 +474,10 @@ class VoiceCallState {
     bool? cameraEnabled,
     bool? cameraBusy,
     VoiceCameraFacing? cameraFacing,
+    bool? screenShareEnabled,
+    bool? screenShareBusy,
+    String? screenShareSourceName,
+    bool clearScreenShareSourceName = false,
     int? latencyMs,
     String? error,
     bool clearError = false,
@@ -434,6 +499,11 @@ class VoiceCallState {
     cameraEnabled: cameraEnabled ?? this.cameraEnabled,
     cameraBusy: cameraBusy ?? this.cameraBusy,
     cameraFacing: cameraFacing ?? this.cameraFacing,
+    screenShareEnabled: screenShareEnabled ?? this.screenShareEnabled,
+    screenShareBusy: screenShareBusy ?? this.screenShareBusy,
+    screenShareSourceName: clearScreenShareSourceName
+        ? null
+        : (screenShareSourceName ?? this.screenShareSourceName),
     latencyMs: latencyMs ?? this.latencyMs,
     error: clearError ? null : (error ?? this.error),
   );
