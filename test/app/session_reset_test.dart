@@ -102,6 +102,23 @@ void main() {
     verify(() => firstVoice.dispose()).called(1);
   });
 
+  test('resetSessionProviders が保存した画面位置を消す', () async {
+    SharedPreferences.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final store = container.read(navLocationStoreProvider);
+    await store.save(const NavLocation(
+      spaceId: '!space:example.org',
+      roomId: '!room:example.org',
+    ));
+    expect(await store.load(), isNotNull);
+
+    resetSessionProviders(container);
+    await store.idle;
+
+    expect(await store.load(), isNull);
+  });
+
   test('performLogout は通話中なら client.logout() より先に voice.leave() を呼び状態をリセットする',
       () async {
     final callOrder = <String>[];
