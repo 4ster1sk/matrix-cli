@@ -48,8 +48,8 @@ NavLocation resolveStartupNavLocation(NavLocation saved, Client client) {
   var mainView = saved.mainView;
   final room =
       roomId == null ? null : client.getRoomById(RoomId(roomId));
-  if (room == null || room.membership != Membership.join) {
-    // 不明なルーム・招待・未参加のルームは復元しない（スペースは残す）。
+  if (room == null || room.membership != Membership.join || room.isSpace) {
+    // 不明なルーム・招待・未参加のルーム・スペースは復元しない（スペースは残す）。
     roomId = null;
     mainView = MainView.chat;
   } else if (mainView == MainView.voice && !isVoiceRoom(room)) {

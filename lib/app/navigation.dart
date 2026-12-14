@@ -257,8 +257,6 @@ class NavController extends Notifier<NavState> {
     // 画面位置が変わったら次回起動用に保存する（初回ビルドでは保存しない）。
     listenSelf((previous, next) {
       if (previous == null) return;
-      // 何らかの操作で画面が動いたら、起動時の復元では上書きしない。
-      _hasNavigated = true;
       final location = next.location;
       if (!_saveEnabled) {
         // ログアウトで初期化しただけの空状態は保存しない。
@@ -266,6 +264,8 @@ class NavController extends Notifier<NavState> {
         _saveEnabled = true;
       }
       if (previous.location == location) return;
+      // 画面位置が変わったら、起動時の復元では上書きしない。
+      _hasNavigated = true;
       unawaited(ref.read(navLocationStoreProvider).save(location));
     });
     return const NavState();

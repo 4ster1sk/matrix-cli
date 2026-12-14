@@ -290,7 +290,7 @@ void main() {
       await store.idle;
     });
 
-    test('ホームのルームは __home__ キーへシードする', () {
+    test('ホームのルームは __home__ キーへシードする', () async {
       container
           .read(navProvider.notifier)
           .restore(const NavLocation(roomId: '!room:example.org'));
@@ -299,19 +299,22 @@ void main() {
       expect(nav.spaceId, isNull);
       expect(nav.roomId, '!room:example.org');
       expect(nav.lastRoomBySpace[NavState.homeKey], '!room:example.org');
+      await store.idle;
     });
 
-    test('空の位置では何もしない', () {
+    test('空の位置では何もしない', () async {
       final nav = container.read(navProvider.notifier);
-      nav.openRoom('!room:example.org', spaceId: '!space:example.org');
 
-      nav.restore(const NavLocation());
+      final restored = nav.restore(const NavLocation());
+      await store.idle;
 
-      expect(container.read(navProvider).roomId, '!room:example.org');
-      expect(container.read(navProvider).spaceId, '!space:example.org');
+      expect(restored, isFalse);
+      expect(container.read(navProvider).roomId, isNull);
+      expect(container.read(navProvider).spaceId, isNull);
+      expect(await store.load(), isNull);
     });
 
-    test('ユーザーが先に画面を動かしていたら復元しない', () {
+    test('ユーザーが先に画面を動かしていたら復元しない', () async {
       final nav = container.read(navProvider.notifier);
       nav.openRoom('!manual:example.org', spaceId: '!space:example.org');
 
@@ -323,6 +326,7 @@ void main() {
       expect(restored, isFalse);
       expect(container.read(navProvider).spaceId, '!space:example.org');
       expect(container.read(navProvider).roomId, '!manual:example.org');
+      await store.idle;
     });
   });
 
@@ -375,6 +379,24 @@ void main() {
           const NavLocation(
             spaceId: '!space:example.org',
             roomId: '!gone:example.org',
+          ),
+          client,
+        ),
+        const NavLocation(spaceId: '!space:example.org'),
+      );
+    });
+
+    test('roomId がスペースを指していたら捨ててスペースは残す', () {
+      final space = _room('!space:example.org', isSpace: true);
+      final subSpace = _room('!subspace:example.org', isSpace: true);
+      final client = _clientWith([space, subSpace]);
+
+      expect(
+        resolveStartupNavLocation(
+          const NavLocation(
+            spaceId: '!space:example.org',
+            roomId: '!subspace:example.org',
+            mainView: MainView.voice,
           ),
           client,
         ),
