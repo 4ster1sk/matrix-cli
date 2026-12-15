@@ -40,7 +40,11 @@ class ChannelSidebar extends ConsumerWidget {
               shadow: false,
               child: nav.spaceId == null
                   ? _HomeList(onNavigate: onNavigate)
-                  : _SpaceList(spaceId: nav.spaceId!, onNavigate: onNavigate),
+                  : _SpaceList(
+                      key: ValueKey(nav.spaceId!),
+                      spaceId: nav.spaceId!,
+                      onNavigate: onNavigate,
+                    ),
             ),
           ),
           if (call.isActive || call.status == VoiceConnectionStatus.failed) ...[
@@ -56,7 +60,7 @@ class ChannelSidebar extends ConsumerWidget {
 // ---- スペース ----
 
 class _SpaceList extends ConsumerWidget {
-  const _SpaceList({required this.spaceId, this.onNavigate});
+  const _SpaceList({super.key, required this.spaceId, this.onNavigate});
   final String spaceId;
   final VoidCallback? onNavigate;
 
@@ -92,6 +96,7 @@ class _SpaceList extends ConsumerWidget {
               for (final cat in tree)
                 if (cat.channels.isNotEmpty || (cat.isDefault && canManage))
                   _CategorySection(
+                    key: ValueKey((spaceId, cat.id)),
                     category: cat,
                     space: space,
                     canManage: canManage,
@@ -209,6 +214,7 @@ class _SpaceHeader extends ConsumerWidget {
 
 class _CategorySection extends ConsumerStatefulWidget {
   const _CategorySection({
+    super.key,
     required this.category,
     required this.space,
     required this.canManage,
