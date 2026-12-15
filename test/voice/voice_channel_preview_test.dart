@@ -25,6 +25,8 @@ class _MockClient extends Mock implements Client {}
 
 class _MockRoom extends Mock implements Room {}
 
+class _FakeDb extends Fake implements DatabaseApi {}
+
 class _MockVoiceController extends Mock implements VoiceController {}
 
 class _FixedAudioSettingsNotifier extends AudioSettingsNotifier {
@@ -77,8 +79,6 @@ void main() {
     when(() => client.getRoomById(const RoomId(roomId))).thenReturn(room);
     when(() => client.joinRoom(any(), via: any(named: 'via')))
         .thenAnswer((_) async => const RoomId(roomId));
-    when(() => client.waitForRoomInSync(const RoomId(roomId), join: true))
-        .thenAnswer((_) async => SyncUpdate(nextBatch: ''));
     when(() => voiceController.join(any())).thenAnswer((_) async {});
     when(() => voiceController.leave()).thenAnswer((_) async {});
     when(() => voiceController.updateBroadcastSettings(any()))
@@ -178,6 +178,21 @@ void main() {
     });
 
     testWidgets('未参加の Matrix ルームでもルーム参加のみ行い通話には自動参加しない', (tester) async {
+      // join 前に登録する同期購読用（参加後はローカルで参加済みになり待たない）。
+      final syncClient = Client('voice-preview-test', database: _FakeDb());
+      when(() => client.onSync).thenReturn(syncClient.onSync);
+      // join 後はローカルでも参加済みになる（同期待ちをスキップする）。
+      final joinedRoom = _MockRoom();
+      when(() => joinedRoom.membership).thenReturn(Membership.join);
+      var joined = false;
+      when(() => client.getRoomById(const RoomId(roomId)))
+          .thenAnswer((_) => joined ? joinedRoom : room);
+      when(() => client.joinRoom(roomId, via: any(named: 'via')))
+          .thenAnswer((_) async {
+            joined = true;
+            return const RoomId(roomId);
+          });
+
       final container = ProviderContainer(
         overrides: [
           clientProvider.overrideWithValue(client),
@@ -220,11 +235,70 @@ void main() {
       await tester.pumpAndSettle();
 
       verify(() => client.joinRoom(roomId, via: any(named: 'via'))).called(1);
-      verify(() => client.waitForRoomInSync(const RoomId(roomId), join: true))
-          .called(1);
       expect(container.read(navProvider).roomId, roomId);
       expect(container.read(navProvider).mainView, MainView.voice);
       verifyNever(() => voiceController.join(any()));
+    });
+
+    testWidgets('未参加チャンネルを連続タップしても参加リクエストは 1 回だけ', (tester) async {
+      final syncClient = Client('voice-preview-test', database: _FakeDb());
+      when(() => client.onSync).thenReturn(syncClient.onSync);
+      final joinedRoom = _MockRoom();
+      when(() => joinedRoom.membership).thenReturn(Membership.join);
+      var joined = false;
+      when(() => client.getRoomById(const RoomId(roomId)))
+          .thenAnswer((_) => joined ? joinedRoom : room);
+      final joinCompleter = Completer<RoomId>();
+      when(() => client.joinRoom(roomId, via: any(named: 'via')))
+          .thenAnswer((_) => joinCompleter.future);
+
+      final container = ProviderContainer(
+        overrides: [
+          clientProvider.overrideWithValue(client),
+          voiceControllerProvider.overrideWithValue(voiceController),
+          voiceCallStateProvider.overrideWith(
+            (ref) => Stream.value(const VoiceCallState()),
+          ),
+          roomVoiceParticipantsProvider(roomId)
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      const entry = ChannelEntry(
+        roomId: roomId,
+        name: '未参加ボイス',
+        kind: ChannelKind.voice,
+        joined: false,
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SizedBox(
+                width: 240,
+                child: VoiceChannelTile(entry: entry, selected: false),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 参加処理中に 2 回タップする。
+      await tester.tap(find.text('未参加ボイス'));
+      await tester.tap(find.text('未参加ボイス'));
+
+      joined = true;
+      joinCompleter.complete(const RoomId(roomId));
+      await tester.pumpAndSettle();
+
+      verify(() => client.joinRoom(roomId, via: any(named: 'via'))).called(1);
     });
   });
 

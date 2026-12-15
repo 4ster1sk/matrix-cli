@@ -297,21 +297,26 @@ SpaceRoomInfo hierarchyChunkToInfo(SpaceRoomsChunk$2 chunk) => SpaceRoomInfo(
   topic: chunk.topic ?? '',
 );
 
-/// ID からルーム情報を返す。参加中・招待済みのルームは SDK の Room から、
-/// それ以外（未参加など）はスペース階層 API の結果から補完する。
+/// ID からルーム情報を返す。参加中のルームは SDK の Room を優先し、
+/// 未参加・招待中のルームはスペース階層 API の結果を優先する（無ければ SDK）。
 SpaceRoomInfo? spaceRoomInfo(
   Client client,
   Map<String, SpaceRoomInfo> hierarchy,
   String id,
 ) {
   final room = client.getRoomById(RoomId(id));
-  if (room != null &&
-      (room.membership == Membership.join ||
-          room.membership == Membership.invite)) {
-    // 招待済み（未参加）のルームも roomToInfo で拾う（joined: false になる）。
+  if (room != null && room.membership == Membership.join) {
     return roomToInfo(room);
   }
-  return hierarchy[id];
+  // 招待中の Room は invite_state（stripped state）だけで、通常は
+  // m.space.child を含まない。先に階層 API の結果を使わないと、招待中の
+  // 子スペース配下のチャンネルがツリーから消える。
+  final info = hierarchy[id];
+  if (info != null) return info;
+  if (room != null && room.membership == Membership.invite) {
+    return roomToInfo(room);
+  }
+  return null;
 }
 
 /// SDK の Room からツリーを作る。[hierarchy] はスペース階層 API の結果（未参加ルームの補完用）。

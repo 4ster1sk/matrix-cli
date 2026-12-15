@@ -91,33 +91,75 @@ List<String>? resolveJoinVia(String roomId, List<String> via) {
   return [roomId.substring(colon + 1)];
 }
 
+/// 同期にルームが join として現れるのを待つ購読。
+///
+/// [Client.waitForRoomInSync] は `onSync.stream.firstWhere` を使うため
+/// 外からキャンセルできず、参加失敗やタイムアウトのたびに購読が残る。
+/// ここでは自前で購読し、待機の終了時に必ず解除する。
+class _RoomSyncWait {
+  _RoomSyncWait(Client client, this.roomId) {
+    _subscription = client.onSync.stream.listen(
+      (sync) {
+        if (sync.rooms?.join?.containsKey(roomId) ?? false) _complete();
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!_completer.isCompleted) {
+          _completer.completeError(error, stackTrace);
+        }
+      },
+      onDone: () {
+        if (!_completer.isCompleted) {
+          _completer.completeError(StateError('onSync が閉じられました'));
+        }
+      },
+    );
+  }
+
+  final RoomId roomId;
+  final _completer = Completer<void>();
+  late final StreamSubscription<SyncUpdate> _subscription;
+
+  void _complete() {
+    if (!_completer.isCompleted) _completer.complete();
+  }
+
+  /// ルームが join として同期に現れるまで待つ。購読は [wait] の終了時に
+  /// 必ず解除する。待機の失敗はログだけ残して続行する。
+  Future<void> wait(Duration timeout) async {
+    try {
+      await _completer.future.timeout(timeout);
+    } catch (e, s) {
+      log('spaces').warning('ルーム $roomId の参加を確認できませんでした。続行します', e, s);
+    } finally {
+      cancel();
+    }
+  }
+
+  /// 待機を打ち切り、購読を解除する。
+  void cancel() {
+    _complete();
+    unawaited(_subscription.cancel());
+  }
+}
+
 /// 参加済みのルームが同期へ現れるのを待つ。
 ///
 /// join の応答より先に `/sync` が処理されていると、その後の sync には
-/// 既存ルームが含まれず [Client.waitForRoomInSync] が永久に待ち続ける。
-/// そのため既にローカルで参加済みなら待たず、待つ場合もタイムアウトする。
+/// 既存ルームが含まれず待機が永久に続く。そのため既にローカルで参加済みなら
+/// 待たず、待つ場合もタイムアウトして購読を解除する。
 Future<void> waitForRoomJoinInSync(
   Client client,
   RoomId roomId, {
   Duration syncTimeout = const Duration(seconds: 15),
 }) async {
   if (client.getRoomById(roomId)?.membership == Membership.join) return;
-  try {
-    await client.waitForRoomInSync(roomId, join: true).timeout(syncTimeout);
-  } catch (e, s) {
-    // 同期待ちは best-effort。タイムアウトやログアウトによるストリーム
-    // クローズでも処理は続行する。
-    log('spaces').warning('ルーム $roomId が同期に現れるのを待てませんでした。続行します', e, s);
-  }
+  await _RoomSyncWait(client, roomId).wait(syncTimeout);
 }
 
 /// ルームに参加し、ローカルに参加済みルームが現れるまで待つ。
 ///
-/// `/sync` のレースを避けるため [Client.waitForRoomInSync] は join の前に
-/// 登録する。同期が来なくてもハングしないようタイムアウト付きで待つ。
-///
-/// [Client.waitForRoomInSync] の待機はキャンセルできないため、タイムアウト
-/// しても `onSync` の購読は SDK 側に残る（参加失敗を繰り返すと蓄積する）。
+/// `/sync` のレースを避けるため同期の購読は join の前に登録する。同期が
+/// 来なくてもハングしないようタイムアウト付きで待つ。
 Future<RoomId> joinRoomAndWait(
   Client client,
   String roomIdOrAlias, {
@@ -130,8 +172,8 @@ Future<RoomId> joinRoomAndWait(
   final alreadyJoined =
       knownRoomId != null &&
       client.getRoomById(knownRoomId)?.membership == Membership.join;
-  final syncFuture = (knownRoomId != null && !alreadyJoined)
-      ? client.waitForRoomInSync(knownRoomId, join: true)
+  final syncWait = (knownRoomId != null && !alreadyJoined)
+      ? _RoomSyncWait(client, knownRoomId)
       : null;
 
   final RoomId joinedId;
@@ -141,26 +183,21 @@ Future<RoomId> joinRoomAndWait(
       via: (via == null || via.isEmpty) ? null : via,
     );
   } catch (_) {
-    if (syncFuture != null) {
-      // 参加に失敗したら待機は不要。未処理エラーにしない。
-      unawaited(syncFuture.then((_) {}, onError: (_) {}));
-    }
+    // 参加に失敗したら待機は不要。購読を必ず解除する。
+    syncWait?.cancel();
     rethrow;
   }
 
   if (client.getRoomById(joinedId)?.membership == Membership.join) {
-    if (syncFuture != null) {
-      unawaited(syncFuture.then((_) {}, onError: (_) {}));
-    }
+    syncWait?.cancel();
     return joinedId;
   }
 
-  final waitFuture =
-      syncFuture ?? client.waitForRoomInSync(joinedId, join: true);
-  try {
-    await waitFuture.timeout(syncTimeout);
-  } catch (e, s) {
-    log('spaces').warning('ルーム $joinedId の参加を確認できませんでした。続行します', e, s);
+  if (syncWait != null) {
+    await syncWait.wait(syncTimeout);
+  } else {
+    // エイリアス入力など join するまでルーム ID が分からない場合。
+    await waitForRoomJoinInSync(client, joinedId, syncTimeout: syncTimeout);
   }
   return joinedId;
 }

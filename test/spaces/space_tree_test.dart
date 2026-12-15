@@ -10,11 +10,15 @@ class _MockClient extends Mock implements Client {}
 class _MockRoom extends Mock implements Room {}
 
 /// roomToInfo / isVoiceRoom が読むプロパティだけを持つ Room のモック。
-_MockRoom _mockRoom(String id, {Membership membership = Membership.join}) {
+_MockRoom _mockRoom(
+  String id, {
+  Membership membership = Membership.join,
+  bool isSpace = false,
+}) {
   final room = _MockRoom();
   when(() => room.id).thenReturn(RoomId(id));
   when(() => room.getLocalizedDisplayname()).thenReturn(id);
-  when(() => room.isSpace).thenReturn(false);
+  when(() => room.isSpace).thenReturn(isSpace);
   when(() => room.membership).thenReturn(membership);
   when(() => room.getState(EventTypes.RoomCreate)).thenReturn(null);
   when(() => room.spaceChildren).thenReturn(const []);
@@ -272,6 +276,53 @@ void main() {
       expect(info, isNotNull);
       expect(info!.id, '!invited:example.org');
       expect(info.joined, isFalse);
+    });
+
+    test('招待中の子スペースでも階層 API があれば配下のチャンネルを出す', () {
+      final invited = _mockRoom(
+        '!sub:example.org',
+        membership: Membership.invite,
+        isSpace: true,
+      );
+      final client = _MockClient();
+      when(() => client.getRoomById(any())).thenReturn(invited);
+      // invite_state には m.space.child が含まれない想定（spaceChildren は空）。
+      const hierarchy = {
+        '!sub:example.org': SpaceRoomInfo(
+          id: '!sub:example.org',
+          name: 'sub',
+          isSpace: true,
+          joined: false,
+          children: [
+            SpaceChildRef('!ch:example.org', via: ['hs.example.org']),
+          ],
+        ),
+        '!ch:example.org': SpaceRoomInfo(
+          id: '!ch:example.org',
+          name: 'ch',
+          joined: false,
+        ),
+      };
+
+      final info = spaceRoomInfo(client, hierarchy, '!sub:example.org');
+      expect(info?.isSpace, isTrue);
+      expect(info?.children, isNotEmpty);
+
+      const space = SpaceRoomInfo(
+        id: '!s:example.org',
+        name: 's',
+        isSpace: true,
+        children: [
+          SpaceChildRef('!sub:example.org', via: ['hs.example.org']),
+        ],
+      );
+      final tree = buildChannelTree(
+        space,
+        (id) => spaceRoomInfo(client, hierarchy, id),
+        l10n: l10n,
+      );
+      final sub = tree.firstWhere((c) => c.id == '!sub:example.org');
+      expect(sub.channels.map((c) => c.roomId), ['!ch:example.org']);
     });
 
     test('SDK に知らないルームは階層 API の結果にフォールバックする', () {

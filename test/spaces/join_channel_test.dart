@@ -1,7 +1,5 @@
 // サイドバーからのチャンネル参加（Issue #99）のテスト。
 
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix_voice/features/spaces/space_actions.dart';
@@ -12,10 +10,19 @@ class _MockClient extends Mock implements Client {}
 
 class _MockRoom extends Mock implements Room {}
 
+class _FakeDb extends Fake implements DatabaseApi {}
+
 const _roomId = '!ch:example.org';
+
+/// join として扱う同期イベント。
+SyncUpdate joinedSync(String roomId) => SyncUpdate(
+  nextBatch: 'x',
+  rooms: RoomsUpdate(join: {roomId: JoinedRoomUpdate()}),
+);
 
 void main() {
   late _MockClient client;
+  late Client syncClient;
 
   setUpAll(() {
     registerFallbackValue(<String>[]);
@@ -24,18 +31,20 @@ void main() {
 
   setUp(() {
     client = _MockClient();
+    // onSync は本物のブロードキャストストリームを使う。
+    syncClient = Client('join-channel-test', database: _FakeDb());
+    when(() => client.onSync).thenReturn(syncClient.onSync);
     when(() => client.getRoomById(any())).thenReturn(null);
-    when(() => client.waitForRoomInSync(any(), join: true))
-        .thenAnswer((_) async => SyncUpdate(nextBatch: 'x'));
   });
 
-  /// joinRoom の呼び出しを記録する。返り値は渡されたルーム ID。
+  /// joinRoom の呼び出しを記録し、参加後に同期イベントを流す。
   List<({String id, List<String>? via})> recordJoins() {
     final calls = <({String id, List<String>? via})>[];
     when(() => client.joinRoom(any(), via: any(named: 'via')))
         .thenAnswer((inv) async {
           final id = inv.positionalArguments.first as String;
           calls.add((id: id, via: inv.namedArguments[#via] as List<String>?));
+          syncClient.onSync.add(joinedSync(id));
           return RoomId(id);
         });
     return calls;
@@ -153,14 +162,7 @@ void main() {
           joined = true;
           return RoomId(inv.positionalArguments.first as String);
         });
-    // 同期は永遠に来ない。参加済みならこれを待ってはいけない。
-    final never = Completer<SyncUpdate>();
-    when(() => client.waitForRoomInSync(any(), join: true))
-        .thenAnswer((_) => never.future);
-    addTearDown(() {
-      if (!never.isCompleted) never.complete(SyncUpdate(nextBatch: 'x'));
-    });
-
+    // 同期は流さない。参加済みならこれを待ってはいけない。
     const ch = ChannelEntry(
       roomId: _roomId,
       name: 'ch',
@@ -175,41 +177,33 @@ void main() {
     );
   });
 
-  test('同期の待機登録は joinRoom より前に行われる', () async {
-    final events = <String>[];
-    when(() => client.waitForRoomInSync(any(), join: true)).thenAnswer((_) {
-      events.add('wait');
-      return Future.value(SyncUpdate(nextBatch: 'x'));
-    });
+  test('同期の購読は joinRoom より前に行われる', () async {
+    final startedAt = DateTime.now();
     when(() => client.joinRoom(any(), via: any(named: 'via')))
         .thenAnswer((inv) async {
-          events.add('join');
-          return RoomId(inv.positionalArguments.first as String);
+          final id = inv.positionalArguments.first as String;
+          // join の応答より先に sync が届いた状況を再現する。
+          syncClient.onSync.add(joinedSync(id));
+          return RoomId(id);
         });
-    const ch = ChannelEntry(
-      roomId: _roomId,
-      name: 'ch',
-      kind: ChannelKind.text,
-      joined: false,
+
+    await joinRoomAndWait(
+      client,
+      _roomId,
+      // 購読が join 後だとこのイベントを取りこぼし、タイムアウトまで待つ。
+      syncTimeout: const Duration(seconds: 10),
     );
 
-    await joinChannel(client, ch);
-
-    // join の応答より先に sync が処理されるレースを防ぐため、
-    // 待機は join の前に登録されている必要がある。
-    expect(events, ['wait', 'join']);
+    expect(
+      DateTime.now().difference(startedAt),
+      lessThan(const Duration(seconds: 2)),
+    );
   });
 
   test('同期が来なくてもタイムアウトしてハングしない', () async {
-    final never = Completer<SyncUpdate>();
-    when(() => client.waitForRoomInSync(any(), join: true))
-        .thenAnswer((_) => never.future);
     when(() => client.joinRoom(any(), via: any(named: 'via'))).thenAnswer(
       (inv) async => RoomId(inv.positionalArguments.first as String),
     );
-    addTearDown(() {
-      if (!never.isCompleted) never.complete(SyncUpdate(nextBatch: 'x'));
-    });
 
     await expectLater(
       joinRoomAndWait(
