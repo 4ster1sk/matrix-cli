@@ -1003,6 +1003,36 @@ void main() {
       VoiceScreenShareSource(id: 'window:1', name: 'ターミナル', isWindow: true),
     ];
 
+    test('Wayland セッションでは Screen のみ、それ以外では Screen と Window を要求する', () {
+      expect(
+        desktopCaptureSourceTypes(
+          isLinux: true,
+          environment: const {
+            'XDG_SESSION_TYPE': 'wayland',
+            'WAYLAND_DISPLAY': 'wayland-0',
+          },
+        ),
+        const [rtc.SourceType.Screen],
+      );
+      expect(
+        desktopCaptureSourceTypes(
+          isLinux: true,
+          environment: const {'XDG_SESSION_TYPE': 'x11', 'DISPLAY': ':0'},
+        ),
+        const [rtc.SourceType.Screen, rtc.SourceType.Window],
+      );
+      expect(
+        desktopCaptureSourceTypes(
+          isLinux: false,
+          environment: const {
+            'XDG_SESSION_TYPE': 'wayland',
+            'WAYLAND_DISPLAY': 'wayland-0',
+          },
+        ),
+        const [rtc.SourceType.Screen, rtc.SourceType.Window],
+      );
+    });
+
     test('fetcher の結果をそのまま返す', () async {
       final vc = createController(
         tracksFactory: (_) async => const [],
@@ -1178,6 +1208,55 @@ void main() {
       expect(callCount, 2);
       expect(encoding.maxBitrate, 6500 * 1000);
       expect(encoding.maxFramerate, 45);
+    });
+  });
+
+  group('事前取得済み画面共有（Wayland ネイティブポータル）', () {
+    test(
+      'prepareScreenShare で取得したトラックを startPreparedScreenShare で公開できる',
+      () async {
+        final video = screenShareVideoTrack();
+        final publication = videoPublication('TR_PREPARED', track: video);
+        final vc = createController(tracksFactory: (_) async => [video]);
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+        stubPublishVideo(publication);
+        when(() => participant.videoTrackPublications)
+            .thenReturn([publication]);
+
+        final prepared = await vc.prepareScreenShare();
+        expect(vc.state.screenShareEnabled, isFalse);
+
+        // 準備後にビットレートを変えても publish 時の最新設定が使われる。
+        await vc.updateBroadcastSettings(
+          const BroadcastSettings(screenShareBitrateKbps: 6000),
+        );
+        await vc.startPreparedScreenShare(prepared);
+
+        expect(vc.state.screenShareEnabled, isTrue);
+        final captured =
+            verify(
+                  () => participant.publishVideoTrack(
+                    video,
+                    publishOptions: captureAny(named: 'publishOptions'),
+                  ),
+                ).captured.single
+                as lk.VideoPublishOptions;
+        expect(captured.screenShareEncoding?.maxBitrate, 6000 * 1000);
+      },
+    );
+
+    test('未接続で startPreparedScreenShare を呼んだらトラックを破棄する', () async {
+      final video = screenShareVideoTrack();
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+
+      final prepared = await vc.prepareScreenShare();
+      await vc.startPreparedScreenShare(prepared);
+
+      expect(vc.state.screenShareEnabled, isFalse);
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
     });
   });
 }

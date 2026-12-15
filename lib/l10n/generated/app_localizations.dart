@@ -2659,6 +2659,30 @@ abstract class AppLocalizations {
   /// **'共有できるウィンドウが見つかりません'**
   String get voiceScreenShareEmptyWindows;
 
+  /// No description provided for @voiceScreenShareNativePickerHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'「共有する画面を選択」を押してシステムのダイアログから画面やウィンドウを選んでください'**
+  String get voiceScreenShareNativePickerHint;
+
+  /// No description provided for @voiceScreenShareSelectNativeAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有する画面を選択'**
+  String get voiceScreenShareSelectNativeAction;
+
+  /// No description provided for @voiceScreenShareReselectNativeAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面を選び直す'**
+  String get voiceScreenShareReselectNativeAction;
+
+  /// No description provided for @voiceScreenShareNativeSelected.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有する画面を選択済みです'**
+  String get voiceScreenShareNativeSelected;
+
   /// No description provided for @voiceScreenShareSourcesError.
   ///
   /// In ja, this message translates to:

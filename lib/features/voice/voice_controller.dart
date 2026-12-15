@@ -270,6 +270,19 @@ typedef ScreenShareTracksFactory = Future<List<lk.LocalTrack>> Function(
 /// 画面共有のキャプチャ元（モニター・ウィンドウ）一覧の取得関数（テスト差し替え用）。
 typedef DesktopSourcesFetcher = Future<List<VoiceScreenShareSource>> Function();
 
+/// OS のネイティブポータル（Wayland）で事前に取得し、まだ LiveKit へ publish していない
+/// 画面共有トラックの束。
+///
+/// ダイアログ上でプレビュー確認・ビットレート調整をしたあと
+/// [VoiceController.startPreparedScreenShare] で公開する。キャンセル時は
+/// [VoiceController.discardPreparedScreenShare] で確実に解放する。
+class PreparedScreenShare {
+  PreparedScreenShare({required this.videoTrack, this.audioTrack});
+
+  final lk.LocalVideoTrack videoTrack;
+  final lk.LocalAudioTrack? audioTrack;
+}
+
 /// 既定の画面共有トラック生成。
 ///
 /// `createScreenShareTracksWithAudio` は内部で `captureScreenAudio: true` を強制する
@@ -284,6 +297,35 @@ Future<List<lk.LocalTrack>> _defaultScreenShareTracksFactory(
   return [await lk.LocalVideoTrack.createScreenShareTrack(options)];
 }
 
+/// Linux の Wayland セッション上か（`libwebrtc` の `IsRunningUnderWayland()` と同条件）。
+///
+/// 同梱の `libwebrtc` は `RTCDesktopMediaListImpl` で `kScreen` のみ `allow_pipewire` を
+/// 有効にしており、Wayland 上で `SourceType.Window` を要求すると `CreateWindowCapturer`
+/// が null を返した直後に NULL デリファレンスで SIGSEGV する。
+bool isLinuxWaylandSession({bool? isLinux, Map<String, String>? environment}) {
+  if (!(isLinux ?? (!kIsWeb && Platform.isLinux))) return false;
+  final env = environment ?? Platform.environment;
+  final sessionType = env['XDG_SESSION_TYPE'];
+  final waylandDisplay = env['WAYLAND_DISPLAY'];
+  return sessionType != null &&
+      sessionType.startsWith('wayland') &&
+      waylandDisplay != null &&
+      waylandDisplay.isNotEmpty;
+}
+
+/// `desktopCapturer.getSources` に渡すソース種別一覧。
+///
+/// Linux Wayland では `SourceType.Window` を渡すと `libwebrtc` 内で SIGSEGV するため、
+/// `SourceType.Screen` のみを要求する（Wayland では画面・ウィンドウの選択は OS の
+/// ポータル側で行われる）。
+@visibleForTesting
+List<rtc.SourceType> desktopCaptureSourceTypes({
+  bool? isLinux,
+  Map<String, String>? environment,
+}) => isLinuxWaylandSession(isLinux: isLinux, environment: environment)
+    ? const [rtc.SourceType.Screen]
+    : const [rtc.SourceType.Screen, rtc.SourceType.Window];
+
 /// 既定の画面共有キャプチャ元の列挙。
 ///
 /// 画面共有はデスクトップ（Linux / Windows）専用なので、それ以外では空を返す。
@@ -292,7 +334,7 @@ Future<List<lk.LocalTrack>> _defaultScreenShareTracksFactory(
 Future<List<VoiceScreenShareSource>> _defaultDesktopSourcesFetcher() async {
   if (kIsWeb || !(Platform.isLinux || Platform.isWindows)) return const [];
   final sources = await rtc.desktopCapturer.getSources(
-    types: [rtc.SourceType.Screen, rtc.SourceType.Window],
+    types: desktopCaptureSourceTypes(),
   );
   return Future.wait([
     for (final source in sources)
@@ -3087,6 +3129,89 @@ class VoiceController {
     }
   }
 
+  /// OS のネイティブポータル（Wayland）で画面共有トラックを事前取得する。
+  ///
+  /// まだ LiveKit へ publish せず、呼び出し側（ダイアログ）がプレビュー確認や
+  /// ビットレート調整を終えてから [startPreparedScreenShare] で公開する。
+  /// キャンセル時は必ず [discardPreparedScreenShare] を呼ぶこと。
+  Future<PreparedScreenShare> prepareScreenShare({
+    String sourceId = '0',
+  }) async {
+    final options = buildScreenShareCaptureOptions(
+      _broadcastSettings,
+      sourceId: sourceId,
+    );
+    List<lk.LocalTrack> tracks;
+    try {
+      tracks = await _screenShareTracksFactory(options);
+    } on Object catch (e) {
+      throw VoiceScreenShareException(classifyScreenShareCaptureError(e), e);
+    }
+    final extracted = await _extractScreenShareTracks(tracks);
+    final video = extracted.video;
+    if (video == null) {
+      await _disposeLocalTrack(extracted.audio);
+      throw const VoiceScreenShareException(
+        VoiceScreenShareErrorCode.unavailable,
+      );
+    }
+    return PreparedScreenShare(videoTrack: video, audioTrack: extracted.audio);
+  }
+
+  /// [prepareScreenShare] で取得した未公開の画面共有トラックを破棄する。
+  Future<void> discardPreparedScreenShare(PreparedScreenShare prepared) async {
+    await _disposeLocalTrack(prepared.videoTrack);
+    await _disposeLocalTrack(prepared.audioTrack);
+  }
+
+  /// [prepareScreenShare] で取得済みの画面共有を公開する。
+  ///
+  /// 未接続・再接続中・共有中・処理中などで公開できない場合は、[prepared] の
+  /// トラックをここで解放してリークを防ぐ。
+  Future<void> startPreparedScreenShare(
+    PreparedScreenShare prepared, {
+    String? sourceName,
+  }) async {
+    if (_lkRoom == null ||
+        _state.status != VoiceConnectionStatus.connected ||
+        _screenShareTrack != null ||
+        _screenShareBusy) {
+      await discardPreparedScreenShare(prepared);
+      return;
+    }
+    _screenShareStopRequested = false;
+    _screenShareBusy = true;
+    _emit(_state.copyWith(screenShareBusy: true));
+    await _runScreenShareOp(
+      () => _publishPreparedScreenShare(prepared, sourceName: sourceName),
+    );
+  }
+
+  /// 画面共有トラック一覧から先頭の映像・音声を取り出し、余りトラックを止める。
+  Future<({lk.LocalVideoTrack? video, lk.LocalAudioTrack? audio})>
+  _extractScreenShareTracks(List<lk.LocalTrack> tracks) async {
+    lk.LocalVideoTrack? videoTrack;
+    lk.LocalAudioTrack? audioTrack;
+    final extras = <lk.LocalTrack>[];
+    for (final track in tracks) {
+      if (track is lk.LocalVideoTrack && videoTrack == null) {
+        videoTrack = track;
+      } else if (track is lk.LocalAudioTrack && audioTrack == null) {
+        audioTrack = track;
+      } else {
+        extras.add(track);
+      }
+    }
+    for (final extra in extras) {
+      if (videoTrack != null) {
+        await _stopTrackKeepingSharedStream(extra, keepVideo: videoTrack);
+      } else {
+        await _disposeLocalTrack(extra);
+      }
+    }
+    return (video: videoTrack, audio: audioTrack);
+  }
+
   /// 画面共有を開始する。
   ///
   /// 開始は接続済みのときだけ行い、未接続・再接続中なら何もしない（例外にしない）。
@@ -3169,11 +3294,8 @@ class VoiceController {
     // 開始直後に停止された場合は、ポータルのプロンプトやキャプチャ自体を起動しない。
     if (gen != _generation || _screenShareStopRequested) return;
 
-    // publish 前に OS 側でキャプチャが終了したか。
-    var videoEnded = false;
-    // 生成待ちの間に停止要求・退出・OS 側終了があったら公開せず破棄する。
-    bool shouldAbort() =>
-        gen != _generation || _screenShareStopRequested || videoEnded;
+    // 生成待ちの間に停止要求・退出があったら公開せず破棄する。
+    bool shouldAbort() => gen != _generation || _screenShareStopRequested;
 
     final options = buildScreenShareCaptureOptions(
       _broadcastSettings,
@@ -3188,38 +3310,62 @@ class VoiceController {
       throw VoiceScreenShareException(classifyScreenShareCaptureError(e), e);
     }
     // 映像と（システム音声を共有していれば）音声を取り出す。余ったトラックは破棄する。
-    lk.LocalVideoTrack? videoTrack;
-    lk.LocalAudioTrack? audioTrack;
-    final extras = <lk.LocalTrack>[];
-    for (final track in tracks) {
-      if (track is lk.LocalVideoTrack && videoTrack == null) {
-        videoTrack = track;
-      } else if (track is lk.LocalAudioTrack && audioTrack == null) {
-        audioTrack = track;
-      } else {
-        extras.add(track);
-      }
-    }
-    for (final extra in extras) {
-      if (videoTrack != null) {
-        await _stopTrackKeepingSharedStream(extra, keepVideo: videoTrack);
-      } else {
-        await _disposeLocalTrack(extra);
-      }
-    }
-    Future<void> discardTracks() async {
-      await _disposeLocalTrack(videoTrack);
-      await _disposeLocalTrack(audioTrack);
-    }
-
-    final video = videoTrack;
+    final extracted = await _extractScreenShareTracks(tracks);
+    final video = extracted.video;
+    final audioTrack = extracted.audio;
     if (video == null) {
-      await discardTracks();
+      await _disposeLocalTrack(audioTrack);
       if (shouldAbort()) return;
       throw const VoiceScreenShareException(
         VoiceScreenShareErrorCode.unavailable,
       );
     }
+    await _publishScreenShareTracks(
+      video: video,
+      audioTrack: audioTrack,
+      gen: gen,
+      sourceName: sourceName,
+    );
+  }
+
+  Future<void> _publishPreparedScreenShare(
+    PreparedScreenShare prepared, {
+    String? sourceName,
+  }) async {
+    if (_screenShareTrack != null ||
+        _lkRoom == null ||
+        _state.status != VoiceConnectionStatus.connected ||
+        _screenShareStopRequested) {
+      await discardPreparedScreenShare(prepared);
+      return;
+    }
+    await _publishScreenShareTracks(
+      video: prepared.videoTrack,
+      audioTrack: prepared.audioTrack,
+      gen: _generation,
+      sourceName: sourceName,
+    );
+  }
+
+  Future<void> _publishScreenShareTracks({
+    required lk.LocalVideoTrack video,
+    required lk.LocalAudioTrack? audioTrack,
+    required int gen,
+    String? sourceName,
+  }) async {
+    var activeAudioTrack = audioTrack;
+    // publish 前に OS 側でキャプチャが終了したか。
+    var videoEnded = false;
+    // publish 待ちの間に停止要求・退出・OS 側終了があったら公開せず破棄する。
+    bool shouldAbort() =>
+        gen != _generation || _screenShareStopRequested || videoEnded;
+
+    Future<void> discardTracks() async {
+      await _disposeLocalTrack(video);
+      await _disposeLocalTrack(activeAudioTrack);
+    }
+
+    final room = _lkRoom;
     // OS 側の終了を publish 前から拾えるように、トラック生成直後にハンドラを設定する。
     // publish 前は `_screenShareTrack` がまだ null なので、自動停止ではなくこの開始処理の
     // 中断（videoEnded）として扱う。
@@ -3228,7 +3374,7 @@ class VoiceController {
       gen,
       onEndedWhileStarting: () => videoEnded = true,
     );
-    if (shouldAbort()) {
+    if (room == null || shouldAbort()) {
       await discardTracks();
       return;
     }
@@ -3272,7 +3418,7 @@ class VoiceController {
     // `track.stop()`（= `mediaStream.dispose()`）を呼んで映像のストリームまで壊すため、
     // 先に `audio.start()` でアクティブ化してから publish する。
     lk.LocalTrackPublication<lk.LocalAudioTrack>? audioPublication;
-    final audio = audioTrack;
+    final audio = activeAudioTrack;
     if (audio != null) {
       try {
         await audio.start();
@@ -3283,7 +3429,7 @@ class VoiceController {
       } on Object catch (e) {
         log('voice').warning('画面共有の音声トラックの publish に失敗しました', e);
         await _stopTrackKeepingSharedStream(audio, keepVideo: video);
-        audioTrack = null;
+        activeAudioTrack = null;
       }
     }
     if (shouldAbort()) {
@@ -3307,7 +3453,7 @@ class VoiceController {
     // 共有状態を確定させるだけでよい。
     _screenShareTrack = video;
     _screenSharePublication = publication;
-    _screenShareAudioTrack = audioTrack;
+    _screenShareAudioTrack = activeAudioTrack;
     _screenShareAudioPublication = audioPublication;
     _screenShareSourceName = sourceName;
     final localId = _localScreenShareStreamId;

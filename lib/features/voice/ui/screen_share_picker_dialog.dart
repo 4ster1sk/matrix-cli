@@ -11,6 +11,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/l10n.dart';
@@ -18,24 +19,46 @@ import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
 import '../../../l10n/generated/app_localizations.dart';
 import '../broadcast_settings.dart';
+import '../voice_controller.dart';
+import '../voice_error_format.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
 import 'voice_settings_widgets.dart';
 
+/// [showScreenSharePickerDialog] の戻り値。
+///
+/// X11 / Windows では選んだソース（[source]）を返し、
+/// Wayland（OS ネイティブポータル）では事前取得済みトラック（[prepared]）を返す。
+class ScreenSharePickerResult {
+  const ScreenSharePickerResult.source(VoiceScreenShareSource this.source)
+    : prepared = null;
+
+  const ScreenSharePickerResult.prepared(PreparedScreenShare this.prepared)
+    : source = null;
+
+  final VoiceScreenShareSource? source;
+  final PreparedScreenShare? prepared;
+}
+
 /// 画面共有のキャプチャ元を選ばせる。
 ///
-/// 共有を開始すると選んだ [VoiceScreenShareSource] を返す。
+/// 共有を開始すると [ScreenSharePickerResult] を返す。
 /// キャンセル・バリアタップ・Esc では null を返し、何も通知しない。
-Future<VoiceScreenShareSource?> showScreenSharePickerDialog(
-  BuildContext context,
-) => showDialog<VoiceScreenShareSource>(
+Future<ScreenSharePickerResult?> showScreenSharePickerDialog(
+  BuildContext context, {
+  Widget Function(lk.LocalVideoTrack track)? nativePreviewBuilder,
+}) => showDialog<ScreenSharePickerResult>(
   context: context,
-  builder: (_) => const ScreenSharePickerDialog(),
+  builder: (_) =>
+      ScreenSharePickerDialog(nativePreviewBuilder: nativePreviewBuilder),
 );
 
 /// [showScreenSharePickerDialog] の本体。
 class ScreenSharePickerDialog extends ConsumerStatefulWidget {
-  const ScreenSharePickerDialog({super.key});
+  const ScreenSharePickerDialog({super.key, this.nativePreviewBuilder});
+
+  /// テスト差し替え用: Wayland 事前取得済みトラックのプレビュー描画ビルダー。
+  final Widget Function(lk.LocalVideoTrack track)? nativePreviewBuilder;
 
   @override
   ConsumerState<ScreenSharePickerDialog> createState() =>
@@ -57,6 +80,15 @@ class _ScreenSharePickerDialogState
 
   VoiceScreenShareSource? _selected;
 
+  /// Wayland（OS ネイティブポータル）で事前取得済みの画面共有。
+  PreparedScreenShare? _prepared;
+
+  /// OS ポータルで画面選択中か。
+  bool _preparingNative = false;
+
+  /// OS ポータルでの画面選択に失敗したときのエラー。
+  Object? _nativeError;
+
   /// スライダーのドラッグ中だけ使う表示用の値。null なら設定値を表示する。
   double? _draggingFps;
   double? _draggingBitrate;
@@ -64,10 +96,72 @@ class _ScreenSharePickerDialogState
   /// 古い取得結果が新しい結果を上書きしないための世代番号。
   int _loadToken = 0;
 
+  late final VoiceController _controller;
+
   @override
   void initState() {
     super.initState();
-    unawaited(_load());
+    _controller = ref.read(voiceControllerProvider);
+    // Wayland（OS ネイティブポータル）では Flutter 側でソース列挙を行わない。
+    if (!ref.read(voiceScreenShareNativePickerProvider)) {
+      unawaited(_load());
+    } else {
+      _loading = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    final prepared = _prepared;
+    _prepared = null;
+    if (prepared != null) {
+      unawaited(_controller.discardPreparedScreenShare(prepared));
+    }
+    super.dispose();
+  }
+
+  /// OS のネイティブポータルを開いて画面共有トラックを事前取得する。
+  Future<void> _selectNativeScreen() async {
+    if (_preparingNative) return;
+    final previous = _prepared;
+    setState(() {
+      _preparingNative = true;
+      _nativeError = null;
+      _prepared = null;
+    });
+    if (previous != null) {
+      await _controller.discardPreparedScreenShare(previous);
+    }
+    try {
+      final prepared = await _controller.prepareScreenShare();
+      if (!mounted) {
+        await _controller.discardPreparedScreenShare(prepared);
+        return;
+      }
+      // プレビュー表示中に OS 側で共有が終了されたら選択を解除する。
+      try {
+        final mediaTrack = prepared.videoTrack.mediaStreamTrack;
+        final prevEnded = mediaTrack.onEnded;
+        mediaTrack.onEnded = () {
+          prevEnded?.call();
+          if (!mounted || !identical(_prepared, prepared)) return;
+          setState(() => _prepared = null);
+          unawaited(_controller.discardPreparedScreenShare(prepared));
+        };
+      } on Object {
+        // 終了検知が使えない環境でも共有自体は続行できる。
+      }
+      setState(() {
+        _prepared = prepared;
+        _preparingNative = false;
+      });
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _nativeError = e;
+        _preparingNative = false;
+      });
+    }
   }
 
   Future<void> _load() async {
@@ -124,6 +218,7 @@ class _ScreenSharePickerDialogState
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final nativePicker = ref.watch(voiceScreenShareNativePickerProvider);
     final settings =
         ref.watch(broadcastSettingsProvider).value ?? const BroadcastSettings();
 
@@ -133,15 +228,22 @@ class _ScreenSharePickerDialogState
         if (source.isWindow == _windowsTab) source,
     ];
 
-    // 開始できるのは、読み込みも失敗もしておらず、選択中のソースが
-    // いま表示しているタブに含まれているときだけ。
-    VoiceScreenShareSource? visibleSelection;
-    final selected = _selected;
-    if (!_loading && _error == null && selected != null) {
-      for (final source in visible) {
-        if (source.id == selected.id) {
-          visibleSelection = source;
-          break;
+    // 開始できるのは、OS ネイティブポータル利用時は事前取得済みのとき、
+    // それ以外は読み込みも失敗もしておらず選択中ソースがいま表示中のタブにあるとき。
+    ScreenSharePickerResult? readyResult;
+    if (nativePicker) {
+      final prepared = _prepared;
+      if (!_preparingNative && prepared != null) {
+        readyResult = ScreenSharePickerResult.prepared(prepared);
+      }
+    } else {
+      final selected = _selected;
+      if (!_loading && _error == null && selected != null) {
+        for (final source in visible) {
+          if (source.id == selected.id) {
+            readyResult = ScreenSharePickerResult.source(source);
+            break;
+          }
         }
       }
     }
@@ -166,30 +268,128 @@ class _ScreenSharePickerDialogState
         side: BorderSide(color: MvColors.border),
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 760, maxHeight: maxHeight),
+        constraints: BoxConstraints(
+          maxWidth: nativePicker ? 520 : 760,
+          maxHeight: maxHeight,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             _buildHeader(l10n),
-            _buildTabs(l10n),
+            if (!nativePicker) _buildTabs(l10n),
             const Divider(height: 1),
             Flexible(
               child: ListView(
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
                 children: [
-                  _buildSourceArea(l10n, visible),
-                  const SizedBox(height: 18),
-                  const Divider(height: 1),
+                  if (nativePicker)
+                    _buildNativePickerSection(l10n)
+                  else ...[
+                    _buildSourceArea(l10n, visible),
+                    const SizedBox(height: 18),
+                    const Divider(height: 1),
+                  ],
                   const SizedBox(height: 14),
                   _buildQuickSettings(l10n, settings, fps, bitrate),
                 ],
               ),
             ),
             const Divider(height: 1),
-            _buildFooter(l10n, visibleSelection),
+            _buildFooter(l10n, readyResult),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildNativePickerSection(AppLocalizations l10n) {
+    final prepared = _prepared;
+    final nativeError = _nativeError;
+    return MvCard(
+      key: const Key('screenSharePicker.nativePickerHint'),
+      shadow: false,
+      color: MvColors.cardRaised,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (prepared != null) ...[
+            ClipRRect(
+              borderRadius: MvRadius.brLg,
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: ColoredBox(
+                  color: MvColors.background,
+                  child:
+                      widget.nativePreviewBuilder?.call(prepared.videoTrack) ??
+                      lk.VideoTrackRenderer(
+                        prepared.videoTrack,
+                        fit: lk.VideoViewFit.contain,
+                      ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            children: [
+              Icon(
+                prepared != null
+                    ? Icons.check_circle_outline
+                    : Icons.screen_share_outlined,
+                size: 16,
+                color: MvColors.accentBright,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  prepared != null
+                      ? l10n.voiceScreenShareNativeSelected
+                      : l10n.voiceScreenShareNativePickerHint,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: MvColors.textSoft,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (nativeError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              formatVoiceError(nativeError, l10n),
+              style: const TextStyle(fontSize: 11.5, color: MvColors.danger),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              key: const Key('screenSharePicker.selectNativeButton'),
+              onPressed: _preparingNative
+                  ? null
+                  : () => unawaited(_selectNativeScreen()),
+              icon: _preparingNative
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      prepared != null
+                          ? Icons.refresh
+                          : Icons.screen_share_outlined,
+                      size: 16,
+                    ),
+              label: Text(
+                prepared != null
+                    ? l10n.voiceScreenShareReselectNativeAction
+                    : l10n.voiceScreenShareSelectNativeAction,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -511,30 +711,34 @@ class _ScreenSharePickerDialogState
     ],
   );
 
-  Widget _buildFooter(
-    AppLocalizations l10n,
-    VoiceScreenShareSource? selected,
-  ) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        TextButton(
-          key: const Key('screenSharePicker.cancelButton'),
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.commonCancel),
+  Widget _buildFooter(AppLocalizations l10n, ScreenSharePickerResult? result) =>
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            TextButton(
+              key: const Key('screenSharePicker.cancelButton'),
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l10n.commonCancel),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              key: const Key('screenSharePicker.startButton'),
+              onPressed: result == null
+                  ? null
+                  : () {
+                      // 呼び出し側へ所有権を渡すため、dispose で破棄しないよう手放す。
+                      if (result.prepared != null) {
+                        _prepared = null;
+                      }
+                      Navigator.of(context).pop(result);
+                    },
+              child: Text(l10n.voiceScreenShareStartAction),
+            ),
+          ],
         ),
-        const SizedBox(width: 8),
-        FilledButton(
-          key: const Key('screenSharePicker.startButton'),
-          onPressed: selected == null
-              ? null
-              : () => Navigator.of(context).pop(selected),
-          child: Text(l10n.voiceScreenShareStartAction),
-        ),
-      ],
-    ),
-  );
+      );
 }
 
 /// サムネイル付きのキャプチャ元カード。

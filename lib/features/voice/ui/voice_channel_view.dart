@@ -18,6 +18,7 @@ import '../../../core/client_manager.dart';
 import '../../chat/unread_badges.dart';
 import '../audio_settings.dart';
 import '../broadcast_settings.dart';
+import '../voice_controller.dart';
 import '../voice_error_format.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
@@ -288,6 +289,20 @@ Future<void> _startScreenShareWithFeedback(
     await ref
         .read(voiceControllerProvider)
         .startScreenShare(sourceId: source.id, sourceName: source.name);
+  } on Object catch (e) {
+    if (!context.mounted) return;
+    _showScreenShareError(context, e);
+  }
+}
+
+/// 事前取得済みの画面共有（Wayland）を公開し、失敗時は SnackBar で理由を表示する。
+Future<void> _startPreparedScreenShareWithFeedback(
+  BuildContext context,
+  WidgetRef ref,
+  PreparedScreenShare prepared,
+) async {
+  try {
+    await ref.read(voiceControllerProvider).startPreparedScreenShare(prepared);
   } on Object catch (e) {
     if (!context.mounted) return;
     _showScreenShareError(context, e);
@@ -1071,21 +1086,39 @@ class _ControlsState extends ConsumerState<_Controls> {
       await _stopScreenShareWithFeedback(context, ref);
       return;
     }
-    final source = await showScreenSharePickerDialog(context);
+    final result = await showScreenSharePickerDialog(context);
     // キャンセル（null）は何も通知せず閉じる。
-    if (source == null || !mounted) return;
+    if (result == null) return;
+    final controller = ref.read(voiceControllerProvider);
+    if (!mounted) {
+      if (result.prepared != null) {
+        unawaited(controller.discardPreparedScreenShare(result.prepared!));
+      }
+      return;
+    }
     // ピッカーを開いている間に切断・再接続・別ルーム移動が起きていることがある。
     // build 時の call ではなく現在の状態を見て、このルームで開始できないなら理由を通知する
     // （コントローラ側は未接続で静かに return するため、何も出ないままになる）。
-    final currentCall = ref.read(voiceControllerProvider).state;
+    final currentCall = controller.state;
     if (currentCall.status != VoiceConnectionStatus.connected ||
         currentCall.roomId != widget.room.id) {
+      if (result.prepared != null) {
+        unawaited(controller.discardPreparedScreenShare(result.prepared!));
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.voiceScreenShareNotConnected)),
       );
       return;
     }
-    await _startScreenShareWithFeedback(context, ref, source);
+    if (result.prepared != null) {
+      await _startPreparedScreenShareWithFeedback(
+        context,
+        ref,
+        result.prepared!,
+      );
+      return;
+    }
+    await _startScreenShareWithFeedback(context, ref, result.source!);
   }
 
   @override

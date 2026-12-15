@@ -1441,6 +1441,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceScreenShareEmptyWindows => '共有できるウィンドウが見つかりません';
 
   @override
+  String get voiceScreenShareNativePickerHint =>
+      '「共有する画面を選択」を押してシステムのダイアログから画面やウィンドウを選んでください';
+
+  @override
+  String get voiceScreenShareSelectNativeAction => '共有する画面を選択';
+
+  @override
+  String get voiceScreenShareReselectNativeAction => '画面を選び直す';
+
+  @override
+  String get voiceScreenShareNativeSelected => '共有する画面を選択済みです';
+
+  @override
   String get voiceScreenShareSourcesError => '共有できる画面を取得できません';
 
   @override

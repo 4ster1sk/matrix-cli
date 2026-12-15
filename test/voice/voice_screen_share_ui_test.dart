@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:matrix_voice/app/theme.dart';
@@ -31,6 +32,8 @@ class _MockClient extends Mock implements Client {}
 class _MockRoom extends Mock implements Room {}
 
 class _MockVoiceController extends Mock implements VoiceController {}
+
+class _MockLocalVideoTrack extends Mock implements lk.LocalVideoTrack {}
 
 class _FixedAudioSettingsNotifier extends AudioSettingsNotifier {
   @override
@@ -176,6 +179,7 @@ void main() {
     required VoiceCallState callState,
     bool screenShareUiSupported = true,
     bool cameraUiSupported = false,
+    bool nativePicker = false,
     Size size = const Size(1200, 900),
   }) async {
     tester.view.physicalSize = size;
@@ -201,6 +205,7 @@ void main() {
         voiceScreenShareUiSupportedProvider.overrideWithValue(
           screenShareUiSupported,
         ),
+        voiceScreenShareNativePickerProvider.overrideWithValue(nativePicker),
       ],
     );
     addTearDown(container.dispose);
@@ -228,7 +233,9 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(900, 1000),
     BroadcastSettings broadcastSettings = const BroadcastSettings(),
-    ValueChanged<VoiceScreenShareSource?>? onResult,
+    bool nativePicker = false,
+    Widget Function(lk.LocalVideoTrack track)? nativePreviewBuilder,
+    ValueChanged<ScreenSharePickerResult?>? onResult,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -241,6 +248,7 @@ void main() {
         broadcastSettingsProvider.overrideWith(
           () => _FixedBroadcastSettingsNotifier(broadcastSettings),
         ),
+        voiceScreenShareNativePickerProvider.overrideWithValue(nativePicker),
       ],
     );
     addTearDown(container.dispose);
@@ -259,7 +267,10 @@ void main() {
                 child: TextButton(
                   key: const Key('screenSharePickerTest.open'),
                   onPressed: () async {
-                    final result = await showScreenSharePickerDialog(context);
+                    final result = await showScreenSharePickerDialog(
+                      context,
+                      nativePreviewBuilder: nativePreviewBuilder,
+                    );
                     onResult?.call(result);
                   },
                   child: const Text('open'),
@@ -783,7 +794,7 @@ void main() {
     });
 
     testWidgets('キャンセルすると null を返す', (tester) async {
-      VoiceScreenShareSource? result;
+      ScreenSharePickerResult? result;
       var completed = false;
       await pumpPicker(
         tester,
@@ -798,6 +809,116 @@ void main() {
 
       expect(completed, isTrue);
       expect(result, isNull);
+    });
+
+    testWidgets(
+      'ネイティブポータル環境（Wayland）ではボタンから画面を選択して開始でき、選び直し・キャンセル時は旧トラックを破棄する',
+      (tester) async {
+        final firstPrepared = PreparedScreenShare(
+          videoTrack: _MockLocalVideoTrack(),
+        );
+        final secondPrepared = PreparedScreenShare(
+          videoTrack: _MockLocalVideoTrack(),
+        );
+        var prepareCount = 0;
+        when(() => controller.prepareScreenShare()).thenAnswer((_) async {
+          prepareCount++;
+          return prepareCount == 1 ? firstPrepared : secondPrepared;
+        });
+        when(() => controller.discardPreparedScreenShare(firstPrepared))
+            .thenAnswer((_) async {});
+        when(() => controller.discardPreparedScreenShare(secondPrepared))
+            .thenAnswer((_) async {});
+
+        ScreenSharePickerResult? result;
+        await pumpPicker(
+          tester,
+          nativePicker: true,
+          nativePreviewBuilder: (_) =>
+              const SizedBox(key: Key('test.nativePreview')),
+          onResult: (value) => result = value,
+        );
+
+        verifyNever(() => controller.listScreenShareSources());
+        expect(
+          find.byKey(const Key('screenSharePicker.tabScreen')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('screenSharePicker.tabWindow')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('screenSharePicker.reloadButton')),
+          findsNothing,
+        );
+        // 未選択の間は「共有を開始」を押せない。
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.byKey(const Key('screenSharePicker.startButton')),
+              )
+              .onPressed,
+          isNull,
+        );
+
+        // 1 回目の選択で OS ポータル（prepareScreenShare）が呼ばれプレビューが出る。
+        await tester.tap(
+          find.byKey(const Key('screenSharePicker.selectNativeButton')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('test.nativePreview')), findsOneWidget);
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.byKey(const Key('screenSharePicker.startButton')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+
+        // 選び直すと 1 回目の準備トラックが破棄され、2 回目の準備トラックに切り替わる。
+        await tester.tap(
+          find.byKey(const Key('screenSharePicker.selectNativeButton')),
+        );
+        await tester.pumpAndSettle();
+        verify(() => controller.discardPreparedScreenShare(firstPrepared))
+            .called(1);
+
+        // 「共有を開始」を押すと 2 回目の準備トラックが返り、破棄されない。
+        await tester.tap(
+          find.byKey(const Key('screenSharePicker.startButton')),
+        );
+        await tester.pumpAndSettle();
+        expect(result?.prepared, same(secondPrepared));
+        verifyNever(
+          () => controller.discardPreparedScreenShare(secondPrepared),
+        );
+      },
+    );
+
+    testWidgets('ネイティブポータルで選択後にキャンセルすると事前取得済みトラックを破棄する', (tester) async {
+      final prepared = PreparedScreenShare(videoTrack: _MockLocalVideoTrack());
+      when(() => controller.prepareScreenShare())
+          .thenAnswer((_) async => prepared);
+      when(() => controller.discardPreparedScreenShare(prepared))
+          .thenAnswer((_) async {});
+
+      await pumpPicker(
+        tester,
+        nativePicker: true,
+        nativePreviewBuilder: (_) => const SizedBox.shrink(),
+      );
+
+      await tester.tap(
+        find.byKey(const Key('screenSharePicker.selectNativeButton')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('screenSharePicker.cancelButton')));
+      await tester.pumpAndSettle();
+
+      verify(() => controller.discardPreparedScreenShare(prepared)).called(1);
     });
   });
 
