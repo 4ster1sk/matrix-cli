@@ -3339,9 +3339,19 @@ class VoiceController {
       await discardPreparedScreenShare(prepared);
       return;
     }
+    var audioTrack = prepared.audioTrack;
+    // 事前取得のあとに設定でシステム音声が OFF にされた場合は、共有 MediaStream を
+    // 壊さずに音声トラックだけを止めて映像のみで配信する。
+    if (audioTrack != null && !_broadcastSettings.screenShareAudioEnabled) {
+      await _stopTrackKeepingSharedStream(
+        audioTrack,
+        keepVideo: prepared.videoTrack,
+      );
+      audioTrack = null;
+    }
     await _publishScreenShareTracks(
       video: prepared.videoTrack,
-      audioTrack: prepared.audioTrack,
+      audioTrack: audioTrack,
       gen: _generation,
       sourceName: sourceName,
     );

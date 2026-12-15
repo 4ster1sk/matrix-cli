@@ -1086,10 +1086,12 @@ class _ControlsState extends ConsumerState<_Controls> {
       await _stopScreenShareWithFeedback(context, ref);
       return;
     }
+    // ダイアログ表示中にこの State が破棄されても事前取得済みトラックを確実に
+    // 解放できるよう、await より前に controller を取り出しておく。
+    final controller = ref.read(voiceControllerProvider);
     final result = await showScreenSharePickerDialog(context);
     // キャンセル（null）は何も通知せず閉じる。
     if (result == null) return;
-    final controller = ref.read(voiceControllerProvider);
     if (!mounted) {
       if (result.prepared != null) {
         unawaited(controller.discardPreparedScreenShare(result.prepared!));

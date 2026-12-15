@@ -1258,5 +1258,62 @@ void main() {
       verify(() => video.stop()).called(1);
       verify(() => video.dispose()).called(1);
     });
+
+    test(
+      '音声 ON で事前取得したあとに音声 OFF にして開始すると、共有ストリームを壊さず音声だけ止めて映像のみ公開する',
+      () async {
+        final sharedStream = _FakeMediaStream('shared-wayland-stream');
+        final videoMediaTrack = _FakeMediaStreamTrack();
+        final audioMediaTrack = _FakeMediaStreamTrack();
+        final video = screenShareVideoTrack(
+          mediaTrack: videoMediaTrack,
+          mediaStream: sharedStream,
+        );
+        final audio = screenShareAudioTrack(
+          mediaTrack: audioMediaTrack,
+          mediaStream: sharedStream,
+        );
+        final videoPub = videoPublication('TR_PREPARED', track: video);
+        final vc = createController(
+          broadcastSettings: const BroadcastSettings(
+            screenShareAudioEnabled: true,
+          ),
+          tracksFactory: (_) async => [video, audio],
+        );
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+        stubPublishVideo(videoPub);
+        when(() => participant.videoTrackPublications).thenReturn([videoPub]);
+
+        final prepared = await vc.prepareScreenShare();
+        expect(prepared.audioTrack, same(audio));
+
+        // 公開前に「システム音声を共有」を OFF へ切り替える。
+        await vc.updateBroadcastSettings(
+          const BroadcastSettings(screenShareAudioEnabled: false),
+        );
+        await vc.startPreparedScreenShare(prepared);
+
+        expect(vc.state.screenShareEnabled, isTrue);
+        verify(
+          () => participant.publishVideoTrack(
+            video,
+            publishOptions: any(named: 'publishOptions'),
+          ),
+        ).called(1);
+        verifyNever(
+          () => participant.publishAudioTrack(
+            any(),
+            publishOptions: any(named: 'publishOptions'),
+          ),
+        );
+        expect(audioMediaTrack.stopCount, 1);
+        verifyNever(() => audio.stop());
+        verifyNever(() => audio.dispose());
+        verifyNever(() => video.stop());
+        verifyNever(() => video.dispose());
+        expect(videoMediaTrack.stopCount, 0);
+      },
+    );
   });
 }

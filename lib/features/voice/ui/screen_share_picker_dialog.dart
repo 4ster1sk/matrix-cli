@@ -25,6 +25,12 @@ import '../voice_models.dart';
 import '../voice_providers.dart';
 import 'voice_settings_widgets.dart';
 
+/// テスト差し替え用: Wayland 事前取得済みトラックのプレビュー描画ビルダー。
+///
+/// null のときは本番用の `lk.VideoTrackRenderer` を使う。
+final screenShareNativePreviewBuilderProvider =
+    Provider<Widget Function(lk.LocalVideoTrack track)?>((_) => null);
+
 /// [showScreenSharePickerDialog] の戻り値。
 ///
 /// X11 / Windows では選んだソース（[source]）を返し、
@@ -211,8 +217,18 @@ class _ScreenSharePickerDialogState
     return null;
   }
 
-  void _update(BroadcastSettings Function(BroadcastSettings) change) {
+  void _update(
+    BroadcastSettings Function(BroadcastSettings) change, {
+    bool invalidatesPrepared = false,
+  }) {
     unawaited(ref.read(broadcastSettingsProvider.notifier).change(change));
+    // 解像度・システム音声はキャプチャ開始時の制約のため、事前取得後に
+    // 変更された場合は旧キャプチャを破棄して選び直せるようにする。
+    if (invalidatesPrepared && _prepared != null) {
+      final previous = _prepared!;
+      setState(() => _prepared = null);
+      unawaited(_controller.discardPreparedScreenShare(previous));
+    }
   }
 
   @override
@@ -322,7 +338,11 @@ class _ScreenSharePickerDialogState
                 child: ColoredBox(
                   color: MvColors.background,
                   child:
-                      widget.nativePreviewBuilder?.call(prepared.videoTrack) ??
+                      (widget.nativePreviewBuilder ??
+                              ref.watch(
+                                screenShareNativePreviewBuilderProvider,
+                              ))
+                          ?.call(prepared.videoTrack) ??
                       lk.VideoTrackRenderer(
                         prepared.videoTrack,
                         fit: lk.VideoViewFit.contain,
@@ -656,8 +676,10 @@ class _ScreenSharePickerDialogState
       ScreenShareResolutionChips(
         keyPrefix: 'screenSharePicker',
         value: settings.screenShareResolution,
-        onChanged: (resolution) =>
-            _update((s) => s.copyWith(screenShareResolution: resolution)),
+        onChanged: (resolution) => _update(
+          (s) => s.copyWith(screenShareResolution: resolution),
+          invalidatesPrepared: resolution != settings.screenShareResolution,
+        ),
       ),
       const SizedBox(height: 14),
       ScreenShareSettingSlider(
@@ -704,8 +726,10 @@ class _ScreenSharePickerDialogState
           title: l10n.voiceScreenShareAudioTitle,
           sub: l10n.voiceScreenShareAudioSub,
           value: settings.screenShareAudioEnabled,
-          onChanged: (v) =>
-              _update((s) => s.copyWith(screenShareAudioEnabled: v)),
+          onChanged: (v) => _update(
+            (s) => s.copyWith(screenShareAudioEnabled: v),
+            invalidatesPrepared: v != settings.screenShareAudioEnabled,
+          ),
         ),
       ),
     ],
