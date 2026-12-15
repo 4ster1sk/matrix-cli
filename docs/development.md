@@ -8,7 +8,7 @@
 - **Rust**（rustup） — vodozemac のビルドに使います。
 - **Android をビルドする場合** — 必要な SDK・JDK・NDK は [Android](#android) にまとめています。
 
-[FVM](https://fvm.app/) を使う場合は、先に `fvm install` で固定したバージョンを入れ、以下のコマンドの `flutter` を `fvm flutter` に読み替えてください。
+[FVM](https://fvm.app/) を使う場合は、先に `fvm install` で固定したバージョンを入れ、以下のコマンドの `flutter` を `fvm flutter` に、`dart` を `fvm dart` に読み替えてください。
 
 ## 取得と起動
 
@@ -80,6 +80,8 @@ flutter build windows --release
 ## テスト
 
 ```sh
+git ls-files -z -- '*.dart' | xargs -0 dart format --output=none --set-exit-if-changed  # 整形チェック
+git ls-files -z -- '*.dart' | xargs -0 dart format                                  # 整形する
 flutter analyze
 flutter test                                              # 単体テスト
 xvfb-run -a flutter test integration_test -d linux        # 統合テスト（メモリ上のデモサーバーを使う）
@@ -97,7 +99,7 @@ flutter run -d linux -t integration_test/demo_main.dart
 
 ### ジョブの流れ
 
-- `analyze-test` で `flutter analyze`・`flutter test`・統合テスト（xvfb）を実行します。
+- `analyze-test` で `dart format` の整形チェック・`flutter analyze`・`flutter test`・統合テスト（xvfb）を実行します。
 - それが通ると、`build-linux`・`build-android`・`build-windows` が並行してビルドします。
 - 最後に `publish-nightly` が成果物を集め、`nightly` リリースを差し替えます（`main` への push のときだけ動きます）。
 

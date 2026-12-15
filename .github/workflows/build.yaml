@@ -13,6 +13,8 @@ permissions:
 jobs:
   analyze-test:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -27,6 +29,8 @@ jobs:
           flutter-version-file: .fvmrc
           cache: true
       - run: flutter pub get
+      - name: 整形を確認
+        run: git ls-files -z -- '*.dart' | xargs -0 -r dart format --output=none --set-exit-if-changed
       - run: flutter analyze
       - run: flutter test
       - name: 統合テスト（xvfb）
