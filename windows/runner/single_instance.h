@@ -23,6 +23,11 @@ void SetSingleInstanceMainWindow(HWND window);
 // its window right after startup. Returns true if the request was delivered.
 bool ActivateExistingInstance();
 
+// Marks the process as shutting down. Activation requests received from then on
+// are ignored, so the hidden window is not shown again while the shutdown
+// finishes.
+void SetSingleInstanceQuitting(bool quitting);
+
 // Releases the mutex acquired by AcquireSingleInstanceMutex(). For the primary
 // instance it also destroys the hidden window and unregisters its class.
 void ReleaseSingleInstance();

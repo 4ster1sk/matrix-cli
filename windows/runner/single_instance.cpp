@@ -26,10 +26,19 @@ bool g_class_registered = false;
 // Set when an activation request arrives before the main window exists.
 bool g_activation_pending = false;
 
+// Set by the Dart side once shutdown has started. Activates are then ignored so
+// that the window hidden for the shutdown wait is not shown again.
+bool g_quitting = false;
+
 // Brings the main window to the foreground, restoring it from a minimized or
 // hidden state. The Dart side hides the window with SW_HIDE (for example when
 // it is stored in the tray), which SW_SHOW reverses.
 void ActivateMainWindow() {
+  if (g_quitting) {
+    // The process is shutting down; do not show the window again and do not
+    // leave a pending request behind.
+    return;
+  }
   if (g_main_window == nullptr || !IsWindow(g_main_window)) {
     // Only a window that has not been created yet can be activated later; a
     // destroyed window must not be revived.
@@ -64,9 +73,12 @@ LRESULT CALLBACK MessageWindowProc(HWND window,
 bool AcquireSingleInstanceMutex() {
   g_mutex = CreateMutexW(nullptr, FALSE, kMutexName);
   if (g_mutex == nullptr) {
-    // Cannot tell whether an instance is running; let the app start rather
-    // than refusing to run at all.
-    return true;
+    const DWORD error = GetLastError();
+    // ERROR_ACCESS_DENIED means a primary instance running at a higher
+    // integrity level (for example elevated) owns the mutex and this process
+    // cannot open it. Treat that as an existing instance so a second launch
+    // never opens the same database from two processes.
+    return error != ERROR_ACCESS_DENIED;
   }
   return GetLastError() != ERROR_ALREADY_EXISTS;
 }
@@ -112,6 +124,8 @@ void SetSingleInstanceMainWindow(HWND window) {
     ActivateMainWindow();
   }
 }
+
+void SetSingleInstanceQuitting(bool quitting) { g_quitting = quitting; }
 
 bool ActivateExistingInstance() {
   HWND window = FindWindowW(kWindowClassName, nullptr);

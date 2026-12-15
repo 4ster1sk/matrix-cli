@@ -10,6 +10,11 @@ struct _MyApplication {
   // The window owned by this application. Kept so that activate requests from
   // later launches can present the existing window instead of opening another.
   GtkWindow* window;
+  // Channel used by the Dart side to report that the application is quitting.
+  FlMethodChannel* lifecycle_channel;
+  // Set while the Dart side is shutting down; further activates are ignored so
+  // that the hidden window is not shown again during the shutdown wait.
+  gboolean quitting;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -23,6 +28,21 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 // activate does not use a dangling pointer.
 static void window_destroy_cb(GtkWidget*, MyApplication* self) {
   self->window = nullptr;
+}
+
+// Implements the lifecycle channel. The Dart side calls "setQuitting" before it
+// hides the window; after that an activate from a second launch must not bring
+// the window back while the process is shutting down.
+static void lifecycle_method_call_cb(FlMethodChannel*,
+                                     FlMethodCall* method_call,
+                                     gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (g_strcmp0(fl_method_call_get_name(method_call), "setQuitting") == 0) {
+    self->quitting = TRUE;
+    fl_method_call_respond_success(method_call, nullptr, nullptr);
+    return;
+  }
+  fl_method_call_respond_not_implemented(method_call, nullptr);
 }
 
 // Queues a resize on every leaf widget below |widget|.
@@ -54,6 +74,13 @@ static gboolean window_map_cb(GtkWidget* window, GdkEvent* event,
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+
+  // Ignore activates while quitting: the window is already hidden and only the
+  // shutdown wait remains. This also prevents a new window and lifecycle
+  // channel from being created if the window was already destroyed.
+  if (self->quitting) {
+    return;
+  }
 
   // A second launch only activates this instance. Show the existing window
   // again, restoring it if it was minimized or hidden (for example to the tray)
@@ -107,6 +134,16 @@ static void my_application_activate(GApplication* application) {
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
 
+  g_clear_object(&self->lifecycle_channel);
+  FlEngine* engine = fl_view_get_engine(view);
+  FlBinaryMessenger* messenger = fl_engine_get_binary_messenger(engine);
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->lifecycle_channel =
+      fl_method_channel_new(messenger, "dev.ast.matrixvoice/lifecycle",
+                            FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->lifecycle_channel, lifecycle_method_call_cb, self, nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -152,6 +189,7 @@ static void my_application_shutdown(GApplication* application) {
 // Implements GObject::dispose.
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
+  g_clear_object(&self->lifecycle_channel);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
