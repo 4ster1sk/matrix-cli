@@ -1070,6 +1070,81 @@ void main() {
         isNull,
       );
     });
+
+    testWidgets('ネイティブポータル選択中に解像度や音声を変更すると完了した旧設定トラックを破棄する', (tester) async {
+      final firstCompleter = Completer<PreparedScreenShare>();
+      final secondCompleter = Completer<PreparedScreenShare>();
+      final firstPrepared = PreparedScreenShare(
+        videoTrack: _MockLocalVideoTrack(),
+      );
+      final secondPrepared = PreparedScreenShare(
+        videoTrack: _MockLocalVideoTrack(),
+      );
+      var callCount = 0;
+      when(() => controller.prepareScreenShare()).thenAnswer((_) {
+        callCount++;
+        return callCount == 1 ? firstCompleter.future : secondCompleter.future;
+      });
+      when(() => controller.discardPreparedScreenShare(firstPrepared))
+          .thenAnswer((_) async {});
+      when(() => controller.discardPreparedScreenShare(secondPrepared))
+          .thenAnswer((_) async {});
+
+      await pumpPicker(
+        tester,
+        nativePicker: true,
+        nativePreviewBuilder: (_) => const SizedBox.shrink(),
+      );
+
+      // 1 回目: ポータル選択中にシステム音声を ON に変更 → 完了したトラックは破棄される。
+      await tester.tap(
+        find.byKey(const Key('screenSharePicker.selectNativeButton')),
+      );
+      await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const Key('screenSharePicker.audioToggle')),
+          matching: find.byType(Switch),
+        ),
+      );
+      await tester.pump();
+      firstCompleter.complete(firstPrepared);
+      await tester.pumpAndSettle();
+
+      verify(() => controller.discardPreparedScreenShare(firstPrepared))
+          .called(1);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('screenSharePicker.startButton')),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      // 2 回目: ポータル選択中に解像度を 720p に変更 → 完了したトラックは破棄される。
+      await tester.tap(
+        find.byKey(const Key('screenSharePicker.selectNativeButton')),
+      );
+      await tester.pump();
+      await tester.tap(
+        find.byKey(const Key('screenSharePicker.resolution.p720')),
+      );
+      await tester.pump();
+      secondCompleter.complete(secondPrepared);
+      await tester.pumpAndSettle();
+
+      verify(() => controller.discardPreparedScreenShare(secondPrepared))
+          .called(1);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('screenSharePicker.startButton')),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
   });
 
   group('設定画面の画面共有節', () {

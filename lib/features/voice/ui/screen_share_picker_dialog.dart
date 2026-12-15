@@ -102,6 +102,10 @@ class _ScreenSharePickerDialogState
   /// 古い取得結果が新しい結果を上書きしないための世代番号。
   int _loadToken = 0;
 
+  /// 事前取得（OS ポータル）中に解像度・音声設定が変更された場合に旧設定トラックを
+  /// 破棄するための世代番号。
+  int _prepareToken = 0;
+
   late final VoiceController _controller;
 
   @override
@@ -137,11 +141,27 @@ class _ScreenSharePickerDialogState
     });
     if (previous != null) {
       await _controller.discardPreparedScreenShare(previous);
+      if (!mounted) return;
     }
+    final token = ++_prepareToken;
+    final initialSettings =
+        ref.read(broadcastSettingsProvider).value ?? const BroadcastSettings();
     try {
       final prepared = await _controller.prepareScreenShare();
-      if (!mounted) {
+      final currentSettings =
+          ref.read(broadcastSettingsProvider).value ??
+          const BroadcastSettings();
+      final stale =
+          token != _prepareToken ||
+          currentSettings.screenShareResolution !=
+              initialSettings.screenShareResolution ||
+          currentSettings.screenShareAudioEnabled !=
+              initialSettings.screenShareAudioEnabled;
+      if (!mounted || stale) {
         await _controller.discardPreparedScreenShare(prepared);
+        if (mounted) {
+          setState(() => _preparingNative = false);
+        }
         return;
       }
       // プレビュー表示中に OS 側で共有が終了されたら選択を解除する。
@@ -164,7 +184,7 @@ class _ScreenSharePickerDialogState
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
-        _nativeError = e;
+        _nativeError = token == _prepareToken ? e : null;
         _preparingNative = false;
       });
     }
@@ -222,12 +242,15 @@ class _ScreenSharePickerDialogState
     bool invalidatesPrepared = false,
   }) {
     unawaited(ref.read(broadcastSettingsProvider.notifier).change(change));
-    // 解像度・システム音声はキャプチャ開始時の制約のため、事前取得後に
-    // 変更された場合は旧キャプチャを破棄して選び直せるようにする。
-    if (invalidatesPrepared && _prepared != null) {
-      final previous = _prepared!;
-      setState(() => _prepared = null);
-      unawaited(_controller.discardPreparedScreenShare(previous));
+    // 解像度・システム音声はキャプチャ開始時の制約のため、事前取得中または
+    // 事前取得後に変更された場合は旧設定のキャプチャを無効化・破棄する。
+    if (invalidatesPrepared) {
+      ++_prepareToken;
+      if (_prepared != null) {
+        final previous = _prepared!;
+        setState(() => _prepared = null);
+        unawaited(_controller.discardPreparedScreenShare(previous));
+      }
     }
   }
 
