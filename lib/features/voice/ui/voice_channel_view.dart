@@ -1,6 +1,6 @@
 // ボイスチャンネルの画面（参加者のアバターグリッド・ビデオ配信視聴・通話コントロール）。
-// 映像は受信視聴に加え、Android / iOS では自分のカメラを LiveKit へ配信できる
-// （画面共有の送信は対象外）。
+// 映像は受信視聴に加え、Android / iOS では自分のカメラを、Linux / Windows では
+// 画面共有を LiveKit へ配信できる。
 
 import 'dart:async';
 import 'dart:io';
@@ -18,11 +18,13 @@ import '../../../core/client_manager.dart';
 import '../../chat/unread_badges.dart';
 import '../audio_settings.dart';
 import '../broadcast_settings.dart';
+import '../voice_controller.dart';
 import '../voice_error_format.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
 import 'fullscreen_video_view.dart';
 import 'participant_tile.dart';
+import 'screen_share_picker_dialog.dart';
 import 'video_stream_tile.dart';
 import 'video_view_helpers.dart';
 import 'voice_settings_page.dart';
@@ -190,7 +192,7 @@ class VoiceChannelView extends ConsumerWidget {
 /// ローカルカメラの向きを切り替えられる状態か。
 ///
 /// 再接続中（コントローラ側が no-op になる）や切替処理中、片方のカメラが
-/// 無効なときは切替ボタンを出さない。
+/// 無効なときは切替ボタンを出さない。ローカル画面共有には向きが無いので出さない。
 bool _canSwitchLocalCamera(
   VoiceVideoStream stream,
   VoiceConnectionStatus status,
@@ -198,6 +200,7 @@ bool _canSwitchLocalCamera(
   bool busy,
 ) =>
     stream.isLocal &&
+    stream.source == VoiceVideoSource.camera &&
     status == VoiceConnectionStatus.connected &&
     broadcastSettings.canSwitchCamera &&
     !busy;
@@ -259,6 +262,79 @@ Future<void> _setCameraEnabledWithFeedback(
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(SnackBar(content: Text(formatVoiceError(e, context.l10n))));
+  }
+}
+
+/// 画面共有の失敗を SnackBar で表示する。
+///
+/// ピッカーやキャプチャをユーザー自身が取り消した [VoiceScreenShareErrorCode.cancelled]
+/// は意図した操作なので何も表示しない（キャンセルは静かに扱う）。
+void _showScreenShareError(BuildContext context, Object error) {
+  if (error is VoiceScreenShareException &&
+      error.code == VoiceScreenShareErrorCode.cancelled) {
+    return;
+  }
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(formatVoiceError(error, context.l10n))),
+  );
+}
+
+/// 選択した共有元で画面共有を開始し、失敗時は SnackBar で理由を表示する。
+Future<void> _startScreenShareWithFeedback(
+  BuildContext context,
+  WidgetRef ref,
+  VoiceScreenShareSource source,
+) async {
+  try {
+    await ref
+        .read(voiceControllerProvider)
+        .startScreenShare(sourceId: source.id, sourceName: source.name);
+  } on Object catch (e) {
+    if (!context.mounted) return;
+    _showScreenShareError(context, e);
+  }
+}
+
+/// 事前取得済みの画面共有（Wayland）を公開し、失敗時は SnackBar で理由を表示する。
+Future<void> _startPreparedScreenShareWithFeedback(
+  BuildContext context,
+  WidgetRef ref,
+  PreparedScreenShare prepared,
+) async {
+  try {
+    await ref.read(voiceControllerProvider).startPreparedScreenShare(prepared);
+  } on Object catch (e) {
+    if (!context.mounted) return;
+    _showScreenShareError(context, e);
+  }
+}
+
+/// 画面共有を停止し、失敗時は SnackBar で理由を表示する。
+Future<void> _stopScreenShareWithFeedback(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  try {
+    await ref.read(voiceControllerProvider).stopScreenShare();
+  } on Object catch (e) {
+    if (!context.mounted) return;
+    _showScreenShareError(context, e);
+  }
+}
+
+/// ローカル配信タイルの停止（×）を、配信種別に応じた停止処理へ振り分ける。
+///
+/// カメラはカメラ配信の停止、画面共有は画面共有の停止でなければ止まらない。
+Future<void> _stopLocalStreamWithFeedback(
+  BuildContext context,
+  WidgetRef ref,
+  VoiceVideoStream stream,
+) async {
+  switch (stream.source) {
+    case VoiceVideoSource.camera:
+      await _setCameraEnabledWithFeedback(context, ref, false);
+    case VoiceVideoSource.screenShare:
+      await _stopScreenShareWithFeedback(context, ref);
   }
 }
 
@@ -388,7 +464,7 @@ class _StreamSelectorLayout extends ConsumerWidget {
                         : null,
                     onStopWatching: isLocal
                         ? () => unawaited(
-                            _setCameraEnabledWithFeedback(context, ref, false),
+                            _stopLocalStreamWithFeedback(context, ref, s),
                           )
                         : watched
                         ? () => controller.unwatchStream(s.streamId)
@@ -816,7 +892,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                         : null,
                     onStopWatching: isLocal
                         ? () => unawaited(
-                            _setCameraEnabledWithFeedback(context, ref, false),
+                            _stopLocalStreamWithFeedback(context, ref, s),
                           )
                         : watched
                         ? () => controller.unwatchStream(s.streamId)
@@ -1004,6 +1080,49 @@ class _ControlsState extends ConsumerState<_Controls> {
   Future<void> _toggleCamera(VoiceCallState call) =>
       _setCameraEnabledWithFeedback(context, ref, !call.cameraEnabled);
 
+  /// 画面共有ボタン。未共有ならピッカーを開いて開始し、共有中なら停止する。
+  Future<void> _toggleScreenShare(VoiceCallState call) async {
+    if (call.screenShareEnabled) {
+      await _stopScreenShareWithFeedback(context, ref);
+      return;
+    }
+    // ダイアログ表示中にこの State が破棄されても事前取得済みトラックを確実に
+    // 解放できるよう、await より前に controller を取り出しておく。
+    final controller = ref.read(voiceControllerProvider);
+    final result = await showScreenSharePickerDialog(context);
+    // キャンセル（null）は何も通知せず閉じる。
+    if (result == null) return;
+    if (!mounted) {
+      if (result.prepared != null) {
+        unawaited(controller.discardPreparedScreenShare(result.prepared!));
+      }
+      return;
+    }
+    // ピッカーを開いている間に切断・再接続・別ルーム移動が起きていることがある。
+    // build 時の call ではなく現在の状態を見て、このルームで開始できないなら理由を通知する
+    // （コントローラ側は未接続で静かに return するため、何も出ないままになる）。
+    final currentCall = controller.state;
+    if (currentCall.status != VoiceConnectionStatus.connected ||
+        currentCall.roomId != widget.room.id) {
+      if (result.prepared != null) {
+        unawaited(controller.discardPreparedScreenShare(result.prepared!));
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.voiceScreenShareNotConnected)),
+      );
+      return;
+    }
+    if (result.prepared != null) {
+      await _startPreparedScreenShareWithFeedback(
+        context,
+        ref,
+        result.prepared!,
+      );
+      return;
+    }
+    await _startScreenShareWithFeedback(context, ref, result.source!);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = ref.read(voiceControllerProvider);
@@ -1039,6 +1158,14 @@ class _ControlsState extends ConsumerState<_Controls> {
         : call.cameraEnabled
         ? context.l10n.voiceCameraStop
         : context.l10n.voiceCameraStart;
+    final screenShareUiSupported = ref.watch(
+      voiceScreenShareUiSupportedProvider,
+    );
+    // 未接続（再接続中を含む）では開始できないが、共有中の停止はいつでもできる。
+    final screenShareDisabled =
+        call.screenShareBusy ||
+        (!call.screenShareEnabled &&
+            call.status != VoiceConnectionStatus.connected);
     final effectiveMuted = call.selfMuted || call.selfDeafened;
     return Padding(
       padding: const EdgeInsets.only(bottom: 18, top: 6),
@@ -1090,6 +1217,39 @@ class _ControlsState extends ConsumerState<_Controls> {
                 onPressed: cameraDisabled
                     ? null
                     : () => unawaited(_toggleCamera(call)),
+              ),
+            ),
+          ],
+          // 画面共有はデスクトップ専用（Linux / Windows）。共有中は停止、
+          // 未共有ならピッカーを開いて開始する。
+          if (screenShareUiSupported) ...[
+            const SizedBox(width: 14),
+            Opacity(
+              opacity: screenShareDisabled ? 0.4 : 1,
+              child: MvRoundButton(
+                key: const Key('voiceChannelView.screenShareButton'),
+                icon: call.screenShareEnabled
+                    ? Icons.stop_screen_share_outlined
+                    : Icons.screen_share_outlined,
+                tooltip: call.screenShareEnabled
+                    ? (call.screenShareSourceName != null &&
+                              call.screenShareSourceName!.isNotEmpty
+                          ? context.l10n.voiceScreenShareStopWithSource(
+                              call.screenShareSourceName!,
+                            )
+                          : context.l10n.voiceScreenShareStop)
+                    : context.l10n.voiceScreenShareStart,
+                size: 48,
+                iconSize: 22,
+                background: call.screenShareEnabled
+                    ? MvColors.accentSurface
+                    : MvColors.input,
+                foreground: call.screenShareEnabled
+                    ? MvColors.accentText
+                    : MvColors.text,
+                onPressed: screenShareDisabled
+                    ? null
+                    : () => unawaited(_toggleScreenShare(call)),
               ),
             ),
           ],

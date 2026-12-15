@@ -1,0 +1,1319 @@
+// VoiceController のローカル画面共有制御（開始・停止・直列化・連打防止・
+// システム音声の同時配信・解放・OS 側終了の検知・設定反映）のテスト。
+
+import 'dart:async';
+import 'dart:collection';
+
+import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
+import 'package:livekit_client/livekit_client.dart' as lk;
+import 'package:matrix/matrix.dart';
+import 'package:matrix_voice/features/voice/broadcast_settings.dart';
+import 'package:matrix_voice/features/voice/voice_controller.dart';
+import 'package:matrix_voice/features/voice/voice_error_format.dart';
+import 'package:matrix_voice/features/voice/voice_models.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+class _MockLkRoom extends Mock implements lk.Room {}
+
+class _MockLocalParticipant extends Mock implements lk.LocalParticipant {}
+
+class _MockScreenShareVideoTrack extends Mock implements lk.LocalVideoTrack {}
+
+class _MockScreenShareAudioTrack extends Mock implements lk.LocalAudioTrack {}
+
+class _MockVideoPublication extends Mock
+    implements lk.LocalTrackPublication<lk.LocalVideoTrack> {}
+
+class _MockAudioPublication extends Mock
+    implements lk.LocalTrackPublication<lk.LocalAudioTrack> {}
+
+class _MockMatrixRoom extends Mock implements Room {}
+
+class _MockUser extends Mock implements User {}
+
+class _MockRtpSender extends Mock implements rtc.RTCRtpSender {}
+
+/// `MediaStreamTrack.onEnded` と `stop()` 呼び出し回数を持つフェイク。
+class _FakeMediaStreamTrack extends Fake implements rtc.MediaStreamTrack {
+  @override
+  void Function()? onEnded;
+
+  int stopCount = 0;
+
+  @override
+  Future<void> stop() async {
+    stopCount++;
+  }
+}
+
+/// 共有ストリーム判定（id 比較）に使うフェイク。
+class _FakeMediaStream extends Fake implements rtc.MediaStream {
+  _FakeMediaStream(this._id);
+
+  final String _id;
+
+  @override
+  String get id => _id;
+}
+
+void main() {
+  late Client client;
+  late _MockLkRoom room;
+  late _MockLocalParticipant participant;
+  late _MockMatrixRoom matrixRoom;
+
+  setUpAll(() {
+    sqfliteFfiInit();
+    registerFallbackValue(_MockScreenShareVideoTrack());
+    registerFallbackValue(_MockScreenShareAudioTrack());
+    registerFallbackValue(_MockVideoPublication());
+    registerFallbackValue(_MockAudioPublication());
+    registerFallbackValue(const lk.VideoPublishOptions());
+    registerFallbackValue(const lk.AudioPublishOptions());
+    registerFallbackValue(rtc.RTCRtpParameters());
+    registerFallbackValue(_FakeMediaStreamTrack());
+    registerFallbackValue(const UserId('@me:example.org'));
+  });
+
+  setUp(() async {
+    SharedPreferences.setMockInitialValues({});
+    client = Client(
+      'screen-share-test',
+      database: await MatrixSdkDatabase.init(
+        'screen_share_test_${DateTime.now().microsecondsSinceEpoch}',
+        database: await databaseFactoryFfi.openDatabase(
+          ':memory:',
+          options: OpenDatabaseOptions(singleInstance: false),
+        ),
+        sqfliteFactory: databaseFactoryFfi,
+      ),
+    );
+    await client.init(
+      newUserID: const UserId('@me:example.org'),
+      newDeviceID: const DeviceId('DEV0'),
+      waitForFirstSync: false,
+    );
+
+    room = _MockLkRoom();
+    participant = _MockLocalParticipant();
+    matrixRoom = _MockMatrixRoom();
+    final user = _MockUser();
+
+    when(() => room.localParticipant).thenReturn(participant);
+    when(() => room.remoteParticipants)
+        .thenReturn(UnmodifiableMapView<String, lk.RemoteParticipant>({}));
+    when(() => room.disconnect()).thenAnswer((_) async {});
+    when(() => room.dispose()).thenAnswer((_) async => true);
+
+    when(() => participant.isSpeaking).thenReturn(false);
+    when(() => participant.connectionQuality)
+        .thenReturn(lk.ConnectionQuality.unknown);
+    when(() => participant.videoTrackPublications).thenReturn(const []);
+    when(() => participant.audioTrackPublications).thenReturn(const []);
+    when(() => participant.removePublishedTrack(any()))
+        .thenAnswer((_) async {});
+
+    when(() => matrixRoom.id)
+        .thenReturn(const RoomId('!screen-share-test:example.org'));
+    when(() => matrixRoom.unsafeGetUserFromMemoryOrFallback(any()))
+        .thenReturn(user);
+    when(() => user.calcDisplayname()).thenReturn('自分');
+    when(() => user.avatarUrl).thenReturn(null);
+  });
+
+  tearDown(() async {
+    await client.dispose(closeDatabase: true);
+  });
+
+  _MockScreenShareVideoTrack screenShareVideoTrack({
+    _FakeMediaStreamTrack? mediaTrack,
+    rtc.MediaStream? mediaStream,
+  }) {
+    final track = _MockScreenShareVideoTrack();
+    when(() => track.stop()).thenAnswer((_) async => true);
+    when(() => track.dispose()).thenAnswer((_) async => true);
+    when(() => track.mediaStreamTrack)
+        .thenReturn(mediaTrack ?? _FakeMediaStreamTrack());
+    when(() => track.mediaStream)
+        .thenReturn(mediaStream ?? _FakeMediaStream('stream-video'));
+    when(() => track.sender).thenReturn(null);
+    return track;
+  }
+
+  _MockScreenShareAudioTrack screenShareAudioTrack({
+    _FakeMediaStreamTrack? mediaTrack,
+    rtc.MediaStream? mediaStream,
+  }) {
+    final track = _MockScreenShareAudioTrack();
+    when(() => track.start()).thenAnswer((_) async => true);
+    when(() => track.stop()).thenAnswer((_) async => true);
+    when(() => track.dispose()).thenAnswer((_) async => true);
+    when(() => track.mediaStreamTrack)
+        .thenReturn(mediaTrack ?? _FakeMediaStreamTrack());
+    when(() => track.mediaStream)
+        .thenReturn(mediaStream ?? _FakeMediaStream('stream-video'));
+    return track;
+  }
+
+  _MockVideoPublication videoPublication(
+    String sid, {
+    lk.LocalVideoTrack? track,
+  }) {
+    final publication = _MockVideoPublication();
+    when(() => publication.sid).thenReturn(sid);
+    if (track != null) when(() => publication.track).thenReturn(track);
+    return publication;
+  }
+
+  _MockAudioPublication audioPublication(
+    String sid, {
+    lk.LocalAudioTrack? track,
+  }) {
+    final publication = _MockAudioPublication();
+    when(() => publication.sid).thenReturn(sid);
+    if (track != null) when(() => publication.track).thenReturn(track);
+    return publication;
+  }
+
+  void stubPublishVideo(_MockVideoPublication publication) {
+    when(
+      () => participant.publishVideoTrack(
+        any(),
+        publishOptions: any(named: 'publishOptions'),
+      ),
+    ).thenAnswer((_) async => publication);
+  }
+
+  void stubPublishAudio(_MockAudioPublication publication) {
+    when(
+      () => participant.publishAudioTrack(
+        any(),
+        publishOptions: any(named: 'publishOptions'),
+      ),
+    ).thenAnswer((_) async => publication);
+  }
+
+  VoiceController createController({
+    BroadcastSettings broadcastSettings = const BroadcastSettings(),
+    required ScreenShareTracksFactory tracksFactory,
+    DesktopSourcesFetcher? sourcesFetcher,
+  }) => VoiceController(
+    client,
+    broadcastSettings: broadcastSettings,
+    screenShareTracksFactory: tracksFactory,
+    desktopSourcesFetcher: sourcesFetcher,
+  );
+
+  final localStreamId = '@me:example.org|DEV0|screenShare';
+
+  group('画面共有の開始・停止', () {
+    test('開始で映像を simulcast なしで公開し、状態とローカル配信一覧を更新する', () async {
+      final mediaTrack = _FakeMediaStreamTrack();
+      final video = screenShareVideoTrack(mediaTrack: mediaTrack);
+      final publication = videoPublication('TR_SHARE', track: video);
+      MvScreenShareCaptureOptions? capturedOptions;
+
+      final vc = createController(
+        tracksFactory: (options) async {
+          capturedOptions = options;
+          return [video];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1', sourceName: 'モニター 1');
+
+      // 既定の 1080p / 30fps / カーソルありでキャプチャする。
+      expect(capturedOptions, isNotNull);
+      expect(capturedOptions!.sourceId, 'screen:1');
+      expect(capturedOptions!.maxFrameRate, kDefaultScreenShareFps.toDouble());
+      expect(capturedOptions!.maxWidth, 1920);
+      expect(capturedOptions!.maxHeight, 1080);
+      expect(capturedOptions!.showCursor, isTrue);
+      expect(capturedOptions!.captureScreenAudio, isFalse);
+
+      final published = verify(
+        () => participant.publishVideoTrack(
+          captureAny(),
+          publishOptions: captureAny(named: 'publishOptions'),
+        ),
+      ).captured;
+      expect(published[0], same(video));
+      final publishOptions = published[1] as lk.VideoPublishOptions;
+      expect(publishOptions.simulcast, isFalse);
+      expect(
+        publishOptions.screenShareEncoding?.maxBitrate,
+        kDefaultScreenShareBitrateKbps * 1000,
+      );
+      expect(
+        publishOptions.screenShareEncoding?.maxFramerate,
+        kDefaultScreenShareFps,
+      );
+
+      expect(vc.state.screenShareEnabled, isTrue);
+      expect(vc.state.screenShareBusy, isFalse);
+      expect(vc.state.screenShareSourceName, 'モニター 1');
+
+      expect(vc.state.videoStreams, isNotEmpty);
+      final local = vc.state.videoStreams.first;
+      expect(local.streamId, localStreamId);
+      expect(local.isLocal, isTrue);
+      expect(local.source, VoiceVideoSource.screenShare);
+      expect(local.hasAudio, isFalse);
+      expect(local.trackId, 'TR_SHARE');
+      expect(vc.state.watchedStreamIds, contains(localStreamId));
+      expect(vc.videoTrackFor(localStreamId), same(video));
+    });
+
+    test('停止で unpublish と stop/dispose を行い、状態と視聴 ID をクリアする', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1', sourceName: 'モニター 1');
+      expect(vc.state.screenShareEnabled, isTrue);
+
+      await vc.stopScreenShare();
+
+      verify(() => participant.removePublishedTrack('TR_SHARE')).called(1);
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+      expect(vc.state.screenShareEnabled, isFalse);
+      expect(vc.state.screenShareBusy, isFalse);
+      expect(vc.state.screenShareSourceName, isNull);
+      expect(vc.state.videoStreams, isEmpty);
+      expect(vc.state.watchedStreamIds, isNot(contains(localStreamId)));
+    });
+
+    test(
+      'full reconnect で publication の sid が変わっても現在の sid で unpublish する',
+      () async {
+        final video = screenShareVideoTrack();
+        final oldPublication = videoPublication('TR_OLD', track: video);
+        final vc = createController(tracksFactory: (_) async => [video]);
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+        stubPublishVideo(oldPublication);
+        when(() => participant.videoTrackPublications)
+            .thenReturn([oldPublication]);
+
+        await vc.startScreenShare(sourceId: 'screen:1');
+
+        // full reconnect 後は同じトラックが新しい sid で publish し直される。
+        final newPublication = videoPublication('TR_NEW', track: video);
+        when(() => participant.videoTrackPublications)
+            .thenReturn([newPublication]);
+
+        await vc.stopScreenShare();
+
+        verify(() => participant.removePublishedTrack('TR_NEW')).called(1);
+        verifyNever(() => participant.removePublishedTrack('TR_OLD'));
+        verify(() => video.stop()).called(1);
+        verify(() => video.dispose()).called(1);
+        expect(vc.state.screenShareEnabled, isFalse);
+      },
+    );
+  });
+
+  group('画面共有の接続状態ガード', () {
+    test('LiveKit ルームへ接続していなければ開始しない', () async {
+      var factoryCalls = 0;
+      final vc = createController(
+        tracksFactory: (_) async {
+          factoryCalls++;
+          return [screenShareVideoTrack()];
+        },
+      );
+      addTearDown(vc.dispose);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+
+      expect(factoryCalls, 0);
+      expect(vc.state.screenShareEnabled, isFalse);
+      expect(vc.state.screenShareBusy, isFalse);
+    });
+
+    test('再接続中は開始しない（factory を呼ばない）', () async {
+      var factoryCalls = 0;
+      final vc = createController(
+        tracksFactory: (_) async {
+          factoryCalls++;
+          return [screenShareVideoTrack()];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(
+        room,
+        status: VoiceConnectionStatus.reconnecting,
+      );
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+
+      expect(factoryCalls, 0);
+      verifyNever(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      );
+      expect(vc.state.screenShareEnabled, isFalse);
+    });
+
+    test('再接続中でも停止は実行され、キャプチャを解放する', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+      vc.debugSetConnectionStatusForCameraTest(
+        VoiceConnectionStatus.reconnecting,
+      );
+
+      await vc.stopScreenShare();
+
+      verify(() => participant.removePublishedTrack('TR_SHARE')).called(1);
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+      expect(vc.state.screenShareEnabled, isFalse);
+    });
+  });
+
+  group('画面共有の連打防止と直列化', () {
+    test('共有中の再開始は無視する', () async {
+      var factoryCalls = 0;
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final vc = createController(
+        tracksFactory: (_) async {
+          factoryCalls++;
+          return [video];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1', sourceName: 'モニター 1');
+      await vc.startScreenShare(sourceId: 'screen:2', sourceName: 'モニター 2');
+
+      expect(factoryCalls, 1);
+      verify(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).called(1);
+      expect(vc.state.screenShareSourceName, 'モニター 1');
+    });
+
+    test('開始処理中（busy）の開始は無視する', () async {
+      var factoryCalls = 0;
+      final video = screenShareVideoTrack();
+      final gate = Completer<void>();
+      final factoryCalled = Completer<void>();
+      final vc = createController(
+        tracksFactory: (_) async {
+          factoryCalls++;
+          if (!factoryCalled.isCompleted) factoryCalled.complete();
+          await gate.future;
+          return [video];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPublication('TR_SHARE', track: video));
+
+      final start = vc.startScreenShare(sourceId: 'screen:1');
+      await factoryCalled.future;
+      expect(vc.state.screenShareBusy, isTrue);
+
+      // 2 回目は busy なので factory を呼ばずに戻る。
+      await vc.startScreenShare(sourceId: 'screen:2');
+      expect(factoryCalls, 1);
+
+      gate.complete();
+      await start;
+      expect(factoryCalls, 1);
+      expect(vc.state.screenShareEnabled, isTrue);
+    });
+
+    test('トラック生成待ちに停止されたら publish せず、生成したトラックを破棄する', () async {
+      final video = screenShareVideoTrack();
+      final gate = Completer<void>();
+      final factoryCalled = Completer<void>();
+      final vc = createController(
+        tracksFactory: (_) async {
+          if (!factoryCalled.isCompleted) factoryCalled.complete();
+          await gate.future;
+          return [video];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPublication('TR_SHARE', track: video));
+
+      final start = vc.startScreenShare(sourceId: 'screen:1');
+      await factoryCalled.future;
+      final stop = vc.stopScreenShare();
+      gate.complete();
+      await start;
+      await stop;
+
+      verifyNever(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      );
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+      expect(vc.state.screenShareEnabled, isFalse);
+      expect(vc.state.screenShareBusy, isFalse);
+    });
+
+    test('publish 待ちに停止されたら unpublish して破棄し、共有状態を残さない', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final publishGate = Completer<void>();
+      final publishCalled = Completer<void>();
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenAnswer((_) async {
+        if (!publishCalled.isCompleted) publishCalled.complete();
+        await publishGate.future;
+        return publication;
+      });
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      final start = vc.startScreenShare(sourceId: 'screen:1');
+      await publishCalled.future;
+      final stop = vc.stopScreenShare();
+      publishGate.complete();
+      await start;
+      await stop;
+
+      verify(() => participant.removePublishedTrack('TR_SHARE')).called(1);
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+      expect(vc.state.screenShareEnabled, isFalse);
+      expect(vc.state.screenShareBusy, isFalse);
+      expect(vc.state.videoStreams, isEmpty);
+    });
+
+    test('開始直後に停止されたらポータルを開かず factory も呼ばない', () async {
+      var factoryCalls = 0;
+      final vc = createController(
+        tracksFactory: (_) async {
+          factoryCalls++;
+          return [screenShareVideoTrack()];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+
+      final start = vc.startScreenShare(sourceId: 'screen:1');
+      final stop = vc.stopScreenShare();
+      await start;
+      await stop;
+
+      expect(factoryCalls, 0);
+      verifyNever(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      );
+      expect(vc.state.screenShareEnabled, isFalse);
+    });
+
+    test('生成待ちの停止ではキャンセル例外を投げない（ピッカー由来でない中断）', () async {
+      final video = screenShareVideoTrack();
+      final gate = Completer<void>();
+      final factoryCalled = Completer<void>();
+      final vc = createController(
+        tracksFactory: (_) async {
+          if (!factoryCalled.isCompleted) factoryCalled.complete();
+          await gate.future;
+          return [video];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPublication('TR_SHARE', track: video));
+
+      final start = vc.startScreenShare(sourceId: 'screen:1');
+      await factoryCalled.future;
+      final stop = vc.stopScreenShare();
+      gate.complete();
+
+      await expectLater(start, completes);
+      await expectLater(stop, completes);
+      expect(vc.state.screenShareEnabled, isFalse);
+    });
+  });
+
+  group('画面共有のシステム音声', () {
+    test('音声共有 ON では映像と音声を publish し、停止で両方 unpublish する', () async {
+      final video = screenShareVideoTrack();
+      final audio = screenShareAudioTrack();
+      final videoPub = videoPublication('TR_SHARE', track: video);
+      final audioPub = audioPublication('TR_AUDIO', track: audio);
+      MvScreenShareCaptureOptions? capturedOptions;
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings(
+          screenShareAudioEnabled: true,
+        ),
+        tracksFactory: (options) async {
+          capturedOptions = options;
+          return [video, audio];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+      stubPublishAudio(audioPub);
+      when(() => participant.videoTrackPublications).thenReturn([videoPub]);
+      when(() => participant.audioTrackPublications).thenReturn([audioPub]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+
+      expect(capturedOptions!.captureScreenAudio, isTrue);
+      final publishedAudio = verify(
+        () => participant.publishAudioTrack(
+          captureAny(),
+          publishOptions: captureAny(named: 'publishOptions'),
+        ),
+      ).captured;
+      expect(publishedAudio[0], same(audio));
+      expect((publishedAudio[1] as lk.AudioPublishOptions).red, isFalse);
+      expect(vc.state.screenShareEnabled, isTrue);
+      // ローカル配信音声は再生しないため、UI 向けの hasAudio は false のまま。
+      expect(vc.state.videoStreams.first.hasAudio, isFalse);
+
+      await vc.stopScreenShare();
+
+      verify(() => participant.removePublishedTrack('TR_SHARE')).called(1);
+      verify(() => participant.removePublishedTrack('TR_AUDIO')).called(1);
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+      verify(() => audio.stop()).called(1);
+      verify(() => audio.dispose()).called(1);
+      expect(vc.state.screenShareEnabled, isFalse);
+    });
+
+    test('音声の publish に失敗しても映像の共有は続き、共有 MediaStream を壊さず音声だけ止める', () async {
+      final sharedStream = _FakeMediaStream('shared-display-stream');
+      final videoMediaTrack = _FakeMediaStreamTrack();
+      final audioMediaTrack = _FakeMediaStreamTrack();
+      final video = screenShareVideoTrack(
+        mediaTrack: videoMediaTrack,
+        mediaStream: sharedStream,
+      );
+      final audio = screenShareAudioTrack(
+        mediaTrack: audioMediaTrack,
+        mediaStream: sharedStream,
+      );
+      final videoPub = videoPublication('TR_SHARE', track: video);
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings(
+          screenShareAudioEnabled: true,
+        ),
+        tracksFactory: (_) async => [video, audio],
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+      when(
+        () => participant.publishAudioTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenThrow(StateError('audio failed'));
+      when(() => participant.videoTrackPublications).thenReturn([videoPub]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+
+      expect(vc.state.screenShareEnabled, isTrue);
+      expect(vc.state.screenShareSourceName, isNull);
+      // publishAudioTrack 内部の shouldStopOnFailure で共有ストリームが破棄されないよう
+      // 先に start() が呼ばれ、失敗時は mediaStreamTrack.stop() のみを呼ぶ。
+      verify(() => audio.start()).called(1);
+      expect(audioMediaTrack.stopCount, 1);
+      verifyNever(() => audio.stop());
+      verifyNever(() => audio.dispose());
+      verifyNever(() => video.stop());
+      verifyNever(() => video.dispose());
+      expect(videoMediaTrack.stopCount, 0);
+      verifyNever(() => participant.removePublishedTrack('TR_AUDIO'));
+
+      await vc.stopScreenShare();
+      verify(() => participant.removePublishedTrack('TR_SHARE')).called(1);
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+      expect(vc.state.screenShareEnabled, isFalse);
+    });
+
+    test('映像と音声以外の余ったトラックは共有ストリームを壊さず止める', () async {
+      final sharedStream = _FakeMediaStream('shared-display-stream');
+      final video = screenShareVideoTrack(mediaStream: sharedStream);
+      final videoPub = videoPublication('TR_SHARE', track: video);
+      final extraSharedMediaTrack = _FakeMediaStreamTrack();
+      final extraSharedVideo = screenShareVideoTrack(
+        mediaTrack: extraSharedMediaTrack,
+        mediaStream: sharedStream,
+      );
+      final extraOtherVideo = screenShareVideoTrack(
+        mediaStream: _FakeMediaStream('other-stream'),
+      );
+      final vc = createController(
+        tracksFactory: (_) async => [video, extraSharedVideo, extraOtherVideo],
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+      when(() => participant.videoTrackPublications).thenReturn([videoPub]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+
+      // 先頭の映像だけが publish され、余った映像は publish されない。
+      verify(
+        () => participant.publishVideoTrack(
+          video,
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).called(1);
+      verifyNever(
+        () => participant.publishVideoTrack(
+          extraSharedVideo,
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      );
+      // 共有ストリームに属する余りトラックは mediaStreamTrack.stop() のみ呼ぶ。
+      expect(extraSharedMediaTrack.stopCount, 1);
+      verifyNever(() => extraSharedVideo.stop());
+      verifyNever(() => extraSharedVideo.dispose());
+      // 別ストリームの余りトラックはそのまま stop/dispose してよい。
+      verify(() => extraOtherVideo.stop()).called(1);
+      verify(() => extraOtherVideo.dispose()).called(1);
+      verifyNever(() => video.stop());
+      expect(vc.state.screenShareEnabled, isTrue);
+    });
+  });
+
+  group('OS 側での共有終了（onEnded）', () {
+    test('映像トラックの onEnded で自動停止し、二重発火しても二重停止しない', () async {
+      final mediaTrack = _FakeMediaStreamTrack();
+      final video = screenShareVideoTrack(mediaTrack: mediaTrack);
+      final publication = videoPublication('TR_SHARE', track: video);
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      var removeCalls = 0;
+      var stopCalls = 0;
+      var disposeCalls = 0;
+      when(() => participant.removePublishedTrack(any())).thenAnswer((_) async {
+        removeCalls++;
+      });
+      when(() => video.stop()).thenAnswer((_) async {
+        stopCalls++;
+        return true;
+      });
+      when(() => video.dispose()).thenAnswer((_) async {
+        disposeCalls++;
+        return true;
+      });
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+      expect(mediaTrack.onEnded, isNotNull);
+
+      mediaTrack.onEnded!();
+      await vc.waitForScreenShareOperations();
+
+      expect(removeCalls, 1);
+      expect(stopCalls, 1);
+      expect(disposeCalls, 1);
+      expect(vc.state.screenShareEnabled, isFalse);
+
+      // 停止済みのトラックが再度 onEnded を出しても、もう停止処理は走らない。
+      mediaTrack.onEnded!();
+      await vc.waitForScreenShareOperations();
+
+      expect(removeCalls, 1);
+      expect(stopCalls, 1);
+      expect(disposeCalls, 1);
+      expect(vc.state.screenShareEnabled, isFalse);
+    });
+
+    test('publish 待ちに OS 側で終了したら unpublish して破棄し、例外にしない', () async {
+      final mediaTrack = _FakeMediaStreamTrack();
+      final video = screenShareVideoTrack(mediaTrack: mediaTrack);
+      final publication = videoPublication('TR_SHARE', track: video);
+      final publishGate = Completer<void>();
+      final publishCalled = Completer<void>();
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenAnswer((_) async {
+        if (!publishCalled.isCompleted) publishCalled.complete();
+        await publishGate.future;
+        return publication;
+      });
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      final start = vc.startScreenShare(sourceId: 'screen:1');
+      await publishCalled.future;
+
+      // publish 待ちの間に OS 側でキャプチャが終了する（videoEnded による中断）。
+      mediaTrack.onEnded!();
+      publishGate.complete();
+
+      // 停止操作ではないため例外にはせず、publish 済みの publication は外す。
+      await expectLater(start, completes);
+      verify(() => participant.removePublishedTrack('TR_SHARE')).called(1);
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+      expect(vc.state.screenShareEnabled, isFalse);
+      expect(vc.state.screenShareBusy, isFalse);
+      expect(vc.state.videoStreams, isEmpty);
+    });
+  });
+
+  group('画面共有の解放（退出・破棄）', () {
+    test('leave で映像・音声を stop/dispose し、removePublishedTrack は呼ばない', () async {
+      final video = screenShareVideoTrack();
+      final audio = screenShareAudioTrack();
+      final videoPub = videoPublication('TR_SHARE', track: video);
+      final audioPub = audioPublication('TR_AUDIO', track: audio);
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings(
+          screenShareAudioEnabled: true,
+        ),
+        tracksFactory: (_) async => [video, audio],
+      );
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+      stubPublishAudio(audioPub);
+      when(() => participant.videoTrackPublications).thenReturn([videoPub]);
+      when(() => participant.audioTrackPublications).thenReturn([audioPub]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+      await vc.leave();
+
+      // 退出時は切断と競合する removePublishedTrack を呼ばず、端末だけ解放する。
+      verifyNever(() => participant.removePublishedTrack(any()));
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+      verify(() => audio.stop()).called(1);
+      verify(() => audio.dispose()).called(1);
+      expect(vc.state.screenShareEnabled, isFalse);
+    });
+
+    test('dispose でも共有中のトラックを stop/dispose する', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final vc = createController(tracksFactory: (_) async => [video]);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+      await vc.dispose();
+
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+    });
+
+    test('トラック生成待ちに退出したら publish せず、生成された映像と音声を破棄する', () async {
+      final video = screenShareVideoTrack();
+      final audio = screenShareAudioTrack();
+      final gate = Completer<void>();
+      final factoryCalled = Completer<void>();
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings(
+          screenShareAudioEnabled: true,
+        ),
+        tracksFactory: (_) async {
+          if (!factoryCalled.isCompleted) factoryCalled.complete();
+          await gate.future;
+          return [video, audio];
+        },
+      );
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+
+      final start = vc.startScreenShare(sourceId: 'screen:1');
+      await factoryCalled.future;
+      // getUserMedia（キャプチャ）の完了待ちの間に退出する。
+      await vc.leave();
+      gate.complete();
+      await expectLater(start, completes);
+
+      verifyNever(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      );
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+      verify(() => audio.stop()).called(1);
+      verify(() => audio.dispose()).called(1);
+      // 退出後の状態（未接続・共有なし）を残し、遅れて完了した開始処理で上書きしない。
+      expect(vc.state.status, VoiceConnectionStatus.disconnected);
+      expect(vc.state.isActive, isFalse);
+      expect(vc.state.screenShareEnabled, isFalse);
+      expect(vc.state.screenShareBusy, isFalse);
+    });
+  });
+
+  group('画面共有の開始失敗の分類', () {
+    final cases = <String, ({Object error, VoiceScreenShareErrorCode code})>{
+      'PlatformException(NotAllowedError)': (
+        error: PlatformException(
+          code: 'NotAllowedError',
+          message: 'NotAllowedError',
+        ),
+        code: VoiceScreenShareErrorCode.permissionDenied,
+      ),
+      'NotFound': (
+        error: StateError('NotFound'),
+        code: VoiceScreenShareErrorCode.sourceNotFound,
+      ),
+      'source not found': (
+        error: StateError('source not found'),
+        code: VoiceScreenShareErrorCode.sourceNotFound,
+      ),
+      'Incorrect video->deviceId': (
+        error: StateError('Incorrect video->deviceId'),
+        code: VoiceScreenShareErrorCode.sourceNotFound,
+      ),
+      'それ以外': (
+        error: StateError('boom'),
+        code: VoiceScreenShareErrorCode.unavailable,
+      ),
+    };
+
+    for (final entry in cases.entries) {
+      test('キャプチャ失敗（${entry.key}）を ${entry.value.code.name} に分類する', () async {
+        final vc = createController(
+          tracksFactory: (_) async => throw entry.value.error,
+        );
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+
+        await expectLater(
+          vc.startScreenShare(sourceId: 'screen:1'),
+          throwsA(
+            isA<VoiceScreenShareException>().having(
+              (e) => e.code,
+              'code',
+              entry.value.code,
+            ),
+          ),
+        );
+        expect(vc.state.screenShareEnabled, isFalse);
+        expect(vc.state.screenShareBusy, isFalse);
+      });
+    }
+
+    test('publish 失敗は publishFailed になり、トラックを解放する', () async {
+      final video = screenShareVideoTrack();
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenThrow(StateError('publish failed'));
+
+      await expectLater(
+        vc.startScreenShare(sourceId: 'screen:1'),
+        throwsA(
+          isA<VoiceScreenShareException>().having(
+            (e) => e.code,
+            'code',
+            VoiceScreenShareErrorCode.publishFailed,
+          ),
+        ),
+      );
+
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+      expect(vc.state.screenShareEnabled, isFalse);
+      expect(vc.state.screenShareBusy, isFalse);
+    });
+
+    test('映像トラックが得られなければ unavailable にして破棄する', () async {
+      final audio = screenShareAudioTrack();
+      final vc = createController(tracksFactory: (_) async => [audio]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+
+      await expectLater(
+        vc.startScreenShare(sourceId: 'screen:1'),
+        throwsA(
+          isA<VoiceScreenShareException>().having(
+            (e) => e.code,
+            'code',
+            VoiceScreenShareErrorCode.unavailable,
+          ),
+        ),
+      );
+
+      verify(() => audio.stop()).called(1);
+      verify(() => audio.dispose()).called(1);
+      expect(vc.state.screenShareEnabled, isFalse);
+    });
+  });
+
+  group('画面共有のキャプチャ元一覧', () {
+    const sources = [
+      VoiceScreenShareSource(id: 'screen:1', name: 'モニター 1', isWindow: false),
+      VoiceScreenShareSource(id: 'window:1', name: 'ターミナル', isWindow: true),
+    ];
+
+    test('Wayland セッションでは Screen のみ、それ以外では Screen と Window を要求する', () {
+      expect(
+        desktopCaptureSourceTypes(
+          isLinux: true,
+          environment: const {
+            'XDG_SESSION_TYPE': 'wayland',
+            'WAYLAND_DISPLAY': 'wayland-0',
+          },
+        ),
+        const [rtc.SourceType.Screen],
+      );
+      expect(
+        desktopCaptureSourceTypes(
+          isLinux: true,
+          environment: const {'XDG_SESSION_TYPE': 'x11', 'DISPLAY': ':0'},
+        ),
+        const [rtc.SourceType.Screen, rtc.SourceType.Window],
+      );
+      expect(
+        desktopCaptureSourceTypes(
+          isLinux: false,
+          environment: const {
+            'XDG_SESSION_TYPE': 'wayland',
+            'WAYLAND_DISPLAY': 'wayland-0',
+          },
+        ),
+        const [rtc.SourceType.Screen, rtc.SourceType.Window],
+      );
+    });
+
+    test('fetcher の結果をそのまま返す', () async {
+      final vc = createController(
+        tracksFactory: (_) async => const [],
+        sourcesFetcher: () async => sources,
+      );
+      addTearDown(vc.dispose);
+
+      expect(await vc.listScreenShareSources(), sources);
+    });
+
+    test('取得に失敗したら unavailable の例外にする', () async {
+      final vc = createController(
+        tracksFactory: (_) async => const [],
+        sourcesFetcher: () async => throw StateError('boom'),
+      );
+      addTearDown(vc.dispose);
+
+      await expectLater(
+        vc.listScreenShareSources(),
+        throwsA(
+          isA<VoiceScreenShareException>().having(
+            (e) => e.code,
+            'code',
+            VoiceScreenShareErrorCode.unavailable,
+          ),
+        ),
+      );
+    });
+  });
+
+  group('配信中の設定変更', () {
+    test('FPS・ビットレートの変更を送信エンコーディングへ即時反映する', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final sender = _MockRtpSender();
+      final encoding = rtc.RTCRtpEncoding(
+        maxBitrate: kDefaultScreenShareBitrateKbps * 1000,
+        maxFramerate: kDefaultScreenShareFps,
+      );
+      final parameters = rtc.RTCRtpParameters(encodings: [encoding]);
+      when(() => sender.parameters).thenReturn(parameters);
+      when(() => sender.setParameters(any())).thenAnswer((_) async => true);
+      when(() => video.sender).thenReturn(sender);
+
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(
+          screenShareFps: 50,
+          screenShareBitrateKbps: 8000,
+        ),
+      );
+
+      expect(encoding.maxBitrate, 8000 * 1000);
+      expect(encoding.maxFramerate, 50);
+      final sent = verify(() => sender.setParameters(captureAny())).captured;
+      expect(sent.single, same(parameters));
+      expect(vc.state.screenShareEnabled, isTrue);
+    });
+
+    test('エンコーディングがまだ無ければ何もせず、共有は継続する', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final sender = _MockRtpSender();
+      when(() => sender.parameters).thenReturn(rtc.RTCRtpParameters());
+      when(() => video.sender).thenReturn(sender);
+
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(screenShareBitrateKbps: 6000),
+      );
+
+      verifyNever(() => sender.setParameters(any()));
+      expect(vc.state.screenShareEnabled, isTrue);
+    });
+
+    test('解像度・システム音声の変更では共有を再起動しない', () async {
+      var factoryCalls = 0;
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final vc = createController(
+        tracksFactory: (_) async {
+          factoryCalls++;
+          return [video];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(
+          screenShareResolution: ScreenShareResolution.p720,
+          screenShareAudioEnabled: true,
+          screenShareShowCursor: false,
+        ),
+      );
+
+      expect(factoryCalls, 1);
+      verify(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).called(1);
+      verifyNever(() => participant.removePublishedTrack(any()));
+      expect(vc.state.screenShareEnabled, isTrue);
+    });
+
+    test('setParameters が拒否されたら元のエンコーディング値へ戻し、次回再試行できる', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final sender = _MockRtpSender();
+      final encoding = rtc.RTCRtpEncoding(
+        maxBitrate: kDefaultScreenShareBitrateKbps * 1000,
+        maxFramerate: kDefaultScreenShareFps,
+      );
+      final parameters = rtc.RTCRtpParameters(encodings: [encoding]);
+      var callCount = 0;
+      when(() => sender.parameters).thenReturn(parameters);
+      when(() => sender.setParameters(any())).thenAnswer((_) async {
+        callCount++;
+        return callCount >= 2;
+      });
+      when(() => video.sender).thenReturn(sender);
+
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+
+      // 1 回目は拒否される → キャッシュ済み encoding は元の値に戻る。
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(
+          screenShareFps: 45,
+          screenShareBitrateKbps: 6000,
+        ),
+      );
+      expect(encoding.maxBitrate, kDefaultScreenShareBitrateKbps * 1000);
+      expect(encoding.maxFramerate, kDefaultScreenShareFps);
+
+      // 別の値へ変えてから同じ値へ戻したときも、changed == true で再試行され成功する。
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(
+          screenShareFps: 45,
+          screenShareBitrateKbps: 6000,
+        ),
+      );
+      // 同じ BroadcastSettings だと prev == next でスキップされるため、ビットレートを変えて検証。
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(
+          screenShareFps: 45,
+          screenShareBitrateKbps: 6500,
+        ),
+      );
+      expect(callCount, 2);
+      expect(encoding.maxBitrate, 6500 * 1000);
+      expect(encoding.maxFramerate, 45);
+    });
+  });
+
+  group('事前取得済み画面共有（Wayland ネイティブポータル）', () {
+    test(
+      'prepareScreenShare で取得したトラックを startPreparedScreenShare で公開できる',
+      () async {
+        final video = screenShareVideoTrack();
+        final publication = videoPublication('TR_PREPARED', track: video);
+        final vc = createController(tracksFactory: (_) async => [video]);
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+        stubPublishVideo(publication);
+        when(() => participant.videoTrackPublications)
+            .thenReturn([publication]);
+
+        final prepared = await vc.prepareScreenShare();
+        expect(vc.state.screenShareEnabled, isFalse);
+
+        // 準備後にビットレートを変えても publish 時の最新設定が使われる。
+        await vc.updateBroadcastSettings(
+          const BroadcastSettings(screenShareBitrateKbps: 6000),
+        );
+        await vc.startPreparedScreenShare(prepared);
+
+        expect(vc.state.screenShareEnabled, isTrue);
+        final captured =
+            verify(
+                  () => participant.publishVideoTrack(
+                    video,
+                    publishOptions: captureAny(named: 'publishOptions'),
+                  ),
+                ).captured.single
+                as lk.VideoPublishOptions;
+        expect(captured.screenShareEncoding?.maxBitrate, 6000 * 1000);
+      },
+    );
+
+    test('未接続で startPreparedScreenShare を呼んだらトラックを破棄する', () async {
+      final video = screenShareVideoTrack();
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+
+      final prepared = await vc.prepareScreenShare();
+      await vc.startPreparedScreenShare(prepared);
+
+      expect(vc.state.screenShareEnabled, isFalse);
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
+    });
+
+    test(
+      '音声 ON で事前取得したあとに音声 OFF にして開始すると、共有ストリームを壊さず音声だけ止めて映像のみ公開する',
+      () async {
+        final sharedStream = _FakeMediaStream('shared-wayland-stream');
+        final videoMediaTrack = _FakeMediaStreamTrack();
+        final audioMediaTrack = _FakeMediaStreamTrack();
+        final video = screenShareVideoTrack(
+          mediaTrack: videoMediaTrack,
+          mediaStream: sharedStream,
+        );
+        final audio = screenShareAudioTrack(
+          mediaTrack: audioMediaTrack,
+          mediaStream: sharedStream,
+        );
+        final videoPub = videoPublication('TR_PREPARED', track: video);
+        final vc = createController(
+          broadcastSettings: const BroadcastSettings(
+            screenShareAudioEnabled: true,
+          ),
+          tracksFactory: (_) async => [video, audio],
+        );
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+        stubPublishVideo(videoPub);
+        when(() => participant.videoTrackPublications).thenReturn([videoPub]);
+
+        final prepared = await vc.prepareScreenShare();
+        expect(prepared.audioTrack, same(audio));
+
+        // 公開前に「システム音声を共有」を OFF へ切り替える。
+        await vc.updateBroadcastSettings(
+          const BroadcastSettings(screenShareAudioEnabled: false),
+        );
+        await vc.startPreparedScreenShare(prepared);
+
+        expect(vc.state.screenShareEnabled, isTrue);
+        verify(
+          () => participant.publishVideoTrack(
+            video,
+            publishOptions: any(named: 'publishOptions'),
+          ),
+        ).called(1);
+        verifyNever(
+          () => participant.publishAudioTrack(
+            any(),
+            publishOptions: any(named: 'publishOptions'),
+          ),
+        );
+        expect(audioMediaTrack.stopCount, 1);
+        verifyNever(() => audio.stop());
+        verifyNever(() => audio.dispose());
+        verifyNever(() => video.stop());
+        verifyNever(() => video.dispose());
+        expect(videoMediaTrack.stopCount, 0);
+      },
+    );
+  });
+}

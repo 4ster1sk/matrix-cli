@@ -158,6 +158,9 @@ void main() {
           () => _FixedBroadcastSettingsNotifier(broadcastSettings),
         ),
         voiceCameraUiSupportedProvider.overrideWithValue(true),
+        // このファイルはカメラ UI のテストなので、ホスト OS によって
+        // 画面共有ボタンが増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
       ],
     );
     addTearDown(container.dispose);
@@ -212,6 +215,9 @@ void main() {
           () => _FixedBroadcastSettingsNotifier(broadcastSettings),
         ),
         voiceCameraUiSupportedProvider.overrideWithValue(cameraUiSupported),
+        // このファイルはカメラ UI のテストなので、ホスト OS によって
+        // 画面共有ボタンが増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
       ],
     );
     addTearDown(container.dispose);

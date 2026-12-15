@@ -7,6 +7,7 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix_voice/app/l10n.dart';
 import 'package:matrix_voice/core/client_manager.dart';
 import 'package:matrix_voice/features/settings/settings_page.dart';
+import 'package:matrix_voice/features/voice/voice_providers.dart';
 import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,7 +31,12 @@ void main() {
 
   Future<ProviderContainer> pumpSettings(WidgetTester tester) async {
     final container = ProviderContainer(
-      overrides: [clientProvider.overrideWithValue(client)],
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        // このファイルは言語節のテストなので、ホスト OS によって画面共有の
+        // 節が増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
+      ],
     );
     addTearDown(container.dispose);
     // 初回のロケール設定読み込みを待ってから描画する。
@@ -94,7 +100,11 @@ void main() {
 
   testWidgets('狭い画面でも言語サブページを開いて選択を切り替えられる', (tester) async {
     final container = ProviderContainer(
-      overrides: [clientProvider.overrideWithValue(client)],
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        // ホスト OS によって画面共有の節が増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
+      ],
     );
     addTearDown(container.dispose);
     await container.read(localeSettingsProvider.future);

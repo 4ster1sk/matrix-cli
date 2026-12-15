@@ -41,6 +41,23 @@ final voiceCameraUiSupportedProvider = Provider<bool>(
   (_) => !kIsWeb && (Platform.isAndroid || Platform.isIOS),
 );
 
+/// 画面共有 UI（設定・通話ボタン）を表示するプラットフォームか。
+///
+/// 画面共有はデスクトップ専用（Linux / Windows）で、`voiceCameraUiSupportedProvider`
+/// とは対象が重ならない。ウィジェット内で `Platform` を直接見ないよう、
+/// このプロバイダー経由で判定する（テストでは override する）。
+final voiceScreenShareUiSupportedProvider = Provider<bool>(
+  (_) => !kIsWeb && (Platform.isLinux || Platform.isWindows),
+);
+
+/// 画面共有のソース選択を OS のネイティブポータルに委ねる環境（Linux Wayland）か。
+///
+/// true の環境では、Flutter 側に「画面」「ウィンドウ」のソース一覧ピッカーを出さず、
+/// 開始前設定だけを確認してから OS の選択ダイアログを開く（テストでは override する）。
+final voiceScreenShareNativePickerProvider = Provider<bool>(
+  (_) => isLinuxWaylandSession(),
+);
+
 /// 自分の通話の状態。
 final voiceCallStateProvider = StreamProvider<VoiceCallState>((ref) async* {
   final c = ref.watch(voiceControllerProvider);

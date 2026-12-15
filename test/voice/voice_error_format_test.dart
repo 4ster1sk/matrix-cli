@@ -80,4 +80,46 @@ void main() {
   test('未知の例外は文字列化して返す', () {
     expect(formatVoiceError(StateError('boom'), l10n), 'Bad state: boom');
   });
+
+  test('画面共有のエラーコードをすべて文言へ変換する', () {
+    String format(VoiceScreenShareErrorCode code) => formatVoiceError(
+      VoiceScreenShareException(code, StateError('diagnostic')),
+      l10n,
+    );
+
+    expect(
+      format(VoiceScreenShareErrorCode.cancelled),
+      l10n.voiceErrorScreenShareCancelled,
+    );
+    expect(
+      format(VoiceScreenShareErrorCode.permissionDenied),
+      l10n.voiceErrorScreenSharePermissionDenied,
+    );
+    expect(
+      format(VoiceScreenShareErrorCode.sourceNotFound),
+      l10n.voiceErrorScreenShareSourceNotFound,
+    );
+    expect(
+      format(VoiceScreenShareErrorCode.unavailable),
+      l10n.voiceErrorScreenShareUnavailable,
+    );
+    expect(
+      format(VoiceScreenShareErrorCode.publishFailed),
+      l10n.voiceErrorScreenSharePublishFailed,
+    );
+  });
+
+  test('画面共有のエラーは詳細を含む文字列として診断できる', () {
+    const error = VoiceScreenShareException(
+      VoiceScreenShareErrorCode.unavailable,
+    );
+    expect(error.toString(), 'VoiceScreenShareException(unavailable)');
+    expect(
+      VoiceScreenShareException(
+        VoiceScreenShareErrorCode.publishFailed,
+        StateError('boom'),
+      ).toString(),
+      contains('publishFailed'),
+    );
+  });
 }

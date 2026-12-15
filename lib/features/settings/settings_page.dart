@@ -1,6 +1,6 @@
 import 'dart:async';
 
-// 設定画面（アカウント・暗号化・チャット・言語・音声・カメラ・通知・ログアウト）。
+// 設定画面（アカウント・暗号化・チャット・言語・音声・カメラ・画面共有・通知・ログアウト）。
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +27,7 @@ import '../update/update_banner.dart';
 import '../update/update_checker.dart';
 import '../update/update_providers.dart';
 import '../voice/ui/camera_settings_page.dart';
+import '../voice/ui/screen_share_settings_page.dart';
 import '../voice/ui/voice_settings_page.dart';
 import '../voice/voice_providers.dart';
 
@@ -84,6 +85,7 @@ enum _Section {
   language,
   voice,
   camera,
+  screenShare,
   notifications,
   about,
 }
@@ -102,11 +104,18 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final wide = MediaQuery.sizeOf(context).width >= 760;
-    // カメラは Android のみ意味があるため、非対応プラットフォームでは節ごと隠す。
+    // カメラは Android / iOS、画面共有は Linux / Windows でのみ意味があるため、
+    // 非対応プラットフォームでは節ごと隠す。
     final showCamera = ref.watch(voiceCameraUiSupportedProvider);
+    final showScreenShare = ref.watch(voiceScreenShareUiSupportedProvider);
+    bool isSupported(_Section s) => switch (s) {
+      _Section.camera => showCamera,
+      _Section.screenShare => showScreenShare,
+      _ => true,
+    };
     final sections = [
       for (final s in _Section.values)
-        if (s != _Section.camera || showCamera) s,
+        if (isSupported(s)) s,
     ];
     final nav = _Nav(
       selected: _section,
@@ -169,6 +178,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     _Section.language => const _LanguageSection(),
     _Section.voice => const VoiceSettingsPage(embedded: true),
     _Section.camera => const CameraSettingsPage(embedded: true),
+    _Section.screenShare => const ScreenShareSettingsPage(embedded: true),
     _Section.notifications => const _NotificationSection(),
     _Section.about => const _AboutSection(),
   };
@@ -181,6 +191,7 @@ String _titleOf(AppLocalizations l10n, _Section s) => switch (s) {
   _Section.language => l10n.settingsSectionLanguage,
   _Section.voice => l10n.settingsSectionVoice,
   _Section.camera => l10n.settingsSectionCamera,
+  _Section.screenShare => l10n.settingsSectionScreenShare,
   _Section.notifications => l10n.settingsSectionNotifications,
   _Section.about => l10n.settingsSectionAbout,
 };
@@ -207,6 +218,7 @@ class _Nav extends StatelessWidget {
       _Section.language: Icons.language,
       _Section.voice: Icons.mic_none,
       _Section.camera: Icons.videocam_outlined,
+      _Section.screenShare: Icons.screen_share_outlined,
       _Section.notifications: Icons.notifications_none,
       _Section.about: Icons.info_outline,
     };

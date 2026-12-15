@@ -40,7 +40,7 @@ class VideoStreamTile extends StatelessWidget {
 
   /// 視聴中タイル右上の「視聴を終了（×）」ボタンを押したときの動作。null なら出さない。
   ///
-  /// ローカルカメラ配信では「カメラをオフ」として使う。
+  /// ローカル配信では「カメラをオフ」「画面共有を停止」として使う。
   final VoidCallback? onStopWatching;
 
   /// ローカルカメラ配信の向きを切り替えるボタン。null なら出さない。
@@ -183,7 +183,12 @@ class VideoStreamTile extends StatelessWidget {
                     StreamStopWatchingButton(
                       compact: compact,
                       tooltip: stream.isLocal
-                          ? context.l10n.voiceCameraStop
+                          ? switch (stream.source) {
+                              VoiceVideoSource.camera =>
+                                context.l10n.voiceCameraStop,
+                              VoiceVideoSource.screenShare =>
+                                context.l10n.voiceScreenShareStop,
+                            }
                           : null,
                       onPressed: onStopWatching!,
                     ),

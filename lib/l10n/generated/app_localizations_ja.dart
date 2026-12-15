@@ -65,6 +65,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSectionCamera => 'カメラ';
 
   @override
+  String get settingsSectionScreenShare => '画面共有';
+
+  @override
   String get settingsSectionNotifications => '通知';
 
   @override
@@ -1383,6 +1386,131 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceErrorCameraSwitchFailed => 'カメラの切り替えに失敗しました';
+
+  @override
+  String get voiceErrorScreenShareCancelled => '画面共有がキャンセルされました';
+
+  @override
+  String get voiceErrorScreenSharePermissionDenied => '画面共有の権限が許可されていません';
+
+  @override
+  String get voiceErrorScreenShareSourceNotFound => '共有する画面が見つかりません';
+
+  @override
+  String get voiceErrorScreenShareUnavailable => '画面共有を開始できません';
+
+  @override
+  String get voiceErrorScreenSharePublishFailed => '画面共有の配信に失敗しました';
+
+  @override
+  String get voiceScreenSharePickerTitle => '画面を共有';
+
+  @override
+  String get voiceScreenShareStart => '画面共有を開始';
+
+  @override
+  String get voiceScreenShareStop => '画面共有を停止';
+
+  @override
+  String voiceScreenShareStopWithSource(String source) {
+    return '画面共有を停止（$source）';
+  }
+
+  @override
+  String get voiceScreenShareNotConnected => '通話に接続していないため画面共有を開始できません';
+
+  @override
+  String get voiceScreenShareSettingsTitle => '画面共有設定';
+
+  @override
+  String get voiceScreenShareSettingsDescription => '共有する画面の解像度や画質を設定します';
+
+  @override
+  String get voiceScreenShareTabScreens => '画面';
+
+  @override
+  String get voiceScreenShareTabWindows => 'ウィンドウ';
+
+  @override
+  String get voiceScreenShareReload => 'キャプチャ元を再読み込み';
+
+  @override
+  String get voiceScreenShareEmptyScreens => '共有できる画面が見つかりません';
+
+  @override
+  String get voiceScreenShareEmptyWindows => '共有できるウィンドウが見つかりません';
+
+  @override
+  String get voiceScreenShareNativePickerHint =>
+      '「共有する画面を選択」を押してシステムのダイアログから画面やウィンドウを選んでください';
+
+  @override
+  String get voiceScreenShareSelectNativeAction => '共有する画面を選択';
+
+  @override
+  String get voiceScreenShareReselectNativeAction => '画面を選び直す';
+
+  @override
+  String get voiceScreenShareNativeSelected => '共有する画面を選択済みです';
+
+  @override
+  String get voiceScreenShareSourcesError => '共有できる画面を取得できません';
+
+  @override
+  String get voiceScreenShareStartAction => '共有を開始';
+
+  @override
+  String get voiceScreenShareRetry => '再試行';
+
+  @override
+  String get voiceScreenShareQuickSettingsTitle => '開始前の設定';
+
+  @override
+  String get voiceScreenShareResolutionTitle => '解像度';
+
+  @override
+  String get voiceScreenShareResolutionSource => '元の解像度';
+
+  @override
+  String get voiceScreenShareResolution720 => '720p';
+
+  @override
+  String get voiceScreenShareResolution1080 => '1080p';
+
+  @override
+  String get voiceScreenShareResolution1440 => '1440p';
+
+  @override
+  String get voiceScreenShareFpsTitle => 'フレームレート';
+
+  @override
+  String voiceScreenShareFpsValue(int value) {
+    return '$value fps';
+  }
+
+  @override
+  String get voiceScreenShareBitrateTitle => 'ビットレート';
+
+  @override
+  String voiceScreenShareBitrateValue(int value) {
+    return '$value kbps';
+  }
+
+  @override
+  String get voiceScreenShareAudioTitle => 'システム音声を共有';
+
+  @override
+  String get voiceScreenShareAudioSub => 'PC で再生している音も一緒に配信します';
+
+  @override
+  String get voiceScreenShareCursorTitle => 'カーソルを表示';
+
+  @override
+  String get voiceScreenShareCursorSub => '共有映像にマウスカーソルを含めます';
+
+  @override
+  String get voiceScreenShareApplyNote =>
+      '解像度・システム音声・カーソルとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます';
 
   @override
   String get voicePttShortcut => 'PTT ショートカット';
