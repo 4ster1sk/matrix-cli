@@ -44,10 +44,18 @@ class SpaceRoomInfo {
 }
 
 class SpaceChildRef {
-  const SpaceChildRef(this.roomId, {this.order, this.suggested = false});
+  const SpaceChildRef(
+    this.roomId, {
+    this.order,
+    this.suggested = false,
+    this.via = const [],
+  });
   final String roomId;
   final String? order;
   final bool suggested;
+
+  /// m.space.child の `via`（参加時に使うホームサーバー名）。
+  final List<String> via;
 }
 
 class ChannelEntry {
@@ -60,6 +68,10 @@ class ChannelEntry {
     this.highlight = 0,
     this.encrypted = false,
     this.topic = '',
+    this.via = const [],
+    this.parentSpaceId,
+    this.parentSpaceJoined = true,
+    this.parentSpaceVia = const [],
   });
 
   final String roomId;
@@ -72,6 +84,19 @@ class ChannelEntry {
   final int highlight;
   final bool encrypted;
   final String topic;
+
+  /// m.space.child の `via`（参加時に使うホームサーバー名）。
+  final List<String> via;
+
+  /// 子スペース配下のチャンネルのとき、その子スペースのルーム ID。
+  final String? parentSpaceId;
+
+  /// 親が既定カテゴリまたは参加済みの子スペースなら true。
+  final bool parentSpaceJoined;
+
+  /// 親が未参加の子スペースのとき、トップレベルスペースの
+  /// m.space.child から得た `via`。
+  final List<String> parentSpaceVia;
 
   @override
   String toString() => '${kind == ChannelKind.voice ? '🔊' : '#'}$name';
@@ -106,6 +131,16 @@ bool _validOrder(String? o) =>
     o.length <= 50 &&
     o.codeUnits.every((c) => c >= 0x20 && c <= 0x7E);
 
+/// via から空文字を除き、重複を落とす（参加時の via 解決でも使う）。
+List<String> normalizeSpaceVia(Iterable<String> via) {
+  final result = <String>[];
+  for (final s in via) {
+    if (s.isEmpty || result.contains(s)) continue;
+    result.add(s);
+  }
+  return result;
+}
+
 int compareSpaceChildren(
   ({String? order, String name, String id}) a,
   ({String? order, String name, String id}) b,
@@ -131,7 +166,13 @@ List<ChannelCategory> buildChannelTree(
   bool includeUnjoined = true,
   required AppLocalizations l10n,
 }) {
-  ChannelEntry toEntry(SpaceRoomInfo r) => ChannelEntry(
+  ChannelEntry toEntry(
+    SpaceRoomInfo r, {
+    List<String> via = const [],
+    String? parentSpaceId,
+    bool parentSpaceJoined = true,
+    List<String> parentSpaceVia = const [],
+  }) => ChannelEntry(
     roomId: r.id,
     name: r.name,
     kind: r.isVoice ? ChannelKind.voice : ChannelKind.text,
@@ -140,6 +181,10 @@ List<ChannelCategory> buildChannelTree(
     highlight: r.highlight,
     encrypted: r.encrypted,
     topic: r.topic,
+    via: normalizeSpaceVia(via),
+    parentSpaceId: parentSpaceId,
+    parentSpaceJoined: parentSpaceJoined,
+    parentSpaceVia: normalizeSpaceVia(parentSpaceVia),
   );
 
   List<(SpaceChildRef, SpaceRoomInfo)> sortedChildren(SpaceRoomInfo s) {
@@ -165,18 +210,25 @@ List<ChannelCategory> buildChannelTree(
   final voice = <ChannelEntry>[];
   final subCategories = <ChannelCategory>[];
 
-  for (final (_, child) in sortedChildren(space)) {
+  for (final (childRef, child) in sortedChildren(space)) {
     if (child.isSpace) {
       if (child.id == space.id) continue;
       final channels = [
-        for (final (_, grand) in sortedChildren(child))
-          if (!grand.isSpace) toEntry(grand),
+        for (final (grandRef, grand) in sortedChildren(child))
+          if (!grand.isSpace)
+            toEntry(
+              grand,
+              via: grandRef.via,
+              parentSpaceId: child.id,
+              parentSpaceJoined: child.joined,
+              parentSpaceVia: childRef.via,
+            ),
       ];
       subCategories.add(
         ChannelCategory(id: child.id, name: child.name, channels: channels),
       );
     } else {
-      (child.isVoice ? voice : text).add(toEntry(child));
+      (child.isVoice ? voice : text).add(toEntry(child, via: childRef.via));
     }
   }
 
@@ -217,6 +269,7 @@ SpaceRoomInfo roomToInfo(Room room) => SpaceRoomInfo(
                 c.roomId!,
                 order: c.order,
                 suggested: c.suggested ?? false,
+                via: c.via,
               ),
         ]
       : const [],
@@ -238,10 +291,28 @@ SpaceRoomInfo hierarchyChunkToInfo(SpaceRoomsChunk$2 chunk) => SpaceRoomInfo(
         c.stateKey ?? '',
         order: c.content.tryGet<String>('order'),
         suggested: c.content.tryGet<bool>('suggested') ?? false,
+        via: c.content.tryGetList<String>('via') ?? const [],
       ),
   ],
   topic: chunk.topic ?? '',
 );
+
+/// ID からルーム情報を返す。参加中・招待済みのルームは SDK の Room から、
+/// それ以外（未参加など）はスペース階層 API の結果から補完する。
+SpaceRoomInfo? spaceRoomInfo(
+  Client client,
+  Map<String, SpaceRoomInfo> hierarchy,
+  String id,
+) {
+  final room = client.getRoomById(RoomId(id));
+  if (room != null &&
+      (room.membership == Membership.join ||
+          room.membership == Membership.invite)) {
+    // 招待済み（未参加）のルームも roomToInfo で拾う（joined: false になる）。
+    return roomToInfo(room);
+  }
+  return hierarchy[id];
+}
 
 /// SDK の Room からツリーを作る。[hierarchy] はスペース階層 API の結果（未参加ルームの補完用）。
 List<ChannelCategory> buildSpaceTree(
@@ -250,15 +321,11 @@ List<ChannelCategory> buildSpaceTree(
   required AppLocalizations l10n,
   Map<String, SpaceRoomInfo> hierarchy = const {},
 }) {
-  SpaceRoomInfo? lookup(String id) {
-    final room = client.getRoomById(RoomId(id));
-    if (room != null && room.membership == Membership.join) {
-      return roomToInfo(room);
-    }
-    return hierarchy[id];
-  }
-
-  return buildChannelTree(roomToInfo(space), lookup, l10n: l10n);
+  return buildChannelTree(
+    roomToInfo(space),
+    (id) => spaceRoomInfo(client, hierarchy, id),
+    l10n: l10n,
+  );
 }
 
 /// どのスペースにも属さないルーム（DM を除く）。

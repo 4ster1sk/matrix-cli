@@ -71,9 +71,11 @@ void main() {
     when(() => room.notificationCount).thenReturn(0);
     when(() => room.isDirectChat).thenReturn(false);
     when(() => room.highlightCount).thenReturn(0);
+    // 未参加ルーム（参加処理の前にメンバーシップを確認する）。
+    when(() => room.membership).thenReturn(Membership.leave);
 
     when(() => client.getRoomById(const RoomId(roomId))).thenReturn(room);
-    when(() => client.joinRoom(any()))
+    when(() => client.joinRoom(any(), via: any(named: 'via')))
         .thenAnswer((_) async => const RoomId(roomId));
     when(() => client.waitForRoomInSync(const RoomId(roomId), join: true))
         .thenAnswer((_) async => SyncUpdate(nextBatch: ''));
@@ -217,7 +219,7 @@ void main() {
       await tester.tap(find.text('未参加ボイス'));
       await tester.pumpAndSettle();
 
-      verify(() => client.joinRoom(roomId)).called(1);
+      verify(() => client.joinRoom(roomId, via: any(named: 'via'))).called(1);
       verify(() => client.waitForRoomInSync(const RoomId(roomId), join: true))
           .called(1);
       expect(container.read(navProvider).roomId, roomId);

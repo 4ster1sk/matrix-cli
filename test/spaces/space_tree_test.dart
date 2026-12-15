@@ -1,7 +1,29 @@
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matrix/matrix.dart';
 import 'package:matrix_voice/features/spaces/space_tree.dart';
 import 'package:matrix_voice/l10n/generated/app_localizations.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockClient extends Mock implements Client {}
+
+class _MockRoom extends Mock implements Room {}
+
+/// roomToInfo / isVoiceRoom が読むプロパティだけを持つ Room のモック。
+_MockRoom _mockRoom(String id, {Membership membership = Membership.join}) {
+  final room = _MockRoom();
+  when(() => room.id).thenReturn(RoomId(id));
+  when(() => room.getLocalizedDisplayname()).thenReturn(id);
+  when(() => room.isSpace).thenReturn(false);
+  when(() => room.membership).thenReturn(membership);
+  when(() => room.getState(EventTypes.RoomCreate)).thenReturn(null);
+  when(() => room.spaceChildren).thenReturn(const []);
+  when(() => room.notificationCount).thenReturn(0);
+  when(() => room.highlightCount).thenReturn(0);
+  when(() => room.encrypted).thenReturn(false);
+  when(() => room.topic).thenReturn('');
+  return room;
+}
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
@@ -151,6 +173,149 @@ void main() {
         )[0].channels.map((c) => c.roomId),
         ['!a'],
       );
+    });
+  });
+
+  group('via と親スペース情報', () {
+    test('直下チャンネルは m.space.child の via を引き継ぐ', () {
+      final rooms = {'!a:example.org': room('!a:example.org', 'a')};
+      const space = SpaceRoomInfo(
+        id: '!s:example.org',
+        name: 's',
+        isSpace: true,
+        children: [
+          SpaceChildRef(
+            '!a:example.org',
+            via: ['hs.example.org', '', 'hs.example.org'],
+          ),
+        ],
+      );
+      final ch = buildChannelTree(
+        space,
+        (id) => rooms[id],
+        l10n: l10n,
+      )[0].channels.single;
+      expect(ch.via, ['hs.example.org']);
+      expect(ch.parentSpaceId, isNull);
+      expect(ch.parentSpaceJoined, isTrue);
+      expect(ch.parentSpaceVia, isEmpty);
+    });
+
+    test('未参加の子スペース配下チャンネルは親の情報も引き継ぐ', () {
+      final rooms = <String, SpaceRoomInfo>{
+        '!sub:example.org': const SpaceRoomInfo(
+          id: '!sub:example.org',
+          name: 'sub',
+          isSpace: true,
+          joined: false,
+          children: [
+            SpaceChildRef('!ch:example.org', via: ['child.example.org']),
+          ],
+        ),
+        '!ch:example.org': room('!ch:example.org', 'ch', joined: false),
+      };
+      const space = SpaceRoomInfo(
+        id: '!s:example.org',
+        name: 's',
+        isSpace: true,
+        children: [
+          SpaceChildRef('!sub:example.org', via: ['sub.example.org']),
+        ],
+      );
+      final ch = buildChannelTree(
+        space,
+        (id) => rooms[id],
+        l10n: l10n,
+      ).firstWhere((c) => c.id == '!sub:example.org').channels.single;
+      expect(ch.via, ['child.example.org']);
+      expect(ch.parentSpaceId, '!sub:example.org');
+      expect(ch.parentSpaceJoined, isFalse);
+      expect(ch.parentSpaceVia, ['sub.example.org']);
+    });
+
+    test('参加済みの子スペース配下なら parentSpaceJoined は true', () {
+      final rooms = <String, SpaceRoomInfo>{
+        '!sub:example.org': const SpaceRoomInfo(
+          id: '!sub:example.org',
+          name: 'sub',
+          isSpace: true,
+          children: [SpaceChildRef('!ch:example.org')],
+        ),
+        '!ch:example.org': room('!ch:example.org', 'ch'),
+      };
+      const space = SpaceRoomInfo(
+        id: '!s:example.org',
+        name: 's',
+        isSpace: true,
+        children: [SpaceChildRef('!sub:example.org')],
+      );
+      final ch = buildChannelTree(
+        space,
+        (id) => rooms[id],
+        l10n: l10n,
+      ).firstWhere((c) => c.id == '!sub:example.org').channels.single;
+      expect(ch.parentSpaceJoined, isTrue);
+    });
+  });
+
+  group('spaceRoomInfo', () {
+    test('招待済み（invite）のルームは joined: false で拾う', () {
+      final invited = _mockRoom(
+        '!invited:example.org',
+        membership: Membership.invite,
+      );
+      final client = _MockClient();
+      when(() => client.getRoomById(const RoomId('!invited:example.org')))
+          .thenReturn(invited);
+
+      final info = spaceRoomInfo(client, const {}, '!invited:example.org');
+      expect(info, isNotNull);
+      expect(info!.id, '!invited:example.org');
+      expect(info.joined, isFalse);
+    });
+
+    test('SDK に知らないルームは階層 API の結果にフォールバックする', () {
+      final client = _MockClient();
+      when(() => client.getRoomById(any())).thenReturn(null);
+      const hierarchy = {
+        '!unknown:example.org': SpaceRoomInfo(
+          id: '!unknown:example.org',
+          name: 'unknown',
+          joined: false,
+        ),
+      };
+
+      final info = spaceRoomInfo(client, hierarchy, '!unknown:example.org');
+      expect(info?.name, 'unknown');
+      expect(info?.joined, isFalse);
+    });
+  });
+
+  group('hierarchyChunkToInfo', () {
+    test('childrenState の via を SpaceChildRef に引き継ぐ', () {
+      final chunk = SpaceRoomsChunk$2(
+        guestCanJoin: false,
+        numJoinedMembers: 1,
+        roomId: const RoomId('!sub:example.org'),
+        roomType: 'm.space',
+        worldReadable: false,
+        childrenState: [
+          ChildrenState(
+            type: EventTypes.SpaceChild,
+            content: {
+              'via': ['hs.example.org'],
+            },
+            senderId: const UserId('@a:example.org'),
+            stateKey: '!ch:example.org',
+            originServerTs: DateTime.fromMillisecondsSinceEpoch(0),
+          ),
+        ],
+      );
+
+      final info = hierarchyChunkToInfo(chunk);
+      expect(info.joined, isFalse);
+      expect(info.children.single.roomId, '!ch:example.org');
+      expect(info.children.single.via, ['hs.example.org']);
     });
   });
 }
