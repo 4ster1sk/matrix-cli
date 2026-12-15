@@ -78,25 +78,34 @@ class _ComposerState extends ConsumerState<Composer> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
-    if (e is! KeyDownEvent && e is! KeyRepeatEvent) return KeyEventResult.ignored;
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
     // IME 変換中は変換確定 Enter や候補移動キーを横取りしない。
-    final isComposing = _controller.value.isComposingRangeValid &&
+    final isComposing =
+        _controller.value.isComposingRangeValid &&
         !_controller.value.composing.isCollapsed;
     if (isComposing) return KeyEventResult.ignored;
 
     final shift = HardwareKeyboard.instance.isShiftPressed;
-    final ctrl = HardwareKeyboard.instance.isControlPressed ||
+    final ctrl =
+        HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
     final alt = HardwareKeyboard.instance.isAltPressed;
 
     if (_mentionCandidates.isNotEmpty) {
       if (e.logicalKey == LogicalKeyboardKey.arrowDown) {
-        setState(() => _mentionIndex = (_mentionIndex + 1) % _mentionCandidates.length);
+        setState(
+          () => _mentionIndex = (_mentionIndex + 1) % _mentionCandidates.length,
+        );
         return KeyEventResult.handled;
       }
       if (e.logicalKey == LogicalKeyboardKey.arrowUp) {
-        setState(() => _mentionIndex =
-            (_mentionIndex - 1 + _mentionCandidates.length) % _mentionCandidates.length);
+        setState(
+          () => _mentionIndex =
+              (_mentionIndex - 1 + _mentionCandidates.length) %
+              _mentionCandidates.length,
+        );
         return KeyEventResult.handled;
       }
       if (!shift &&
@@ -115,7 +124,8 @@ class _ComposerState extends ConsumerState<Composer> {
     }
 
     final sendKeyMode =
-        (ref.read(chatSettingsProvider).value ?? const ChatSettings()).sendKeyMode;
+        (ref.read(chatSettingsProvider).value ?? const ChatSettings())
+            .sendKeyMode;
     if (matchesSendKeyEvent(
       event: e,
       mode: sendKeyMode,
@@ -142,7 +152,8 @@ class _ComposerState extends ConsumerState<Composer> {
       return KeyEventResult.ignored;
     }
     // 空の状態で ↑ を押すと、自分の最後のメッセージを編集する（Discord と同じ）。
-    if (e.logicalKey == LogicalKeyboardKey.arrowUp && _controller.text.isEmpty) {
+    if (e.logicalKey == LogicalKeyboardKey.arrowUp &&
+        _controller.text.isEmpty) {
       final last = _lastOwnMessage();
       if (last != null) {
         _startEdit(last);
@@ -180,22 +191,28 @@ class _ComposerState extends ConsumerState<Composer> {
   void _updateMentions() {
     final sel = _controller.selection;
     if (!sel.isValid || !sel.isCollapsed) {
-      if (_mentionCandidates.isNotEmpty) setState(() => _mentionCandidates = const []);
+      if (_mentionCandidates.isNotEmpty) {
+        setState(() => _mentionCandidates = const []);
+      }
       return;
     }
     final before = _controller.text.substring(0, sel.baseOffset);
     final m = RegExp(r'(?:^|\s)@([^\s@]*)$').firstMatch(before);
     if (m == null) {
-      if (_mentionCandidates.isNotEmpty) setState(() => _mentionCandidates = const []);
+      if (_mentionCandidates.isNotEmpty) {
+        setState(() => _mentionCandidates = const []);
+      }
       return;
     }
     final q = m.group(1)!.toLowerCase();
     final users = widget.room
         .getParticipants()
         .where((u) => u.id != widget.room.client.userID)
-        .where((u) =>
-            u.id.toLowerCase().contains(q) ||
-            u.calcDisplayname().toLowerCase().contains(q))
+        .where(
+          (u) =>
+              u.id.toLowerCase().contains(q) ||
+              u.calcDisplayname().toLowerCase().contains(q),
+        )
         .take(8)
         .toList();
     setState(() {
@@ -223,7 +240,9 @@ class _ComposerState extends ConsumerState<Composer> {
   Future<void> _pickFiles() async {
     final l10n = context.l10n;
     try {
-      final files = await FilePicker.pickFiles(dialogTitle: l10n.chatChooseAttachFile);
+      final files = await FilePicker.pickFiles(
+        dialogTitle: l10n.chatChooseAttachFile,
+      );
       if (!mounted || files.isEmpty) return;
       for (final f in files) {
         try {
@@ -252,8 +271,14 @@ class _ComposerState extends ConsumerState<Composer> {
     try {
       final image = await Pasteboard.image;
       if (image == null || image.isEmpty) return;
-      setState(() => _pending.add(PendingFile(
-          'pasted_${DateTime.now().millisecondsSinceEpoch}.png', image)));
+      setState(
+        () => _pending.add(
+          PendingFile(
+            'pasted_${DateTime.now().millisecondsSinceEpoch}.png',
+            image,
+          ),
+        ),
+      );
     } catch (e) {
       log('chat').fine('クリップボードの画像を読めません: $e');
     }
@@ -281,7 +306,9 @@ class _ComposerState extends ConsumerState<Composer> {
     final target = ref.read(composerTargetProvider(sendKey));
     if (text.isEmpty && _pending.isEmpty) return;
 
-    final threadRoot = widget.threadRootId == null ? null : EventId(widget.threadRootId!);
+    final threadRoot = widget.threadRootId == null
+        ? null
+        : EventId(widget.threadRootId!);
     EventId? threadLast;
     if (threadRoot != null) {
       threadLast = EventId(widget.threadLastEventId?.call() ?? threadRoot);
@@ -321,7 +348,8 @@ class _ComposerState extends ConsumerState<Composer> {
         final remainingFiles = files.sublist(sentFiles);
         final hasNewInput = _controller.text.isNotEmpty;
         final currentTarget = ref.read(composerTargetProvider(sendKey));
-        final shouldRestoreText = !textSent &&
+        final shouldRestoreText =
+            !textSent &&
             text.isNotEmpty &&
             !hasNewInput &&
             currentTarget.isEmpty;
@@ -345,8 +373,9 @@ class _ComposerState extends ConsumerState<Composer> {
           }
         });
       }
-      rootMessengerKey.currentState
-          ?.showSnackBar(SnackBar(content: Text(l10n.chatSendFailedWithError('$e'))));
+      rootMessengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text(l10n.chatSendFailedWithError('$e'))),
+      );
     } finally {
       if (mounted) {
         setState(() => _sending = false);
@@ -375,34 +404,45 @@ class _ComposerState extends ConsumerState<Composer> {
 
     final canSend = widget.room.canSendDefaultMessages;
     final l10n = context.l10n;
-    final hint = widget.hint ??
+    final hint =
+        widget.hint ??
         l10n.chatComposerHint(widget.room.getLocalizedDisplayname());
 
     final box = Container(
       decoration: BoxDecoration(
         color: MvColors.input,
         borderRadius: MvRadius.brXl,
-        border: Border.all(color: _dragging ? MvColors.accentBright : MvColors.border, width: _dragging ? 1.5 : 1),
+        border: Border.all(
+          color: _dragging ? MvColors.accentBright : MvColors.border,
+          width: _dragging ? 1.5 : 1,
+        ),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!target.isEmpty) _TargetBar(target: target, onCancel: _cancelTarget),
+          if (!target.isEmpty)
+            _TargetBar(target: target, onCancel: _cancelTarget),
           if (_pending.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final f in List.of(_pending))
-                  InputChip(
-                    avatar: const Icon(Icons.attach_file, size: 16),
-                    label: Text('${f.name}（${formatBytes(f.bytes.length)}）',
-                        style: const TextStyle(fontSize: 12)),
-                    onDeleted: () => setState(() => _pending.remove(f)),
-                    backgroundColor: MvColors.cardRaised,
-                    side: const BorderSide(color: MvColors.border),
-                  ),
-              ]),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final f in List.of(_pending))
+                    InputChip(
+                      avatar: const Icon(Icons.attach_file, size: 16),
+                      label: Text(
+                        '${f.name}（${formatBytes(f.bytes.length)}）',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onDeleted: () => setState(() => _pending.remove(f)),
+                      backgroundColor: MvColors.cardRaised,
+                      side: const BorderSide(color: MvColors.border),
+                    ),
+                ],
+              ),
             ),
           TextField(
             key: const Key('composer.input'),
@@ -417,9 +457,10 @@ class _ComposerState extends ConsumerState<Composer> {
             decoration: InputDecoration(
               hintText: canSend
                   ? hint
-                  : widget.room.encrypted && !widget.room.client.encryptionEnabled
-                      ? l10n.chatCannotPostNoEncryption
-                      : l10n.chatCannotPost,
+                  : widget.room.encrypted &&
+                        !widget.room.client.encryptionEnabled
+                  ? l10n.chatCannotPostNoEncryption
+                  : l10n.chatCannotPost,
               filled: false,
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
@@ -430,56 +471,81 @@ class _ComposerState extends ConsumerState<Composer> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: Row(children: [
-              IconButton(
-                tooltip: l10n.chatAttachFile,
-                onPressed: canSend ? _pickFiles : null,
-                icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
-              ),
-              IconButton(
-                tooltip: l10n.chatEmoji,
-                onPressed: canSend
-                    ? () async {
-                        final emoji = await pickEmoji(context);
-                        if (emoji == null) return;
-                        final sel = _controller.selection;
-                        final pos = sel.isValid ? sel.start : _controller.text.length;
-                        _controller.value = TextEditingValue(
-                          text: _controller.text.replaceRange(pos, sel.isValid ? sel.end : pos, emoji),
-                          selection: TextSelection.collapsed(offset: pos + emoji.length),
-                        );
-                        _focus.requestFocus();
-                      }
-                    : null,
-                icon: const Icon(Icons.emoji_emotions_outlined, size: 20),
-              ),
-              const SizedBox(width: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: MvColors.cardRaised,
-                  borderRadius: MvRadius.brPill,
-                  border: Border.all(color: MvColors.border),
-                ),
-                child: Text('MD', style: MvText.handle),
-              ),
-              const Spacer(),
-              Tooltip(
-                message: target.editing != null
-                    ? l10n.chatSaveWithShortcut(chatSettings.sendKeyMode.shortcutLabel)
-                    : l10n.chatSendWithShortcut(chatSettings.sendKeyMode.shortcutLabel),
-                child: FilledButton.icon(
-                  key: const Key('composer.send'),
-                  onPressed: canSend && !_sending ? _send : null,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                    visualDensity: VisualDensity.compact,
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: l10n.chatAttachFile,
+                  onPressed: canSend ? _pickFiles : null,
+                  icon: const Icon(
+                    Icons.add_photo_alternate_outlined,
+                    size: 20,
                   ),
-                  icon: const Icon(Icons.send, size: 16),
-                  label: Text(target.editing != null ? l10n.commonSave : l10n.chatSend),
                 ),
-              ),
-            ]),
+                IconButton(
+                  tooltip: l10n.chatEmoji,
+                  onPressed: canSend
+                      ? () async {
+                          final emoji = await pickEmoji(context);
+                          if (emoji == null) return;
+                          final sel = _controller.selection;
+                          final pos = sel.isValid
+                              ? sel.start
+                              : _controller.text.length;
+                          _controller.value = TextEditingValue(
+                            text: _controller.text.replaceRange(
+                              pos,
+                              sel.isValid ? sel.end : pos,
+                              emoji,
+                            ),
+                            selection: TextSelection.collapsed(
+                              offset: pos + emoji.length,
+                            ),
+                          );
+                          _focus.requestFocus();
+                        }
+                      : null,
+                  icon: const Icon(Icons.emoji_emotions_outlined, size: 20),
+                ),
+                const SizedBox(width: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: MvColors.cardRaised,
+                    borderRadius: MvRadius.brPill,
+                    border: Border.all(color: MvColors.border),
+                  ),
+                  child: Text('MD', style: MvText.handle),
+                ),
+                const Spacer(),
+                Tooltip(
+                  message: target.editing != null
+                      ? l10n.chatSaveWithShortcut(
+                          chatSettings.sendKeyMode.shortcutLabel,
+                        )
+                      : l10n.chatSendWithShortcut(
+                          chatSettings.sendKeyMode.shortcutLabel,
+                        ),
+                  child: FilledButton.icon(
+                    key: const Key('composer.send'),
+                    onPressed: canSend && !_sending ? _send : null,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 10,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    icon: const Icon(Icons.send, size: 16),
+                    label: Text(
+                      target.editing != null ? l10n.commonSave : l10n.chatSend,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -524,67 +590,95 @@ class _TargetBar extends StatelessWidget {
         borderRadius: MvRadius.brPill,
         border: Border.all(color: MvColors.accent.withValues(alpha: 0.5)),
       ),
-      child: Row(children: [
-        Icon(editing ? Icons.edit_outlined : Icons.reply, size: 14, color: MvColors.accentText),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
+      child: Row(
+        children: [
+          Icon(
+            editing ? Icons.edit_outlined : Icons.reply,
+            size: 14,
+            color: MvColors.accentText,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
               editing
                   ? context.l10n.chatEditingMessage
                   : context.l10n.chatReplyingTo(who),
-              style: const TextStyle(color: MvColors.accentText, fontSize: 12, fontWeight: FontWeight.w600)),
-        ),
-        InkWell(
-          onTap: onCancel,
-          customBorder: const CircleBorder(),
-          child: const Padding(
-            padding: EdgeInsets.all(2),
-            child: Icon(Icons.close, size: 14, color: MvColors.textMuted),
+              style: const TextStyle(
+                color: MvColors.accentText,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
-        ),
-      ]),
+          InkWell(
+            onTap: onCancel,
+            customBorder: const CircleBorder(),
+            child: const Padding(
+              padding: EdgeInsets.all(2),
+              child: Icon(Icons.close, size: 14, color: MvColors.textMuted),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
 class _MentionList extends StatelessWidget {
-  const _MentionList({required this.users, required this.selected, required this.onSelect});
+  const _MentionList({
+    required this.users,
+    required this.selected,
+    required this.onSelect,
+  });
   final List<User> users;
   final int selected;
   final ValueChanged<User> onSelect;
 
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: MvColors.cardRaised,
-          borderRadius: MvRadius.brLg,
-          border: Border.all(color: MvColors.border),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (i, u) in users.indexed)
-              Material(
-                color: i == selected ? MvColors.hover : Colors.transparent,
-                borderRadius: MvRadius.brMd,
-                child: InkWell(
-                  borderRadius: MvRadius.brMd,
-                  onTap: () => onSelect(u),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    child: Row(children: [
-                      MvAvatar(name: u.calcDisplayname(), seed: u.id, mxc: u.avatarUrl, size: 24),
-                      const SizedBox(width: 10),
-                      Text(u.calcDisplayname(), style: MvText.user),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(u.id, style: MvText.handle, overflow: TextOverflow.ellipsis)),
-                    ]),
-                  ),
+    margin: const EdgeInsets.only(bottom: 6),
+    padding: const EdgeInsets.all(6),
+    decoration: BoxDecoration(
+      color: MvColors.cardRaised,
+      borderRadius: MvRadius.brLg,
+      border: Border.all(color: MvColors.border),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, u) in users.indexed)
+          Material(
+            color: i == selected ? MvColors.hover : Colors.transparent,
+            borderRadius: MvRadius.brMd,
+            child: InkWell(
+              borderRadius: MvRadius.brMd,
+              onTap: () => onSelect(u),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  children: [
+                    MvAvatar(
+                      name: u.calcDisplayname(),
+                      seed: u.id,
+                      mxc: u.avatarUrl,
+                      size: 24,
+                    ),
+                    const SizedBox(width: 10),
+                    Text(u.calcDisplayname(), style: MvText.user),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        u.id,
+                        style: MvText.handle,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-          ],
-        ),
-      );
+            ),
+          ),
+      ],
+    ),
+  );
 }

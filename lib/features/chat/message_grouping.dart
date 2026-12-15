@@ -42,7 +42,8 @@ final class DateSeparatorRow<T> extends TimelineRow<T> {
   final DateTime date;
 
   @override
-  bool operator ==(Object other) => other is DateSeparatorRow<T> && other.date == date;
+  bool operator ==(Object other) =>
+      other is DateSeparatorRow<T> && other.date == date;
   @override
   int get hashCode => date.hashCode;
   @override
@@ -75,7 +76,8 @@ List<TimelineRow<T>> groupMessages<T>(List<GroupableItem<T>> items) {
     final newDay = prev == null || _day(prev.time) != day;
     if (newDay) rows.add(DateSeparatorRow<T>(day));
 
-    final continues = !newDay &&
+    final continues =
+        !newDay &&
         item.isMessage &&
         prev.isMessage &&
         !item.isReply &&

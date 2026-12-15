@@ -14,7 +14,11 @@ import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _repo = 'shiroha-a/niboshi';
-const _current = BuildInfo(buildNumber: 100, commitSha: 'aaaaaaa1111', repository: _repo);
+const _current = BuildInfo(
+  buildNumber: 100,
+  commitSha: 'aaaaaaa1111',
+  repository: _repo,
+);
 
 Map<String, Object?> _manifest({
   int build = 120,
@@ -34,7 +38,10 @@ http.Response _ok(Map<String, Object?> manifest) => http.Response.bytes(
 );
 
 RemoteBuild _remote({int build = 120, String commit = 'bbbbbbb2222'}) =>
-    RemoteBuild.fromManifest(_manifest(build: build, commit: commit), repository: _repo)!;
+    RemoteBuild.fromManifest(
+      _manifest(build: build, commit: commit),
+      repository: _repo,
+    )!;
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
@@ -53,19 +60,34 @@ void main() {
   group('formatUpdateError', () {
     test('すべてのエラーコードをユーザー向け文言に変換する', () {
       expect(
-        formatUpdateError(const UpdateCheckFailure(UpdateCheckErrorCode.rateLimited), l10n),
+        formatUpdateError(
+          const UpdateCheckFailure(UpdateCheckErrorCode.rateLimited),
+          l10n,
+        ),
         l10n.updateErrorRateLimited,
       );
       expect(
-        formatUpdateError(const UpdateCheckFailure(UpdateCheckErrorCode.httpError, statusCode: 502), l10n),
+        formatUpdateError(
+          const UpdateCheckFailure(
+            UpdateCheckErrorCode.httpError,
+            statusCode: 502,
+          ),
+          l10n,
+        ),
         l10n.updateErrorHttp(502),
       );
       expect(
-        formatUpdateError(const UpdateCheckFailure(UpdateCheckErrorCode.invalidManifest), l10n),
+        formatUpdateError(
+          const UpdateCheckFailure(UpdateCheckErrorCode.invalidManifest),
+          l10n,
+        ),
         l10n.updateErrorInvalidManifest,
       );
       expect(
-        formatUpdateError(const UpdateCheckFailure(UpdateCheckErrorCode.connectionFailed), l10n),
+        formatUpdateError(
+          const UpdateCheckFailure(UpdateCheckErrorCode.connectionFailed),
+          l10n,
+        ),
         l10n.updateErrorConnectionFailed,
       );
     });
@@ -77,14 +99,35 @@ void main() {
       expect(b.buildNumber, 120);
       expect(b.shortSha, 'bbbbbbb');
       expect(b.title, '新機能 (#80)');
-      expect(b.pageUrl.toString(), 'https://github.com/shiroha-a/niboshi/releases/tag/nightly');
+      expect(
+        b.pageUrl.toString(),
+        'https://github.com/shiroha-a/niboshi/releases/tag/nightly',
+      );
       expect(b.createdAt, DateTime.utc(2026, 12, 13, 8));
     });
 
     test('欠けた値・型の違う値は使わない', () {
-      expect(RemoteBuild.fromManifest({..._manifest(), 'build': '120'}, repository: _repo), isNull);
-      expect(RemoteBuild.fromManifest({..._manifest()}..remove('commit'), repository: _repo), isNull);
-      expect(RemoteBuild.fromManifest({..._manifest(), 'commit': ''}, repository: _repo), isNull);
+      expect(
+        RemoteBuild.fromManifest({
+          ..._manifest(),
+          'build': '120',
+        }, repository: _repo),
+        isNull,
+      );
+      expect(
+        RemoteBuild.fromManifest(
+          {..._manifest()}..remove('commit'),
+          repository: _repo,
+        ),
+        isNull,
+      );
+      expect(
+        RemoteBuild.fromManifest({
+          ..._manifest(),
+          'commit': '',
+        }, repository: _repo),
+        isNull,
+      );
     });
   });
 
@@ -150,17 +193,20 @@ void main() {
     late int status;
     late Map<String, Object?> manifest;
 
-    ProviderContainer make({BuildInfo info = _current}) => ProviderContainer.test(
-      overrides: [
-        buildInfoProvider.overrideWithValue(info),
-        updateHttpClientProvider.overrideWithValue(
-          MockClient((_) async {
-            calls++;
-            return status == 200 ? _ok(manifest) : http.Response('', status);
-          }),
-        ),
-      ],
-    );
+    ProviderContainer make({BuildInfo info = _current}) =>
+        ProviderContainer.test(
+          overrides: [
+            buildInfoProvider.overrideWithValue(info),
+            updateHttpClientProvider.overrideWithValue(
+              MockClient((_) async {
+                calls++;
+                return status == 200
+                    ? _ok(manifest)
+                    : http.Response('', status);
+              }),
+            ),
+          ],
+        );
 
     setUp(() {
       SharedPreferences.setMockInitialValues({});
@@ -185,7 +231,10 @@ void main() {
 
       // 閉じたことは保存されている。
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getString('update_settings.v1'), contains('"dismissedBuild":120'));
+      expect(
+        prefs.getString('update_settings.v1'),
+        contains('"dismissedBuild":120'),
+      );
     });
 
     test('最新なら通知しない', () async {
@@ -201,7 +250,9 @@ void main() {
       final c = make();
       await c.read(updateSettingsProvider.future);
       await c.read(updateCheckProvider.notifier).check();
-      await c.read(updateSettingsProvider.notifier).change((s) => s.copyWith(enabled: false));
+      await c
+          .read(updateSettingsProvider.notifier)
+          .change((s) => s.copyWith(enabled: false));
       expect(c.read(availableUpdateProvider), isNull);
     });
 
@@ -220,7 +271,13 @@ void main() {
       status = 500;
       await c.read(updateCheckProvider.notifier).check();
       final s = c.read(updateCheckProvider);
-      expect(s.error, const UpdateCheckFailure(UpdateCheckErrorCode.httpError, statusCode: 500));
+      expect(
+        s.error,
+        const UpdateCheckFailure(
+          UpdateCheckErrorCode.httpError,
+          statusCode: 500,
+        ),
+      );
       expect(formatUpdateError(s.error!, l10n), contains('HTTP 500'));
       expect(s.checking, isFalse);
       expect(c.read(availableUpdateProvider)?.buildNumber, 120);

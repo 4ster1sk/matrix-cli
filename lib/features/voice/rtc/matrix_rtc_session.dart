@@ -292,8 +292,9 @@ class MatrixRtcSessionManager {
     int Function()? nowMs,
     this.includeLegacyArrayFormat = false,
     StickySyncCollector? stickyCollector,
-  })  : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
-        _stickyCollector = stickyCollector ?? StickySyncCollector.forClient(client) {
+  }) : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
+       _stickyCollector =
+           stickyCollector ?? StickySyncCollector.forClient(client) {
     client.importantStateEvents.addAll(kRtcImportantStateEvents);
   }
 
@@ -370,7 +371,8 @@ class MatrixRtcSessionManager {
             if (!_sessions.containsKey(id)) _sessionForId(id)?.recalculate();
           }
           // to-device で Megolm 鍵が遅れて届いた場合、保留中の暗号化スティッキーイベントを再復号する。
-          if ((sync.toDevice?.isNotEmpty ?? false) && _pendingSticky.isNotEmpty) {
+          if ((sync.toDevice?.isNotEmpty ?? false) &&
+              _pendingSticky.isNotEmpty) {
             for (final id in _pendingSticky.keys.toList()) {
               unawaited(_flushPendingStickyForRoom(id));
             }

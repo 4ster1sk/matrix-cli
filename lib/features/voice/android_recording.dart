@@ -19,7 +19,10 @@ const _channel = MethodChannel('dev.ast.matrixvoice/audio');
 Future<bool> setAndroidKeepRecording(bool keep) async {
   if (!Platform.isAndroid) return false;
   try {
-    return await _channel.invokeMethod<bool>('setKeepRecording', {'enabled': keep}) ?? false;
+    return await _channel.invokeMethod<bool>('setKeepRecording', {
+          'enabled': keep,
+        }) ??
+        false;
   } on Object catch (e, s) {
     log('voice').warning('録音の継続を要求できません（keep=$keep）', e, s);
     return false;

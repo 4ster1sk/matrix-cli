@@ -16,11 +16,7 @@ import '../../core/logging.dart';
 import '../../l10n/generated/app_localizations.dart';
 
 /// ブラウザ側に表示するページ。
-String _resultPage(
-  String title,
-  String body, {
-  required String languageCode,
-}) {
+String _resultPage(String title, String body, {required String languageCode}) {
   const esc = HtmlEscape();
   final safeLang = esc.convert(languageCode.replaceAll('_', '-'));
   final safeTitle = esc.convert(title);
@@ -68,17 +64,19 @@ class LoopbackReceiver {
         final params = req.uri.queryParameters;
         final ok = !params.containsKey('error');
         req.response.headers.contentType = ContentType.html;
-        req.response.write(ok
-            ? _resultPage(
-                l10n.authPageSuccessTitle,
-                l10n.authPageSuccessBody(AppConfig.appName),
-                languageCode: l10n.localeName,
-              )
-            : _resultPage(
-                l10n.authPageFailureTitle,
-                params['error_description'] ?? params['error']!,
-                languageCode: l10n.localeName,
-              ));
+        req.response.write(
+          ok
+              ? _resultPage(
+                  l10n.authPageSuccessTitle,
+                  l10n.authPageSuccessBody(AppConfig.appName),
+                  languageCode: l10n.localeName,
+                )
+              : _resultPage(
+                  l10n.authPageFailureTitle,
+                  params['error_description'] ?? params['error']!,
+                  languageCode: l10n.localeName,
+                ),
+        );
         await req.response.close();
         return params;
       }
@@ -176,7 +174,10 @@ Future<void> loginWithSso(
 
 /// パスワードでログインする。
 Future<void> loginWithPassword(
-    Client client, String user, String password) async {
+  Client client,
+  String user,
+  String password,
+) async {
   await client.login(
     LoginType.mLoginPassword,
     identifier: AuthenticationUserIdentifier(user: user.trim()),
@@ -189,9 +190,9 @@ String defaultDeviceName() {
   final os = Platform.isAndroid
       ? 'Android'
       : Platform.isWindows
-          ? 'Windows'
-          : Platform.isLinux
-              ? 'Linux'
-              : Platform.operatingSystem;
+      ? 'Windows'
+      : Platform.isLinux
+      ? 'Linux'
+      : Platform.operatingSystem;
   return '${AppConfig.appName} ($os)';
 }

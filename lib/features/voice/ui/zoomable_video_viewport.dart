@@ -165,8 +165,7 @@ class ZoomableVideoViewportState extends State<ZoomableVideoViewport> {
     GestureBinding.instance.pointerSignalResolver.register(event, (e) {
       if (!mounted) return;
       final scroll = e as PointerScrollEvent;
-      final box =
-          _viewportKey.currentContext?.findRenderObject() as RenderBox?;
+      final box = _viewportKey.currentContext?.findRenderObject() as RenderBox?;
       final focal = box != null
           ? box.globalToLocal(scroll.position)
           : scroll.localPosition;
@@ -213,9 +212,7 @@ class ZoomableVideoViewportState extends State<ZoomableVideoViewport> {
         _reclampOnResize(size);
         return GestureDetector(
           key: _viewportKey,
-          onDoubleTap: _isZoomed
-              ? resetZoom
-              : widget.onDoubleTap ?? resetZoom,
+          onDoubleTap: _isZoomed ? resetZoom : widget.onDoubleTap ?? resetZoom,
           child: ClipRRect(
             borderRadius: widget.borderRadius,
             child: ColoredBox(

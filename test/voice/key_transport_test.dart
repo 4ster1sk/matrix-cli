@@ -305,13 +305,10 @@ void main() {
         );
         fa.flushMicrotasks();
         final remotes = keys.where((k) => !k.isLocal).toList();
-        expect(
-          remotes.map((k) => k.backendIdentity),
-          [
-            '@bob:x:B',
-            computeHashedBackendIdentity('@bob:x', '@bob:x:B'),
-          ],
-        );
+        expect(remotes.map((k) => k.backendIdentity), [
+          '@bob:x:B',
+          computeHashedBackendIdentity('@bob:x', '@bob:x:B'),
+        ]);
         for (final remote in remotes) {
           expect(remote.index, 5);
           expect(remote.key, key);
@@ -339,13 +336,10 @@ void main() {
         memberships.add(member('@erin:x', 'E'));
         mgr.onMembershipsUpdate();
         fa.flushMicrotasks();
-        expect(
-          keys.where((k) => !k.isLocal).map((k) => k.backendIdentity),
-          [
-            '@erin:x:E',
-            computeHashedBackendIdentity('@erin:x', '@erin:x:E'),
-          ],
-        );
+        expect(keys.where((k) => !k.isLocal).map((k) => k.backendIdentity), [
+          '@erin:x:E',
+          computeHashedBackendIdentity('@erin:x', '@erin:x:E'),
+        ]);
       });
     });
     test('新規参加によるローテーションの sendKey 失敗後、10 秒以内の再配布でも新しい送信鍵が有効化される', () {
@@ -432,86 +426,91 @@ void main() {
       });
     });
 
-    test('初回鍵 (index 0) の sendKey 失敗後、10 秒以内は index 0 をそのまま配り、10 秒経過後はローテーションする',
-        () {
-      fakeAsync((async) {
-        setup(async);
-        api.failRemaining = 1;
-        mgr.onMembershipsUpdate();
-        fa.flushMicrotasks();
-        expect(api.sent, isEmpty);
-        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
+    test(
+      '初回鍵 (index 0) の sendKey 失敗後、10 秒以内は index 0 をそのまま配り、10 秒経過後はローテーションする',
+      () {
+        fakeAsync((async) {
+          setup(async);
+          api.failRemaining = 1;
+          mgr.onMembershipsUpdate();
+          fa.flushMicrotasks();
+          expect(api.sent, isEmpty);
+          expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
 
-        fa.elapse(const Duration(seconds: 1));
-        mgr.onMembershipsUpdate();
-        fa.flushMicrotasks();
-        fa.elapse(const Duration(milliseconds: 1000));
+          fa.elapse(const Duration(seconds: 1));
+          mgr.onMembershipsUpdate();
+          fa.flushMicrotasks();
+          fa.elapse(const Duration(milliseconds: 1000));
 
-        expect(api.sent, hasLength(1));
-        expect((api.sent.single.content['media_key']! as Map)['index'], 0);
-        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
-      });
+          expect(api.sent, hasLength(1));
+          expect((api.sent.single.content['media_key']! as Map)['index'], 0);
+          expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
+        });
 
-      fakeAsync((async) {
-        setup(async);
-        api.failRemaining = 1;
-        mgr.onMembershipsUpdate();
-        fa.flushMicrotasks();
-        expect(api.sent, isEmpty);
+        fakeAsync((async) {
+          setup(async);
+          api.failRemaining = 1;
+          mgr.onMembershipsUpdate();
+          fa.flushMicrotasks();
+          expect(api.sent, isEmpty);
 
-        // 10 秒経過後の再配布では index 1 へローテーションされる
-        fa.elapse(const Duration(seconds: 11));
-        mgr.onMembershipsUpdate();
-        fa.flushMicrotasks();
-        fa.elapse(const Duration(milliseconds: 1000));
+          // 10 秒経過後の再配布では index 1 へローテーションされる
+          fa.elapse(const Duration(seconds: 11));
+          mgr.onMembershipsUpdate();
+          fa.flushMicrotasks();
+          fa.elapse(const Duration(milliseconds: 1000));
 
-        expect(api.sent, hasLength(1));
-        expect((api.sent.single.content['media_key']! as Map)['index'], 1);
-        expect(mgr.currentKeyIndex, 1);
-        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0, 1]);
-      });
-    });
+          expect(api.sent, hasLength(1));
+          expect((api.sent.single.content['media_key']! as Map)['index'], 1);
+          expect(mgr.currentKeyIndex, 1);
+          expect(keys.where((k) => k.isLocal).map((k) => k.index), [0, 1]);
+        });
+      },
+    );
 
-    test('sendKey 待機中および useKeyDelayMs 待機中に leave() されると送信鍵を進めず _emitOwn しない', () {
-      fakeAsync((async) {
-        setup(async);
-        mgr.onMembershipsUpdate();
-        fa.flushMicrotasks();
+    test(
+      'sendKey 待機中および useKeyDelayMs 待機中に leave() されると送信鍵を進めず _emitOwn しない',
+      () {
+        fakeAsync((async) {
+          setup(async);
+          mgr.onMembershipsUpdate();
+          fa.flushMicrotasks();
 
-        // useKeyDelayMs 待機中に leave()
-        fa.elapse(const Duration(seconds: 11));
-        memberships.add(member('@dave:x', 'D'));
-        mgr.onMembershipsUpdate();
-        fa.flushMicrotasks();
-        expect(api.sent, hasLength(2));
-        expect(mgr.currentKeyIndex, 0);
+          // useKeyDelayMs 待機中に leave()
+          fa.elapse(const Duration(seconds: 11));
+          memberships.add(member('@dave:x', 'D'));
+          mgr.onMembershipsUpdate();
+          fa.flushMicrotasks();
+          expect(api.sent, hasLength(2));
+          expect(mgr.currentKeyIndex, 0);
 
-        unawaited(mgr.leave());
-        fa.elapse(const Duration(milliseconds: 1000));
-        expect(mgr.currentKeyIndex, isNull);
-        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
-      });
+          unawaited(mgr.leave());
+          fa.elapse(const Duration(milliseconds: 1000));
+          expect(mgr.currentKeyIndex, isNull);
+          expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
+        });
 
-      fakeAsync((async) {
-        setup(async);
-        mgr.onMembershipsUpdate();
-        fa.flushMicrotasks();
+        fakeAsync((async) {
+          setup(async);
+          mgr.onMembershipsUpdate();
+          fa.flushMicrotasks();
 
-        // sendKey 待機中に leave()
-        final blocker = Completer<void>();
-        api.blockNextSend = blocker;
-        fa.elapse(const Duration(seconds: 11));
-        memberships.add(member('@dave:x', 'D'));
-        mgr.onMembershipsUpdate();
-        fa.flushMicrotasks();
+          // sendKey 待機中に leave()
+          final blocker = Completer<void>();
+          api.blockNextSend = blocker;
+          fa.elapse(const Duration(seconds: 11));
+          memberships.add(member('@dave:x', 'D'));
+          mgr.onMembershipsUpdate();
+          fa.flushMicrotasks();
 
-        unawaited(mgr.leave());
-        blocker.complete();
-        fa.elapse(const Duration(milliseconds: 1000));
-        expect(mgr.currentKeyIndex, isNull);
-        expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
-      });
-    });
+          unawaited(mgr.leave());
+          blocker.complete();
+          fa.elapse(const Duration(milliseconds: 1000));
+          expect(mgr.currentKeyIndex, isNull);
+          expect(keys.where((k) => k.isLocal).map((k) => k.index), [0]);
+        });
+      },
+    );
 
     void receiveKey(String user, String device, int index, {int fill = 1}) {
       transport.handleToDeviceEvent(
@@ -630,7 +629,10 @@ void main() {
         // 上限を超えても、メンバーの鍵は引き続き設定される。
         final before = keys.where((k) => k.userId == '@bob:x').length;
         receiveKey('@bob:x', 'B', 1);
-        expect(keys.where((k) => k.userId == '@bob:x').length, greaterThan(before));
+        expect(
+          keys.where((k) => k.userId == '@bob:x').length,
+          greaterThan(before),
+        );
         expect(mgr.trackedKeySenderCount, max);
       });
     });
@@ -646,19 +648,20 @@ void main() {
         memberId: '$me:$myDevice',
       );
       final ms = [member(me, myDevice), member('@bob:x', 'B')];
-      final m = RtcEncryptionManager(
-        userId: me,
-        deviceId: myDevice,
-        memberId: '$me:$myDevice',
-        ownBackendIdentities: ['$me:$myDevice'],
-        getMemberships: () => ms,
-        transport: t,
-        onMediaKey: (_) {},
-        useKeyDelayMs: 0,
-        random: Random(1),
-      )
-        ..join()
-        ..onMembershipsUpdate();
+      final m =
+          RtcEncryptionManager(
+              userId: me,
+              deviceId: myDevice,
+              memberId: '$me:$myDevice',
+              ownBackendIdentities: ['$me:$myDevice'],
+              getMemberships: () => ms,
+              transport: t,
+              onMediaKey: (_) {},
+              useKeyDelayMs: 0,
+              random: Random(1),
+            )
+            ..join()
+            ..onMembershipsUpdate();
       t.handleToDeviceEvent(
         type: kCallEncryptionKeysEventType,
         sender: '@bob:x',

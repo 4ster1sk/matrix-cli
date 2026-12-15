@@ -65,8 +65,14 @@ void main() {
     });
 
     test('最後のフレームからタイムアウト以上空いたら途絶え', () {
-      expect(meterStalled(lastFrameMs: 1000, nowMs: 1000 + kMeterStallTimeoutMs - 1), isFalse);
-      expect(meterStalled(lastFrameMs: 1000, nowMs: 1000 + kMeterStallTimeoutMs), isTrue);
+      expect(
+        meterStalled(lastFrameMs: 1000, nowMs: 1000 + kMeterStallTimeoutMs - 1),
+        isFalse,
+      );
+      expect(
+        meterStalled(lastFrameMs: 1000, nowMs: 1000 + kMeterStallTimeoutMs),
+        isTrue,
+      );
     });
 
     test('タイムアウトを指定できる', () {

@@ -23,7 +23,8 @@ void main() {
     when(() => client.deviceName).thenReturn('device');
     when(() => client.deviceID).thenReturn(const DeviceId('DEV1'));
     when(() => client.fetchOwnProfile()).thenAnswer(
-      (_) async => Profile(userId: const UserId('@me:example.org'), displayName: 'Me'),
+      (_) async =>
+          Profile(userId: const UserId('@me:example.org'), displayName: 'Me'),
     );
   });
 

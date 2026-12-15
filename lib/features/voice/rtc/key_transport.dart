@@ -502,9 +502,7 @@ class RtcEncryptionManager {
       active.add('${m.userId}|${m.deviceId}');
     }
     _keyRings.removeWhere((k, _) => !active.contains(k));
-    _tsBuffer.removeWhere(
-      (k, _) => !active.any((p) => k.startsWith('$p|')),
-    );
+    _tsBuffer.removeWhere((k, _) => !active.any((p) => k.startsWith('$p|')));
   }
 
   Future<void> _rollout() async {

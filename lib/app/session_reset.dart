@@ -1,5 +1,7 @@
 // ログアウト / アカウント切り替え時のセッション状態リセット。
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 
@@ -18,11 +20,15 @@ import 'widgets/mxc_image.dart';
 /// ここではリセットしない（別アカウントでログインし直しても表示言語を維持する）。
 void resetSessionProviders(ProviderContainer container) {
   clearMxcThumbCache();
+  // 前アカウントの画面位置が次回起動時に復元されないよう消す。
+  // navProvider は invalidate せずリセットする（空状態の保存で clear を
+  // 上書きしないようにするため）。
+  container.read(navProvider.notifier).resetForLogout();
+  unawaited(container.read(navLocationStoreProvider).clear());
   container
     ..invalidate(e2eeSetupSkippedProvider)
     ..invalidate(cryptoSetupInfoProvider)
     ..invalidate(cryptoSetupStatusProvider)
-    ..invalidate(navProvider)
     ..invalidate(composerTargetProvider)
     ..invalidate(userAvatarFallbackProvider)
     ..invalidate(voiceControllerProvider);

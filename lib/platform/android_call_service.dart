@@ -58,7 +58,8 @@ class _CallTaskHandler extends TaskHandler {
   Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {}
 
   @override
-  void onNotificationButtonPressed(String id) => FlutterForegroundTask.sendDataToMain(id);
+  void onNotificationButtonPressed(String id) =>
+      FlutterForegroundTask.sendDataToMain(id);
 
   @override
   void onNotificationPressed() => FlutterForegroundTask.launchApp();
@@ -66,9 +67,15 @@ class _CallTaskHandler extends TaskHandler {
 
 /// フォアグラウンドサービスの開始・更新・停止。テストで差し替えられるよう分離している。
 abstract interface class CallServiceBackend {
-  Future<ServiceRequestResult> start({required String text, required List<NotificationButton> buttons});
+  Future<ServiceRequestResult> start({
+    required String text,
+    required List<NotificationButton> buttons,
+  });
 
-  Future<ServiceRequestResult> update({required String text, required List<NotificationButton> buttons});
+  Future<ServiceRequestResult> update({
+    required String text,
+    required List<NotificationButton> buttons,
+  });
 
   Future<ServiceRequestResult> stop();
 
@@ -81,23 +88,27 @@ class _ForegroundTaskBackend implements CallServiceBackend {
   final AppLocalizations Function() _l10n;
 
   @override
-  Future<ServiceRequestResult> start({required String text, required List<NotificationButton> buttons}) =>
-      FlutterForegroundTask.startService(
-        serviceId: 4143,
-        serviceTypes: [ForegroundServiceTypes.microphone],
-        notificationTitle: _l10n().callNotificationTitle,
-        notificationText: text,
-        notificationButtons: buttons,
-        callback: callServiceEntryPoint,
-      );
+  Future<ServiceRequestResult> start({
+    required String text,
+    required List<NotificationButton> buttons,
+  }) => FlutterForegroundTask.startService(
+    serviceId: 4143,
+    serviceTypes: [ForegroundServiceTypes.microphone],
+    notificationTitle: _l10n().callNotificationTitle,
+    notificationText: text,
+    notificationButtons: buttons,
+    callback: callServiceEntryPoint,
+  );
 
   @override
-  Future<ServiceRequestResult> update({required String text, required List<NotificationButton> buttons}) =>
-      FlutterForegroundTask.updateService(
-        notificationTitle: _l10n().callNotificationTitle,
-        notificationText: text,
-        notificationButtons: buttons,
-      );
+  Future<ServiceRequestResult> update({
+    required String text,
+    required List<NotificationButton> buttons,
+  }) => FlutterForegroundTask.updateService(
+    notificationTitle: _l10n().callNotificationTitle,
+    notificationText: text,
+    notificationButtons: buttons,
+  );
 
   @override
   Future<ServiceRequestResult> stop() => FlutterForegroundTask.stopService();
@@ -168,7 +179,9 @@ class AndroidCallService {
         channelDescription: _l10n().callNotificationChannelDescription,
         onlyAlertOnce: true,
       ),
-      iosNotificationOptions: const IOSNotificationOptions(showNotification: false),
+      iosNotificationOptions: const IOSNotificationOptions(
+        showNotification: false,
+      ),
       foregroundTaskOptions: buildCallForegroundTaskOptions(),
     );
     FlutterForegroundTask.addTaskDataCallback(_onData);
@@ -186,17 +199,31 @@ class AndroidCallService {
   List<NotificationButton> _buttons(bool muted) {
     final l10n = _l10n();
     return [
-      NotificationButton(id: _btnMute, text: muted ? l10n.callNotificationUnmute : l10n.callNotificationMute),
-      NotificationButton(id: _btnDisconnect, text: l10n.callNotificationDisconnect),
+      NotificationButton(
+        id: _btnMute,
+        text: muted ? l10n.callNotificationUnmute : l10n.callNotificationMute,
+      ),
+      NotificationButton(
+        id: _btnDisconnect,
+        text: l10n.callNotificationDisconnect,
+      ),
     ];
   }
 
   /// 通話の状態に合わせてサービスを開始・更新・停止する。
-  Future<void> update({required bool inCall, required bool muted, String? roomName}) =>
+  Future<void> update({
+    required bool inCall,
+    required bool muted,
+    String? roomName,
+  }) =>
       _enqueue(() => _apply(inCall: inCall, muted: muted, roomName: roomName));
 
   /// 通話中なのにサービスが止まっている場合に開始し直す（アプリ復帰時などに呼ぶ）。
-  Future<void> syncIfInCall({required bool inCall, required bool muted, String? roomName}) => _enqueue(() async {
+  Future<void> syncIfInCall({
+    required bool inCall,
+    required bool muted,
+    String? roomName,
+  }) => _enqueue(() async {
     if (!inCall) return;
     final bool running;
     try {
@@ -220,9 +247,15 @@ class AndroidCallService {
     await _apply(inCall: inCall, muted: muted, roomName: roomName);
   });
 
-  Future<void> _enqueue(Future<void> Function() op) => _queue = _queue.then((_) => op());
+  Future<void> _enqueue(Future<void> Function() op) =>
+      _queue = _queue.then((_) => op());
 
-  Future<void> _apply({required bool inCall, required bool muted, String? roomName, bool retry = true}) async {
+  Future<void> _apply({
+    required bool inCall,
+    required bool muted,
+    String? roomName,
+    bool retry = true,
+  }) async {
     try {
       if (!inCall) {
         if (_running || _maybeRunning) await _stop();
@@ -230,9 +263,14 @@ class AndroidCallService {
       }
       final l10n = _l10n();
       final room = roomName ?? '';
-      final text = muted ? l10n.callNotificationRoomMuted(room) : l10n.callNotificationRoom(room);
+      final text = muted
+          ? l10n.callNotificationRoomMuted(room)
+          : l10n.callNotificationRoom(room);
       if (!_running) {
-        final result = await backend.start(text: text, buttons: _buttons(muted));
+        final result = await backend.start(
+          text: text,
+          buttons: _buttons(muted),
+        );
         if (result is ServiceRequestFailure) {
           if (result.error is! ServiceAlreadyStartedException) {
             // 失敗時は停止扱いのままにし、次の状態変化で開始を再試行する。
@@ -252,7 +290,10 @@ class AndroidCallService {
         }
       }
       if (text != _lastText || l10n.localeName != _lastLocaleName) {
-        final result = await backend.update(text: text, buttons: _buttons(muted));
+        final result = await backend.update(
+          text: text,
+          buttons: _buttons(muted),
+        );
         if (result is ServiceRequestFailure) {
           _log.warning('フォアグラウンドサービスの更新に失敗', result.error);
           _lastText = null;
@@ -260,7 +301,14 @@ class AndroidCallService {
           // サービスが既に止まっていれば開始からやり直す。それ以外は次回更新を再試行する。
           if (result.error is ServiceNotStartedException) {
             _running = false;
-            if (retry) await _apply(inCall: inCall, muted: muted, roomName: roomName, retry: false);
+            if (retry) {
+              await _apply(
+                inCall: inCall,
+                muted: muted,
+                roomName: roomName,
+                retry: false,
+              );
+            }
           }
           return;
         }
@@ -276,7 +324,8 @@ class AndroidCallService {
     final result = await backend.stop();
     _lastText = null;
     _lastLocaleName = null;
-    if (result is ServiceRequestFailure && result.error is! ServiceNotStartedException) {
+    if (result is ServiceRequestFailure &&
+        result.error is! ServiceNotStartedException) {
       // まだ動いている可能性があるので稼働扱いのままにし、次回の停止で再試行する。
       _log.warning('フォアグラウンドサービスの停止に失敗', result.error);
       return;

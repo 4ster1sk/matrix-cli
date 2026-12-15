@@ -21,7 +21,9 @@ Future<void> main() async {
   await ClientManager.initVodozemac();
   await initPlatformBeforeRun();
   final (client, _) = await createDemoClient();
-  final container = ProviderContainer(overrides: [clientProvider.overrideWithValue(client)]);
+  final container = ProviderContainer(
+    overrides: [clientProvider.overrideWithValue(client)],
+  );
   // 起動時の表示: スペース「開発チーム」の #一般
   container.read(navProvider.notifier)
     ..selectSpace(spaceId)

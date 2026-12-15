@@ -25,6 +25,21 @@ Future<void> initPlatformBeforeRun() async {
   if (Platform.isAndroid) AndroidCallService.initBeforeRun();
 }
 
+/// アプリのライフサイクル変化でカメラ配信を自動停止すべきか。
+///
+/// Android / iOS で完全にバックグラウンド（[AppLifecycleState.paused]）へ移行したときだけ
+/// 止める。`inactive` は通知シェードや権限ダイアログの表示でも発火するため使わない。
+/// [cameraActive] は「配信中または開始処理中」を渡す（生成・権限ダイアログ・publish の
+/// 途中でバックグラウンドへ移っても公開されないようにするため）。
+/// 音声通話（Android は `microphone` 型フォアグラウンドサービス、iOS は音声セッション）は
+/// そのまま継続する。
+@visibleForTesting
+bool shouldStopCameraOnLifecycle(
+  AppLifecycleState state, {
+  required bool isMobile,
+  required bool cameraActive,
+}) => isMobile && state == AppLifecycleState.paused && cameraActive;
+
 /// デスクトップ終了時のクリーンアップ（通話退出・PTT 解除・通知停止・DB クローズ）。
 ///
 /// 各処理は個別のタイムアウトと try/catch で保護し、通話退出が遅延・失敗しても
@@ -71,10 +86,12 @@ class PlatformIntegration extends ConsumerStatefulWidget {
   final Widget child;
 
   @override
-  ConsumerState<PlatformIntegration> createState() => _PlatformIntegrationState();
+  ConsumerState<PlatformIntegration> createState() =>
+      _PlatformIntegrationState();
 }
 
-class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with WidgetsBindingObserver {
+class _PlatformIntegrationState extends ConsumerState<PlatformIntegration>
+    with WidgetsBindingObserver {
   DesktopShell? _desktop;
   AndroidCallService? _android;
   NotificationService? _notifications;
@@ -84,7 +101,9 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
 
   VoiceController get _voice => ref.read(voiceControllerProvider);
 
-  NotificationSettings get _settings => ref.read(notificationSettingsProvider).value ?? const NotificationSettings();
+  NotificationSettings get _settings =>
+      ref.read(notificationSettingsProvider).value ??
+      const NotificationSettings();
 
   @override
   void initState() {
@@ -131,7 +150,8 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
     final notifications = _notifications = NotificationService(
       client: _client,
       settings: () => _settings,
-      isRoomVisible: (roomId) => _windowFocused && ref.read(navProvider).roomId == roomId,
+      isRoomVisible: (roomId) =>
+          _windowFocused && ref.read(navProvider).roomId == roomId,
       onOpenRoom: _openRoomFromNotification,
       l10n: () => ref.read(appLocalizationsProvider),
     );
@@ -143,16 +163,28 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appResumed = state == AppLifecycleState.resumed;
+    // Android / iOS でバックグラウンドへ移行したらカメラ配信だけを止める（音声通話は継続）。
+    // 生成〜publish の途中でも中断できるよう、開始処理中（cameraBusy）も対象にする。
+    if (mounted &&
+        shouldStopCameraOnLifecycle(
+          state,
+          isMobile: Platform.isAndroid || Platform.isIOS,
+          cameraActive: _voice.state.cameraEnabled || _voice.state.cameraBusy,
+        )) {
+      unawaited(_voice.setCameraEnabled(false));
+    }
     // 復帰時にサービスが止まっていれば通話中でも開始し直す（OS による停止対策）。
     final android = _android;
     if (state == AppLifecycleState.resumed && android != null && mounted) {
       final call = _voice.state;
       if (shouldRunAndroidCallService(call)) {
-        unawaited(android.syncIfInCall(
-          inCall: true,
-          muted: call.selfMuted || call.selfDeafened,
-          roomName: _roomNameOf(call),
-        ));
+        unawaited(
+          android.syncIfInCall(
+            inCall: true,
+            muted: call.selfMuted || call.selfDeafened,
+            roomName: _roomNameOf(call),
+          ),
+        );
       }
     }
   }
@@ -160,14 +192,18 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
   /// 通話ルームの表示名（未参加・不明なら null）。
   String? _roomNameOf(VoiceCallState call) {
     final roomId = call.roomId;
-    return roomId == null ? null : _client.getRoomById(RoomId(roomId))?.getLocalizedDisplayname();
+    return roomId == null
+        ? null
+        : _client.getRoomById(RoomId(roomId))?.getLocalizedDisplayname();
   }
 
   @override
   void didChangeLocales(List<Locale>? locales) {
     ref
         .read(systemLocalesProvider.notifier)
-        .setLocales(locales ?? WidgetsBinding.instance.platformDispatcher.locales);
+        .setLocales(
+          locales ?? WidgetsBinding.instance.platformDispatcher.locales,
+        );
   }
 
   void _openRoomFromNotification(String roomId) {
@@ -179,13 +215,16 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
     if (!room.isDirectChat) {
       for (final parent in room.spaceParents) {
         final id = parent.roomId;
-        if (id != null && _client.getRoomById(RoomId(id))?.membership == Membership.join) {
+        if (id != null &&
+            _client.getRoomById(RoomId(id))?.membership == Membership.join) {
           spaceId = id;
           break;
         }
       }
       spaceId ??= _client.rooms
-          .where((r) => r.isSpace && r.spaceChildren.any((c) => c.roomId == roomId))
+          .where(
+            (r) => r.isSpace && r.spaceChildren.any((c) => c.roomId == roomId),
+          )
           .map((r) => r.id)
           .firstOrNull;
     }
@@ -196,13 +235,23 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration> with 
     final inCall = call.isActive;
     final roomName = _roomNameOf(call);
     final effectiveMuted = call.selfMuted || call.selfDeafened;
-    unawaited(_desktop?.updateCall(TrayCallState(inCall: inCall, muted: effectiveMuted, roomName: roomName)));
+    unawaited(
+      _desktop?.updateCall(
+        TrayCallState(
+          inCall: inCall,
+          muted: effectiveMuted,
+          roomName: roomName,
+        ),
+      ),
+    );
     // Android はマイク権限が確定してから（connected / reconnecting）サービスを動かす。
-    unawaited(_android?.update(
-      inCall: shouldRunAndroidCallService(call),
-      muted: effectiveMuted,
-      roomName: roomName,
-    ));
+    unawaited(
+      _android?.update(
+        inCall: shouldRunAndroidCallService(call),
+        muted: effectiveMuted,
+        roomName: roomName,
+      ),
+    );
   }
 
   @override

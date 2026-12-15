@@ -17,8 +17,9 @@ import 'key_backup.dart';
 import 'verification_dialog.dart';
 
 /// 「あとで」を押したかどうか（起動中だけ保持）。
-final e2eeSetupSkippedProvider =
-    NotifierProvider<_SkipNotifier, bool>(_SkipNotifier.new);
+final e2eeSetupSkippedProvider = NotifierProvider<_SkipNotifier, bool>(
+  _SkipNotifier.new,
+);
 
 class _SkipNotifier extends Notifier<bool> {
   @override
@@ -72,20 +73,20 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
   }
 
   Future<void> _verifyWithOtherDevice() => _run(() async {
-        final client = ref.read(clientProvider);
-        final ok = await startSelfVerification(context, client);
-        if (!ok) return;
-        final userId = client.userID;
-        if (userId != null) {
-          try {
-            await client.updateUserDeviceKeys(additionalUsers: {userId});
-          } catch (_) {}
-        }
-        try {
-          await client.encryption?.keyManager.loadAllKeys();
-        } catch (_) {}
-        _finish();
-      });
+    final client = ref.read(clientProvider);
+    final ok = await startSelfVerification(context, client);
+    if (!ok) return;
+    final userId = client.userID;
+    if (userId != null) {
+      try {
+        await client.updateUserDeviceKeys(additionalUsers: {userId});
+      } catch (_) {}
+    }
+    try {
+      await client.encryption?.keyManager.loadAllKeys();
+    } catch (_) {}
+    _finish();
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -95,20 +96,28 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            const Icon(Icons.lock_outline, color: MvColors.accentBright),
-            const SizedBox(width: 10),
-            Text(context.l10n.e2eeTitle,
+          Row(
+            children: [
+              const Icon(Icons.lock_outline, color: MvColors.accentBright),
+              const SizedBox(width: 10),
+              Text(
+                context.l10n.e2eeTitle,
                 style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                    color: MvColors.textStrong)),
-          ]),
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: MvColors.textStrong,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
           ..._body(),
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: MvColors.danger, fontSize: 12)),
+            Text(
+              _error!,
+              style: const TextStyle(color: MvColors.danger, fontSize: 12),
+            ),
           ],
         ],
       ),
@@ -122,7 +131,9 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480), child: content),
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: content,
+            ),
           ),
         ),
       ),
@@ -142,9 +153,13 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
         Container(
           padding: const EdgeInsets.all(14),
           decoration: const BoxDecoration(
-              color: MvColors.input, borderRadius: MvRadius.brLg),
-          child: SelectableText(_recoveryKey!,
-              style: MvText.code.copyWith(fontSize: 14, height: 1.6)),
+            color: MvColors.input,
+            borderRadius: MvRadius.brLg,
+          ),
+          child: SelectableText(
+            _recoveryKey!,
+            style: MvText.code.copyWith(fontSize: 14, height: 1.6),
+          ),
         ),
         const SizedBox(height: 10),
         Align(
@@ -154,7 +169,8 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
               await Clipboard.setData(ClipboardData(text: _recoveryKey!));
               if (mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(l10n.e2eeRecoveryKeyCopied)));
+                  SnackBar(content: Text(l10n.e2eeRecoveryKeyCopied)),
+                );
               }
             },
             icon: const Icon(Icons.copy, size: 16),
@@ -165,13 +181,16 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
           contentPadding: EdgeInsets.zero,
           value: _savedConfirmed,
           onChanged: (v) => setState(() => _savedConfirmed = v ?? false),
-          title: Text(l10n.e2eeSavedConfirm,
-              style: const TextStyle(fontSize: 13)),
+          title: Text(
+            l10n.e2eeSavedConfirm,
+            style: const TextStyle(fontSize: 13),
+          ),
           controlAffinity: ListTileControlAffinity.leading,
         ),
         FilledButton(
-            onPressed: _savedConfirmed ? _finish : null,
-            child: Text(l10n.commonDone)),
+          onPressed: _savedConfirmed ? _finish : null,
+          child: Text(l10n.commonDone),
+        ),
       ];
     }
 
@@ -203,13 +222,16 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
             onPressed: _busy
                 ? null
                 : () => _run(() async {
-                      final key = await createCryptoIdentity(client);
-                      setState(() => _recoveryKey = key);
-                    }),
+                    final key = await createCryptoIdentity(client);
+                    setState(() => _recoveryKey = key);
+                  }),
             child: Text(_busy ? l10n.e2eeCreating : l10n.e2eeSetupAction),
           ),
           const SizedBox(height: 8),
-          TextButton(onPressed: _busy ? null : _skip, child: Text(l10n.e2eeLater)),
+          TextButton(
+            onPressed: _busy ? null : _skip,
+            child: Text(l10n.e2eeLater),
+          ),
         ];
       case CryptoSetupStatus.needsRestore:
         return [
@@ -240,19 +262,18 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
               onPressed: _busy
                   ? null
                   : () => _run(() async {
-                        await restoreWithRecoveryKey(
-                            client, _keyInput.text, l10n);
-                        _finish();
-                      }),
-              child: Text(
-                  _busy ? l10n.e2eeRestoring : l10n.e2eeRestoreAction),
+                      await restoreWithRecoveryKey(
+                        client,
+                        _keyInput.text,
+                        l10n,
+                      );
+                      _finish();
+                    }),
+              child: Text(_busy ? l10n.e2eeRestoring : l10n.e2eeRestoreAction),
             ),
           ] else ...[
             const SizedBox(height: 12),
-            Text(
-              l10n.e2eeNoRecoveryKey,
-              style: MvText.dim,
-            ),
+            Text(l10n.e2eeNoRecoveryKey, style: MvText.dim),
           ],
           const SizedBox(height: 8),
           Row(
@@ -263,7 +284,10 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
                 style: TextButton.styleFrom(foregroundColor: MvColors.danger),
                 child: Text(l10n.e2eeResetKey),
               ),
-              TextButton(onPressed: _busy ? null : _skip, child: Text(l10n.e2eeLater)),
+              TextButton(
+                onPressed: _busy ? null : _skip,
+                child: Text(l10n.e2eeLater),
+              ),
             ],
           ),
         ];
@@ -284,8 +308,9 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
         content: Text(l10n.e2eeResetConfirmBody),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.commonCancel)),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.commonCancel),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: MvColors.danger),
             onPressed: () => Navigator.pop(context, true),

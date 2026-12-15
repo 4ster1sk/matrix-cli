@@ -57,8 +57,7 @@ bool meterStalled({
   required int? lastFrameMs,
   required int nowMs,
   int timeoutMs = kMeterStallTimeoutMs,
-}) =>
-    lastFrameMs != null && nowMs - lastFrameMs >= timeoutMs;
+}) => lastFrameMs != null && nowMs - lastFrameMs >= timeoutMs;
 
 /// 無音として扱う下限（dBFS）。
 const double kSilenceDb = -100;

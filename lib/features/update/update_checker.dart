@@ -69,7 +69,9 @@ class RemoteBuild {
       buildNumber: number,
       commitSha: sha,
       pageUrl: nightlyReleasePage(repository),
-      title: title is String && title.isNotEmpty ? title.split('\n').first : null,
+      title: title is String && title.isNotEmpty
+          ? title.split('\n').first
+          : null,
       createdAt: created is String ? DateTime.tryParse(created) : null,
     );
   }
@@ -121,8 +123,9 @@ class UpdateCheckFailure {
   int get hashCode => Object.hash(code, statusCode);
 
   @override
-  String toString() =>
-      statusCode == null ? 'UpdateCheckFailure(${code.name})' : 'UpdateCheckFailure(${code.name}, HTTP $statusCode)';
+  String toString() => statusCode == null
+      ? 'UpdateCheckFailure(${code.name})'
+      : 'UpdateCheckFailure(${code.name}, HTTP $statusCode)';
 }
 
 /// 確かめられなかったとき。
@@ -132,11 +135,13 @@ class UpdateCheckException implements Exception {
   final UpdateCheckErrorCode code;
   final int? statusCode;
 
-  UpdateCheckFailure toFailure() => UpdateCheckFailure(code, statusCode: statusCode);
+  UpdateCheckFailure toFailure() =>
+      UpdateCheckFailure(code, statusCode: statusCode);
 
   @override
-  String toString() =>
-      statusCode == null ? 'UpdateCheckException(${code.name})' : 'UpdateCheckException(${code.name}, HTTP $statusCode)';
+  String toString() => statusCode == null
+      ? 'UpdateCheckException(${code.name})'
+      : 'UpdateCheckException(${code.name}, HTTP $statusCode)';
 }
 
 /// Nightly の最新のビルドを取る。まだ Nightly が無ければ null。

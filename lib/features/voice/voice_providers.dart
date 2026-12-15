@@ -4,13 +4,16 @@
 // 中身は VoiceController（voice_controller.dart）への薄いアダプター。
 
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../app/l10n.dart';
 import '../../core/client_manager.dart';
 import 'audio_settings.dart';
+import 'broadcast_settings.dart';
 import 'ptt_service.dart';
 import 'voice_controller.dart';
 import 'voice_models.dart';
@@ -30,6 +33,14 @@ final voiceControllerProvider = Provider<VoiceController>((ref) {
   return controller;
 });
 
+/// カメラ配信 UI（設定・通話ボタン）を表示するプラットフォームか。
+///
+/// ウィジェット内で `Platform.isAndroid` / `Platform.isIOS` を直接見ると
+/// テストできないため、このプロバイダー経由で判定する（テストでは override する）。
+final voiceCameraUiSupportedProvider = Provider<bool>(
+  (_) => !kIsWeb && (Platform.isAndroid || Platform.isIOS),
+);
+
 /// 自分の通話の状態。
 final voiceCallStateProvider = StreamProvider<VoiceCallState>((ref) async* {
   final c = ref.watch(voiceControllerProvider);
@@ -40,34 +51,34 @@ final voiceCallStateProvider = StreamProvider<VoiceCallState>((ref) async* {
 /// あるルームの通話参加者（自分が参加していなくても分かる）。
 /// 自分が参加中のルームは LiveKit の情報（発話中・ミュート）で補完される。
 /// 誰も見なくなったら購読を解除する。
-final roomVoiceParticipantsProvider =
-    StreamProvider.autoDispose.family<List<VoiceParticipant>, String>((ref, roomId) async* {
-  final c = ref.watch(voiceControllerProvider);
-  final client = ref.watch(clientProvider);
-  List<VoiceParticipant> current() {
-    final room = client.getRoomById(RoomId(roomId));
-    if (room == null) return const [];
-    final state = c.state;
-    if (state.roomId == roomId && state.isActive) return state.participants;
-    return c.roomParticipants(room);
-  }
+final roomVoiceParticipantsProvider = StreamProvider.autoDispose
+    .family<List<VoiceParticipant>, String>((ref, roomId) async* {
+      final c = ref.watch(voiceControllerProvider);
+      final client = ref.watch(clientProvider);
+      List<VoiceParticipant> current() {
+        final room = client.getRoomById(RoomId(roomId));
+        if (room == null) return const [];
+        final state = c.state;
+        if (state.roomId == roomId && state.isActive) return state.participants;
+        return c.roomParticipants(room);
+      }
 
-  yield current();
-  final merged = StreamController<void>();
-  final subs = [
-    c.roomParticipantsChanged.listen((_) => merged.add(null)),
-    c.stateStream.listen((_) => merged.add(null)),
-  ];
-  ref.onDispose(() {
-    for (final s in subs) {
-      unawaited(s.cancel());
-    }
-    unawaited(merged.close());
-  });
-  await for (final _ in merged.stream) {
-    yield current();
-  }
-});
+      yield current();
+      final merged = StreamController<void>();
+      final subs = [
+        c.roomParticipantsChanged.listen((_) => merged.add(null)),
+        c.stateStream.listen((_) => merged.add(null)),
+      ];
+      ref.onDispose(() {
+        for (final s in subs) {
+          unawaited(s.cancel());
+        }
+        unawaited(merged.close());
+      });
+      await for (final _ in merged.stream) {
+        yield current();
+      }
+    });
 
 /// 音声設定（保存済みの値を読み込み、変更すると保存して VoiceController に反映する）。
 class AudioSettingsNotifier extends AsyncNotifier<AudioSettings> {
@@ -94,7 +105,39 @@ class AudioSettingsNotifier extends AsyncNotifier<AudioSettings> {
 }
 
 final audioSettingsProvider =
-    AsyncNotifierProvider<AudioSettingsNotifier, AudioSettings>(AudioSettingsNotifier.new);
+    AsyncNotifierProvider<AudioSettingsNotifier, AudioSettings>(
+      AudioSettingsNotifier.new,
+    );
+
+/// 配信設定（カメラ・将来の画面共有。保存済みの値を読み込み、変更すると保存して
+/// VoiceController に反映する）。
+class BroadcastSettingsNotifier extends AsyncNotifier<BroadcastSettings> {
+  final _store = BroadcastSettingsStore();
+
+  @override
+  Future<BroadcastSettings> build() async {
+    final s = await _store.load();
+    await ref.read(voiceControllerProvider).updateBroadcastSettings(s);
+    return s;
+  }
+
+  Future<void> change(
+    BroadcastSettings Function(BroadcastSettings) change, {
+    bool persist = true,
+  }) async {
+    final next = change(state.value ?? const BroadcastSettings());
+    state = AsyncData(next);
+    if (persist) {
+      await _store.save(next);
+    }
+    await ref.read(voiceControllerProvider).updateBroadcastSettings(next);
+  }
+}
+
+final broadcastSettingsProvider =
+    AsyncNotifierProvider<BroadcastSettingsNotifier, BroadcastSettings>(
+      BroadcastSettingsNotifier.new,
+    );
 
 /// PTT のキー割り当て。音声設定が変わるたびに登録し直す。
 /// アプリのルートで watch しておく（voiceRuntimeProvider）。
@@ -104,17 +147,23 @@ final pttServiceProvider = Provider<PttService>((ref) {
   return service;
 });
 
-/// 音声まわりの常駐処理（設定の読み込み・VoiceController への反映と PTT の登録）。
+/// 音声・配信まわりの常駐処理（設定の読み込み・VoiceController への反映と PTT の登録）。
 final voiceRuntimeProvider = Provider<void>((ref) {
   final voice = ref.watch(voiceControllerProvider);
   final service = ref.watch(pttServiceProvider);
+  final broadcast = ref.watch(broadcastSettingsProvider).value;
+  if (broadcast != null && voice.broadcastSettings != broadcast) {
+    unawaited(voice.updateBroadcastSettings(broadcast));
+  }
   final settings = ref.watch(audioSettingsProvider).value;
   if (settings == null) return;
   if (voice.settings != settings) {
     unawaited(voice.updateSettings(settings));
   }
-  unawaited(service.configure(
-    keyName: settings.pttKey,
-    enabled: settings.inputMode == VoiceInputMode.pushToTalk,
-  ));
+  unawaited(
+    service.configure(
+      keyName: settings.pttKey,
+      enabled: settings.inputMode == VoiceInputMode.pushToTalk,
+    ),
+  );
 });

@@ -68,9 +68,7 @@ void main() {
 
   ProviderContainer useContainer() {
     final container = ProviderContainer(
-      overrides: [
-        voiceControllerProvider.overrideWithValue(mockController),
-      ],
+      overrides: [voiceControllerProvider.overrideWithValue(mockController)],
     );
     addTearDown(container.dispose);
     return container;
@@ -127,8 +125,7 @@ void main() {
     );
   }
 
-  testWidgets('openVoiceSettings で開いた音声設定の最下部がナビゲーションバーに隠れない',
-      (tester) async {
+  testWidgets('openVoiceSettings で開いた音声設定の最下部がナビゲーションバーに隠れない', (tester) async {
     useInsetViewport(tester);
     final container = useContainer();
 
@@ -162,8 +159,7 @@ void main() {
     await expectJoinMuteAboveInset(tester);
   });
 
-  testWidgets('狭い画面の設定から開いた音声ページでも最下部がナビゲーションバーに隠れない',
-      (tester) async {
+  testWidgets('狭い画面の設定から開いた音声ページでも最下部がナビゲーションバーに隠れない', (tester) async {
     useInsetViewport(tester);
     final container = useContainer();
 

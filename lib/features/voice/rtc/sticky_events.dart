@@ -18,10 +18,7 @@ import 'call_membership.dart';
 /// `/sync` の `rooms.join[roomId].sticky.events` から抽出した 1 件のイベント。
 @immutable
 class StickySyncEvent {
-  const StickySyncEvent({
-    required this.roomId,
-    required this.eventJson,
-  });
+  const StickySyncEvent({required this.roomId, required this.eventJson});
 
   final String roomId;
   final Map<String, Object?> eventJson;
@@ -220,10 +217,8 @@ class StickySyncCollector {
 ///
 /// sync 以外の通信（メディア送受信など）はストリームをそのまま透過する。
 class StickySyncHttpClient extends http.BaseClient {
-  StickySyncHttpClient({
-    required this.collector,
-    http.Client? inner,
-  }) : _inner = inner ?? http.Client();
+  StickySyncHttpClient({required this.collector, http.Client? inner})
+    : _inner = inner ?? http.Client();
 
   final StickySyncCollector collector;
   final http.Client _inner;

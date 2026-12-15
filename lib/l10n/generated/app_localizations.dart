@@ -193,6 +193,12 @@ abstract class AppLocalizations {
   /// **'音声'**
   String get settingsSectionVoice;
 
+  /// No description provided for @settingsSectionCamera.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラ'**
+  String get settingsSectionCamera;
+
   /// No description provided for @settingsSectionNotifications.
   ///
   /// In ja, this message translates to:
@@ -1945,6 +1951,54 @@ abstract class AppLocalizations {
   /// **'カメラ'**
   String get voiceSourceCamera;
 
+  /// No description provided for @voiceCameraStart.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラをオン'**
+  String get voiceCameraStart;
+
+  /// No description provided for @voiceCameraStop.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラをオフ'**
+  String get voiceCameraStop;
+
+  /// No description provided for @voiceCameraSwitch.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラを切り替え'**
+  String get voiceCameraSwitch;
+
+  /// No description provided for @voiceCameraSwitchConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラを切り替えますか？'**
+  String get voiceCameraSwitchConfirmTitle;
+
+  /// No description provided for @voiceCameraSwitchConfirmToFront.
+  ///
+  /// In ja, this message translates to:
+  /// **'配信中の映像がフロントカメラに切り替わります。'**
+  String get voiceCameraSwitchConfirmToFront;
+
+  /// No description provided for @voiceCameraSwitchConfirmToBack.
+  ///
+  /// In ja, this message translates to:
+  /// **'配信中の映像がリアカメラに切り替わります。'**
+  String get voiceCameraSwitchConfirmToBack;
+
+  /// No description provided for @voiceCameraSwitchConfirmAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'切り替える'**
+  String get voiceCameraSwitchConfirmAction;
+
+  /// No description provided for @voiceCameraDisabledTooltip.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定でカメラが無効になっています'**
+  String get voiceCameraDisabledTooltip;
+
   /// No description provided for @voiceStatusConnected.
   ///
   /// In ja, this message translates to:
@@ -2400,6 +2454,102 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'※ マイク入力ゲインは現在 Linux / Windows のみ対応しています'**
   String get voiceMicGainUnsupported;
+
+  /// No description provided for @voiceCameraSettingsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラ設定'**
+  String get voiceCameraSettingsTitle;
+
+  /// No description provided for @voiceCameraSettingsDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラ配信に使用するカメラと初期の向きを設定します。'**
+  String get voiceCameraSettingsDescription;
+
+  /// No description provided for @voiceCameraBackTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'リアカメラ'**
+  String get voiceCameraBackTitle;
+
+  /// No description provided for @voiceCameraBackSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'背面カメラでの配信を有効にする'**
+  String get voiceCameraBackSub;
+
+  /// No description provided for @voiceCameraFrontTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'フロントカメラ'**
+  String get voiceCameraFrontTitle;
+
+  /// No description provided for @voiceCameraFrontSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'前面カメラでの配信を有効にする'**
+  String get voiceCameraFrontSub;
+
+  /// No description provided for @voiceCameraDefaultFacingTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'初期カメラの向き'**
+  String get voiceCameraDefaultFacingTitle;
+
+  /// No description provided for @voiceCameraFacingBack.
+  ///
+  /// In ja, this message translates to:
+  /// **'リア'**
+  String get voiceCameraFacingBack;
+
+  /// No description provided for @voiceCameraFacingFront.
+  ///
+  /// In ja, this message translates to:
+  /// **'フロント'**
+  String get voiceCameraFacingFront;
+
+  /// No description provided for @voiceCameraAllDisabledHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'すべてのカメラが無効のため配信できません'**
+  String get voiceCameraAllDisabledHint;
+
+  /// No description provided for @voiceCameraBackgroundNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。'**
+  String get voiceCameraBackgroundNote;
+
+  /// No description provided for @voiceErrorCameraDisabled.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定でカメラが無効になっています'**
+  String get voiceErrorCameraDisabled;
+
+  /// No description provided for @voiceErrorCameraPermissionDenied.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラの権限が許可されていません'**
+  String get voiceErrorCameraPermissionDenied;
+
+  /// No description provided for @voiceErrorCameraUnavailable.
+  ///
+  /// In ja, this message translates to:
+  /// **'利用可能なカメラが見つかりません'**
+  String get voiceErrorCameraUnavailable;
+
+  /// No description provided for @voiceErrorCameraPublishFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラ配信の開始に失敗しました'**
+  String get voiceErrorCameraPublishFailed;
+
+  /// No description provided for @voiceErrorCameraSwitchFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラの切り替えに失敗しました'**
+  String get voiceErrorCameraSwitchFailed;
 
   /// No description provided for @voicePttShortcut.
   ///

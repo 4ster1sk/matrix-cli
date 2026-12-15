@@ -39,24 +39,24 @@ bool isVisibleInMainTimeline(Event e) {
 }
 
 CallMemberEventInfo _callMemberInfo(Event e) => CallMemberEventInfo(
-      eventId: e.eventId,
-      type: e.type,
-      content: e.content,
-      sender: e.senderId,
-      originServerTs: e.originServerTs.millisecondsSinceEpoch,
-      stateKey: e.stateKey,
-      prevContent: e.prevContent,
-    );
+  eventId: e.eventId,
+  type: e.type,
+  content: e.content,
+  sender: e.senderId,
+  originServerTs: e.originServerTs.millisecondsSinceEpoch,
+  stateKey: e.stateKey,
+  prevContent: e.prevContent,
+);
 
 /// タイムラインのイベント（古い順）のうち、通話の入退室として表示するもの。
 /// eventId → 入退室。期限を延ばすための送り直しなどは含まない。
 Map<String, CallPresenceChange> callPresenceChangesOf(
-        Iterable<Event> oldestFirst) =>
-    computeCallPresenceChanges([
-      for (final e in oldestFirst)
-        // 取り消されたメンバーシップは content が空になり、退出と区別できない。
-        if (isCallMemberEventType(e.type) && !e.redacted) _callMemberInfo(e),
-    ]);
+  Iterable<Event> oldestFirst,
+) => computeCallPresenceChanges([
+  for (final e in oldestFirst)
+    // 取り消されたメンバーシップは content が空になり、退出と区別できない。
+    if (isCallMemberEventType(e.type) && !e.redacted) _callMemberInfo(e),
+]);
 
 bool isMessageEvent(Event e) =>
     e.type == EventTypes.Message ||
@@ -64,12 +64,12 @@ bool isMessageEvent(Event e) =>
     e.type == EventTypes.Encrypted;
 
 GroupableItem<Event> toGroupable(Event e) => GroupableItem(
-      value: e,
-      senderId: e.senderId,
-      time: e.originServerTs,
-      isMessage: isMessageEvent(e),
-      isReply: e.inReplyToEventId() != null,
-    );
+  value: e,
+  senderId: e.senderId,
+  time: e.originServerTs,
+  isMessage: isMessageEvent(e),
+  isReply: e.inReplyToEventId() != null,
+);
 
 class TimelineData {
   const TimelineData({
@@ -171,11 +171,13 @@ class TimelineNotifier extends AsyncNotifier<TimelineData> {
     final t = _timeline;
     // 破棄後（読み込み完了や更新通知が遅れて届いた場合）は state を触らない。
     if (t == null || !ref.mounted) return;
-    state = AsyncData(TimelineData(
-      timeline: t,
-      version: ++_version,
-      loadingHistory: _loadingHistory,
-    ));
+    state = AsyncData(
+      TimelineData(
+        timeline: t,
+        version: ++_version,
+        loadingHistory: _loadingHistory,
+      ),
+    );
   }
 
   /// 上にスクロールしたときに過去のメッセージを読み込む。

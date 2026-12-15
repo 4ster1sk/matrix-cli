@@ -103,8 +103,7 @@ void main() {
   });
 
   group('performDesktopShutdown', () {
-    test('voice.dispose → ptt/notifications.dispose → client.dispose(closeDatabase: true) の順で実行される',
-        () async {
+    test('voice.dispose → ptt/notifications.dispose → client.dispose(closeDatabase: true) の順で実行される', () async {
       final order = <String>[];
       final voice = _MockVoiceController();
       final client = _MockClient();
@@ -128,8 +127,7 @@ void main() {
       expect(order, ['voice', 'ptt', 'notifications', 'db']);
     });
 
-    test('voice.dispose や ptt.dispose が失敗しても client.dispose(closeDatabase: true) が必ず呼ばれる',
-        () async {
+    test('voice.dispose や ptt.dispose が失敗しても client.dispose(closeDatabase: true) が必ず呼ばれる', () async {
       final voice = _MockVoiceController();
       final client = _MockClient();
       final ptt = _MockPttService();
@@ -167,10 +165,8 @@ void main() {
           closeToTray: () => true,
           onToggleMute: () {},
           onDisconnect: () {},
-          beforeQuit: () => performDesktopShutdown(
-            voice: voice,
-            client: client,
-          ),
+          beforeQuit: () =>
+              performDesktopShutdown(voice: voice, client: client),
           exitFn: exitCodes.add,
         );
 

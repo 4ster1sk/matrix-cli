@@ -15,18 +15,12 @@ void main() {
     });
 
     test('利用可能幅が狭い場合は maxAvailable で上限が制限され最小幅を下回らない', () {
-      expect(
-        clampVoiceChatPaneWidth(450, maxAvailable: 340),
-        340.0,
-      );
+      expect(clampVoiceChatPaneWidth(450, maxAvailable: 340), 340.0);
       expect(
         clampVoiceChatPaneWidth(450, maxAvailable: 200),
         MvSize.voiceChatPaneMin,
       );
-      expect(
-        clampVoiceChatPaneWidth(double.nan, maxAvailable: 310),
-        310.0,
-      );
+      expect(clampVoiceChatPaneWidth(double.nan, maxAvailable: 310), 310.0);
     });
   });
 
