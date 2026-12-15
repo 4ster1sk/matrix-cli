@@ -34,6 +34,8 @@ flutter build linux --release
 
 `cannot copy file to /usr/local/...` と出てビルドが失敗するときは、`build/linux` を消してからビルドし直してください。
 
+セッション D-Bus がある環境では、2 個目の起動は既存インスタンスのウィンドウを前面化して終了します（同じ DB を二重に開きません）。D-Bus がない環境では単一化されません。`flutter run -d linux` する前に、起動中のインスタンスを終了してください。
+
 ## Android
 
 Android SDK Platform 37（`compileSdk`）、JDK 17、NDK が必要です。Rust のターゲットも追加します:

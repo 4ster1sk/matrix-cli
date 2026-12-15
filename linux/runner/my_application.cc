@@ -7,6 +7,9 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  // The window owned by this application. Kept so that activate requests from
+  // later launches can present the existing window instead of opening another.
+  GtkWindow* window;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -14,6 +17,12 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+}
+
+// Called when the window is destroyed. Clears the reference so that a later
+// activate does not use a dangling pointer.
+static void window_destroy_cb(GtkWidget*, MyApplication* self) {
+  self->window = nullptr;
 }
 
 // Queues a resize on every leaf widget below |widget|.
@@ -46,8 +55,20 @@ static gboolean window_map_cb(GtkWidget* window, GdkEvent* event,
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
+  // A second launch only activates this instance. Show the existing window
+  // again, restoring it if it was minimized or hidden (for example to the tray)
+  // instead of creating another one.
+  if (self->window != nullptr) {
+    gtk_widget_show(GTK_WIDGET(self->window));
+    gtk_window_deiconify(self->window);
+    gtk_window_present(self->window);
+    return;
+  }
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  self->window = window;
+  g_signal_connect(window, "destroy", G_CALLBACK(window_destroy_cb), self);
   gtk_window_set_default_size(window, 1280, 720);
 
   // If you want to use a header bar, uncomment the following lines.
@@ -151,9 +172,13 @@ MyApplication* my_application_new() {
   // like GTK and desktop environments map this running application to its
   // corresponding .desktop file. This ensures better integration by allowing
   // the application to be recognized beyond its binary name.
+  // The application ID also makes this instance unique within the session
+  // when a session D-Bus is available: launching the binary again activates
+  // the running instance instead of starting a second process (see
+  // my_application_activate). Without D-Bus, GIO cannot enforce uniqueness.
   g_set_prgname(APPLICATION_ID);
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
-                                     "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+                                     "application-id", APPLICATION_ID,
+                                     nullptr));
 }
