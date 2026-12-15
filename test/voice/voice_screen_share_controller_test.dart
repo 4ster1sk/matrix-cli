@@ -37,10 +37,27 @@ class _MockUser extends Mock implements User {}
 
 class _MockRtpSender extends Mock implements rtc.RTCRtpSender {}
 
-/// `MediaStreamTrack.onEnded` だけを本物のフィールドとして持つフェイク。
+/// `MediaStreamTrack.onEnded` と `stop()` 呼び出し回数を持つフェイク。
 class _FakeMediaStreamTrack extends Fake implements rtc.MediaStreamTrack {
   @override
   void Function()? onEnded;
+
+  int stopCount = 0;
+
+  @override
+  Future<void> stop() async {
+    stopCount++;
+  }
+}
+
+/// 共有ストリーム判定（id 比較）に使うフェイク。
+class _FakeMediaStream extends Fake implements rtc.MediaStream {
+  _FakeMediaStream(this._id);
+
+  final String _id;
+
+  @override
+  String get id => _id;
 }
 
 void main() {
@@ -114,20 +131,31 @@ void main() {
 
   _MockScreenShareVideoTrack screenShareVideoTrack({
     _FakeMediaStreamTrack? mediaTrack,
+    rtc.MediaStream? mediaStream,
   }) {
     final track = _MockScreenShareVideoTrack();
     when(() => track.stop()).thenAnswer((_) async => true);
     when(() => track.dispose()).thenAnswer((_) async => true);
     when(() => track.mediaStreamTrack)
         .thenReturn(mediaTrack ?? _FakeMediaStreamTrack());
+    when(() => track.mediaStream)
+        .thenReturn(mediaStream ?? _FakeMediaStream('stream-video'));
     when(() => track.sender).thenReturn(null);
     return track;
   }
 
-  _MockScreenShareAudioTrack screenShareAudioTrack() {
+  _MockScreenShareAudioTrack screenShareAudioTrack({
+    _FakeMediaStreamTrack? mediaTrack,
+    rtc.MediaStream? mediaStream,
+  }) {
     final track = _MockScreenShareAudioTrack();
+    when(() => track.start()).thenAnswer((_) async => true);
     when(() => track.stop()).thenAnswer((_) async => true);
     when(() => track.dispose()).thenAnswer((_) async => true);
+    when(() => track.mediaStreamTrack)
+        .thenReturn(mediaTrack ?? _FakeMediaStreamTrack());
+    when(() => track.mediaStream)
+        .thenReturn(mediaStream ?? _FakeMediaStream('stream-video'));
     return track;
   }
 
@@ -595,9 +623,18 @@ void main() {
       expect(vc.state.screenShareEnabled, isFalse);
     });
 
-    test('音声の publish に失敗しても映像の共有は続き、音声トラックを破棄する', () async {
-      final video = screenShareVideoTrack();
-      final audio = screenShareAudioTrack();
+    test('音声の publish に失敗しても映像の共有は続き、共有 MediaStream を壊さず音声だけ止める', () async {
+      final sharedStream = _FakeMediaStream('shared-display-stream');
+      final videoMediaTrack = _FakeMediaStreamTrack();
+      final audioMediaTrack = _FakeMediaStreamTrack();
+      final video = screenShareVideoTrack(
+        mediaTrack: videoMediaTrack,
+        mediaStream: sharedStream,
+      );
+      final audio = screenShareAudioTrack(
+        mediaTrack: audioMediaTrack,
+        mediaStream: sharedStream,
+      );
       final videoPub = videoPublication('TR_SHARE', track: video);
       final vc = createController(
         broadcastSettings: const BroadcastSettings(
@@ -620,21 +657,38 @@ void main() {
 
       expect(vc.state.screenShareEnabled, isTrue);
       expect(vc.state.screenShareSourceName, isNull);
-      verify(() => audio.stop()).called(1);
-      verify(() => audio.dispose()).called(1);
+      // publishAudioTrack 内部の shouldStopOnFailure で共有ストリームが破棄されないよう
+      // 先に start() が呼ばれ、失敗時は mediaStreamTrack.stop() のみを呼ぶ。
+      verify(() => audio.start()).called(1);
+      expect(audioMediaTrack.stopCount, 1);
+      verifyNever(() => audio.stop());
+      verifyNever(() => audio.dispose());
+      verifyNever(() => video.stop());
+      verifyNever(() => video.dispose());
+      expect(videoMediaTrack.stopCount, 0);
       verifyNever(() => participant.removePublishedTrack('TR_AUDIO'));
 
       await vc.stopScreenShare();
       verify(() => participant.removePublishedTrack('TR_SHARE')).called(1);
+      verify(() => video.stop()).called(1);
+      verify(() => video.dispose()).called(1);
       expect(vc.state.screenShareEnabled, isFalse);
     });
 
-    test('映像と音声以外の余ったトラックは破棄する', () async {
-      final video = screenShareVideoTrack();
+    test('映像と音声以外の余ったトラックは共有ストリームを壊さず止める', () async {
+      final sharedStream = _FakeMediaStream('shared-display-stream');
+      final video = screenShareVideoTrack(mediaStream: sharedStream);
       final videoPub = videoPublication('TR_SHARE', track: video);
-      final extraVideo = screenShareVideoTrack();
+      final extraSharedMediaTrack = _FakeMediaStreamTrack();
+      final extraSharedVideo = screenShareVideoTrack(
+        mediaTrack: extraSharedMediaTrack,
+        mediaStream: sharedStream,
+      );
+      final extraOtherVideo = screenShareVideoTrack(
+        mediaStream: _FakeMediaStream('other-stream'),
+      );
       final vc = createController(
-        tracksFactory: (_) async => [video, extraVideo],
+        tracksFactory: (_) async => [video, extraSharedVideo, extraOtherVideo],
       );
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
@@ -643,7 +697,7 @@ void main() {
 
       await vc.startScreenShare(sourceId: 'screen:1');
 
-      // 先頭の映像だけが publish され、余った映像は publish されず破棄される。
+      // 先頭の映像だけが publish され、余った映像は publish されない。
       verify(
         () => participant.publishVideoTrack(
           video,
@@ -652,12 +706,18 @@ void main() {
       ).called(1);
       verifyNever(
         () => participant.publishVideoTrack(
-          extraVideo,
+          extraSharedVideo,
           publishOptions: any(named: 'publishOptions'),
         ),
       );
-      verify(() => extraVideo.stop()).called(1);
-      verify(() => extraVideo.dispose()).called(1);
+      // 共有ストリームに属する余りトラックは mediaStreamTrack.stop() のみ呼ぶ。
+      expect(extraSharedMediaTrack.stopCount, 1);
+      verifyNever(() => extraSharedVideo.stop());
+      verifyNever(() => extraSharedVideo.dispose());
+      // 別ストリームの余りトラックはそのまま stop/dispose してよい。
+      verify(() => extraOtherVideo.stop()).called(1);
+      verify(() => extraOtherVideo.dispose()).called(1);
+      verifyNever(() => video.stop());
       expect(vc.state.screenShareEnabled, isTrue);
     });
   });
@@ -1064,6 +1124,60 @@ void main() {
       ).called(1);
       verifyNever(() => participant.removePublishedTrack(any()));
       expect(vc.state.screenShareEnabled, isTrue);
+    });
+
+    test('setParameters が拒否されたら元のエンコーディング値へ戻し、次回再試行できる', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final sender = _MockRtpSender();
+      final encoding = rtc.RTCRtpEncoding(
+        maxBitrate: kDefaultScreenShareBitrateKbps * 1000,
+        maxFramerate: kDefaultScreenShareFps,
+      );
+      final parameters = rtc.RTCRtpParameters(encodings: [encoding]);
+      var callCount = 0;
+      when(() => sender.parameters).thenReturn(parameters);
+      when(() => sender.setParameters(any())).thenAnswer((_) async {
+        callCount++;
+        return callCount >= 2;
+      });
+      when(() => video.sender).thenReturn(sender);
+
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+
+      // 1 回目は拒否される → キャッシュ済み encoding は元の値に戻る。
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(
+          screenShareFps: 45,
+          screenShareBitrateKbps: 6000,
+        ),
+      );
+      expect(encoding.maxBitrate, kDefaultScreenShareBitrateKbps * 1000);
+      expect(encoding.maxFramerate, kDefaultScreenShareFps);
+
+      // 別の値へ変えてから同じ値へ戻したときも、changed == true で再試行され成功する。
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(
+          screenShareFps: 45,
+          screenShareBitrateKbps: 6000,
+        ),
+      );
+      // 同じ BroadcastSettings だと prev == next でスキップされるため、ビットレートを変えて検証。
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(
+          screenShareFps: 45,
+          screenShareBitrateKbps: 6500,
+        ),
+      );
+      expect(callCount, 2);
+      expect(encoding.maxBitrate, 6500 * 1000);
+      expect(encoding.maxFramerate, 45);
     });
   });
 }

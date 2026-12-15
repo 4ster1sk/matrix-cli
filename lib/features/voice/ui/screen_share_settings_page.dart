@@ -13,7 +13,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
-import '../../../l10n/generated/app_localizations.dart';
 import '../broadcast_settings.dart';
 import '../voice_providers.dart';
 import 'voice_settings_widgets.dart';
@@ -70,30 +69,26 @@ class _ScreenShareSettingsPageState
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final resolution in ScreenShareResolution.values)
-                _buildResolutionChip(l10n, settings, resolution),
-            ],
+          child: ScreenShareResolutionChips(
+            keyPrefix: 'screenShareSettings',
+            value: settings.screenShareResolution,
+            onChanged: (resolution) =>
+                _update((s) => s.copyWith(screenShareResolution: resolution)),
           ),
         ),
         const SizedBox(height: 16),
         _buildSliderCard(
-          child: _buildSlider(
-            key: const Key('screenShareSettings.fpsSlider'),
+          child: ScreenShareSettingSlider(
+            sliderKey: const Key('screenShareSettings.fpsSlider'),
             title: l10n.voiceScreenShareFpsTitle,
             formatValue: l10n.voiceScreenShareFpsValue,
-            min: kMinScreenShareFps.toDouble(),
-            max: kMaxScreenShareFps.toDouble(),
+            min: kMinScreenShareFps,
+            max: kMaxScreenShareFps,
             divisions: kMaxScreenShareFps - kMinScreenShareFps,
             value: fps,
-            onChanged: (v) => setState(
-              () => _draggingFps = clampScreenShareFps(v.round()).toDouble(),
-            ),
-            onChangeEnd: (v) {
-              final next = clampScreenShareFps(v.round());
+            clampValue: clampScreenShareFps,
+            onChanged: (v) => setState(() => _draggingFps = v),
+            onChangeEnd: (next) {
               setState(() => _draggingFps = null);
               _update((s) => s.copyWith(screenShareFps: next));
             },
@@ -101,24 +96,20 @@ class _ScreenShareSettingsPageState
         ),
         const SizedBox(height: 10),
         _buildSliderCard(
-          child: _buildSlider(
-            key: const Key('screenShareSettings.bitrateSlider'),
+          child: ScreenShareSettingSlider(
+            sliderKey: const Key('screenShareSettings.bitrateSlider'),
             title: l10n.voiceScreenShareBitrateTitle,
             formatValue: l10n.voiceScreenShareBitrateValue,
-            min: kMinScreenShareBitrateKbps.toDouble(),
-            max: kMaxScreenShareBitrateKbps.toDouble(),
+            min: kMinScreenShareBitrateKbps,
+            max: kMaxScreenShareBitrateKbps,
             // 100 kbps 刻み。
             divisions:
                 (kMaxScreenShareBitrateKbps - kMinScreenShareBitrateKbps) ~/
                 100,
             value: bitrate,
-            onChanged: (v) => setState(
-              () =>
-                  _draggingBitrate = clampScreenShareBitrateKbps(v.round())
-                      .toDouble(),
-            ),
-            onChangeEnd: (v) {
-              final next = clampScreenShareBitrateKbps(v.round());
+            clampValue: clampScreenShareBitrateKbps,
+            onChanged: (v) => setState(() => _draggingBitrate = v),
+            onChangeEnd: (next) {
               setState(() => _draggingBitrate = null);
               _update((s) => s.copyWith(screenShareBitrateKbps: next));
             },
@@ -168,88 +159,10 @@ class _ScreenShareSettingsPageState
           );
   }
 
-  /// 解像度の選択肢（元の解像度 / 720p / 1080p / 1440p）。
-  Widget _buildResolutionChip(
-    AppLocalizations l10n,
-    BroadcastSettings settings,
-    ScreenShareResolution resolution,
-  ) {
-    final selected = settings.screenShareResolution == resolution;
-    return ChoiceChip(
-      key: Key('screenShareSettings.resolution.${resolution.name}'),
-      label: Text(_resolutionLabel(l10n, resolution)),
-      selected: selected,
-      showCheckmark: false,
-      onSelected: (_) =>
-          _update((s) => s.copyWith(screenShareResolution: resolution)),
-      backgroundColor: MvColors.input,
-      selectedColor: MvColors.accentSurface,
-      side: BorderSide(color: selected ? MvColors.accent : MvColors.border),
-      shape: const RoundedRectangleBorder(borderRadius: MvRadius.brPill),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        color: selected ? MvColors.accentText : MvColors.textMuted,
-      ),
-      visualDensity: VisualDensity.compact,
-    );
-  }
-
-  static String _resolutionLabel(
-    AppLocalizations l10n,
-    ScreenShareResolution resolution,
-  ) => switch (resolution) {
-    ScreenShareResolution.source => l10n.voiceScreenShareResolutionSource,
-    ScreenShareResolution.p720 => l10n.voiceScreenShareResolution720,
-    ScreenShareResolution.p1080 => l10n.voiceScreenShareResolution1080,
-    ScreenShareResolution.p1440 => l10n.voiceScreenShareResolution1440,
-  };
-
   Widget _buildSliderCard({required Widget child}) => MvCard(
     shadow: false,
     color: MvColors.cardRaised,
     padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
     child: child,
-  );
-
-  /// 見出し（項目名と現在値）＋スライダー。
-  Widget _buildSlider({
-    required Key key,
-    required String title,
-    required String Function(int value) formatValue,
-    required double min,
-    required double max,
-    required int divisions,
-    required double value,
-    required ValueChanged<double> onChanged,
-    required ValueChanged<double> onChangeEnd,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Row(
-        children: [
-          Expanded(child: Text(title, style: const TextStyle(fontSize: 13))),
-          Text(
-            formatValue(value.round()),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: MvColors.accentText,
-            ),
-          ),
-        ],
-      ),
-      Slider(
-        key: key,
-        min: min,
-        max: max,
-        divisions: divisions,
-        value: value,
-        label: formatValue(value.round()),
-        semanticFormatterCallback: (v) => formatValue(v.round()),
-        onChanged: onChanged,
-        onChangeEnd: onChangeEnd,
-      ),
-    ],
   );
 }

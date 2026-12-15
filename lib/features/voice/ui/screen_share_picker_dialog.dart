@@ -453,61 +453,46 @@ class _ScreenSharePickerDialogState
       const SizedBox(height: 12),
       Text(l10n.voiceScreenShareResolutionTitle, style: MvText.dim),
       const SizedBox(height: 6),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: [
-          for (final resolution in ScreenShareResolution.values)
-            _buildResolutionChip(l10n, settings, resolution),
-        ],
+      ScreenShareResolutionChips(
+        keyPrefix: 'screenSharePicker',
+        value: settings.screenShareResolution,
+        onChanged: (resolution) =>
+            _update((s) => s.copyWith(screenShareResolution: resolution)),
       ),
       const SizedBox(height: 14),
-      _buildSliderHeader(
-        l10n.voiceScreenShareFpsTitle,
-        l10n.voiceScreenShareFpsValue(fps.round()),
-      ),
-      Slider(
-        key: const Key('screenSharePicker.fpsSlider'),
-        min: kMinScreenShareFps.toDouble(),
-        max: kMaxScreenShareFps.toDouble(),
+      ScreenShareSettingSlider(
+        sliderKey: const Key('screenSharePicker.fpsSlider'),
+        title: l10n.voiceScreenShareFpsTitle,
+        titleStyle: MvText.dim,
+        headerPadding: const EdgeInsets.symmetric(horizontal: 2),
+        formatValue: l10n.voiceScreenShareFpsValue,
+        min: kMinScreenShareFps,
+        max: kMaxScreenShareFps,
         divisions: kMaxScreenShareFps - kMinScreenShareFps,
         value: fps,
-        label: l10n.voiceScreenShareFpsValue(fps.round()),
-        semanticFormatterCallback: (v) =>
-            l10n.voiceScreenShareFpsValue(clampScreenShareFps(v.round())),
-        onChanged: (v) => setState(
-          () => _draggingFps = clampScreenShareFps(v.round()).toDouble(),
-        ),
-        onChangeEnd: (v) {
-          final next = clampScreenShareFps(v.round());
+        clampValue: clampScreenShareFps,
+        onChanged: (v) => setState(() => _draggingFps = v),
+        onChangeEnd: (next) {
           setState(() => _draggingFps = null);
           _update((s) => s.copyWith(screenShareFps: next));
         },
       ),
       const SizedBox(height: 4),
-      _buildSliderHeader(
-        l10n.voiceScreenShareBitrateTitle,
-        l10n.voiceScreenShareBitrateValue(bitrate.round()),
-      ),
-      Slider(
-        key: const Key('screenSharePicker.bitrateSlider'),
-        min: kMinScreenShareBitrateKbps.toDouble(),
-        max: kMaxScreenShareBitrateKbps.toDouble(),
+      ScreenShareSettingSlider(
+        sliderKey: const Key('screenSharePicker.bitrateSlider'),
+        title: l10n.voiceScreenShareBitrateTitle,
+        titleStyle: MvText.dim,
+        headerPadding: const EdgeInsets.symmetric(horizontal: 2),
+        formatValue: l10n.voiceScreenShareBitrateValue,
+        min: kMinScreenShareBitrateKbps,
+        max: kMaxScreenShareBitrateKbps,
         // 100 kbps 刻み。
         divisions:
             (kMaxScreenShareBitrateKbps - kMinScreenShareBitrateKbps) ~/ 100,
         value: bitrate,
-        label: l10n.voiceScreenShareBitrateValue(bitrate.round()),
-        semanticFormatterCallback: (v) => l10n.voiceScreenShareBitrateValue(
-          clampScreenShareBitrateKbps(v.round()),
-        ),
-        onChanged: (v) => setState(
-          () =>
-              _draggingBitrate = clampScreenShareBitrateKbps(v.round())
-                  .toDouble(),
-        ),
-        onChangeEnd: (v) {
-          final next = clampScreenShareBitrateKbps(v.round());
+        clampValue: clampScreenShareBitrateKbps,
+        onChanged: (v) => setState(() => _draggingBitrate = v),
+        onChangeEnd: (next) {
           setState(() => _draggingBitrate = null);
           _update((s) => s.copyWith(screenShareBitrateKbps: next));
         },
@@ -525,59 +510,6 @@ class _ScreenSharePickerDialogState
       ),
     ],
   );
-
-  Widget _buildSliderHeader(String title, String value) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 2),
-    child: Row(
-      children: [
-        Expanded(child: Text(title, style: MvText.dim)),
-        Text(
-          value,
-          style: const TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            color: MvColors.accentText,
-          ),
-        ),
-      ],
-    ),
-  );
-
-  Widget _buildResolutionChip(
-    AppLocalizations l10n,
-    BroadcastSettings settings,
-    ScreenShareResolution resolution,
-  ) {
-    final selected = settings.screenShareResolution == resolution;
-    return ChoiceChip(
-      key: Key('screenSharePicker.resolution.${resolution.name}'),
-      label: Text(_resolutionLabel(l10n, resolution)),
-      selected: selected,
-      showCheckmark: false,
-      onSelected: (_) =>
-          _update((s) => s.copyWith(screenShareResolution: resolution)),
-      backgroundColor: MvColors.input,
-      selectedColor: MvColors.accentSurface,
-      side: BorderSide(color: selected ? MvColors.accent : MvColors.border),
-      shape: const RoundedRectangleBorder(borderRadius: MvRadius.brPill),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        color: selected ? MvColors.accentText : MvColors.textMuted,
-      ),
-      visualDensity: VisualDensity.compact,
-    );
-  }
-
-  static String _resolutionLabel(
-    AppLocalizations l10n,
-    ScreenShareResolution resolution,
-  ) => switch (resolution) {
-    ScreenShareResolution.source => l10n.voiceScreenShareResolutionSource,
-    ScreenShareResolution.p720 => l10n.voiceScreenShareResolution720,
-    ScreenShareResolution.p1080 => l10n.voiceScreenShareResolution1080,
-    ScreenShareResolution.p1440 => l10n.voiceScreenShareResolution1440,
-  };
 
   Widget _buildFooter(
     AppLocalizations l10n,

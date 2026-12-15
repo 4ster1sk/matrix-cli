@@ -3039,6 +3039,37 @@ class VoiceController {
     }
   }
 
+  /// [keepVideo] と共有している `MediaStream` を壊さずに [track] だけを止める。
+  ///
+  /// `createScreenShareTracksWithAudio` が返す映像・音声は同一の `MediaStream` に属し、
+  /// `LocalTrack.stop()` は `mediaStream.dispose()` まで呼ぶ。映像を継続したい経路では
+  /// 共有ストリームを破棄せず `mediaStreamTrack.stop()` だけを呼ぶ。
+  Future<void> _stopTrackKeepingSharedStream(
+    lk.LocalTrack track, {
+    required lk.LocalVideoTrack keepVideo,
+  }) async {
+    var sharesStream = true;
+    try {
+      final trackStream = track.mediaStream;
+      final videoStream = keepVideo.mediaStream;
+      sharesStream =
+          identical(trackStream, videoStream) ||
+          trackStream.id == videoStream.id;
+    } on Object {
+      // モック等で mediaStream が未設定の場合は安全側（共有扱い）に倒す。
+      sharesStream = true;
+    }
+    if (!sharesStream) {
+      await _disposeLocalTrack(track);
+      return;
+    }
+    try {
+      await track.mediaStreamTrack.stop();
+    } on Object {
+      // 既に止まっている。
+    }
+  }
+
   // ===================================================================
   // ローカル画面共有配信
   // ===================================================================
@@ -3170,7 +3201,11 @@ class VoiceController {
       }
     }
     for (final extra in extras) {
-      await _disposeLocalTrack(extra);
+      if (videoTrack != null) {
+        await _stopTrackKeepingSharedStream(extra, keepVideo: videoTrack);
+      } else {
+        await _disposeLocalTrack(extra);
+      }
     }
     Future<void> discardTracks() async {
       await _disposeLocalTrack(videoTrack);
@@ -3231,18 +3266,23 @@ class VoiceController {
       return;
     }
     // 映像が公開できたときだけシステム音声を続けて公開する。音声だけ失敗しても
-    // 映像の共有は続け、音声トラックは破棄する。
+    // 映像の共有は続け、共有 MediaStream を壊さないよう音声トラック本体だけを止める。
+    //
+    // `publishAudioTrack` は `track.isActive == false` のまま失敗すると内部で
+    // `track.stop()`（= `mediaStream.dispose()`）を呼んで映像のストリームまで壊すため、
+    // 先に `audio.start()` でアクティブ化してから publish する。
     lk.LocalTrackPublication<lk.LocalAudioTrack>? audioPublication;
     final audio = audioTrack;
     if (audio != null) {
       try {
+        await audio.start();
         audioPublication = await local.publishAudioTrack(
           audio,
           publishOptions: const lk.AudioPublishOptions(red: false),
         );
       } on Object catch (e) {
         log('voice').warning('画面共有の音声トラックの publish に失敗しました', e);
-        await _disposeLocalTrack(audio);
+        await _stopTrackKeepingSharedStream(audio, keepVideo: video);
         audioTrack = null;
       }
     }
@@ -3439,6 +3479,16 @@ class VoiceController {
       final maxBitrate =
           clampScreenShareBitrateKbps(settings.screenShareBitrateKbps) * 1000;
       final maxFramerate = clampScreenShareFps(settings.screenShareFps);
+      final previous = [
+        for (final e in encodings) (e.maxBitrate, e.maxFramerate),
+      ];
+      void rollback() {
+        for (var i = 0; i < encodings.length; i++) {
+          encodings[i].maxBitrate = previous[i].$1;
+          encodings[i].maxFramerate = previous[i].$2;
+        }
+      }
+
       var changed = false;
       for (final encoding in encodings) {
         if (encoding.maxBitrate != maxBitrate) {
@@ -3451,9 +3501,15 @@ class VoiceController {
         }
       }
       if (!changed) return;
-      final result = await sender.setParameters(params);
-      if (!result) {
-        log('voice').warning('画面共有のビットレート・フレームレートの反映が拒否されました');
+      try {
+        final result = await sender.setParameters(params);
+        if (!result) {
+          rollback();
+          log('voice').warning('画面共有のビットレート・フレームレートの反映が拒否されました');
+        }
+      } on Object catch (e) {
+        rollback();
+        log('voice').warning('画面共有のビットレート・フレームレートの反映に失敗しました', e);
       }
     } on Object catch (e) {
       log('voice').warning('画面共有のビットレート・フレームレートの反映に失敗しました', e);
