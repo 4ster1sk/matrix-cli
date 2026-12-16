@@ -1,5 +1,7 @@
 // スペース・チャンネル・DM の作成と参加。
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' hide Visibility;
@@ -11,6 +13,7 @@ import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/app_config.dart';
 import '../../core/client_manager.dart';
+import '../../core/logging.dart';
 import 'space_tree.dart';
 
 void _toast(String text) =>
@@ -71,6 +74,162 @@ Future<RoomId> createChannel(
   );
   await parent.setSpaceChild(roomId);
   return roomId;
+}
+
+/// 参加に使う via を決める。
+///
+/// m.space.child の via を優先し、空なら `!localpart:server` 形式のルーム ID の
+/// ドメイン部を 1 件だけ使う。Room v12 の `!hash` 形式ではサーバーを推測
+/// できないので null（サーバーに任せる）。
+List<String>? resolveJoinVia(String roomId, List<String> via) {
+  final normalized = normalizeSpaceVia(via);
+  if (normalized.isNotEmpty) return normalized;
+  final colon = roomId.indexOf(':');
+  if (!roomId.startsWith('!') || colon < 0 || colon == roomId.length - 1) {
+    return null;
+  }
+  return [roomId.substring(colon + 1)];
+}
+
+/// 同期にルームが join として現れるのを待つ購読。
+///
+/// [Client.waitForRoomInSync] は `onSync.stream.firstWhere` を使うため
+/// 外からキャンセルできず、参加失敗やタイムアウトのたびに購読が残る。
+/// ここでは自前で購読し、待機の終了時に必ず解除する。
+class _RoomSyncWait {
+  _RoomSyncWait(Client client, this.roomId) {
+    _subscription = client.onSync.stream.listen(
+      (sync) {
+        if (sync.rooms?.join?.containsKey(roomId) ?? false) _complete();
+      },
+      onError: (Object error, StackTrace stackTrace) {
+        if (!_completer.isCompleted) {
+          _completer.completeError(error, stackTrace);
+        }
+      },
+      onDone: () {
+        if (!_completer.isCompleted) {
+          _completer.completeError(StateError('onSync が閉じられました'));
+        }
+      },
+    );
+    // wait() が呼ばれる前に onSync がエラー・終了すると、エラーが未処理の
+    // 非同期例外として報告されるのを防ぐ。wait() 側では引き続き受け取れる。
+    _completer.future.ignore();
+  }
+
+  final RoomId roomId;
+  final _completer = Completer<void>();
+  late final StreamSubscription<SyncUpdate> _subscription;
+
+  void _complete() {
+    if (!_completer.isCompleted) _completer.complete();
+  }
+
+  /// ルームが join として同期に現れるまで待つ。購読は [wait] の終了時に
+  /// 必ず解除する。待機の失敗はログだけ残して続行する。
+  Future<void> wait(Duration timeout) async {
+    try {
+      await _completer.future.timeout(timeout);
+    } catch (e, s) {
+      log('spaces').warning('ルーム $roomId の参加を確認できませんでした。続行します', e, s);
+    } finally {
+      cancel();
+    }
+  }
+
+  /// 待機を打ち切り、購読を解除する。
+  void cancel() {
+    _complete();
+    unawaited(_subscription.cancel());
+  }
+}
+
+/// 参加済みのルームが同期へ現れるのを待つ。
+///
+/// join の応答より先に `/sync` が処理されていると、その後の sync には
+/// 既存ルームが含まれず待機が永久に続く。そのため既にローカルで参加済みなら
+/// 待たず、待つ場合もタイムアウトして購読を解除する。
+Future<void> waitForRoomJoinInSync(
+  Client client,
+  RoomId roomId, {
+  Duration syncTimeout = const Duration(seconds: 15),
+}) async {
+  if (client.getRoomById(roomId)?.membership == Membership.join) return;
+  await _RoomSyncWait(client, roomId).wait(syncTimeout);
+}
+
+/// ルームに参加し、ローカルに参加済みルームが現れるまで待つ。
+///
+/// `/sync` のレースを避けるため同期の購読は join の前に登録する。同期が
+/// 来なくてもハングしないようタイムアウト付きで待つ。
+Future<RoomId> joinRoomAndWait(
+  Client client,
+  String roomIdOrAlias, {
+  List<String>? via,
+  Duration syncTimeout = const Duration(seconds: 15),
+}) async {
+  final knownRoomId = roomIdOrAlias.startsWith('!')
+      ? RoomId(roomIdOrAlias)
+      : null;
+  final alreadyJoined =
+      knownRoomId != null &&
+      client.getRoomById(knownRoomId)?.membership == Membership.join;
+  final syncWait = (knownRoomId != null && !alreadyJoined)
+      ? _RoomSyncWait(client, knownRoomId)
+      : null;
+
+  final RoomId joinedId;
+  try {
+    joinedId = await client.joinRoom(
+      roomIdOrAlias,
+      via: (via == null || via.isEmpty) ? null : via,
+    );
+  } catch (_) {
+    // 参加に失敗したら待機は不要。購読を必ず解除する。
+    syncWait?.cancel();
+    rethrow;
+  }
+
+  if (client.getRoomById(joinedId)?.membership == Membership.join) {
+    syncWait?.cancel();
+    return joinedId;
+  }
+
+  if (syncWait != null) {
+    await syncWait.wait(syncTimeout);
+  } else {
+    // エイリアス入力など join するまでルーム ID が分からない場合。
+    await waitForRoomJoinInSync(client, joinedId, syncTimeout: syncTimeout);
+  }
+  return joinedId;
+}
+
+/// サイドバーの未参加チャンネルに参加する。
+///
+/// 未参加の子スペース（カテゴリ）配下のチャンネルは、その子スペースの
+/// メンバーシップが参加条件になっている（restricted）ため、先に親へ参加する。
+/// 親への参加に失敗しても（public なチャンネル等）子の参加は試みる。
+Future<RoomId> joinChannel(Client client, ChannelEntry ch) async {
+  final parentSpaceId = ch.parentSpaceId;
+  if (parentSpaceId != null && !ch.parentSpaceJoined) {
+    try {
+      // restricted の判定はサーバー側のメンバーシップで行われるため、
+      // 親の /sync 反映は待たない（待つと子の参加まで最大 15 秒遅れる）。
+      await client.joinRoom(
+        parentSpaceId,
+        via: resolveJoinVia(parentSpaceId, ch.parentSpaceVia),
+      );
+    } catch (e, s) {
+      log('spaces')
+          .warning('親スペース $parentSpaceId に参加できませんでした。チャンネル参加を続行します', e, s);
+    }
+  }
+  return joinRoomAndWait(
+    client,
+    ch.roomId,
+    via: resolveJoinVia(ch.roomId, ch.via),
+  );
 }
 
 Future<void> showCreateChannelDialog(
@@ -163,7 +322,7 @@ Future<void> showCreateChannelDialog(
       kind: selected,
       encrypted: encrypted,
     );
-    await client.waitForRoomInSync(id, join: true);
+    await waitForRoomJoinInSync(client, id);
     ref
         .read(navProvider.notifier)
         .openRoom(
@@ -279,9 +438,7 @@ Future<RoomId> joinByAddress(Client client, String input) async {
     s = Uri.decodeComponent(frag.path);
     via.addAll(frag.queryParametersAll['via'] ?? const []);
   }
-  final id = await client.joinRoom(s, via: via.isEmpty ? null : via);
-  await client.waitForRoomInSync(id, join: true);
-  return id;
+  return joinRoomAndWait(client, s, via: via.isEmpty ? null : via);
 }
 
 /// DM を開始する（既にあればそれを開く）。
