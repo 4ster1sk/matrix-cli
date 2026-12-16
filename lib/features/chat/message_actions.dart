@@ -84,8 +84,8 @@ class MessageActionsHandler {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: MvColors.danger,
-              foregroundColor: Colors.white,
+              backgroundColor: context.mvColors.danger,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(l10n.chatDelete),
@@ -112,16 +112,20 @@ class HoverToolbar extends StatelessWidget {
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.all(6),
-              child: Icon(icon, size: 16, color: color ?? MvColors.textSoft),
+              child: Icon(
+                icon,
+                size: 16,
+                color: color ?? context.mvColors.textSoft,
+              ),
             ),
           ),
         );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(
-        color: MvColors.cardRaised,
+        color: context.mvColors.cardRaised,
         borderRadius: MvRadius.brPill,
-        border: Border.all(color: MvColors.borderStrong),
+        border: Border.all(color: context.mvColors.borderStrong),
         boxShadow: const [
           BoxShadow(
             color: Color(0x40000000),
@@ -154,7 +158,7 @@ class HoverToolbar extends StatelessWidget {
               Icons.delete_outline,
               context.l10n.chatDelete,
               () => unawaited(actions.delete(context)),
-              color: MvColors.danger,
+              color: context.mvColors.danger,
             ),
         ],
       ),
@@ -169,7 +173,7 @@ Future<void> showMessageActionSheet(
 ) {
   return showModalBottomSheet<void>(
     context: context,
-    backgroundColor: MvColors.card,
+    backgroundColor: context.mvColors.card,
     showDragHandle: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: MvRadius.card),
@@ -203,7 +207,7 @@ Future<void> showMessageActionSheet(
                         },
                         child: CircleAvatar(
                           radius: 22,
-                          backgroundColor: MvColors.input,
+                          backgroundColor: context.mvColors.input,
                           child: Text(e, style: const TextStyle(fontSize: 20)),
                         ),
                       ),
@@ -244,13 +248,13 @@ Future<void> showMessageActionSheet(
             ),
             if (a.canDelete)
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.delete_outline,
-                  color: MvColors.danger,
+                  color: context.mvColors.danger,
                 ),
                 title: Text(
                   l10n.chatDelete,
-                  style: const TextStyle(color: MvColors.danger),
+                  style: TextStyle(color: context.mvColors.danger),
                 ),
                 onTap: () {
                   Navigator.pop(context);

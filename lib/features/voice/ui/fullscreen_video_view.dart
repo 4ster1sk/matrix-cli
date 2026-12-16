@@ -107,12 +107,11 @@ class _FullscreenVideoViewState extends State<FullscreenVideoView> {
                                         5,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: MvColors.background.withValues(
-                                          alpha: 0.86,
-                                        ),
+                                        color: context.mvColors.background
+                                            .withValues(alpha: 0.86),
                                         borderRadius: MvRadius.brPill,
                                         border: Border.all(
-                                          color: MvColors.border,
+                                          color: context.mvColors.border,
                                         ),
                                       ),
                                       child: Row(
@@ -123,16 +122,19 @@ class _FullscreenVideoViewState extends State<FullscreenVideoView> {
                                               horizontal: 8,
                                               vertical: 2,
                                             ),
-                                            decoration: const BoxDecoration(
-                                              color: MvColors.accentSurface,
+                                            decoration: BoxDecoration(
+                                              color: context
+                                                  .mvColors
+                                                  .accentSurface,
                                               borderRadius: MvRadius.brPill,
                                             ),
                                             child: Text(
                                               stream.sourceLabel(context.l10n),
-                                              style: const TextStyle(
+                                              style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: FontWeight.w700,
-                                                color: MvColors.accentText,
+                                                color:
+                                                    context.mvColors.accentText,
                                               ),
                                             ),
                                           ),
@@ -142,7 +144,7 @@ class _FullscreenVideoViewState extends State<FullscreenVideoView> {
                                               stream.displayName,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: MvText.user,
+                                              style: context.mvText.user,
                                             ),
                                           ),
                                         ],
@@ -188,16 +190,15 @@ class _FullscreenVideoViewState extends State<FullscreenVideoView> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: MvColors.background.withValues(
-                                      alpha: 0.74,
-                                    ),
+                                    color: context.mvColors.background
+                                        .withValues(alpha: 0.74),
                                     borderRadius: MvRadius.brPill,
                                   ),
                                   child: Text(
                                     context.l10n.voiceZoomHint,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: MvText.dim,
+                                    style: context.mvText.dim,
                                   ),
                                 ),
                               ),
@@ -226,9 +227,9 @@ class _ZoomResetPill extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: context.l10n.voiceZoomReset,
     child: Material(
-      color: MvColors.accentSurface,
-      shape: const StadiumBorder(
-        side: BorderSide(color: MvColors.accentBright),
+      color: context.mvColors.accentSurface,
+      shape: StadiumBorder(
+        side: BorderSide(color: context.mvColors.accentBright),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -240,13 +241,13 @@ class _ZoomResetPill extends StatelessWidget {
             children: [
               Text(
                 '${zoom.toStringAsFixed(1)}x',
-                style: MvText.code.copyWith(
-                  color: MvColors.accentText,
+                style: context.mvText.code.copyWith(
+                  color: context.mvColors.accentText,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(width: 4),
-              const Icon(Icons.refresh, size: 14, color: MvColors.accentText),
+              Icon(Icons.refresh, size: 14, color: context.mvColors.accentText),
             ],
           ),
         ),
@@ -341,7 +342,7 @@ class _FullscreenVideoPageState extends ConsumerState<FullscreenVideoPage> {
     final controller = ref.read(voiceControllerProvider);
     return FullscreenVideoView(
       stream: stream,
-      video: buildLivekitVideo(controller, stream),
+      video: buildLivekitVideo(context, controller, stream),
       hasAudio: stream.hasAudio,
       isAudioMuted: stream.isAudioMuted,
       onToggleAudioMute: () => unawaited(

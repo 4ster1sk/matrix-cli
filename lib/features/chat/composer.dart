@@ -410,10 +410,12 @@ class _ComposerState extends ConsumerState<Composer> {
 
     final box = Container(
       decoration: BoxDecoration(
-        color: MvColors.input,
+        color: context.mvColors.input,
         borderRadius: MvRadius.brXl,
         border: Border.all(
-          color: _dragging ? MvColors.accentBright : MvColors.border,
+          color: _dragging
+              ? context.mvColors.accentBright
+              : context.mvColors.border,
           width: _dragging ? 1.5 : 1,
         ),
       ),
@@ -438,8 +440,8 @@ class _ComposerState extends ConsumerState<Composer> {
                         style: const TextStyle(fontSize: 12),
                       ),
                       onDeleted: () => setState(() => _pending.remove(f)),
-                      backgroundColor: MvColors.cardRaised,
-                      side: const BorderSide(color: MvColors.border),
+                      backgroundColor: context.mvColors.cardRaised,
+                      side: BorderSide(color: context.mvColors.border),
                     ),
                 ],
               ),
@@ -453,7 +455,7 @@ class _ComposerState extends ConsumerState<Composer> {
             maxLines: 8,
             keyboardType: TextInputType.multiline,
             textInputAction: TextInputAction.newline,
-            style: const TextStyle(fontSize: 14, color: MvColors.text),
+            style: TextStyle(fontSize: 14, color: context.mvColors.text),
             decoration: InputDecoration(
               hintText: canSend
                   ? hint
@@ -513,11 +515,11 @@ class _ComposerState extends ConsumerState<Composer> {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: MvColors.cardRaised,
+                    color: context.mvColors.cardRaised,
                     borderRadius: MvRadius.brPill,
-                    border: Border.all(color: MvColors.border),
+                    border: Border.all(color: context.mvColors.border),
                   ),
-                  child: Text('MD', style: MvText.handle),
+                  child: Text('MD', style: context.mvText.handle),
                 ),
                 const Spacer(),
                 Tooltip(
@@ -586,16 +588,18 @@ class _TargetBar extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(10, 10, 10, 0),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: MvColors.accentSurface.withValues(alpha: 0.6),
+        color: context.mvColors.accentSurface.withValues(alpha: 0.6),
         borderRadius: MvRadius.brPill,
-        border: Border.all(color: MvColors.accent.withValues(alpha: 0.5)),
+        border: Border.all(
+          color: context.mvColors.accent.withValues(alpha: 0.5),
+        ),
       ),
       child: Row(
         children: [
           Icon(
             editing ? Icons.edit_outlined : Icons.reply,
             size: 14,
-            color: MvColors.accentText,
+            color: context.mvColors.accentText,
           ),
           const SizedBox(width: 6),
           Expanded(
@@ -603,8 +607,8 @@ class _TargetBar extends StatelessWidget {
               editing
                   ? context.l10n.chatEditingMessage
                   : context.l10n.chatReplyingTo(who),
-              style: const TextStyle(
-                color: MvColors.accentText,
+              style: TextStyle(
+                color: context.mvColors.accentText,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -613,9 +617,13 @@ class _TargetBar extends StatelessWidget {
           InkWell(
             onTap: onCancel,
             customBorder: const CircleBorder(),
-            child: const Padding(
-              padding: EdgeInsets.all(2),
-              child: Icon(Icons.close, size: 14, color: MvColors.textMuted),
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: Icon(
+                Icons.close,
+                size: 14,
+                color: context.mvColors.textMuted,
+              ),
             ),
           ),
         ],
@@ -639,16 +647,16 @@ class _MentionList extends StatelessWidget {
     margin: const EdgeInsets.only(bottom: 6),
     padding: const EdgeInsets.all(6),
     decoration: BoxDecoration(
-      color: MvColors.cardRaised,
+      color: context.mvColors.cardRaised,
       borderRadius: MvRadius.brLg,
-      border: Border.all(color: MvColors.border),
+      border: Border.all(color: context.mvColors.border),
     ),
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         for (final (i, u) in users.indexed)
           Material(
-            color: i == selected ? MvColors.hover : Colors.transparent,
+            color: i == selected ? context.mvColors.hover : Colors.transparent,
             borderRadius: MvRadius.brMd,
             child: InkWell(
               borderRadius: MvRadius.brMd,
@@ -664,12 +672,12 @@ class _MentionList extends StatelessWidget {
                       size: 24,
                     ),
                     const SizedBox(width: 10),
-                    Text(u.calcDisplayname(), style: MvText.user),
+                    Text(u.calcDisplayname(), style: context.mvText.user),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         u.id,
-                        style: MvText.handle,
+                        style: context.mvText.handle,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),

@@ -39,7 +39,10 @@ class CameraSettingsPage extends ConsumerWidget {
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 2),
-        Text(context.l10n.voiceCameraSettingsDescription, style: MvText.dim),
+        Text(
+          context.l10n.voiceCameraSettingsDescription,
+          style: context.mvText.dim,
+        ),
         const SizedBox(height: 20),
         // テストキーは音声設定にあった頃の voiceSettings.* を互換のため維持する。
         Column(
@@ -68,7 +71,10 @@ class CameraSettingsPage extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 14),
-        Text(context.l10n.voiceCameraDefaultFacingTitle, style: MvText.dim),
+        Text(
+          context.l10n.voiceCameraDefaultFacingTitle,
+          style: context.mvText.dim,
+        ),
         const SizedBox(height: 6),
         _CameraFacingSwitch(
           key: const Key('voiceSettings.defaultCameraFacing'),
@@ -81,17 +87,17 @@ class CameraSettingsPage extends ConsumerWidget {
           const SizedBox(height: 6),
           Text(
             context.l10n.voiceCameraAllDisabledHint,
-            style: const TextStyle(fontSize: 11, color: MvColors.warning),
+            style: TextStyle(fontSize: 11, color: context.mvColors.warning),
           ),
         ],
         const SizedBox(height: 12),
         MvCard(
           shadow: false,
-          color: MvColors.cardRaised,
+          color: context.mvColors.cardRaised,
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Text(
             context.l10n.voiceCameraBackgroundNote,
-            style: const TextStyle(fontSize: 11, color: MvColors.textMuted),
+            style: TextStyle(fontSize: 11, color: context.mvColors.textMuted),
           ),
         ),
       ],
@@ -141,7 +147,7 @@ class _CameraFacingSwitch extends StatelessWidget {
               duration: const Duration(milliseconds: 120),
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
-                gradient: on ? MvColors.accentGradient : null,
+                gradient: on ? context.mvColors.accentGradient : null,
                 borderRadius: MvRadius.brPill,
               ),
               alignment: Alignment.center,
@@ -149,10 +155,10 @@ class _CameraFacingSwitch extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!enabled) ...[
-                    const Icon(
+                    Icon(
                       Icons.lock_outline,
                       size: 13,
-                      color: MvColors.textDim,
+                      color: context.mvColors.textDim,
                     ),
                     const SizedBox(width: 4),
                   ],
@@ -162,10 +168,10 @@ class _CameraFacingSwitch extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       fontSize: 13,
                       color: on
-                          ? MvColors.onAccent
+                          ? context.mvColors.onAccent
                           : enabled
-                          ? MvColors.textMuted
-                          : MvColors.textDim,
+                          ? context.mvColors.textMuted
+                          : context.mvColors.textDim,
                     ),
                   ),
                 ],
@@ -179,9 +185,9 @@ class _CameraFacingSwitch extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: MvColors.input,
+        color: context.mvColors.input,
         borderRadius: MvRadius.brPill,
-        border: Border.all(color: MvColors.border),
+        border: Border.all(color: context.mvColors.border),
       ),
       child: Row(
         children: [

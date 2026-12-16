@@ -24,10 +24,10 @@ Future<void> openVoiceSettings(BuildContext context) =>
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (context) => Scaffold(
-          backgroundColor: MvColors.base,
+          backgroundColor: context.mvColors.base,
           appBar: AppBar(
             title: Text(context.l10n.voiceSettings),
-            backgroundColor: MvColors.base,
+            backgroundColor: context.mvColors.base,
           ),
           // AppBar があるため上は詰めず、ナビゲーションバー分の下余白だけ確保する。
           body: const SafeArea(top: false, child: VoiceSettingsPage()),
@@ -124,12 +124,12 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
     ) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: MvText.dim),
+        Text(title, style: context.mvText.dim),
         const SizedBox(height: 6),
         DropdownButtonFormField<String?>(
           initialValue: list.any((d) => d.id == value) ? value : null,
           isExpanded: true,
-          dropdownColor: MvColors.cardRaised,
+          dropdownColor: context.mvColors.cardRaised,
           items: [
             DropdownMenuItem(
               value: null,
@@ -175,18 +175,18 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 2),
-        Text(context.l10n.voiceSettingsDescription, style: MvText.dim),
+        Text(context.l10n.voiceSettingsDescription, style: context.mvText.dim),
         const SizedBox(height: 20),
         if (!audioBackendAvailable) ...[
           MvCard(
             shadow: false,
-            color: MvColors.cardRaised,
+            color: context.mvColors.cardRaised,
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.warning_amber_rounded,
-                  color: MvColors.warning,
+                  color: context.mvColors.warning,
                   size: 18,
                 ),
                 const SizedBox(width: 8),
@@ -219,7 +219,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
           outDev,
         ],
         const SizedBox(height: 22),
-        Text(context.l10n.voiceInputMode, style: MvText.dim),
+        Text(context.l10n.voiceInputMode, style: context.mvText.dim),
         const SizedBox(height: 6),
         _ModeSwitch(
           value: settings.inputMode,
@@ -235,7 +235,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
                     children: [
                       TextSpan(
                         text: context.l10n.voiceInputSensitivityPrefix,
-                        style: MvText.dim,
+                        style: context.mvText.dim,
                       ),
                       TextSpan(
                         text: context.l10n.voiceVadThresholdLabel,
@@ -246,13 +246,16 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
                       ),
                       TextSpan(
                         text: context.l10n.voiceInputSensitivitySuffix,
-                        style: MvText.dim,
+                        style: context.mvText.dim,
                       ),
                     ],
                   ),
                 ),
               ),
-              Text('${settings.vadThresholdDb.round()} dB', style: MvText.code),
+              Text(
+                '${settings.vadThresholdDb.round()} dB',
+                style: context.mvText.code,
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -263,14 +266,14 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
                 unawaited(_update((s) => s.copyWith(vadThresholdDb: v))),
           ),
           const SizedBox(height: 4),
-          Text(context.l10n.voiceVadBelowThreshold, style: MvText.dim),
+          Text(context.l10n.voiceVadBelowThreshold, style: context.mvText.dim),
         ] else
           _PttKeyBox(
             keyName: settings.pttKey,
             onChanged: (k) => unawaited(_update((s) => s.copyWith(pttKey: k))),
           ),
         const SizedBox(height: 24),
-        Text(context.l10n.voiceNoiseSuppression, style: MvText.dim),
+        Text(context.l10n.voiceNoiseSuppression, style: context.mvText.dim),
         const SizedBox(height: 6),
         _NoiseSuppressionSwitch(
           value: settings.noiseSuppressionMode,
@@ -287,7 +290,9 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
                 : context.l10n.voiceRnnoiseWithAecNote,
             style: TextStyle(
               fontSize: 11,
-              color: rnnoiseDisablesAec ? MvColors.warning : MvColors.textDim,
+              color: rnnoiseDisablesAec
+                  ? context.mvColors.warning
+                  : context.mvColors.textDim,
             ),
           ),
         ],
@@ -367,7 +372,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
           ),
         ),
         const SizedBox(height: 24),
-        Text(context.l10n.voiceJoinInitialState, style: MvText.dim),
+        Text(context.l10n.voiceJoinInitialState, style: context.mvText.dim),
         const SizedBox(height: 6),
         KeyedSubtree(
           key: const Key('voiceSettings.joinMuteMode'),
@@ -375,7 +380,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
             key: ValueKey(settings.joinMuteMode),
             initialValue: settings.joinMuteMode,
             isExpanded: true,
-            dropdownColor: MvColors.cardRaised,
+            dropdownColor: context.mvColors.cardRaised,
             items: [
               DropdownMenuItem(
                 value: VoiceJoinMuteMode.speakerMuted,
@@ -410,7 +415,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
           const SizedBox(height: 24),
           Text(
             context.l10n.voiceSettingsBackgroundCallTitle,
-            style: MvText.dim,
+            style: context.mvText.dim,
           ),
           const SizedBox(height: 6),
           _BatteryOptimizationCard(
@@ -447,7 +452,7 @@ class _ModeSwitch extends StatelessWidget {
             duration: const Duration(milliseconds: 120),
             padding: const EdgeInsets.symmetric(vertical: 10),
             decoration: BoxDecoration(
-              gradient: on ? MvColors.accentGradient : null,
+              gradient: on ? context.mvColors.accentGradient : null,
               borderRadius: MvRadius.brPill,
             ),
             alignment: Alignment.center,
@@ -456,7 +461,9 @@ class _ModeSwitch extends StatelessWidget {
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
-                color: on ? MvColors.onAccent : MvColors.textMuted,
+                color: on
+                    ? context.mvColors.onAccent
+                    : context.mvColors.textMuted,
               ),
             ),
           ),
@@ -467,9 +474,9 @@ class _ModeSwitch extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: MvColors.input,
+        color: context.mvColors.input,
         borderRadius: MvRadius.brPill,
-        border: Border.all(color: MvColors.border),
+        border: Border.all(color: context.mvColors.border),
       ),
       child: Row(
         children: [
@@ -519,8 +526,8 @@ class _VadMeter extends StatelessWidget {
                   children: [
                     Container(
                       height: 12,
-                      decoration: const BoxDecoration(
-                        color: MvColors.input,
+                      decoration: BoxDecoration(
+                        color: context.mvColors.input,
                         borderRadius: MvRadius.brPill,
                       ),
                     ),
@@ -532,8 +539,8 @@ class _VadMeter extends StatelessWidget {
                         child: Container(
                           width: w,
                           height: 12,
-                          decoration: const BoxDecoration(
-                            gradient: MvColors.meterGradient,
+                          decoration: BoxDecoration(
+                            gradient: context.mvColors.meterGradient,
                           ),
                         ),
                       ),
@@ -545,7 +552,9 @@ class _VadMeter extends StatelessWidget {
                       child: Container(
                         height: 12,
                         decoration: BoxDecoration(
-                          color: MvColors.background.withValues(alpha: 0.55),
+                          color: context.mvColors.background.withValues(
+                            alpha: 0.55,
+                          ),
                           borderRadius: const BorderRadius.horizontal(
                             left: MvRadius.pill,
                           ),
@@ -561,7 +570,7 @@ class _VadMeter extends StatelessWidget {
                           color: Colors.white,
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: MvColors.accentBright,
+                            color: context.mvColors.accentBright,
                             width: 3,
                           ),
                         ),
@@ -606,7 +615,7 @@ class _PttKeyBoxState extends State<_PttKeyBox> {
         : context.l10n.voicePttGlobalNote;
     return MvCard(
       shadow: false,
-      color: MvColors.cardRaised,
+      color: context.mvColors.cardRaised,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Focus(
         focusNode: _focus,
@@ -637,19 +646,19 @@ class _PttKeyBoxState extends State<_PttKeyBox> {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: MvColors.accentSurface,
+                  color: context.mvColors.accentSurface,
                   borderRadius: MvRadius.brPill,
                   border: Border.all(
                     color: _recording
-                        ? MvColors.warning
-                        : MvColors.accentBright,
+                        ? context.mvColors.warning
+                        : context.mvColors.accentBright,
                   ),
                 ),
                 child: Text(
                   _recording
                       ? context.l10n.voicePttPressKey
                       : PttKeys.label(widget.keyName),
-                  style: MvText.code.copyWith(
+                  style: context.mvText.code.copyWith(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -658,7 +667,7 @@ class _PttKeyBoxState extends State<_PttKeyBox> {
             ),
             Text(
               note,
-              style: const TextStyle(fontSize: 11, color: MvColors.warning),
+              style: TextStyle(fontSize: 11, color: context.mvColors.warning),
             ),
           ],
         ),
@@ -691,7 +700,7 @@ class _NoiseSuppressionSwitch extends StatelessWidget {
               duration: const Duration(milliseconds: 120),
               padding: const EdgeInsets.symmetric(vertical: 10),
               decoration: BoxDecoration(
-                gradient: on ? MvColors.accentGradient : null,
+                gradient: on ? context.mvColors.accentGradient : null,
                 borderRadius: MvRadius.brPill,
               ),
               alignment: Alignment.center,
@@ -701,10 +710,10 @@ class _NoiseSuppressionSwitch extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
                   color: on
-                      ? MvColors.onAccent
+                      ? context.mvColors.onAccent
                       : enabled
-                      ? MvColors.textMuted
-                      : MvColors.textDim,
+                      ? context.mvColors.textMuted
+                      : context.mvColors.textDim,
                 ),
               ),
             ),
@@ -716,9 +725,9 @@ class _NoiseSuppressionSwitch extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: MvColors.input,
+        color: context.mvColors.input,
         borderRadius: MvRadius.brPill,
-        border: Border.all(color: MvColors.border),
+        border: Border.all(color: context.mvColors.border),
       ),
       child: Row(
         children: [
@@ -774,7 +783,7 @@ class _InputGainCardState extends State<_InputGainCard> {
     final boosted = widget.enabled && clamped > 0.05;
     return MvCard(
       shadow: false,
-      color: MvColors.cardRaised,
+      color: context.mvColors.cardRaised,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -793,8 +802,10 @@ class _InputGainCardState extends State<_InputGainCard> {
               Text(
                 _formatDb(clamped),
                 style: boosted
-                    ? MvText.code.copyWith(color: MvColors.warning)
-                    : MvText.code,
+                    ? context.mvText.code.copyWith(
+                        color: context.mvColors.warning,
+                      )
+                    : context.mvText.code,
               ),
             ],
           ),
@@ -802,7 +813,7 @@ class _InputGainCardState extends State<_InputGainCard> {
             min: kMinMicInputGainDb,
             max: kMaxMicInputGainDb,
             value: clamped,
-            activeColor: boosted ? MvColors.warning : null,
+            activeColor: boosted ? context.mvColors.warning : null,
             onChanged: widget.enabled
                 ? (v) {
                     final rounded = _roundHalfDb(v);
@@ -827,7 +838,7 @@ class _InputGainCardState extends State<_InputGainCard> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('-24 dB', style: MvText.handle),
+                Text('-24 dB', style: context.mvText.handle),
                 InkWell(
                   borderRadius: MvRadius.brSm,
                   onTap: widget.enabled
@@ -848,13 +859,15 @@ class _InputGainCardState extends State<_InputGainCard> {
                       child: Text(
                         '0 dB',
                         style: widget.enabled
-                            ? MvText.handle.copyWith(color: MvColors.textMuted)
-                            : MvText.handle,
+                            ? context.mvText.handle.copyWith(
+                                color: context.mvColors.textMuted,
+                              )
+                            : context.mvText.handle,
                       ),
                     ),
                   ),
                 ),
-                Text('+24 dB', style: MvText.handle),
+                Text('+24 dB', style: context.mvText.handle),
               ],
             ),
           ),
@@ -862,7 +875,7 @@ class _InputGainCardState extends State<_InputGainCard> {
             const SizedBox(height: 6),
             Text(
               context.l10n.voiceMicGainUnsupported,
-              style: const TextStyle(fontSize: 11, color: MvColors.textDim),
+              style: TextStyle(fontSize: 11, color: context.mvColors.textDim),
             ),
           ],
         ],
@@ -888,23 +901,23 @@ class _BatteryOptimizationCard extends StatelessWidget {
     final (icon, color, message) = switch (ignoring) {
       true => (
         Icons.battery_saver_rounded,
-        MvColors.online,
+        context.mvColors.online,
         l10n.voiceSettingsBatteryExempt,
       ),
       false => (
         Icons.battery_alert_rounded,
-        MvColors.warning,
+        context.mvColors.warning,
         l10n.voiceSettingsBatteryNotExempt,
       ),
       null => (
         Icons.battery_unknown_rounded,
-        MvColors.textDim,
+        context.mvColors.textDim,
         l10n.voiceSettingsBatteryChecking,
       ),
     };
     return MvCard(
       shadow: false,
-      color: MvColors.cardRaised,
+      color: context.mvColors.cardRaised,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -931,16 +944,16 @@ class _BatteryOptimizationCard extends StatelessWidget {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: MvColors.accentSurface,
+                  color: context.mvColors.accentSurface,
                   borderRadius: MvRadius.brPill,
-                  border: Border.all(color: MvColors.accentBright),
+                  border: Border.all(color: context.mvColors.accentBright),
                 ),
                 child: Text(
                   l10n.voiceSettingsOpenBatterySettings,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: MvColors.accentText,
+                    color: context.mvColors.accentText,
                   ),
                 ),
               ),

@@ -26,7 +26,7 @@ class VoiceSettingsToggleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MvCard(
     shadow: false,
-    color: MvColors.cardRaised,
+    color: context.mvColors.cardRaised,
     child: Material(
       type: MaterialType.transparency,
       child: InkWell(
@@ -41,7 +41,7 @@ class VoiceSettingsToggleCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title, style: const TextStyle(fontSize: 13)),
-                    Text(sub, style: MvText.handle),
+                    Text(sub, style: context.mvText.handle),
                   ],
                 ),
               ),
@@ -87,12 +87,16 @@ class ScreenShareResolutionChips extends StatelessWidget {
       runSpacing: 6,
       children: [
         for (final resolution in ScreenShareResolution.values)
-          _chip(l10n, resolution),
+          _chip(context, l10n, resolution),
       ],
     );
   }
 
-  Widget _chip(AppLocalizations l10n, ScreenShareResolution resolution) {
+  Widget _chip(
+    BuildContext context,
+    AppLocalizations l10n,
+    ScreenShareResolution resolution,
+  ) {
     final selected = value == resolution;
     return ChoiceChip(
       key: Key('$keyPrefix.resolution.${resolution.name}'),
@@ -100,14 +104,18 @@ class ScreenShareResolutionChips extends StatelessWidget {
       selected: selected,
       showCheckmark: false,
       onSelected: (_) => onChanged(resolution),
-      backgroundColor: MvColors.input,
-      selectedColor: MvColors.accentSurface,
-      side: BorderSide(color: selected ? MvColors.accent : MvColors.border),
+      backgroundColor: context.mvColors.input,
+      selectedColor: context.mvColors.accentSurface,
+      side: BorderSide(
+        color: selected ? context.mvColors.accent : context.mvColors.border,
+      ),
       shape: const RoundedRectangleBorder(borderRadius: MvRadius.brPill),
       labelStyle: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.w700,
-        color: selected ? MvColors.accentText : MvColors.textMuted,
+        color: selected
+            ? context.mvColors.accentText
+            : context.mvColors.textMuted,
       ),
       visualDensity: VisualDensity.compact,
     );
@@ -165,10 +173,10 @@ class ScreenShareSettingSlider extends StatelessWidget {
               ),
               Text(
                 formatValue(rounded),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: MvColors.accentText,
+                  color: context.mvColors.accentText,
                 ),
               ),
             ],

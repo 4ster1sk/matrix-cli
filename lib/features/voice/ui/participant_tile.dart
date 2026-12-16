@@ -33,11 +33,13 @@ class ParticipantTile extends ConsumerWidget {
       duration: const Duration(milliseconds: 120),
       decoration: BoxDecoration(
         color: speaking
-            ? MvColors.accentSurface.withValues(alpha: 0.55)
-            : MvColors.cardRaised,
+            ? context.mvColors.accentSurface.withValues(alpha: 0.55)
+            : context.mvColors.cardRaised,
         borderRadius: MvRadius.brCard,
         border: Border.all(
-          color: speaking ? MvColors.accentBright : MvColors.border,
+          color: speaking
+              ? context.mvColors.accentBright
+              : context.mvColors.border,
           width: speaking ? 2 : 1,
         ),
       ),
@@ -64,8 +66,8 @@ class ParticipantTile extends ConsumerWidget {
                 ),
                 decoration: BoxDecoration(
                   color: speaking
-                      ? MvColors.accentSurface
-                      : MvColors.background.withValues(alpha: 0.85),
+                      ? context.mvColors.accentSurface
+                      : context.mvColors.background.withValues(alpha: 0.85),
                   borderRadius: MvRadius.brPill,
                 ),
                 child: Text(
@@ -76,7 +78,9 @@ class ParticipantTile extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: speaking ? MvColors.accentText : MvColors.text,
+                    color: speaking
+                        ? context.mvColors.accentText
+                        : context.mvColors.text,
                   ),
                 ),
               ),
@@ -89,10 +93,10 @@ class ParticipantTile extends ConsumerWidget {
               top: 10,
               child: Tooltip(
                 message: context.l10n.voicePoorConnection,
-                child: const Icon(
+                child: Icon(
                   Icons.network_check,
                   size: 16,
-                  color: MvColors.warning,
+                  color: context.mvColors.warning,
                 ),
               ),
             ),
@@ -103,8 +107,8 @@ class ParticipantTile extends ConsumerWidget {
               child: Container(
                 width: 10,
                 height: 10,
-                decoration: const BoxDecoration(
-                  color: MvColors.accentBright,
+                decoration: BoxDecoration(
+                  color: context.mvColors.accentBright,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -166,16 +170,20 @@ class _StatusIcon extends StatelessWidget {
     }
     if (icon == null) {
       return p.isSpeaking
-          ? const Icon(Icons.graphic_eq, size: 18, color: MvColors.accentBright)
+          ? Icon(
+              Icons.graphic_eq,
+              size: 18,
+              color: context.mvColors.accentBright,
+            )
           : const SizedBox.shrink();
     }
     return Container(
       padding: const EdgeInsets.all(5),
-      decoration: const BoxDecoration(
-        color: MvColors.dangerSurface,
+      decoration: BoxDecoration(
+        color: context.mvColors.dangerSurface,
         shape: BoxShape.circle,
       ),
-      child: Icon(icon, size: 14, color: MvColors.danger),
+      child: Icon(icon, size: 14, color: context.mvColors.danger),
     );
   }
 }
@@ -224,9 +232,11 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
       width: 260,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       decoration: BoxDecoration(
-        color: MvColors.cardRaised,
+        color: context.mvColors.cardRaised,
         borderRadius: MvRadius.brLg,
-        border: Border.all(color: MvColors.accent.withValues(alpha: 0.6)),
+        border: Border.all(
+          color: context.mvColors.accent.withValues(alpha: 0.6),
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x66000000),
@@ -249,14 +259,16 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
                       widget.participant.displayName,
                     ),
                     overflow: TextOverflow.ellipsis,
-                    style: MvText.user,
+                    style: context.mvText.user,
                   ),
                 ),
                 Text(
                   '${(_volume * 100).round()}%',
                   style: boosted
-                      ? MvText.code.copyWith(color: MvColors.warning)
-                      : MvText.code,
+                      ? context.mvText.code.copyWith(
+                          color: context.mvColors.warning,
+                        )
+                      : context.mvText.code,
                 ),
               ],
             ),
@@ -264,7 +276,7 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
               min: kMinParticipantVolume,
               max: kMaxParticipantVolume,
               value: _volume,
-              activeColor: boosted ? MvColors.warning : null,
+              activeColor: boosted ? context.mvColors.warning : null,
               onChanged: _muted ? null : _setVolume,
             ),
             Padding(
@@ -272,7 +284,7 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('0%', style: MvText.handle),
+                  Text('0%', style: context.mvText.handle),
                   InkWell(
                     borderRadius: MvRadius.brSm,
                     onTap: _muted
@@ -288,15 +300,15 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
                         child: Text(
                           '100%',
                           style: _muted
-                              ? MvText.handle
-                              : MvText.handle.copyWith(
-                                  color: MvColors.textMuted,
+                              ? context.mvText.handle
+                              : context.mvText.handle.copyWith(
+                                  color: context.mvColors.textMuted,
                                 ),
                         ),
                       ),
                     ),
                   ),
-                  Text('200%', style: MvText.handle),
+                  Text('200%', style: context.mvText.handle),
                 ],
               ),
             ),

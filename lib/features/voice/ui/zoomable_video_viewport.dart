@@ -216,7 +216,7 @@ class ZoomableVideoViewportState extends State<ZoomableVideoViewport> {
           child: ClipRRect(
             borderRadius: widget.borderRadius,
             child: ColoredBox(
-              color: MvColors.background,
+              color: context.mvColors.background,
               child: InteractiveViewer(
                 transformationController: _controller,
                 minScale: widget.minScale,

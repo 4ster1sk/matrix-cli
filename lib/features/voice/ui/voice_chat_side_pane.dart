@@ -98,10 +98,10 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
                   height: _dragging || _hoveringHandle ? 120 : 48,
                   decoration: BoxDecoration(
                     color: _dragging
-                        ? MvColors.accentBright
+                        ? context.mvColors.accentBright
                         : _hoveringHandle
-                        ? MvColors.borderStrong
-                        : MvColors.border,
+                        ? context.mvColors.borderStrong
+                        : context.mvColors.border,
                     borderRadius: MvRadius.brPill,
                   ),
                 ),
@@ -133,10 +133,10 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
                                     .closeThread(),
                               ),
                               const SizedBox(width: 8),
-                              const Icon(
+                              Icon(
                                 Icons.forum_outlined,
                                 size: 18,
-                                color: MvColors.info,
+                                color: context.mvColors.info,
                               ),
                               const SizedBox(width: 6),
                               Expanded(
@@ -144,7 +144,7 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
                                   context.l10n.chatThreads,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: MvText.header,
+                                  style: context.mvText.header,
                                 ),
                               ),
                               MvRoundButton(

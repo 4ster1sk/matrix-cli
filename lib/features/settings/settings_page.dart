@@ -49,8 +49,8 @@ Future<void> confirmLogout(BuildContext context, Client client) async {
         ),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: MvColors.danger,
-            foregroundColor: Colors.white,
+            backgroundColor: context.mvColors.danger,
+            foregroundColor: Theme.of(context).colorScheme.onError,
           ),
           onPressed: () => Navigator.pop(context, true),
           child: Text(l10n.settingsLogoutAction),
@@ -128,7 +128,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               builder: (routeContext) => Scaffold(
                 appBar: AppBar(
                   title: Text(_titleOf(routeContext.l10n, s)),
-                  backgroundColor: MvColors.base,
+                  backgroundColor: context.mvColors.base,
                 ),
                 // AppBar が status bar 分を処理するので上は詰めない。
                 // 各セクションの ListView は明示 padding を使うため、
@@ -141,10 +141,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       },
     );
     return Scaffold(
-      backgroundColor: MvColors.base,
+      backgroundColor: context.mvColors.base,
       appBar: AppBar(
         title: Text(l10n.settingsTitle),
-        backgroundColor: MvColors.base,
+        backgroundColor: context.mvColors.base,
         surfaceTintColor: Colors.transparent,
       ),
       body: SafeArea(
@@ -230,8 +230,8 @@ class _Nav extends StatelessWidget {
           for (final s in sections)
             ListTile(
               selected: s == selected,
-              selectedTileColor: MvColors.accentSurface,
-              selectedColor: MvColors.accentText,
+              selectedTileColor: context.mvColors.accentSurface,
+              selectedColor: context.mvColors.accentText,
               shape: const RoundedRectangleBorder(borderRadius: MvRadius.brMd),
               leading: Icon(icons[s], size: 20),
               title: Text(
@@ -272,11 +272,13 @@ class _ChoiceCard extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       child: Material(
         color: selected
-            ? MvColors.accentSurface.withValues(alpha: 0.45)
-            : MvColors.cardRaised,
+            ? context.mvColors.accentSurface.withValues(alpha: 0.45)
+            : context.mvColors.cardRaised,
         shape: RoundedRectangleBorder(
           borderRadius: MvRadius.brLg,
-          side: BorderSide(color: selected ? MvColors.accent : MvColors.border),
+          side: BorderSide(
+            color: selected ? context.mvColors.accent : context.mvColors.border,
+          ),
         ),
         child: InkWell(
           key: tapKey,
@@ -291,7 +293,9 @@ class _ChoiceCard extends StatelessWidget {
                       ? Icons.radio_button_checked
                       : Icons.radio_button_unchecked,
                   size: 20,
-                  color: selected ? MvColors.accentBright : MvColors.textMuted,
+                  color: selected
+                      ? context.mvColors.accentBright
+                      : context.mvColors.textMuted,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -307,7 +311,7 @@ class _ChoiceCard extends StatelessWidget {
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 2),
-                        Text(subtitle!, style: MvText.handle),
+                        Text(subtitle!, style: context.mvText.handle),
                       ],
                     ],
                   ),
@@ -367,18 +371,18 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                     children: [
                       Text(
                         snap.data?.displayName ?? '',
-                        style: MvText.header.copyWith(fontSize: 18),
+                        style: context.mvText.header.copyWith(fontSize: 18),
                       ),
                       Text(
                         client.userID ?? '',
-                        style: MvText.handle.copyWith(fontSize: 12),
+                        style: context.mvText.handle.copyWith(fontSize: 12),
                       ),
                       Text(
                         l10n.settingsAccountDevice(
                           client.deviceName ?? '',
                           client.deviceID ?? '',
                         ),
-                        style: MvText.dim,
+                        style: context.mvText.dim,
                       ),
                     ],
                   ),
@@ -386,7 +390,10 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
               ],
             ),
             const SizedBox(height: 24),
-            Text(l10n.settingsAccountDisplayName, style: MvText.section),
+            Text(
+              l10n.settingsAccountDisplayName,
+              style: context.mvText.section,
+            ),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -422,8 +429,8 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
             const SizedBox(height: 32),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                foregroundColor: MvColors.danger,
-                side: const BorderSide(color: MvColors.danger),
+                foregroundColor: context.mvColors.danger,
+                side: BorderSide(color: context.mvColors.danger),
               ),
               onPressed: () => confirmLogout(context, client),
               icon: const Icon(Icons.logout),
@@ -449,32 +456,32 @@ class _SecuritySection extends ConsumerWidget {
     final label = switch (s) {
       CryptoSetupStatus.ready when info!.hasKeyBackup => (
         l10n.settingsSecurityReadyWithBackup,
-        MvColors.accentBright,
+        context.mvColors.accentBright,
         Icons.verified_user,
       ),
       CryptoSetupStatus.ready => (
         l10n.settingsSecurityReadyNoBackup,
-        MvColors.accentBright,
+        context.mvColors.accentBright,
         Icons.verified_user,
       ),
       CryptoSetupStatus.needsRestore => (
         l10n.settingsSecurityUnverified,
-        MvColors.warning,
+        context.mvColors.warning,
         Icons.gpp_maybe_outlined,
       ),
       CryptoSetupStatus.notInitialized => (
         l10n.settingsSecurityNotInitialized,
-        MvColors.warning,
+        context.mvColors.warning,
         Icons.gpp_maybe_outlined,
       ),
       CryptoSetupStatus.unavailable => (
         l10n.settingsSecurityUnavailable,
-        MvColors.danger,
+        context.mvColors.danger,
         Icons.error_outline,
       ),
       null => (
         l10n.settingsSecurityChecking,
-        MvColors.textMuted,
+        context.mvColors.textMuted,
         Icons.hourglass_empty,
       ),
     };
@@ -534,14 +541,16 @@ class _SecuritySection extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 28),
-        Text(l10n.settingsSecurityOwnDevices, style: MvText.section),
+        Text(l10n.settingsSecurityOwnDevices, style: context.mvText.section),
         const SizedBox(height: 8),
         for (final d in devices)
           ListTile(
             contentPadding: EdgeInsets.zero,
             leading: Icon(
               d.verified ? Icons.verified_user : Icons.devices_other,
-              color: d.verified ? MvColors.accentBright : MvColors.textMuted,
+              color: d.verified
+                  ? context.mvColors.accentBright
+                  : context.mvColors.textMuted,
             ),
             title: Text(
               d.deviceDisplayName ?? d.deviceId ?? '',
@@ -549,7 +558,7 @@ class _SecuritySection extends ConsumerWidget {
             ),
             subtitle: Text(
               '${d.deviceId}${d.deviceId == client.deviceID ? l10n.settingsSecurityThisDevice : ''}',
-              style: MvText.handle,
+              style: context.mvText.handle,
             ),
             trailing: d.verified || d.deviceId == client.deviceID
                 ? null
@@ -583,7 +592,7 @@ class _ChatSection extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text(l10n.settingsChatSendKeyTitle, style: MvText.section),
+        Text(l10n.settingsChatSendKeyTitle, style: context.mvText.section),
         const SizedBox(height: 10),
         for (final mode in SendKeyMode.values)
           _ChoiceCard(
@@ -595,7 +604,7 @@ class _ChatSection extends ConsumerWidget {
                 unawaited(n.change((cur) => cur.copyWith(sendKeyMode: mode))),
           ),
         const SizedBox(height: 8),
-        Text(l10n.settingsChatImeNote, style: MvText.dim),
+        Text(l10n.settingsChatImeNote, style: context.mvText.dim),
       ],
     );
   }
@@ -613,9 +622,9 @@ class _LanguageSection extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text(l10n.settingsLanguageTitle, style: MvText.section),
+        Text(l10n.settingsLanguageTitle, style: context.mvText.section),
         const SizedBox(height: 6),
-        Text(l10n.settingsLanguageDescription, style: MvText.dim),
+        Text(l10n.settingsLanguageDescription, style: context.mvText.dim),
         const SizedBox(height: 10),
         _ChoiceCard(
           selected: selectedLocale == null,
@@ -650,13 +659,13 @@ class _AboutSection extends StatelessWidget {
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
-        Text(l10n.settingsAboutDescription, style: MvText.dim),
+        Text(l10n.settingsAboutDescription, style: context.mvText.dim),
         const SizedBox(height: 16),
         const _UpdateCard(),
         const SizedBox(height: 16),
         Text(l10n.settingsAboutLicense, style: const TextStyle(fontSize: 13)),
         const SizedBox(height: 4),
-        Text(l10n.settingsAboutCredits, style: MvText.dim),
+        Text(l10n.settingsAboutCredits, style: context.mvText.dim),
         const SizedBox(height: 16),
         OutlinedButton(
           onPressed: () => showLicensePage(
@@ -703,7 +712,7 @@ class _UpdateCard extends ConsumerWidget {
 
     return MvCard(
       shadow: false,
-      color: MvColors.cardRaised,
+      color: context.mvColors.cardRaised,
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -721,7 +730,10 @@ class _UpdateCard extends ConsumerWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    Text(l10n.settingsUpdateDescription, style: MvText.handle),
+                    Text(
+                      l10n.settingsUpdateDescription,
+                      style: context.mvText.handle,
+                    ),
                   ],
                 ),
               ),
@@ -738,7 +750,7 @@ class _UpdateCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 8),
-          Text(statusText(), style: MvText.dim),
+          Text(statusText(), style: context.mvText.dim),
           if (info.isCiBuild && settings.enabled) ...[
             const SizedBox(height: 8),
             Wrap(
@@ -787,7 +799,7 @@ class _NotificationSection extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: MvCard(
         shadow: false,
-        color: MvColors.cardRaised,
+        color: context.mvColors.cardRaised,
         padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
         child: Row(
           children: [
@@ -799,10 +811,10 @@ class _NotificationSection extends ConsumerWidget {
                     title,
                     style: TextStyle(
                       fontSize: 13,
-                      color: enabled ? null : MvColors.textMuted,
+                      color: enabled ? null : context.mvColors.textMuted,
                     ),
                   ),
-                  Text(sub, style: MvText.handle),
+                  Text(sub, style: context.mvText.handle),
                 ],
               ),
             ),
@@ -847,7 +859,7 @@ class _NotificationSection extends ConsumerWidget {
             (v) => s.copyWith(closeToTray: v),
           ),
         const SizedBox(height: 8),
-        Text(l10n.settingsNotificationsFocusedNote, style: MvText.dim),
+        Text(l10n.settingsNotificationsFocusedNote, style: context.mvText.dim),
       ],
     );
   }

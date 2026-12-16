@@ -102,14 +102,15 @@ class _MessageTileState extends ConsumerState<MessageTile> {
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 6,
               children: [
-                Text(name, style: MvText.user.copyWith(fontSize: 14)),
-                if (!compact) Text(event.senderId, style: MvText.handle),
+                Text(name, style: context.mvText.user.copyWith(fontSize: 14)),
+                if (!compact)
+                  Text(event.senderId, style: context.mvText.handle),
                 if (powerTagOf(event.room, event.senderId) case final tag?)
                   MvTag(tag),
                 Text(
                   formatRelativeTime(event.originServerTs, l10n) +
                       (edited ? ' ${l10n.chatEditedSuffix}' : ''),
-                  style: MvText.time,
+                  style: context.mvText.time,
                 ),
               ],
             ),
@@ -122,7 +123,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           ),
         _Body(event: event, display: display),
         if (!widget.isGroupStart && edited)
-          Text(l10n.chatEditedMarker, style: MvText.time),
+          Text(l10n.chatEditedMarker, style: context.mvText.time),
         if (reactions.isNotEmpty) ...[
           const SizedBox(height: 6),
           ReactionChips(
@@ -156,7 +157,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                     padding: const EdgeInsets.only(top: 4),
                     child: Text(
                       _hm(event.originServerTs),
-                      style: MvText.time.copyWith(fontSize: 9.5),
+                      style: context.mvText.time.copyWith(fontSize: 9.5),
                       textAlign: TextAlign.center,
                     ),
                   )
@@ -183,7 +184,9 @@ class _MessageTileState extends ConsumerState<MessageTile> {
               duration: const Duration(milliseconds: 80),
               margin: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
-                color: highlighted ? MvColors.cardRaised : Colors.transparent,
+                color: highlighted
+                    ? context.mvColors.cardRaised
+                    : Colors.transparent,
                 borderRadius: MvRadius.brLg,
               ),
               child: Opacity(
@@ -219,10 +222,12 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: Material(
-        color: MvColors.cardRaised,
+        color: context.mvColors.cardRaised,
         shape: RoundedRectangleBorder(
           borderRadius: MvRadius.brLg,
-          side: BorderSide(color: MvColors.accent.withValues(alpha: 0.35)),
+          side: BorderSide(
+            color: context.mvColors.accent.withValues(alpha: 0.35),
+          ),
         ),
         child: InkWell(
           borderRadius: MvRadius.brLg,
@@ -232,16 +237,16 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
+                Icon(
                   Icons.forum_outlined,
                   size: 16,
-                  color: MvColors.info,
+                  color: context.mvColors.info,
                 ),
                 const SizedBox(width: 8),
                 Text(
                   l10n.chatThreadReplyCount(count),
-                  style: const TextStyle(
-                    color: MvColors.info,
+                  style: TextStyle(
+                    color: context.mvColors.info,
                     fontWeight: FontWeight.w700,
                     fontSize: 12.5,
                   ),
@@ -250,14 +255,14 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                   const SizedBox(width: 12),
                   Text(
                     l10n.chatThreadLastUpdated(formatRelativeTime(last, l10n)),
-                    style: MvText.time,
+                    style: context.mvText.time,
                   ),
                 ],
                 const SizedBox(width: 24),
-                const Icon(
+                Icon(
                   Icons.chevron_right,
                   size: 16,
-                  color: MvColors.textDim,
+                  color: context.mvColors.textDim,
                 ),
               ],
             ),
@@ -333,7 +338,7 @@ class _MarkdownText extends StatelessWidget {
   Widget build(BuildContext context) {
     final mono = MvFonts.monoStyle.copyWith(
       fontSize: 12.5,
-      color: MvColors.accentCode,
+      color: context.mvColors.accentCode,
     );
     return SelectionArea(
       child: MarkdownBody(
@@ -346,36 +351,36 @@ class _MarkdownText extends StatelessWidget {
           }
         },
         styleSheet: MarkdownStyleSheet(
-          p: MvText.message,
-          a: MvText.message.copyWith(color: MvColors.info),
-          code: mono.copyWith(backgroundColor: MvColors.input),
-          codeblockDecoration: const BoxDecoration(
-            color: MvColors.background,
+          p: context.mvText.message,
+          a: context.mvText.message.copyWith(color: context.mvColors.info),
+          code: mono.copyWith(backgroundColor: context.mvColors.input),
+          codeblockDecoration: BoxDecoration(
+            color: context.mvColors.background,
             borderRadius: MvRadius.brMd,
           ),
           codeblockPadding: const EdgeInsets.all(10),
-          blockquoteDecoration: const BoxDecoration(
+          blockquoteDecoration: BoxDecoration(
             border: Border(
-              left: BorderSide(color: MvColors.borderStrong, width: 3),
+              left: BorderSide(color: context.mvColors.borderStrong, width: 3),
             ),
           ),
           blockquotePadding: const EdgeInsets.only(left: 10),
-          listBullet: MvText.message,
-          h1: MvText.message.copyWith(
+          listBullet: context.mvText.message,
+          h1: context.mvText.message.copyWith(
             fontSize: 20,
             fontWeight: FontWeight.w800,
           ),
-          h2: MvText.message.copyWith(
+          h2: context.mvText.message.copyWith(
             fontSize: 17,
             fontWeight: FontWeight.w800,
           ),
-          h3: MvText.message.copyWith(
+          h3: context.mvText.message.copyWith(
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
-          strong: const TextStyle(
+          strong: TextStyle(
             fontWeight: FontWeight.w700,
-            color: MvColors.textStrong,
+            color: context.mvColors.textStrong,
           ),
           del: const TextStyle(decoration: TextDecoration.lineThrough),
         ),
@@ -393,14 +398,14 @@ class _Italic extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 14, color: MvColors.textDim),
+      Icon(icon, size: 14, color: context.mvColors.textDim),
       const SizedBox(width: 6),
       Flexible(
         child: Text(
           text,
-          style: const TextStyle(
+          style: TextStyle(
             fontStyle: FontStyle.italic,
-            color: MvColors.textDim,
+            color: context.mvColors.textDim,
             fontSize: 13,
           ),
         ),
@@ -433,18 +438,18 @@ class _ReplyPreview extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 4, top: 2),
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           constraints: const BoxConstraints(maxWidth: 520),
-          decoration: const BoxDecoration(
-            color: MvColors.cardRaised,
-            borderRadius: BorderRadius.horizontal(right: MvRadius.sm),
+          decoration: BoxDecoration(
+            color: context.mvColors.cardRaised,
+            borderRadius: const BorderRadius.horizontal(right: MvRadius.sm),
             border: Border(
-              left: BorderSide(color: MvColors.accentBright, width: 3),
+              left: BorderSide(color: context.mvColors.accentBright, width: 3),
             ),
           ),
           child: Text(
             '↩ $text',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11.5, color: MvColors.textMuted),
+            style: TextStyle(fontSize: 11.5, color: context.mvColors.textMuted),
           ),
         );
       },
@@ -528,11 +533,11 @@ class _SendError extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Icon(Icons.error_outline, size: 14, color: MvColors.danger),
+          Icon(Icons.error_outline, size: 14, color: context.mvColors.danger),
           const SizedBox(width: 6),
           Text(
             l10n.chatSendFailed,
-            style: const TextStyle(color: MvColors.danger, fontSize: 12),
+            style: TextStyle(color: context.mvColors.danger, fontSize: 12),
           ),
           TextButton(
             onPressed: () => unawaited(
@@ -580,12 +585,12 @@ class SystemEventTile extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(28, 6, 16, 6),
       child: Row(
         children: [
-          Icon(icon, size: 14, color: MvColors.textDim),
+          Icon(icon, size: 14, color: context.mvColors.textDim),
           const SizedBox(width: 12),
-          Expanded(child: Text(text, style: MvText.dim)),
+          Expanded(child: Text(text, style: context.mvText.dim)),
           Text(
             formatRelativeTime(event.originServerTs, l10n),
-            style: MvText.time,
+            style: context.mvText.time,
           ),
         ],
       ),

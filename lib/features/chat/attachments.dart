@@ -70,7 +70,7 @@ class _ImageAttachment extends StatelessWidget {
           child: Container(
             width: dw,
             height: dh,
-            color: MvColors.input,
+            color: context.mvColors.input,
             child: FutureBuilder<Uint8List>(
               future: _loadBytes(event, thumbnail: true),
               builder: (context, snap) {
@@ -204,9 +204,11 @@ class FileAttachmentCard extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 380),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: MvColors.cardRaised,
+        color: context.mvColors.cardRaised,
         borderRadius: MvRadius.brLg,
-        border: Border.all(color: MvColors.accent.withValues(alpha: 0.45)),
+        border: Border.all(
+          color: context.mvColors.accent.withValues(alpha: 0.45),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -214,11 +216,11 @@ class FileAttachmentCard extends StatelessWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: const BoxDecoration(
-              color: MvColors.accentSurface,
+            decoration: BoxDecoration(
+              color: context.mvColors.accentSurface,
               borderRadius: MvRadius.brMd,
             ),
-            child: Icon(icon, color: MvColors.accentBright, size: 22),
+            child: Icon(icon, color: context.mvColors.accentBright, size: 22),
           ),
           const SizedBox(width: 12),
           Flexible(
@@ -230,14 +232,14 @@ class FileAttachmentCard extends StatelessWidget {
                   name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: MvColors.textStrong,
+                    color: context.mvColors.textStrong,
                   ),
                 ),
                 if (meta.isNotEmpty) ...[
                   const SizedBox(height: 2),
-                  Text(meta, style: MvText.handle),
+                  Text(meta, style: context.mvText.handle),
                 ],
               ],
             ),

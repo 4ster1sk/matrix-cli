@@ -34,8 +34,8 @@ class MatrixVoiceApp extends ConsumerWidget {
     return MaterialApp(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
-      theme: buildMvTheme(),
-      darkTheme: buildMvTheme(),
+      theme: buildMvTheme(MvBuiltinThemes.green.dark),
+      darkTheme: buildMvTheme(MvBuiltinThemes.green.dark),
       themeMode: ThemeMode.dark,
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -197,7 +197,7 @@ class _Splash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: MvColors.background,
+    backgroundColor: context.mvColors.background,
     // AppBar がないため status bar / ナビゲーションバーの両方を避ける。
     body: SafeArea(
       child: Center(
@@ -210,7 +210,7 @@ class _Splash extends StatelessWidget {
             ),
             if (label != null) ...[
               const SizedBox(height: 14),
-              Text(label!, style: MvText.dim),
+              Text(label!, style: context.mvText.dim),
             ],
           ],
         ),

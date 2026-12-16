@@ -91,13 +91,13 @@ class ServerRail extends ConsumerWidget {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: MvColors.accent,
+                                color: context.mvColors.accent,
                                 width: 1.4,
                               ),
                             ),
-                            child: const Icon(
+                            child: Icon(
                               Icons.add,
-                              color: MvColors.accentBright,
+                              color: context.mvColors.accentBright,
                             ),
                           ),
                         ),
@@ -168,14 +168,16 @@ class _RailItemState extends State<_RailItem> {
             width: size,
             height: size,
             decoration: BoxDecoration(
-              color: selected ? null : MvColors.input,
-              gradient: selected ? MvColors.accentGradient : null,
+              color: selected ? null : context.mvColors.input,
+              gradient: selected ? context.mvColors.accentGradient : null,
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
             child: DefaultTextStyle.merge(
               style: TextStyle(
-                color: selected ? MvColors.onAccent : MvColors.text,
+                color: selected
+                    ? context.mvColors.onAccent
+                    : context.mvColors.text,
               ),
               child: widget.child!,
             ),
@@ -188,7 +190,7 @@ class _RailItemState extends State<_RailItem> {
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: selected && widget.name != null
-              ? MvColors.accentBright
+              ? context.mvColors.accentBright
               : Colors.transparent,
           width: 2,
         ),
@@ -223,9 +225,9 @@ class _RailItemState extends State<_RailItem> {
                       height: selected
                           ? 36
                           : (_hover ? 18 : (widget.unread.unread ? 8 : 0)),
-                      decoration: const BoxDecoration(
-                        color: MvColors.accentBright,
-                        borderRadius: BorderRadius.horizontal(
+                      decoration: BoxDecoration(
+                        color: context.mvColors.accentBright,
+                        borderRadius: const BorderRadius.horizontal(
                           right: Radius.circular(4),
                         ),
                       ),
@@ -275,8 +277,8 @@ class _SelfAvatar extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(name, style: MvText.user),
-                  Text(client.userID ?? '', style: MvText.handle),
+                  Text(name, style: context.mvText.user),
+                  Text(client.userID ?? '', style: context.mvText.handle),
                 ],
               ),
             ),
@@ -289,7 +291,7 @@ class _SelfAvatar extends ConsumerWidget {
               value: 'logout',
               child: Text(
                 context.l10n.shellLogout,
-                style: const TextStyle(color: MvColors.danger),
+                style: TextStyle(color: context.mvColors.danger),
               ),
             ),
           ],

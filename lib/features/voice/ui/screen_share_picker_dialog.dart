@@ -301,10 +301,10 @@ class _ScreenSharePickerDialogState
     return Dialog(
       insetPadding: const EdgeInsets.all(24),
       clipBehavior: Clip.antiAlias,
-      backgroundColor: MvColors.card,
-      shape: const RoundedRectangleBorder(
+      backgroundColor: context.mvColors.card,
+      shape: RoundedRectangleBorder(
         borderRadius: MvRadius.brCard,
-        side: BorderSide(color: MvColors.border),
+        side: BorderSide(color: context.mvColors.border),
       ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -348,7 +348,7 @@ class _ScreenSharePickerDialogState
     return MvCard(
       key: const Key('screenSharePicker.nativePickerHint'),
       shadow: false,
-      color: MvColors.cardRaised,
+      color: context.mvColors.cardRaised,
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -359,7 +359,7 @@ class _ScreenSharePickerDialogState
               child: AspectRatio(
                 aspectRatio: 16 / 9,
                 child: ColoredBox(
-                  color: MvColors.background,
+                  color: context.mvColors.background,
                   child:
                       (widget.nativePreviewBuilder ??
                               ref.watch(
@@ -382,7 +382,7 @@ class _ScreenSharePickerDialogState
                     ? Icons.check_circle_outline
                     : Icons.screen_share_outlined,
                 size: 16,
-                color: MvColors.accentBright,
+                color: context.mvColors.accentBright,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -390,9 +390,9 @@ class _ScreenSharePickerDialogState
                   prepared != null
                       ? l10n.voiceScreenShareNativeSelected
                       : l10n.voiceScreenShareNativePickerHint,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: MvColors.textSoft,
+                    color: context.mvColors.textSoft,
                   ),
                 ),
               ),
@@ -402,7 +402,7 @@ class _ScreenSharePickerDialogState
             const SizedBox(height: 8),
             Text(
               formatVoiceError(nativeError, l10n),
-              style: const TextStyle(fontSize: 11.5, color: MvColors.danger),
+              style: TextStyle(fontSize: 11.5, color: context.mvColors.danger),
             ),
           ],
           const SizedBox(height: 12),
@@ -441,19 +441,19 @@ class _ScreenSharePickerDialogState
     padding: const EdgeInsets.fromLTRB(20, 14, 10, 6),
     child: Row(
       children: [
-        const Icon(
+        Icon(
           Icons.screen_share_outlined,
           size: 18,
-          color: MvColors.accentBright,
+          color: context.mvColors.accentBright,
         ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             l10n.voiceScreenSharePickerTitle,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: MvColors.textStrong,
+              color: context.mvColors.textStrong,
             ),
           ),
         ),
@@ -475,9 +475,9 @@ class _ScreenSharePickerDialogState
           child: Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: MvColors.input,
+              color: context.mvColors.input,
               borderRadius: MvRadius.brPill,
-              border: Border.all(color: MvColors.border),
+              border: Border.all(color: context.mvColors.border),
             ),
             child: Row(
               children: [
@@ -548,7 +548,7 @@ class _ScreenSharePickerDialogState
               duration: const Duration(milliseconds: 120),
               padding: const EdgeInsets.symmetric(vertical: 8),
               decoration: BoxDecoration(
-                gradient: selected ? MvColors.accentGradient : null,
+                gradient: selected ? context.mvColors.accentGradient : null,
                 borderRadius: MvRadius.brPill,
               ),
               child: Row(
@@ -557,7 +557,9 @@ class _ScreenSharePickerDialogState
                   Icon(
                     icon,
                     size: 14,
-                    color: selected ? MvColors.onAccent : MvColors.textMuted,
+                    color: selected
+                        ? context.mvColors.onAccent
+                        : context.mvColors.textMuted,
                   ),
                   const SizedBox(width: 6),
                   Flexible(
@@ -569,8 +571,8 @@ class _ScreenSharePickerDialogState
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
                         color: selected
-                            ? MvColors.onAccent
-                            : MvColors.textMuted,
+                            ? context.mvColors.onAccent
+                            : context.mvColors.textMuted,
                       ),
                     ),
                   ),
@@ -598,13 +600,13 @@ class _ScreenSharePickerDialogState
         padding: const EdgeInsets.symmetric(vertical: 28),
         child: Column(
           children: [
-            const Icon(Icons.error_outline, size: 28, color: MvColors.danger),
+            Icon(Icons.error_outline, size: 28, color: context.mvColors.danger),
             const SizedBox(height: 8),
             Text(
               // 取得失敗の詳細は listScreenShareSources 側でログに残している。
               l10n.voiceScreenShareSourcesError,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: MvColors.textMuted),
+              style: TextStyle(fontSize: 12, color: context.mvColors.textMuted),
             ),
             const SizedBox(height: 10),
             OutlinedButton(
@@ -624,7 +626,7 @@ class _ScreenSharePickerDialogState
             Icon(
               _windowsTab ? Icons.web_asset_outlined : Icons.monitor_outlined,
               size: 30,
-              color: MvColors.textDim,
+              color: context.mvColors.textDim,
             ),
             const SizedBox(height: 8),
             Text(
@@ -637,7 +639,7 @@ class _ScreenSharePickerDialogState
                     : 'screenSharePicker.emptyScreens',
               ),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: MvColors.textMuted),
+              style: TextStyle(fontSize: 12, color: context.mvColors.textMuted),
             ),
           ],
         ),
@@ -688,13 +690,16 @@ class _ScreenSharePickerDialogState
     children: [
       Row(
         children: [
-          const Icon(Icons.tune, size: 15, color: MvColors.textMuted),
+          Icon(Icons.tune, size: 15, color: context.mvColors.textMuted),
           const SizedBox(width: 6),
-          Text(l10n.voiceScreenShareQuickSettingsTitle, style: MvText.section),
+          Text(
+            l10n.voiceScreenShareQuickSettingsTitle,
+            style: context.mvText.section,
+          ),
         ],
       ),
       const SizedBox(height: 12),
-      Text(l10n.voiceScreenShareResolutionTitle, style: MvText.dim),
+      Text(l10n.voiceScreenShareResolutionTitle, style: context.mvText.dim),
       const SizedBox(height: 6),
       ScreenShareResolutionChips(
         keyPrefix: 'screenSharePicker',
@@ -708,7 +713,7 @@ class _ScreenSharePickerDialogState
       ScreenShareSettingSlider(
         sliderKey: const Key('screenSharePicker.fpsSlider'),
         title: l10n.voiceScreenShareFpsTitle,
-        titleStyle: MvText.dim,
+        titleStyle: context.mvText.dim,
         headerPadding: const EdgeInsets.symmetric(horizontal: 2),
         formatValue: l10n.voiceScreenShareFpsValue,
         min: kMinScreenShareFps,
@@ -726,7 +731,7 @@ class _ScreenSharePickerDialogState
       ScreenShareSettingSlider(
         sliderKey: const Key('screenSharePicker.bitrateSlider'),
         title: l10n.voiceScreenShareBitrateTitle,
-        titleStyle: MvText.dim,
+        titleStyle: context.mvText.dim,
         headerPadding: const EdgeInsets.symmetric(horizontal: 2),
         formatValue: l10n.voiceScreenShareBitrateValue,
         min: kMinScreenShareBitrateKbps,
@@ -827,10 +832,14 @@ class _SourceCard extends StatelessWidget {
               duration: const Duration(milliseconds: 120),
               clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                color: selected ? MvColors.accentSurface : MvColors.cardRaised,
+                color: selected
+                    ? context.mvColors.accentSurface
+                    : context.mvColors.cardRaised,
                 borderRadius: MvRadius.brLg,
                 border: Border.all(
-                  color: selected ? MvColors.accentBright : MvColors.border,
+                  color: selected
+                      ? context.mvColors.accentBright
+                      : context.mvColors.border,
                   width: selected ? 2 : 1,
                 ),
               ),
@@ -839,12 +848,12 @@ class _SourceCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: thumbnail == null || thumbnail.isEmpty
-                        ? _placeholder()
+                        ? _placeholder(context)
                         : Image.memory(
                             thumbnail,
                             fit: BoxFit.cover,
                             gaplessPlayback: true,
-                            errorBuilder: (_, _, _) => _placeholder(),
+                            errorBuilder: (_, _, _) => _placeholder(context),
                           ),
                   ),
                   Padding(
@@ -860,8 +869,8 @@ class _SourceCard extends StatelessWidget {
                                 : Icons.monitor_outlined,
                             size: 12,
                             color: selected
-                                ? MvColors.accentText
-                                : MvColors.textDim,
+                                ? context.mvColors.accentText
+                                : context.mvColors.textDim,
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -875,8 +884,8 @@ class _SourceCard extends StatelessWidget {
                               height: 1.25,
                               fontWeight: FontWeight.w600,
                               color: selected
-                                  ? MvColors.textStrong
-                                  : MvColors.textSoft,
+                                  ? context.mvColors.textStrong
+                                  : context.mvColors.textSoft,
                             ),
                           ),
                         ),
@@ -892,13 +901,13 @@ class _SourceCard extends StatelessWidget {
     );
   }
 
-  Widget _placeholder() => Container(
-    color: MvColors.input,
+  Widget _placeholder(BuildContext context) => Container(
+    color: context.mvColors.input,
     alignment: Alignment.center,
     child: Icon(
       source.isWindow ? Icons.web_asset_outlined : Icons.monitor_outlined,
       size: 30,
-      color: MvColors.textDim,
+      color: context.mvColors.textDim,
     ),
   );
 }

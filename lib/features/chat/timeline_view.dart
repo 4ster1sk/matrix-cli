@@ -48,7 +48,7 @@ class ChatView extends ConsumerWidget {
     final room = client.getRoomById(RoomId(roomId));
     if (room == null) {
       return Center(
-        child: Text(context.l10n.chatRoomNotFound, style: MvText.dim),
+        child: Text(context.l10n.chatRoomNotFound, style: context.mvText.dim),
       );
     }
     if (room.membership == Membership.invite) {
@@ -97,10 +97,10 @@ class _SidePaneChatHeader extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(
           children: [
-            const Icon(
+            Icon(
               Icons.chat_bubble_outline,
               size: 18,
-              color: MvColors.accentBright,
+              color: context.mvColors.accentBright,
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -108,7 +108,7 @@ class _SidePaneChatHeader extends StatelessWidget {
                 context.l10n.chatCallChat,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: MvText.header,
+                style: context.mvText.header,
               ),
             ),
             if (room.encrypted) ...[
@@ -167,24 +167,24 @@ class ChatHeader extends ConsumerWidget {
             if (onOpenDrawer != null)
               IconButton(onPressed: onOpenDrawer, icon: const Icon(Icons.menu)),
             if (room.isDirectChat)
-              const Icon(
+              Icon(
                 Icons.alternate_email,
                 size: 20,
-                color: MvColors.textDim,
+                color: context.mvColors.textDim,
               )
             else if (voice)
-              const Icon(
+              Icon(
                 Icons.volume_up,
                 size: 20,
-                color: MvColors.accentBright,
+                color: context.mvColors.accentBright,
               )
             else
-              const Text(
+              Text(
                 '#',
                 style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
-                  color: MvColors.accentBright,
+                  color: context.mvColors.accentBright,
                 ),
               ),
             const SizedBox(width: 8),
@@ -192,7 +192,7 @@ class ChatHeader extends ConsumerWidget {
               child: Text(
                 title,
                 overflow: TextOverflow.ellipsis,
-                style: MvText.header.copyWith(fontSize: 16),
+                style: context.mvText.header.copyWith(fontSize: 16),
               ),
             ),
             if (room.encrypted) ...[
@@ -207,7 +207,7 @@ class ChatHeader extends ConsumerWidget {
                   room.topic,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: MvText.dim.copyWith(fontSize: 12),
+                  style: context.mvText.dim.copyWith(fontSize: 12),
                 ),
               ),
             ],
@@ -225,8 +225,8 @@ class ChatHeader extends ConsumerWidget {
               tooltip: context.l10n.chatThreads,
               active: false,
               foreground: nav.rightPanel == RightPanel.thread
-                  ? MvColors.accentBright
-                  : MvColors.text,
+                  ? context.mvColors.accentBright
+                  : context.mvColors.text,
               onPressed: () => ref
                   .read(navProvider.notifier)
                   .setRightPanel(RightPanel.thread),
@@ -249,10 +249,10 @@ class _MembersToggle extends ConsumerWidget {
     final nav = ref.watch(navProvider);
     final on = nav.showRightPanel && nav.rightPanel == RightPanel.members;
     return Material(
-      color: on ? MvColors.accentSurface : MvColors.input,
+      color: on ? context.mvColors.accentSurface : context.mvColors.input,
       shape: CircleBorder(
         side: BorderSide(
-          color: on ? MvColors.accentBright : Colors.transparent,
+          color: on ? context.mvColors.accentBright : Colors.transparent,
         ),
       ),
       child: InkWell(
@@ -274,7 +274,7 @@ class _MembersToggle extends ConsumerWidget {
             child: Icon(
               Icons.group_outlined,
               size: 18,
-              color: on ? MvColors.accentBright : MvColors.text,
+              color: on ? context.mvColors.accentBright : context.mvColors.text,
             ),
           ),
         ),
@@ -326,7 +326,7 @@ class _TimelineListState extends ConsumerState<_TimelineList> {
       AsyncError(:final error) => Center(
         child: Text(
           context.l10n.chatTimelineLoadFailed('$error'),
-          style: MvText.dim,
+          style: context.mvText.dim,
         ),
       ),
       _ => const Center(child: CircularProgressIndicator()),
@@ -408,13 +408,13 @@ class _DateSeparator extends StatelessWidget {
           margin: const EdgeInsets.symmetric(horizontal: 10),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
           decoration: BoxDecoration(
-            color: MvColors.cardRaised,
+            color: context.mvColors.cardRaised,
             borderRadius: MvRadius.brPill,
-            border: Border.all(color: MvColors.border),
+            border: Border.all(color: context.mvColors.border),
           ),
           child: Text(
             formatDateSeparator(date, context.l10n),
-            style: MvText.dim,
+            style: context.mvText.dim,
           ),
         ),
         const Expanded(child: Divider()),
@@ -430,14 +430,14 @@ class _RoomStart extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      const Icon(Icons.tag, size: 40, color: MvColors.accentBright),
+      Icon(Icons.tag, size: 40, color: context.mvColors.accentBright),
       const SizedBox(height: 8),
       Text(
         context.l10n.chatRoomWelcome(room.getLocalizedDisplayname()),
-        style: MvText.header.copyWith(fontSize: 18),
+        style: context.mvText.header.copyWith(fontSize: 18),
       ),
       const SizedBox(height: 4),
-      Text(context.l10n.chatRoomStartBody, style: MvText.dim),
+      Text(context.l10n.chatRoomStartBody, style: context.mvText.dim),
     ],
   );
 }
@@ -457,10 +457,10 @@ class _InviteView extends ConsumerWidget {
           children: [
             Text(
               room.getLocalizedDisplayname(),
-              style: MvText.header.copyWith(fontSize: 18),
+              style: context.mvText.header.copyWith(fontSize: 18),
             ),
             const SizedBox(height: 8),
-            Text(l10n.chatInviteBody, style: MvText.dim),
+            Text(l10n.chatInviteBody, style: context.mvText.dim),
             const SizedBox(height: 16),
             Row(
               mainAxisSize: MainAxisSize.min,

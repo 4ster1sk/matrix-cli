@@ -88,10 +88,10 @@ class _Tabs extends ConsumerWidget {
       final on = selected == p;
       return Expanded(
         child: Material(
-          color: on ? MvColors.accentSurface : Colors.transparent,
+          color: on ? context.mvColors.accentSurface : Colors.transparent,
           shape: StadiumBorder(
             side: BorderSide(
-              color: on ? MvColors.accentBright : Colors.transparent,
+              color: on ? context.mvColors.accentBright : Colors.transparent,
               width: 1.3,
             ),
           ),
@@ -106,7 +106,9 @@ class _Tabs extends ConsumerWidget {
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: on ? MvColors.accentText : MvColors.textMuted,
+                    color: on
+                        ? context.mvColors.accentText
+                        : context.mvColors.textMuted,
                   ),
                 ),
               ),
@@ -118,8 +120,8 @@ class _Tabs extends ConsumerWidget {
 
     return Container(
       padding: const EdgeInsets.all(3),
-      decoration: const BoxDecoration(
-        color: MvColors.background,
+      decoration: BoxDecoration(
+        color: context.mvColors.background,
         borderRadius: MvRadius.brPill,
       ),
       child: Row(
@@ -139,7 +141,7 @@ class _ThreadHint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.all(20),
-    child: Text(context.l10n.shellThreadHint, style: MvText.dim),
+    child: Text(context.l10n.shellThreadHint, style: context.mvText.dim),
   );
 }
 
@@ -202,19 +204,19 @@ class MemberList extends ConsumerWidget {
                     u.id == client.userID ? l10n.shellSelf(name) : name,
                     overflow: TextOverflow.ellipsis,
                     style: on
-                        ? MvText.user
-                        : MvText.user.copyWith(
-                            color: MvColors.textDim,
+                        ? context.mvText.user
+                        : context.mvText.user.copyWith(
+                            color: context.mvColors.textDim,
                             fontWeight: FontWeight.w500,
                           ),
                   ),
                   if (call != null)
                     Row(
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.volume_up,
                           size: 11,
-                          color: MvColors.accentText,
+                          color: context.mvColors.accentText,
                         ),
                         const SizedBox(width: 3),
                         Flexible(
@@ -223,9 +225,9 @@ class MemberList extends ConsumerWidget {
                                 ? l10n.shellInCallMuted(call)
                                 : l10n.shellInCall(call),
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 10.5,
-                              color: MvColors.accentText,
+                              color: context.mvColors.accentText,
                             ),
                           ),
                         ),
@@ -248,11 +250,12 @@ class MemberList extends ConsumerWidget {
             child: Center(child: CircularProgressIndicator()),
           ),
         if (online.isNotEmpty) ...[
-          _header(l10n.shellOnlineSection(online.length)),
+          _header(context, l10n.shellOnlineSection(online.length)),
           for (final u in online) tile(u, on: true),
         ],
         if (offline.isNotEmpty) ...[
           _header(
+            context,
             online.isEmpty
                 ? l10n.shellMembersSection(offline.length)
                 : l10n.shellOfflineSection(offline.length),
@@ -268,9 +271,9 @@ class MemberList extends ConsumerWidget {
       .toLowerCase()
       .compareTo(b.calcDisplayname().toLowerCase());
 
-  Widget _header(String t) => Padding(
+  Widget _header(BuildContext context, String t) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-    child: Text(t, style: MvText.category),
+    child: Text(t, style: context.mvText.category),
   );
 }
 
@@ -293,10 +296,14 @@ class RoomInfoWidget extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Text(k, style: MvText.dim),
+          Text(k, style: context.mvText.dim),
           const Spacer(),
           Flexible(
-            child: Text(v, overflow: TextOverflow.ellipsis, style: MvText.code),
+            child: Text(
+              v,
+              overflow: TextOverflow.ellipsis,
+              style: context.mvText.code,
+            ),
           ),
         ],
       ),
@@ -310,10 +317,10 @@ class RoomInfoWidget extends ConsumerWidget {
         children: [
           Text(
             l10n.shellRoomInfo,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: MvColors.accentText,
+              color: context.mvColors.accentText,
             ),
           ),
           const SizedBox(height: 6),

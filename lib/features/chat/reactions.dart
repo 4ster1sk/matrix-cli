@@ -121,10 +121,10 @@ class _ReactionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUrl = label.startsWith('mxc://');
     return Material(
-      color: mine ? MvColors.accentSurface : MvColors.input,
+      color: mine ? context.mvColors.accentSurface : context.mvColors.input,
       shape: StadiumBorder(
         side: BorderSide(
-          color: mine ? MvColors.accentBright : MvColors.border,
+          color: mine ? context.mvColors.accentBright : context.mvColors.border,
           width: 1.2,
         ),
       ),
@@ -143,7 +143,9 @@ class _ReactionPill extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
-                  color: mine ? MvColors.accentText : MvColors.textSoft,
+                  color: mine
+                      ? context.mvColors.accentText
+                      : context.mvColors.textSoft,
                 ),
               ),
             ],
@@ -160,17 +162,17 @@ class _AddReactionPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: MvColors.input,
-    shape: const StadiumBorder(side: BorderSide(color: MvColors.border)),
+    color: context.mvColors.input,
+    shape: StadiumBorder(side: BorderSide(color: context.mvColors.border)),
     child: InkWell(
       customBorder: const StadiumBorder(),
       onTap: onTap,
-      child: const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         child: Icon(
           Icons.add_reaction_outlined,
           size: 15,
-          color: MvColors.textMuted,
+          color: context.mvColors.textMuted,
         ),
       ),
     ),
@@ -182,7 +184,7 @@ Future<String?> pickEmoji(BuildContext context) {
   return showDialog<String>(
     context: context,
     builder: (context) => Dialog(
-      backgroundColor: MvColors.card,
+      backgroundColor: context.mvColors.card,
       child: SizedBox(
         width: 360,
         height: 400,
@@ -190,24 +192,26 @@ Future<String?> pickEmoji(BuildContext context) {
           borderRadius: MvRadius.brCard,
           child: EmojiPicker(
             onEmojiSelected: (_, emoji) => Navigator.pop(context, emoji.emoji),
-            config: const Config(
+            config: Config(
               height: 400,
               emojiViewConfig: EmojiViewConfig(
-                backgroundColor: MvColors.card,
+                backgroundColor: context.mvColors.card,
                 columns: 8,
                 emojiSizeMax: 26,
               ),
               categoryViewConfig: CategoryViewConfig(
-                backgroundColor: MvColors.cardRaised,
-                indicatorColor: MvColors.accentBright,
-                iconColorSelected: MvColors.accentBright,
-                iconColor: MvColors.textDim,
+                backgroundColor: context.mvColors.cardRaised,
+                indicatorColor: context.mvColors.accentBright,
+                iconColorSelected: context.mvColors.accentBright,
+                iconColor: context.mvColors.textDim,
               ),
-              bottomActionBarConfig: BottomActionBarConfig(enabled: false),
+              bottomActionBarConfig: const BottomActionBarConfig(
+                enabled: false,
+              ),
               searchViewConfig: SearchViewConfig(
-                backgroundColor: MvColors.cardRaised,
+                backgroundColor: context.mvColors.cardRaised,
               ),
-              skinToneConfig: SkinToneConfig(enabled: false),
+              skinToneConfig: const SkinToneConfig(enabled: false),
             ),
           ),
         ),

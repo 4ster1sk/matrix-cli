@@ -217,7 +217,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: buildMvTheme(),
+          theme: buildMvTheme(MvBuiltinThemes.green.dark),
           locale: const Locale('ja'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -260,7 +260,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: buildMvTheme(),
+          theme: buildMvTheme(MvBuiltinThemes.green.dark),
           locale: const Locale('ja'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -566,8 +566,8 @@ void main() {
 
       final button = screenShareButton(tester);
       expect(button.icon, Icons.stop_screen_share_outlined);
-      expect(button.background, MvColors.accentSurface);
-      expect(button.foreground, MvColors.accentText);
+      expect(button.background, MvBuiltinThemes.green.dark.accentSurface);
+      expect(button.foreground, MvBuiltinThemes.green.dark.accentText);
       expect(button.tooltip, l10n.voiceScreenShareStopWithSource('モニター 1'));
 
       await tester.tap(

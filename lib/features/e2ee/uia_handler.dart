@@ -92,7 +92,7 @@ Future<String?> _askPassword(BuildContext context) {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(l10n.e2eeUiaPasswordBody, style: MvText.dim),
+          Text(l10n.e2eeUiaPasswordBody, style: context.mvText.dim),
           const SizedBox(height: 12),
           TextField(
             controller: controller,

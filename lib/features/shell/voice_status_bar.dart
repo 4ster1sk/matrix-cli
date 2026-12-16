@@ -37,27 +37,30 @@ class VoiceStatusBar extends ConsumerWidget {
     final (statusText, statusColor) = switch (call.status) {
       VoiceConnectionStatus.connected => (
         l10n.shellVoiceConnected,
-        MvColors.accentBright,
+        context.mvColors.accentBright,
       ),
       VoiceConnectionStatus.connecting => (
         l10n.shellVoiceConnecting,
-        MvColors.warning,
+        context.mvColors.warning,
       ),
       VoiceConnectionStatus.reconnecting => (
         l10n.shellVoiceReconnecting,
-        MvColors.warning,
+        context.mvColors.warning,
       ),
-      VoiceConnectionStatus.failed => (l10n.shellVoiceFailed, MvColors.danger),
+      VoiceConnectionStatus.failed => (
+        l10n.shellVoiceFailed,
+        context.mvColors.danger,
+      ),
       VoiceConnectionStatus.disconnected => (
         l10n.shellVoiceDisconnected,
-        MvColors.textMuted,
+        context.mvColors.textMuted,
       ),
     };
     final latency = call.latencyMs == null ? '' : ' ${call.latencyMs}ms';
 
     return MvCard(
       shadow: false,
-      borderColor: MvColors.accent.withValues(alpha: 0.7),
+      borderColor: context.mvColors.accent.withValues(alpha: 0.7),
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -106,7 +109,7 @@ class VoiceStatusBar extends ConsumerWidget {
                             '${room?.getLocalizedDisplayname() ?? ''} ・ LiveKit$latency',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: MvText.dim,
+                        style: context.mvText.dim,
                       ),
                     ],
                   ),
@@ -115,8 +118,8 @@ class VoiceStatusBar extends ConsumerWidget {
               MvRoundButton(
                 icon: Icons.call_end,
                 tooltip: l10n.shellVoiceDisconnect,
-                background: MvColors.dangerSurface,
-                foreground: MvColors.danger,
+                background: context.mvColors.dangerSurface,
+                foreground: context.mvColors.danger,
                 onPressed: () => unawaited(controller.leave()),
               ),
             ],
@@ -128,23 +131,23 @@ class VoiceStatusBar extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: call.transmitting
-                      ? MvColors.accentSurface
-                      : MvColors.input,
+                      ? context.mvColors.accentSurface
+                      : context.mvColors.input,
                   borderRadius: MvRadius.brPill,
                   border: Border.all(
                     color: call.transmitting
-                        ? MvColors.accentBright
-                        : MvColors.border,
+                        ? context.mvColors.accentBright
+                        : context.mvColors.border,
                   ),
                 ),
                 child: Text(
                   settings.inputMode == VoiceInputMode.pushToTalk
                       ? 'PTT: ${PttKeys.label(settings.pttKey)}'
                       : 'VAD',
-                  style: MvText.handle.copyWith(
+                  style: context.mvText.handle.copyWith(
                     color: call.transmitting
-                        ? MvColors.accentText
-                        : MvColors.textMuted,
+                        ? context.mvColors.accentText
+                        : context.mvColors.textMuted,
                     fontSize: 10.5,
                   ),
                 ),

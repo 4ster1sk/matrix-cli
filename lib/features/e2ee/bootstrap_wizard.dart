@@ -98,14 +98,14 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
         children: [
           Row(
             children: [
-              const Icon(Icons.lock_outline, color: MvColors.accentBright),
+              Icon(Icons.lock_outline, color: context.mvColors.accentBright),
               const SizedBox(width: 10),
               Text(
                 context.l10n.e2eeTitle,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  color: MvColors.textStrong,
+                  color: context.mvColors.textStrong,
                 ),
               ),
             ],
@@ -116,7 +116,7 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
             const SizedBox(height: 12),
             Text(
               _error!,
-              style: const TextStyle(color: MvColors.danger, fontSize: 12),
+              style: TextStyle(color: context.mvColors.danger, fontSize: 12),
             ),
           ],
         ],
@@ -124,7 +124,7 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
     );
     if (!widget.asPage) return content;
     return Scaffold(
-      backgroundColor: MvColors.background,
+      backgroundColor: context.mvColors.background,
       // AppBar がないため status bar / ナビゲーションバーの両方を避ける。
       body: SafeArea(
         child: Center(
@@ -146,19 +146,19 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
 
     if (_recoveryKey != null) {
       return [
-        Text(l10n.e2eeRecoveryKeySaveTitle, style: MvText.section),
+        Text(l10n.e2eeRecoveryKeySaveTitle, style: context.mvText.section),
         const SizedBox(height: 8),
-        Text(l10n.e2eeRecoveryKeySaveBody, style: MvText.dim),
+        Text(l10n.e2eeRecoveryKeySaveBody, style: context.mvText.dim),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(14),
-          decoration: const BoxDecoration(
-            color: MvColors.input,
+          decoration: BoxDecoration(
+            color: context.mvColors.input,
             borderRadius: MvRadius.brLg,
           ),
           child: SelectableText(
             _recoveryKey!,
-            style: MvText.code.copyWith(fontSize: 14, height: 1.6),
+            style: context.mvText.code.copyWith(fontSize: 14, height: 1.6),
           ),
         ),
         const SizedBox(height: 10),
@@ -273,7 +273,7 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
             ),
           ] else ...[
             const SizedBox(height: 12),
-            Text(l10n.e2eeNoRecoveryKey, style: MvText.dim),
+            Text(l10n.e2eeNoRecoveryKey, style: context.mvText.dim),
           ],
           const SizedBox(height: 8),
           Row(
@@ -281,7 +281,9 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
             children: [
               TextButton(
                 onPressed: _busy ? null : _confirmReset,
-                style: TextButton.styleFrom(foregroundColor: MvColors.danger),
+                style: TextButton.styleFrom(
+                  foregroundColor: context.mvColors.danger,
+                ),
                 child: Text(l10n.e2eeResetKey),
               ),
               TextButton(
@@ -312,7 +314,9 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
             child: Text(l10n.commonCancel),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: MvColors.danger),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.mvColors.danger,
+            ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(l10n.e2eeResetConfirmAction),
           ),

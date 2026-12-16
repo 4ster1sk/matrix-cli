@@ -63,9 +63,15 @@ class _ScreenShareSettingsPageState
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 2),
-        Text(l10n.voiceScreenShareSettingsDescription, style: MvText.dim),
+        Text(
+          l10n.voiceScreenShareSettingsDescription,
+          style: context.mvText.dim,
+        ),
         const SizedBox(height: 20),
-        Text(l10n.voiceScreenShareResolutionTitle, style: MvText.section),
+        Text(
+          l10n.voiceScreenShareResolutionTitle,
+          style: context.mvText.section,
+        ),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
@@ -140,11 +146,11 @@ class _ScreenShareSettingsPageState
         const SizedBox(height: 12),
         MvCard(
           shadow: false,
-          color: MvColors.cardRaised,
+          color: context.mvColors.cardRaised,
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Text(
             l10n.voiceScreenShareApplyNote,
-            style: const TextStyle(fontSize: 11, color: MvColors.textMuted),
+            style: TextStyle(fontSize: 11, color: context.mvColors.textMuted),
           ),
         ),
       ],
@@ -161,7 +167,7 @@ class _ScreenShareSettingsPageState
 
   Widget _buildSliderCard({required Widget child}) => MvCard(
     shadow: false,
-    color: MvColors.cardRaised,
+    color: context.mvColors.cardRaised,
     padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
     child: child,
   );

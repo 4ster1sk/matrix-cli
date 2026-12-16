@@ -94,7 +94,7 @@ class VoiceChannelView extends ConsumerWidget {
                     onPressed: onOpenDrawer,
                     icon: const Icon(Icons.menu),
                   ),
-                const Icon(Icons.volume_up, color: MvColors.accentBright),
+                Icon(Icons.volume_up, color: context.mvColors.accentBright),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(
@@ -104,16 +104,16 @@ class VoiceChannelView extends ConsumerWidget {
                       Text(
                         room.getLocalizedDisplayname(),
                         overflow: TextOverflow.ellipsis,
-                        style: MvText.header.copyWith(fontSize: 16),
+                        style: context.mvText.header.copyWith(fontSize: 16),
                       ),
                       Text(
                         statusLine,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: MvText.dim.copyWith(
+                        style: context.mvText.dim.copyWith(
                           color: joined
-                              ? MvColors.accentText
-                              : MvColors.textMuted,
+                              ? context.mvColors.accentText
+                              : context.mvColors.textMuted,
                         ),
                       ),
                     ],
@@ -137,8 +137,8 @@ class VoiceChannelView extends ConsumerWidget {
           Container(
             margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             padding: const EdgeInsets.all(10),
-            decoration: const BoxDecoration(
-              color: MvColors.dangerSurface,
+            decoration: BoxDecoration(
+              color: context.mvColors.dangerSurface,
               borderRadius: MvRadius.brLg,
             ),
             child: Text(call.error!, style: const TextStyle(fontSize: 12.5)),
@@ -414,7 +414,9 @@ class _StreamSelectorLayout extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Text(
               context.l10n.voiceStreamsTitle(streams.length),
-              style: MvText.user.copyWith(color: MvColors.textSoft),
+              style: context.mvText.user.copyWith(
+                color: context.mvColors.textSoft,
+              ),
             ),
           ),
         ),
@@ -443,7 +445,7 @@ class _StreamSelectorLayout extends ConsumerWidget {
                     stream: s,
                     compact: compact,
                     videoBuilder: watched
-                        ? (_) => buildLivekitVideo(controller, s)
+                        ? (_) => buildLivekitVideo(context, controller, s)
                         : null,
                     onSelect: watched
                         ? () => controller.setFocusedStream(s.streamId)
@@ -493,7 +495,9 @@ class _StreamSelectorLayout extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
             child: Text(
               context.l10n.voiceParticipantsTitle(participants.length),
-              style: MvText.user.copyWith(color: MvColors.textSoft),
+              style: context.mvText.user.copyWith(
+                color: context.mvColors.textSoft,
+              ),
             ),
           ),
         ),
@@ -600,7 +604,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
               decoration: BoxDecoration(
                 borderRadius: MvRadius.brXl,
                 border: Border.all(
-                  color: MvColors.accent.withValues(alpha: 0.75),
+                  color: context.mvColors.accent.withValues(alpha: 0.75),
                   width: 1.5,
                 ),
               ),
@@ -639,7 +643,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                       streamKey: focused.streamId,
                       onZoomChanged: (z) => setState(() => _zoom = z),
                       onDoubleTap: () => openFullscreen(focused),
-                      child: buildLivekitVideo(controller, focused),
+                      child: buildLivekitVideo(context, controller, focused),
                     ),
                   ),
                   // 上部オーバーレイ: 左（種別・配信者名）と右（ズームリセット・配信ミュート・フルスクリーン・閉じる）
@@ -656,11 +660,13 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                               child: Container(
                                 padding: const EdgeInsets.fromLTRB(6, 5, 12, 5),
                                 decoration: BoxDecoration(
-                                  color: MvColors.background.withValues(
+                                  color: context.mvColors.background.withValues(
                                     alpha: 0.86,
                                   ),
                                   borderRadius: MvRadius.brPill,
-                                  border: Border.all(color: MvColors.border),
+                                  border: Border.all(
+                                    color: context.mvColors.border,
+                                  ),
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -670,16 +676,16 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                                         horizontal: 8,
                                         vertical: 2,
                                       ),
-                                      decoration: const BoxDecoration(
-                                        color: MvColors.accentSurface,
+                                      decoration: BoxDecoration(
+                                        color: context.mvColors.accentSurface,
                                         borderRadius: MvRadius.brPill,
                                       ),
                                       child: Text(
                                         focused.sourceLabel(context.l10n),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w700,
-                                          color: MvColors.accentText,
+                                          color: context.mvColors.accentText,
                                         ),
                                       ),
                                     ),
@@ -689,7 +695,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                                         focused.displayName,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: MvText.user,
+                                        style: context.mvText.user,
                                       ),
                                     ),
                                   ],
@@ -703,9 +709,11 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                           Tooltip(
                             message: context.l10n.voiceZoomReset,
                             child: Material(
-                              color: MvColors.accentSurface,
-                              shape: const StadiumBorder(
-                                side: BorderSide(color: MvColors.accentBright),
+                              color: context.mvColors.accentSurface,
+                              shape: StadiumBorder(
+                                side: BorderSide(
+                                  color: context.mvColors.accentBright,
+                                ),
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: InkWell(
@@ -721,16 +729,16 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                                     children: [
                                       Text(
                                         '${_zoom.toStringAsFixed(1)}x',
-                                        style: MvText.code.copyWith(
-                                          color: MvColors.accentText,
+                                        style: context.mvText.code.copyWith(
+                                          color: context.mvColors.accentText,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                       const SizedBox(width: 4),
-                                      const Icon(
+                                      Icon(
                                         Icons.refresh,
                                         size: 14,
-                                        color: MvColors.accentText,
+                                        color: context.mvColors.accentText,
                                       ),
                                     ],
                                   ),
@@ -775,20 +783,24 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                         Tooltip(
                           message: context.l10n.voiceCloseFocusedStream,
                           child: Material(
-                            color: MvColors.background.withValues(alpha: 0.86),
-                            shape: const CircleBorder(
-                              side: BorderSide(color: MvColors.borderStrong),
+                            color: context.mvColors.background.withValues(
+                              alpha: 0.86,
+                            ),
+                            shape: CircleBorder(
+                              side: BorderSide(
+                                color: context.mvColors.borderStrong,
+                              ),
                             ),
                             clipBehavior: Clip.antiAlias,
                             child: InkWell(
                               onTap: () => controller.setFocusedStream(null),
-                              child: const SizedBox(
+                              child: SizedBox(
                                 width: 36,
                                 height: 36,
                                 child: Icon(
                                   Icons.close,
                                   size: 18,
-                                  color: MvColors.text,
+                                  color: context.mvColors.text,
                                 ),
                               ),
                             ),
@@ -812,7 +824,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: MvColors.background.withValues(
+                              color: context.mvColors.background.withValues(
                                 alpha: 0.74,
                               ),
                               borderRadius: MvRadius.brPill,
@@ -821,7 +833,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                               context.l10n.voiceZoomHint,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: MvText.dim,
+                              style: context.mvText.dim,
                             ),
                           ),
                         ),
@@ -844,7 +856,9 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                 : context.l10n.voiceParticipantsTitle(
                     widget.participants.length,
                   ),
-            style: MvText.dim.copyWith(color: MvColors.textSoft),
+            style: context.mvText.dim.copyWith(
+              color: context.mvColors.textSoft,
+            ),
           ),
         ),
         SizedBox(
@@ -872,7 +886,7 @@ class _FocusedStreamLayoutState extends ConsumerState<_FocusedStreamLayout> {
                     stream: s,
                     compact: true,
                     videoBuilder: watched
-                        ? (_) => buildLivekitVideo(controller, s)
+                        ? (_) => buildLivekitVideo(context, controller, s)
                         : null,
                     onSelect: watched
                         ? () => controller.setFocusedStream(s.streamId)
@@ -954,11 +968,13 @@ class _VoiceChatButton extends ConsumerWidget {
         Tooltip(
           message: tooltip,
           child: Material(
-            color: sidePaneOpen ? MvColors.accentSurface : MvColors.input,
+            color: sidePaneOpen
+                ? context.mvColors.accentSurface
+                : context.mvColors.input,
             shape: CircleBorder(
               side: BorderSide(
                 color: sidePaneOpen
-                    ? MvColors.accentBright
+                    ? context.mvColors.accentBright
                     : Colors.transparent,
               ),
             ),
@@ -978,7 +994,9 @@ class _VoiceChatButton extends ConsumerWidget {
                 child: Icon(
                   Icons.chat_bubble_outline,
                   size: 18,
-                  color: sidePaneOpen ? MvColors.accentBright : MvColors.text,
+                  color: sidePaneOpen
+                      ? context.mvColors.accentBright
+                      : context.mvColors.text,
                 ),
               ),
             ),
@@ -993,9 +1011,9 @@ class _VoiceChatButton extends ConsumerWidget {
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: MvColors.danger,
+                  color: context.mvColors.danger,
                   shape: BoxShape.circle,
-                  border: Border.all(color: MvColors.card, width: 1.5),
+                  border: Border.all(color: context.mvColors.card, width: 1.5),
                 ),
               ),
             ),
@@ -1018,21 +1036,21 @@ class _EmptyCall extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.headset_mic_outlined,
               size: 44,
-              color: MvColors.accentBright,
+              color: context.mvColors.accentBright,
             ),
             const SizedBox(height: 12),
             Text(
               context.l10n.voiceEmptyTitle,
-              style: MvText.header,
+              style: context.mvText.header,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 4),
             Text(
               context.l10n.voiceEmptyBody,
-              style: MvText.dim,
+              style: context.mvText.dim,
               textAlign: TextAlign.center,
             ),
           ],
@@ -1209,11 +1227,11 @@ class _ControlsState extends ConsumerState<_Controls> {
                 size: 48,
                 iconSize: 22,
                 background: call.cameraEnabled
-                    ? MvColors.accentSurface
-                    : MvColors.input,
+                    ? context.mvColors.accentSurface
+                    : context.mvColors.input,
                 foreground: call.cameraEnabled
-                    ? MvColors.accentText
-                    : MvColors.text,
+                    ? context.mvColors.accentText
+                    : context.mvColors.text,
                 onPressed: cameraDisabled
                     ? null
                     : () => unawaited(_toggleCamera(call)),
@@ -1242,11 +1260,11 @@ class _ControlsState extends ConsumerState<_Controls> {
                 size: 48,
                 iconSize: 22,
                 background: call.screenShareEnabled
-                    ? MvColors.accentSurface
-                    : MvColors.input,
+                    ? context.mvColors.accentSurface
+                    : context.mvColors.input,
                 foreground: call.screenShareEnabled
-                    ? MvColors.accentText
-                    : MvColors.text,
+                    ? context.mvColors.accentText
+                    : context.mvColors.text,
                 onPressed: screenShareDisabled
                     ? null
                     : () => unawaited(_toggleScreenShare(call)),
@@ -1267,8 +1285,8 @@ class _ControlsState extends ConsumerState<_Controls> {
             tooltip: context.l10n.voiceDisconnect,
             size: 48,
             iconSize: 22,
-            background: MvColors.danger,
-            foreground: Colors.white,
+            background: context.mvColors.danger,
+            foreground: Theme.of(context).colorScheme.onError,
             onPressed: () => unawaited(c.leave()),
           ),
         ],
@@ -1293,25 +1311,30 @@ class _PttButton extends ConsumerWidget {
         duration: const Duration(milliseconds: 80),
         height: 56,
         decoration: BoxDecoration(
-          gradient: pressed ? null : MvColors.accentGradient,
-          color: pressed ? MvColors.accentText : null,
+          gradient: pressed ? null : context.mvColors.accentGradient,
+          color: pressed ? context.mvColors.accentText : null,
           borderRadius: MvRadius.brPill,
           boxShadow: pressed
-              ? const [BoxShadow(color: Color(0x6686B300), blurRadius: 18)]
+              ? [
+                  BoxShadow(
+                    color: context.mvColors.accent.withValues(alpha: 0.4),
+                    blurRadius: 18,
+                  ),
+                ]
               : null,
         ),
         alignment: Alignment.center,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.mic, color: MvColors.onAccent),
+            Icon(Icons.mic, color: context.mvColors.onAccent),
             const SizedBox(width: 8),
             Text(
               pressed
                   ? context.l10n.voicePttSending
                   : context.l10n.voicePttHoldToTalk,
-              style: const TextStyle(
-                color: MvColors.onAccent,
+              style: TextStyle(
+                color: context.mvColors.onAccent,
                 fontWeight: FontWeight.w800,
                 fontSize: 15,
               ),

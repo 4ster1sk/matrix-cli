@@ -107,13 +107,15 @@ class ThreadPanel extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.forum_outlined,
                   size: 18,
-                  color: MvColors.info,
+                  color: context.mvColors.info,
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Text(l10n.chatThreads, style: MvText.header)),
+                Expanded(
+                  child: Text(l10n.chatThreads, style: context.mvText.header),
+                ),
                 IconButton(
                   tooltip: l10n.commonClose,
                   onPressed: () => ref.read(navProvider.notifier).closeThread(),
@@ -149,7 +151,7 @@ class ThreadPanel extends ConsumerWidget {
                   children: [
                     Text(
                       l10n.chatThreadReplyCount(replies.length),
-                      style: MvText.dim,
+                      style: context.mvText.dim,
                     ),
                     const SizedBox(width: 8),
                     const Expanded(child: Divider()),

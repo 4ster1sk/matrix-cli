@@ -71,7 +71,7 @@ class _SpaceList extends ConsumerWidget {
     final space = client.getRoomById(RoomId(spaceId));
     if (space == null) {
       return Center(
-        child: Text(context.l10n.shellSpaceNotFound, style: MvText.dim),
+        child: Text(context.l10n.shellSpaceNotFound, style: context.mvText.dim),
       );
     }
     final hierarchy =
@@ -174,7 +174,7 @@ class _SpaceHeader extends ConsumerWidget {
           value: 'leave',
           child: Text(
             l10n.shellLeaveSpace,
-            style: const TextStyle(color: MvColors.danger),
+            style: TextStyle(color: context.mvColors.danger),
           ),
         ),
       ],
@@ -191,7 +191,7 @@ class _SpaceHeader extends ConsumerWidget {
                       child: Text(
                         space.getLocalizedDisplayname(),
                         overflow: TextOverflow.ellipsis,
-                        style: MvText.header.copyWith(fontSize: 15),
+                        style: context.mvText.header.copyWith(fontSize: 15),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -199,10 +199,10 @@ class _SpaceHeader extends ConsumerWidget {
                   ],
                 ),
               ),
-              const Icon(
+              Icon(
                 Icons.expand_more,
                 size: 18,
-                color: MvColors.textMuted,
+                color: context.mvColors.textMuted,
               ),
             ],
           ),
@@ -253,7 +253,7 @@ class _CategorySectionState extends ConsumerState<_CategorySection> {
                   onTap: () => setState(() => _collapsed = !_collapsed),
                   child: Text(
                     '${_collapsed ? '▶' : '▼'} ${cat.name}',
-                    style: MvText.category,
+                    style: context.mvText.category,
                   ),
                 ),
               ),
@@ -268,9 +268,13 @@ class _CategorySectionState extends ConsumerState<_CategorySection> {
                       kind: cat.kind ?? ChannelKind.text,
                     ),
                   ),
-                  child: const Padding(
-                    padding: EdgeInsets.all(2),
-                    child: Icon(Icons.add, size: 16, color: MvColors.textDim),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: Icon(
+                      Icons.add,
+                      size: 16,
+                      color: context.mvColors.textDim,
+                    ),
                   ),
                 ),
             ],
@@ -329,18 +333,18 @@ class _TextChannelTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final unread = entry.unread > 0 || entry.highlight > 0;
     final style = selected
-        ? MvText.channel.copyWith(
-            color: MvColors.accentText,
+        ? context.mvText.channel.copyWith(
+            color: context.mvColors.accentText,
             fontWeight: FontWeight.w700,
           )
         : unread
-        ? MvText.channel.copyWith(
-            color: MvColors.textStrong,
+        ? context.mvText.channel.copyWith(
+            color: context.mvColors.textStrong,
             fontWeight: FontWeight.w700,
           )
         : entry.joined
-        ? MvText.channel
-        : MvText.channel.copyWith(color: MvColors.textDim);
+        ? context.mvText.channel
+        : context.mvText.channel.copyWith(color: context.mvColors.textDim);
     return _SidebarTile(
       selected: selected,
       onTap: () async {
@@ -352,7 +356,9 @@ class _TextChannelTile extends ConsumerWidget {
         style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w700,
-          color: selected ? MvColors.accentBright : MvColors.textDim,
+          color: selected
+              ? context.mvColors.accentBright
+              : context.mvColors.textDim,
         ),
       ),
       unreadDot: unread && !selected,
@@ -360,15 +366,15 @@ class _TextChannelTile extends ConsumerWidget {
       trailing: [
         if (entry.highlight > 0) MvCountBadge(entry.highlight),
         if (selected && entry.encrypted)
-          const Icon(
+          Icon(
             Icons.lock_outline,
             size: 14,
-            color: MvColors.accentBright,
+            color: context.mvColors.accentBright,
           ),
         if (!entry.joined)
           Text(
             context.l10n.shellJoin,
-            style: const TextStyle(fontSize: 10.5, color: MvColors.textDim),
+            style: TextStyle(fontSize: 10.5, color: context.mvColors.textDim),
           ),
       ],
     );
@@ -408,24 +414,28 @@ class VoiceChannelTile extends ConsumerWidget {
       leading: Icon(
         Icons.volume_up_outlined,
         size: 17,
-        color: inThis || selected ? MvColors.accentBright : MvColors.textDim,
+        color: inThis || selected
+            ? context.mvColors.accentBright
+            : context.mvColors.textDim,
       ),
       title: Text(
         entry.name,
         overflow: TextOverflow.ellipsis,
         style: inThis || selected
-            ? MvText.channel.copyWith(
-                color: MvColors.accentText,
+            ? context.mvText.channel.copyWith(
+                color: context.mvColors.accentText,
                 fontWeight: FontWeight.w700,
               )
-            : MvText.channel,
+            : context.mvText.channel,
       ),
       trailing: [
         if (active)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
             decoration: BoxDecoration(
-              color: inThis ? MvColors.accentSurface : MvColors.input,
+              color: inThis
+                  ? context.mvColors.accentSurface
+                  : context.mvColors.input,
               borderRadius: MvRadius.brPill,
             ),
             child: Text(
@@ -433,7 +443,9 @@ class VoiceChannelTile extends ConsumerWidget {
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w700,
-                color: inThis ? MvColors.accentText : MvColors.textMuted,
+                color: inThis
+                    ? context.mvColors.accentText
+                    : context.mvColors.textMuted,
               ),
             ),
           ),
@@ -451,17 +463,17 @@ class VoiceChannelTile extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 4),
       decoration: BoxDecoration(
         color: inThis
-            ? MvColors.accentSurface.withValues(alpha: 0.35)
+            ? context.mvColors.accentSurface.withValues(alpha: 0.35)
             : selected
-            ? MvColors.accentSurface.withValues(alpha: 0.2)
-            : MvColors.cardRaised,
+            ? context.mvColors.accentSurface.withValues(alpha: 0.2)
+            : context.mvColors.cardRaised,
         borderRadius: MvRadius.brLg,
         border: Border.all(
           color: inThis
-              ? MvColors.accent
+              ? context.mvColors.accent
               : selected
-              ? MvColors.accent.withValues(alpha: 0.6)
-              : MvColors.border,
+              ? context.mvColors.accent.withValues(alpha: 0.6)
+              : context.mvColors.border,
           width: inThis
               ? 1.5
               : selected
@@ -504,7 +516,9 @@ class _VoiceParticipantRow extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 12.5,
-                color: p.isSpeaking ? MvColors.textStrong : MvColors.textSoft,
+                color: p.isSpeaking
+                    ? context.mvColors.textStrong
+                    : context.mvColors.textSoft,
                 fontWeight: p.isSpeaking ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
@@ -514,10 +528,10 @@ class _VoiceParticipantRow extends StatelessWidget {
           if (locallyMuted)
             Tooltip(
               message: context.l10n.voiceLocalMute,
-              child: const Icon(
+              child: Icon(
                 Icons.volume_off,
                 size: 14,
-                color: MvColors.danger,
+                color: context.mvColors.danger,
               ),
             ),
           if (locallyMuted && (p.isDeafened || p.isMuted))
@@ -526,9 +540,9 @@ class _VoiceParticipantRow extends StatelessWidget {
           if (p.isSpeaking && !locallyMuted)
             MvTag(context.l10n.shellSpeaking)
           else if (p.isDeafened)
-            const Icon(Icons.headset_off, size: 14, color: MvColors.danger)
+            Icon(Icons.headset_off, size: 14, color: context.mvColors.danger)
           else if (p.isMuted)
-            const Icon(Icons.mic_off, size: 14, color: MvColors.danger),
+            Icon(Icons.mic_off, size: 14, color: context.mvColors.danger),
         ],
       ),
     );
@@ -559,17 +573,17 @@ class _SidebarTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Material(
         color: selected
-            ? MvColors.accentSurface.withValues(alpha: 0.5)
+            ? context.mvColors.accentSurface.withValues(alpha: 0.5)
             : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: MvRadius.brMd,
           side: selected
-              ? const BorderSide(color: MvColors.accent, width: 1.3)
+              ? BorderSide(color: context.mvColors.accent, width: 1.3)
               : BorderSide.none,
         ),
         child: InkWell(
           borderRadius: MvRadius.brMd,
-          hoverColor: MvColors.hover,
+          hoverColor: context.mvColors.hover,
           onTap: onTap,
           child: SizedBox(
             height: 34,
@@ -582,8 +596,8 @@ class _SidebarTile extends StatelessWidget {
                           child: Container(
                             width: 5,
                             height: 5,
-                            decoration: const BoxDecoration(
-                              color: MvColors.accentBright,
+                            decoration: BoxDecoration(
+                              color: context.mvColors.accentBright,
                               shape: BoxShape.circle,
                             ),
                           ),
@@ -650,33 +664,33 @@ class _HomeList extends ConsumerWidget {
                 size: 22,
               )
             : isVoiceRoom(r)
-            ? const Icon(
+            ? Icon(
                 Icons.volume_up_outlined,
                 size: 17,
-                color: MvColors.textDim,
+                color: context.mvColors.textDim,
               )
-            : const Text(
+            : Text(
                 '#',
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
-                  color: MvColors.textDim,
+                  color: context.mvColors.textDim,
                 ),
               ),
         title: Text(
           name,
           overflow: TextOverflow.ellipsis,
           style: selected
-              ? MvText.channel.copyWith(
-                  color: MvColors.accentText,
+              ? context.mvText.channel.copyWith(
+                  color: context.mvColors.accentText,
                   fontWeight: FontWeight.w700,
                 )
               : u.unread
-              ? MvText.channel.copyWith(
-                  color: MvColors.textStrong,
+              ? context.mvText.channel.copyWith(
+                  color: context.mvColors.textStrong,
                   fontWeight: FontWeight.w700,
                 )
-              : MvText.channel,
+              : context.mvText.channel,
         ),
         trailing: [if (u.mentions > 0) MvCountBadge(u.mentions)],
       );
@@ -686,14 +700,18 @@ class _HomeList extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
       child: Row(
         children: [
-          Expanded(child: Text(title, style: MvText.category)),
+          Expanded(child: Text(title, style: context.mvText.category)),
           if (onAdd != null)
             InkWell(
               customBorder: const CircleBorder(),
               onTap: onAdd,
-              child: const Padding(
-                padding: EdgeInsets.all(2),
-                child: Icon(Icons.add, size: 16, color: MvColors.textDim),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: Icon(
+                  Icons.add,
+                  size: 16,
+                  color: context.mvColors.textDim,
+                ),
               ),
             ),
         ],
@@ -709,7 +727,7 @@ class _HomeList extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text(l10n.shellHome, style: MvText.header),
+              child: Text(l10n.shellHome, style: context.mvText.header),
             ),
           ),
         ),
@@ -729,7 +747,7 @@ class _HomeList extends ConsumerWidget {
               if (dms.isEmpty)
                 Padding(
                   padding: const EdgeInsets.all(8),
-                  child: Text(l10n.shellNoDms, style: MvText.dim),
+                  child: Text(l10n.shellNoDms, style: context.mvText.dim),
                 ),
               for (final r in dms) roomTile(r, dm: true),
               if (others.isNotEmpty) ...[

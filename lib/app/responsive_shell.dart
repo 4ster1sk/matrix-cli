@@ -48,7 +48,7 @@ class _DesktopShell extends ConsumerWidget {
         nav.mainView == MainView.voice &&
         nav.showVoiceChatPane;
     return Scaffold(
-      backgroundColor: MvColors.base,
+      backgroundColor: context.mvColors.base,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(MvSize.gap),
@@ -115,12 +115,12 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
     final roomId = nav.roomId;
     return Scaffold(
       key: _scaffold,
-      backgroundColor: MvColors.base,
+      backgroundColor: context.mvColors.base,
       // 画面の端からだけでなく広い範囲でスワイプできるようにする。
       drawerEdgeDragWidth: width * 0.45,
       drawer: Drawer(
         width: MvSize.serverRail + MvSize.channelSidebar + MvSize.gap * 3,
-        backgroundColor: MvColors.base,
+        backgroundColor: context.mvColors.base,
         child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(MvSize.gap),
@@ -141,7 +141,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
           ? null
           : Drawer(
               width: 320,
-              backgroundColor: MvColors.base,
+              backgroundColor: context.mvColors.base,
               child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.all(MvSize.gap),
@@ -223,15 +223,15 @@ class _Welcome extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(
+            Icon(
               Icons.forum_outlined,
               size: 48,
-              color: MvColors.accentBright,
+              color: context.mvColors.accentBright,
             ),
             const SizedBox(height: 12),
-            Text(context.l10n.shellWelcomeTitle, style: MvText.header),
+            Text(context.l10n.shellWelcomeTitle, style: context.mvText.header),
             const SizedBox(height: 4),
-            Text(context.l10n.shellWelcomeBody, style: MvText.dim),
+            Text(context.l10n.shellWelcomeBody, style: context.mvText.dim),
           ],
         ),
       ),

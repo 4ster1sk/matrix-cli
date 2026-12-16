@@ -57,7 +57,7 @@ Widget _wrapPopoverTest({
 }) => ProviderScope(
   overrides: [voiceControllerProvider.overrideWithValue(controller)],
   child: MaterialApp(
-    theme: buildMvTheme(),
+    theme: buildMvTheme(MvBuiltinThemes.green.dark),
     locale: const Locale('ja'),
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -280,7 +280,7 @@ void main() {
 
       final slider = tester.widget<Slider>(find.byType(Slider));
       expect(slider.value, kMaxParticipantVolume);
-      expect(slider.activeColor, MvColors.warning);
+      expect(slider.activeColor, MvBuiltinThemes.green.dark.warning);
     });
 
     testWidgets('狭い画面サイズでもポップオーバー表示がクラッシュしない', (tester) async {

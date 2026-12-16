@@ -63,10 +63,12 @@ class VideoStreamTile extends StatelessWidget {
               }})'
         : stream.displayName;
     final card = Material(
-      color: isPlaceholder ? MvColors.cardRaised : MvColors.background,
+      color: isPlaceholder
+          ? context.mvColors.cardRaised
+          : context.mvColors.background,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: const BorderSide(color: MvColors.borderStrong, width: 1.2),
+        side: BorderSide(color: context.mvColors.borderStrong, width: 1.2),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -97,7 +99,9 @@ class VideoStreamTile extends StatelessWidget {
                         vertical: compact ? 2 : 3,
                       ),
                       decoration: BoxDecoration(
-                        color: MvColors.background.withValues(alpha: 0.84),
+                        color: context.mvColors.background.withValues(
+                          alpha: 0.84,
+                        ),
                         borderRadius: MvRadius.brPill,
                       ),
                       child: Text(
@@ -105,7 +109,7 @@ class VideoStreamTile extends StatelessWidget {
                         style: TextStyle(
                           fontSize: compact ? 10 : 11,
                           fontWeight: FontWeight.w700,
-                          color: MvColors.accentText,
+                          color: context.mvColors.accentText,
                         ),
                       ),
                     ),
@@ -123,7 +127,9 @@ class VideoStreamTile extends StatelessWidget {
                           vertical: compact ? 2 : 4,
                         ),
                         decoration: BoxDecoration(
-                          color: MvColors.background.withValues(alpha: 0.86),
+                          color: context.mvColors.background.withValues(
+                            alpha: 0.86,
+                          ),
                           borderRadius: MvRadius.brPill,
                         ),
                         child: Text(
@@ -132,7 +138,7 @@ class VideoStreamTile extends StatelessWidget {
                           style: TextStyle(
                             fontSize: compact ? 11 : 12,
                             fontWeight: FontWeight.w700,
-                            color: MvColors.text,
+                            color: context.mvColors.text,
                           ),
                         ),
                       ),
@@ -237,8 +243,8 @@ class _StreamPlaceholderBody extends StatelessWidget {
                 Container(
                   width: avatarSize,
                   height: avatarSize,
-                  decoration: const BoxDecoration(
-                    color: MvColors.background,
+                  decoration: BoxDecoration(
+                    color: context.mvColors.background,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
@@ -247,7 +253,7 @@ class _StreamPlaceholderBody extends StatelessWidget {
                         ? Icons.screen_share_outlined
                         : Icons.videocam_outlined,
                     size: compact ? 15 : 22,
-                    color: MvColors.textSoft,
+                    color: context.mvColors.textSoft,
                   ),
                 ),
               SizedBox(height: compact ? 4 : 8),
@@ -257,9 +263,9 @@ class _StreamPlaceholderBody extends StatelessWidget {
                   vertical: compact ? 2 : 4,
                 ),
                 decoration: BoxDecoration(
-                  color: MvColors.accentSurface,
+                  color: context.mvColors.accentSurface,
                   borderRadius: MvRadius.brPill,
-                  border: Border.all(color: MvColors.accentBright),
+                  border: Border.all(color: context.mvColors.accentBright),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -267,7 +273,7 @@ class _StreamPlaceholderBody extends StatelessWidget {
                     Icon(
                       Icons.play_arrow_rounded,
                       size: compact ? 13 : 16,
-                      color: MvColors.accentText,
+                      color: context.mvColors.accentText,
                     ),
                     const SizedBox(width: 3),
                     Text(
@@ -275,7 +281,7 @@ class _StreamPlaceholderBody extends StatelessWidget {
                       style: TextStyle(
                         fontSize: compact ? 10.5 : 12,
                         fontWeight: FontWeight.w700,
-                        color: MvColors.accentText,
+                        color: context.mvColors.accentText,
                       ),
                     ),
                   ],
@@ -316,11 +322,13 @@ class StreamAudioMuteButton extends StatelessWidget {
         message: label,
         child: Material(
           color: muted
-              ? MvColors.dangerSurface
-              : MvColors.background.withValues(alpha: 0.84),
+              ? context.mvColors.dangerSurface
+              : context.mvColors.background.withValues(alpha: 0.84),
           shape: CircleBorder(
             side: BorderSide(
-              color: muted ? MvColors.danger : MvColors.borderStrong,
+              color: muted
+                  ? context.mvColors.danger
+                  : context.mvColors.borderStrong,
             ),
           ),
           clipBehavior: Clip.antiAlias,
@@ -332,7 +340,7 @@ class StreamAudioMuteButton extends StatelessWidget {
               child: Icon(
                 muted ? Icons.volume_off : Icons.volume_up,
                 size: compact ? 16 : 18,
-                color: muted ? MvColors.danger : MvColors.text,
+                color: muted ? context.mvColors.danger : context.mvColors.text,
               ),
             ),
           ),
@@ -370,9 +378,9 @@ class StreamFullscreenButton extends StatelessWidget {
       child: Tooltip(
         message: label,
         child: Material(
-          color: MvColors.background.withValues(alpha: 0.84),
-          shape: const CircleBorder(
-            side: BorderSide(color: MvColors.borderStrong),
+          color: context.mvColors.background.withValues(alpha: 0.84),
+          shape: CircleBorder(
+            side: BorderSide(color: context.mvColors.borderStrong),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -383,7 +391,7 @@ class StreamFullscreenButton extends StatelessWidget {
               child: Icon(
                 fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
                 size: compact ? 16 : 18,
-                color: MvColors.text,
+                color: context.mvColors.text,
               ),
             ),
           ),
@@ -418,9 +426,9 @@ class StreamCameraSwitchButton extends StatelessWidget {
       child: Tooltip(
         message: label,
         child: Material(
-          color: MvColors.background.withValues(alpha: 0.84),
-          shape: const CircleBorder(
-            side: BorderSide(color: MvColors.borderStrong),
+          color: context.mvColors.background.withValues(alpha: 0.84),
+          shape: CircleBorder(
+            side: BorderSide(color: context.mvColors.borderStrong),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -431,7 +439,9 @@ class StreamCameraSwitchButton extends StatelessWidget {
               child: Icon(
                 Icons.cameraswitch_outlined,
                 size: compact ? 16 : 18,
-                color: enabled ? MvColors.text : MvColors.textDim,
+                color: enabled
+                    ? context.mvColors.text
+                    : context.mvColors.textDim,
               ),
             ),
           ),
@@ -466,9 +476,9 @@ class StreamStopWatchingButton extends StatelessWidget {
       child: Tooltip(
         message: label,
         child: Material(
-          color: MvColors.background.withValues(alpha: 0.84),
-          shape: const CircleBorder(
-            side: BorderSide(color: MvColors.borderStrong),
+          color: context.mvColors.background.withValues(alpha: 0.84),
+          shape: CircleBorder(
+            side: BorderSide(color: context.mvColors.borderStrong),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -479,7 +489,7 @@ class StreamStopWatchingButton extends StatelessWidget {
               child: Icon(
                 Icons.close,
                 size: compact ? 16 : 18,
-                color: MvColors.text,
+                color: context.mvColors.text,
               ),
             ),
           ),
@@ -567,9 +577,11 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
       width: 268,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
       decoration: BoxDecoration(
-        color: MvColors.cardRaised,
+        color: context.mvColors.cardRaised,
         borderRadius: MvRadius.brLg,
-        border: Border.all(color: MvColors.accent.withValues(alpha: 0.6)),
+        border: Border.all(
+          color: context.mvColors.accent.withValues(alpha: 0.6),
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x66000000),
@@ -590,21 +602,23 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
                   child: Text(
                     context.l10n.voiceStreamVolume(widget.stream.displayName),
                     overflow: TextOverflow.ellipsis,
-                    style: MvText.user,
+                    style: context.mvText.user,
                   ),
                 ),
                 if (widget.stream.hasAudio)
                   Text(
                     '${(_volume * 100).round()}%',
                     style: boosted
-                        ? MvText.code.copyWith(color: MvColors.warning)
-                        : MvText.code,
+                        ? context.mvText.code.copyWith(
+                            color: context.mvColors.warning,
+                          )
+                        : context.mvText.code,
                   ),
               ],
             ),
             if (!widget.stream.hasAudio) ...[
               const SizedBox(height: 8),
-              Text(context.l10n.voiceNoStreamAudio, style: MvText.dim),
+              Text(context.l10n.voiceNoStreamAudio, style: context.mvText.dim),
             ] else ...[
               Slider(
                 min: kMinParticipantVolume,
@@ -613,8 +627,8 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
                 // ミュート中も音量は変えられる（#85）。解除したときにこの音量で鳴る。
                 // ミュート中であることが分かるよう、色だけ落とす。
                 activeColor: _muted
-                    ? MvColors.textMuted
-                    : (boosted ? MvColors.warning : null),
+                    ? context.mvColors.textMuted
+                    : (boosted ? context.mvColors.warning : null),
                 onChanged: _setVolume,
               ),
               Padding(
@@ -622,7 +636,7 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('0%', style: MvText.handle),
+                    Text('0%', style: context.mvText.handle),
                     InkWell(
                       borderRadius: MvRadius.brSm,
                       onTap: () => _setVolume(kDefaultParticipantVolume),
@@ -635,14 +649,14 @@ class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
                           ),
                           child: Text(
                             '100%',
-                            style: MvText.handle.copyWith(
-                              color: MvColors.textMuted,
+                            style: context.mvText.handle.copyWith(
+                              color: context.mvColors.textMuted,
                             ),
                           ),
                         ),
                       ),
                     ),
-                    Text('200%', style: MvText.handle),
+                    Text('200%', style: context.mvText.handle),
                   ],
                 ),
               ),
