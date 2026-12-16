@@ -17,6 +17,18 @@ class _FailingPreferencesStore extends InMemorySharedPreferencesStore {
       false;
 }
 
+class _RejectingPreferencesStore extends InMemorySharedPreferencesStore {
+  _RejectingPreferencesStore(this.rejectSubstring) : super.empty();
+
+  final String rejectSubstring;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (value.toString().contains(rejectSubstring)) return false;
+    return super.setValue(valueType, key, value);
+  }
+}
+
 void main() {
   const customId = 'custom-sakura-1a2b3c';
   final customDef = MvBuiltinThemes.pink.copyWith(id: customId, name: '夜桜');
@@ -54,6 +66,29 @@ void main() {
       expect(s.mode, MvThemeMode.system);
       expect(s.colorThemeId, MvBuiltinThemes.greenId);
       expect(s.customThemes, [customDef]);
+    });
+
+    test('読み込み時に不明な colorThemeId を builtin.green へ正規化する', () {
+      final unknown = ThemeSettings.fromJson({
+        'mode': 'dark',
+        'colorThemeId': 'missing.theme',
+        'customThemes': const [],
+      });
+      expect(unknown.colorThemeId, MvBuiltinThemes.greenId);
+
+      final custom = ThemeSettings.fromJson({
+        'colorThemeId': customId,
+        'customThemes': [customDef.toJson()],
+      });
+      expect(custom.colorThemeId, customId);
+
+      final brokenCustom = ThemeSettings.fromJson({
+        'colorThemeId': customId,
+        'customThemes': [
+          {'schema': 'wrong'},
+        ],
+      });
+      expect(brokenCustom.colorThemeId, MvBuiltinThemes.greenId);
     });
 
     test('resolveThemeDefinition は組み込み・カスタムを解決し、不明 ID はグリーン', () {
@@ -178,16 +213,111 @@ void main() {
       await c.read(themeSettingsProvider.future);
       expect(c.read(themeSettingsProvider).value?.mode, MvThemeMode.system);
 
-      await c.read(themeSettingsProvider.notifier).setMode(MvThemeMode.dark);
+      final n = c.read(themeSettingsProvider.notifier);
+      expect(await n.setMode(MvThemeMode.dark), isFalse);
       expect(c.read(themeSettingsProvider).value?.mode, MvThemeMode.system);
 
-      await c
-          .read(themeSettingsProvider.notifier)
-          .selectColorTheme(MvBuiltinThemes.pinkId);
+      expect(await n.selectColorTheme(MvBuiltinThemes.pinkId), isFalse);
       expect(
         c.read(themeSettingsProvider).value?.colorThemeId,
         MvBuiltinThemes.greenId,
       );
+
+      expect(await n.upsertAndSelectCustomTheme(customDef), isFalse);
+      final after = c.read(themeSettingsProvider).value!;
+      expect(after.customThemes, isEmpty);
+      expect(after.colorThemeId, MvBuiltinThemes.greenId);
+
+      expect(await n.importCustomTheme(customDef), isNull);
+      expect(c.read(themeSettingsProvider).value?.customThemes, isEmpty);
+    });
+
+    test('連続更新は直列化され、最終状態と保存値が最新になる', () async {
+      final c = await makeContainer();
+      final n = c.read(themeSettingsProvider.notifier);
+      final results = await Future.wait([
+        n.setMode(MvThemeMode.dark),
+        n.selectColorTheme(MvBuiltinThemes.pinkId),
+        n.selectColorTheme(MvBuiltinThemes.blueId),
+      ]);
+      expect(results, [true, true, true]);
+
+      final s = c.read(themeSettingsProvider).value!;
+      expect(s.mode, MvThemeMode.dark);
+      expect(s.colorThemeId, MvBuiltinThemes.blueId);
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString('theme_settings.v1');
+      expect(raw, contains('"mode":"dark"'));
+      expect(raw, contains('"colorThemeId":"builtin.blue"'));
+
+      final c2 = ProviderContainer();
+      addTearDown(c2.dispose);
+      final restored = await c2.read(themeSettingsProvider.future);
+      expect(restored.mode, MvThemeMode.dark);
+      expect(restored.colorThemeId, MvBuiltinThemes.blueId);
+    });
+
+    test('途中の保存失敗は先行更新を潰さず、ロールバック後も整合性を保つ', () async {
+      final original = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = _RejectingPreferencesStore(
+        'builtin.pink',
+      );
+      SharedPreferences.resetStatic();
+      addTearDown(() {
+        SharedPreferencesStorePlatform.instance = original;
+        SharedPreferences.resetStatic();
+      });
+
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      await c.read(themeSettingsProvider.future);
+      final n = c.read(themeSettingsProvider.notifier);
+
+      expect(await n.setMode(MvThemeMode.dark), isTrue);
+      expect(await n.selectColorTheme(MvBuiltinThemes.pinkId), isFalse);
+      var s = c.read(themeSettingsProvider).value!;
+      expect(s.mode, MvThemeMode.dark);
+      expect(s.colorThemeId, MvBuiltinThemes.greenId);
+
+      final prefs = await SharedPreferences.getInstance();
+      var raw = prefs.getString('theme_settings.v1');
+      expect(raw, contains('"mode":"dark"'));
+      expect(raw, contains('"colorThemeId":"builtin.green"'));
+
+      expect(await n.selectColorTheme(MvBuiltinThemes.blueId), isTrue);
+      s = c.read(themeSettingsProvider).value!;
+      expect(s.mode, MvThemeMode.dark);
+      expect(s.colorThemeId, MvBuiltinThemes.blueId);
+      raw = prefs.getString('theme_settings.v1');
+      expect(raw, contains('"colorThemeId":"builtin.blue"'));
+    });
+
+    test('upsertAndSelectCustomTheme は保存と選択をまとめて行う', () async {
+      final c = await makeContainer();
+      final n = c.read(themeSettingsProvider.notifier);
+      expect(await n.upsertAndSelectCustomTheme(customDef), isTrue);
+      final s = c.read(themeSettingsProvider).value!;
+      expect(s.customThemes, [customDef]);
+      expect(s.colorThemeId, customId);
+    });
+
+    test('importCustomTheme は ID 衝突を採番して追加・選択する', () async {
+      final c = await makeContainer();
+      final n = c.read(themeSettingsProvider.notifier);
+      await n.upsertAndSelectCustomTheme(customDef);
+
+      final imported = await n.importCustomTheme(
+        customDef.copyWith(name: '夜桜コピー'),
+      );
+      expect(imported, isNotNull);
+      expect(imported!.id, '$customId-2');
+      expect(imported.name, '夜桜コピー');
+      final s = c.read(themeSettingsProvider).value!;
+      expect(s.customThemes, hasLength(2));
+      expect(s.customThemes.last.id, '$customId-2');
+      expect(s.colorThemeId, '$customId-2');
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('theme_settings.v1'), contains('$customId-2'));
     });
   });
 }

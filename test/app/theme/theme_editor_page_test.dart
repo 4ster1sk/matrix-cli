@@ -9,6 +9,16 @@ import 'package:matrix_voice/app/theme/theme_generate.dart';
 import 'package:matrix_voice/app/theme/theme_settings.dart';
 import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
+
+class _FailingPreferencesStore extends InMemorySharedPreferencesStore {
+  _FailingPreferencesStore() : super.empty();
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async =>
+      false;
+}
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
@@ -18,8 +28,19 @@ void main() {
     MvThemeDefinition? initial,
     Map<String, Object> prefs = const {},
     Size size = const Size(1200, 900),
+    bool failWrites = false,
   }) async {
-    SharedPreferences.setMockInitialValues(prefs);
+    if (failWrites) {
+      final original = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = _FailingPreferencesStore();
+      SharedPreferences.resetStatic();
+      addTearDown(() {
+        SharedPreferencesStorePlatform.instance = original;
+        SharedPreferences.resetStatic();
+      });
+    } else {
+      SharedPreferences.setMockInitialValues(prefs);
+    }
     final container = ProviderContainer();
     addTearDown(container.dispose);
     await container.read(themeSettingsProvider.future);
@@ -198,6 +219,42 @@ void main() {
           .text,
       '#C95B84',
     );
+  });
+
+  testWidgets('不正な hex が残っていると保存・書き出しをブロックする', (tester) async {
+    final container = await pumpEditor(tester);
+    await enterName(tester, 'Invalid');
+    await tester.enterText(
+      find.byKey(const Key('themeEditor.color.accent.hex')),
+      '#12',
+    );
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('themeEditor.save')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.settingsThemeErrorInvalidColor), findsOneWidget);
+    expect(container.read(themeSettingsProvider).value?.customThemes, isEmpty);
+    expect(find.byKey(const Key('themeEditor.save')), findsOneWidget);
+
+    ScaffoldMessenger.of(
+      tester.element(find.byKey(const Key('themeEditor.save'))),
+    ).clearSnackBars();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('themeEditor.export')));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.settingsThemeErrorInvalidColor), findsOneWidget);
+    expect(container.read(themeSettingsProvider).value?.customThemes, isEmpty);
+  });
+
+  testWidgets('保存に失敗したらエラーを表示して画面を閉じない', (tester) async {
+    final container = await pumpEditor(tester, failWrites: true);
+    await enterName(tester, 'Fail');
+    await tester.tap(find.byKey(const Key('themeEditor.save')));
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.settingsThemeErrorSaveFailed), findsOneWidget);
+    expect(find.byKey(const Key('themeEditor.save')), findsOneWidget);
+    expect(container.read(themeSettingsProvider).value?.customThemes, isEmpty);
   });
 
   testWidgets('狭い画面でもエディタを開いて詳細設定・保存ができる', (tester) async {

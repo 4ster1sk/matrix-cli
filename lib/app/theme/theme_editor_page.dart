@@ -214,6 +214,7 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
   Brightness _editing = Brightness.dark;
   bool _showDetails = false;
   String? _nameError;
+  final Set<String> _invalidHexFields = <String>{};
 
   @override
   void initState() {
@@ -267,6 +268,22 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
     });
   }
 
+  void _setHexValidity(String key, bool valid) {
+    if (valid) {
+      _invalidHexFields.remove(key);
+    } else {
+      _invalidHexFields.add(key);
+    }
+  }
+
+  bool _checkHexFields(BuildContext context) {
+    if (_invalidHexFields.isEmpty) return true;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(context.l10n.settingsThemeErrorInvalidColor)),
+    );
+    return false;
+  }
+
   MvThemeDefinition? _buildDefinition({bool validateName = true}) {
     final l10n = context.l10n;
     final name = _nameController.text.trim();
@@ -284,16 +301,28 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
   }
 
   Future<void> _save() async {
+    if (!_checkHexFields(context)) return;
     final def = _buildDefinition();
     if (def == null) return;
     final notifier = ref.read(themeSettingsProvider.notifier);
-    await notifier.upsertCustomTheme(def);
-    await notifier.selectColorTheme(def.id);
+    final isNew = widget.initial == null;
+    final ok = isNew
+        ? await notifier.upsertAndSelectCustomTheme(def)
+        : await notifier.upsertCustomTheme(def);
+    if (!ok) {
+      if (mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(content: Text(context.l10n.settingsThemeErrorSaveFailed)),
+        );
+      }
+      return;
+    }
     if (!mounted) return;
     Navigator.of(context).pop(def);
   }
 
   Future<void> _export() async {
+    if (!_checkHexFields(context)) return;
     final def = _buildDefinition();
     if (def == null) return;
     final l10n = context.l10n;
@@ -400,11 +429,14 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
       const SizedBox(height: 10),
       for (final token in _mainTokens) ...[
         _ColorField(
+          key: ValueKey('${_editing.name}:main:$token'),
           token: token,
           label: _tokenLabel(l10n, token),
           value: _colorOf(_currentPalette, token),
           contrast: _contrastTargets(_currentPalette, token),
           onChanged: (c) => _setToken(token, c),
+          onValidityChanged: (valid) =>
+              _setHexValidity('${_editing.name}:main:$token', valid),
         ),
         const SizedBox(height: 8),
       ],
@@ -440,12 +472,15 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
           const SizedBox(height: 6),
           for (final token in entry.value) ...[
             _ColorField(
+              key: ValueKey('${_editing.name}:detail:$token'),
               keyPrefix: 'themeEditor.detailColor',
               token: token,
               label: _tokenLabel(l10n, token),
               value: _colorOf(_currentPalette, token),
               contrast: _contrastTargets(_currentPalette, token),
               onChanged: (c) => _setToken(token, c),
+              onValidityChanged: (valid) =>
+                  _setHexValidity('${_editing.name}:detail:$token', valid),
             ),
             const SizedBox(height: 8),
           ],
@@ -586,11 +621,13 @@ class _EditorTab extends StatelessWidget {
 
 class _ColorField extends StatefulWidget {
   const _ColorField({
+    super.key,
     this.keyPrefix = 'themeEditor.color',
     required this.token,
     required this.label,
     required this.value,
     required this.onChanged,
+    this.onValidityChanged,
     this.contrast,
   });
 
@@ -599,6 +636,7 @@ class _ColorField extends StatefulWidget {
   final String label;
   final Color value;
   final ValueChanged<Color> onChanged;
+  final ValueChanged<bool>? onValidityChanged;
   final ({List<Color> backgrounds, double min})? contrast;
 
   @override
@@ -624,12 +662,14 @@ class _ColorFieldState extends State<_ColorField> {
       if (parsed != widget.value) {
         _hexController.text = formatted;
         _hexInvalid = false;
+        widget.onValidityChanged?.call(true);
       }
     }
   }
 
   @override
   void dispose() {
+    widget.onValidityChanged?.call(true);
     _hexController.dispose();
     super.dispose();
   }
@@ -645,6 +685,7 @@ class _ColorFieldState extends State<_ColorField> {
   void _onHexChanged(String raw) {
     final parsed = _tryParse(raw);
     setState(() => _hexInvalid = parsed == null);
+    widget.onValidityChanged?.call(parsed != null);
     if (parsed != null && parsed != widget.value) {
       widget.onChanged(parsed);
     }
@@ -658,7 +699,11 @@ class _ColorFieldState extends State<_ColorField> {
         label: label,
         initial: widget.value,
         contrast: widget.contrast,
-        onChanged: widget.onChanged,
+        onChanged: (c) {
+          if (_hexInvalid) setState(() => _hexInvalid = false);
+          widget.onValidityChanged?.call(true);
+          widget.onChanged(c);
+        },
       ),
     );
   }
@@ -991,6 +1036,14 @@ class _ContrastSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.mvColors;
+    // ステータス色を文字として使うため、背景とのコントラストが足りない
+    // カスタムテーマでも読めるようフォールバックする。
+    final goodColor = contrastRatio(colors.online, colors.cardRaised) >= 4.5
+        ? colors.online
+        : colors.textStrong;
+    final lowColor = contrastRatio(colors.warning, colors.cardRaised) >= 4.5
+        ? colors.warning
+        : colors.textStrong;
     final rows = <({String label, double ratio})>[
       (
         label: l10n.settingsThemeContrastBodyCard,
@@ -1045,7 +1098,7 @@ class _ContrastSummary extends StatelessWidget {
                   Icon(
                     row.ratio >= 4.5 ? Icons.check_circle : Icons.warning_amber,
                     size: 14,
-                    color: row.ratio >= 4.5 ? colors.online : colors.warning,
+                    color: row.ratio >= 4.5 ? goodColor : lowColor,
                   ),
                   const SizedBox(width: 4),
                   Text(
@@ -1055,7 +1108,7 @@ class _ContrastSummary extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w600,
-                      color: row.ratio >= 4.5 ? colors.online : colors.warning,
+                      color: row.ratio >= 4.5 ? goodColor : lowColor,
                     ),
                   ),
                 ],
@@ -1255,7 +1308,7 @@ class _ThemePreview extends StatelessWidget {
                                     message(
                                       l10n.settingsThemeEditorPreviewUser,
                                       '14:03',
-                                      l10n.settingsThemeTokenAccentText,
+                                      l10n.settingsThemeEditorPreviewMessage2,
                                     ),
                                   ],
                                 ),

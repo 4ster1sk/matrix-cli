@@ -316,6 +316,7 @@ class _BootstrapWizardState extends ConsumerState<BootstrapWizard> {
           FilledButton(
             style: FilledButton.styleFrom(
               backgroundColor: context.mvColors.danger,
+              foregroundColor: Theme.of(context).colorScheme.onError,
             ),
             onPressed: () => Navigator.pop(context, true),
             child: Text(l10n.e2eeResetConfirmAction),

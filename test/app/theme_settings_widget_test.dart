@@ -176,10 +176,23 @@ void main() {
       },
     );
     expect(
+      container.read(themeSettingsProvider).value?.colorThemeId,
+      MvBuiltinThemes.greenId,
+    );
+    expect(
       resolveThemeDefinition(container.read(themeSettingsProvider).value!).id,
       MvBuiltinThemes.greenId,
     );
     expect(probePalette(tester).accent, MvBuiltinThemes.green.dark.accent);
     expect(app(tester).themeMode, ThemeMode.dark);
+
+    await openAppearance(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('settings.themeColor.builtin.green')),
+        matching: find.byIcon(Icons.check_circle),
+      ),
+      findsOneWidget,
+    );
   });
 }

@@ -1,5 +1,6 @@
 // テーマ設定（外観モード・カラーテーマ・カスタムテーマ定義）の保持。
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/logging.dart';
 import 'mv_builtin_themes.dart';
 import 'mv_palette.dart';
+import 'theme_ids.dart';
 
 /// 外観モード。既定はシステム追従。
 enum MvThemeMode {
@@ -70,9 +72,10 @@ class ThemeSettings {
         }
       }
     }
+    final normalizedId = _normalizeColorThemeId(colorThemeId, custom);
     return ThemeSettings(
       mode: mode,
-      colorThemeId: colorThemeId,
+      colorThemeId: normalizedId,
       customThemes: List.unmodifiable(custom),
     );
   }
@@ -110,6 +113,12 @@ class ThemeSettings {
       Object.hash(mode, colorThemeId, Object.hashAll(customThemes));
 }
 
+String _normalizeColorThemeId(String id, List<MvThemeDefinition> custom) {
+  if (MvBuiltinThemes.byId(id) != null) return id;
+  if (custom.any((t) => t.id == id)) return id;
+  return MvBuiltinThemes.greenId;
+}
+
 /// 組み込み・カスタムを合わせた既存テーマ ID の集合。
 Set<String> existingThemeIds(ThemeSettings settings) => {
   for (final t in MvBuiltinThemes.all) t.id,
@@ -129,6 +138,8 @@ MvThemeDefinition resolveThemeDefinition(ThemeSettings settings) {
 const _prefsKey = 'theme_settings.v1';
 
 class ThemeSettingsNotifier extends AsyncNotifier<ThemeSettings> {
+  Future<void> _queue = Future<void>.value();
+
   @override
   Future<ThemeSettings> build() async {
     final prefs = await SharedPreferences.getInstance();
@@ -147,14 +158,30 @@ class ThemeSettingsNotifier extends AsyncNotifier<ThemeSettings> {
     }
   }
 
-  Future<void> _update(ThemeSettings Function(ThemeSettings) change) async {
+  Future<bool> _update(ThemeSettings Function(ThemeSettings) change) {
+    final completer = Completer<bool>();
+    _queue = _queue.then((_) async {
+      try {
+        final ok = await _applyUpdate(change);
+        if (!completer.isCompleted) completer.complete(ok);
+      } catch (e, s) {
+        log('theme').warning('テーマ設定の更新に失敗しました', e, s);
+        if (!completer.isCompleted) completer.complete(false);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<bool> _applyUpdate(
+    ThemeSettings Function(ThemeSettings) change,
+  ) async {
     // 初期ロードが終わる前に更新すると、あとから完了する build() に上書きされる。
     try {
       await future;
     } catch (_) {
       // 読み込みに失敗していても、ユーザーの選択は受け付ける。
     }
-    if (!ref.mounted) return;
+    if (!ref.mounted) return false;
     final previous = state;
     final current = state.value ?? const ThemeSettings();
     final next = change(current);
@@ -163,20 +190,32 @@ class ThemeSettingsNotifier extends AsyncNotifier<ThemeSettings> {
       final prefs = await SharedPreferences.getInstance();
       final saved = await prefs.setString(_prefsKey, jsonEncode(next.toJson()));
       if (!saved) throw StateError('failed to persist theme settings');
+      return true;
     } catch (e, s) {
       log('theme').warning('テーマ設定の保存に失敗しました', e, s);
       // 保存できていないのに選択済みに見せない。
       if (ref.mounted) state = previous;
+      // 保存先が中途半端な状態になっていないか、前の値へ戻すベストエフォート。
+      final prevValue = previous.value;
+      if (prevValue != null) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_prefsKey, jsonEncode(prevValue.toJson()));
+        } catch (e2, s2) {
+          log('theme').warning('テーマ設定のロールバック保存に失敗しました', e2, s2);
+        }
+      }
+      return false;
     }
   }
 
-  Future<void> setMode(MvThemeMode mode) =>
+  Future<bool> setMode(MvThemeMode mode) =>
       _update((s) => s.copyWith(mode: mode));
 
-  Future<void> selectColorTheme(String id) =>
+  Future<bool> selectColorTheme(String id) =>
       _update((s) => s.copyWith(colorThemeId: id));
 
-  Future<void> upsertCustomTheme(MvThemeDefinition def) => _update((s) {
+  Future<bool> upsertCustomTheme(MvThemeDefinition def) => _update((s) {
     final list = [...s.customThemes];
     final index = list.indexWhere((t) => t.id == def.id);
     if (index >= 0) {
@@ -187,7 +226,38 @@ class ThemeSettingsNotifier extends AsyncNotifier<ThemeSettings> {
     return s.copyWith(customThemes: List.unmodifiable(list));
   });
 
-  Future<void> deleteCustomTheme(String id) => _update((s) {
+  /// カスタムテーマの追加・更新と選択を 1 回の保存で行う。
+  Future<bool> upsertAndSelectCustomTheme(MvThemeDefinition def) =>
+      _update((s) {
+        final list = [...s.customThemes];
+        final index = list.indexWhere((t) => t.id == def.id);
+        if (index >= 0) {
+          list[index] = def;
+        } else {
+          list.add(def);
+        }
+        return s.copyWith(
+          customThemes: List.unmodifiable(list),
+          colorThemeId: def.id,
+        );
+      });
+
+  /// 読み込んだテーマを ID 衝突解決して追加し、選択状態にする。
+  Future<MvThemeDefinition?> importCustomTheme(MvThemeDefinition def) async {
+    MvThemeDefinition? imported;
+    final ok = await _update((s) {
+      final id = resolveImportedThemeId(def.id, existingThemeIds(s));
+      final nextDef = id == def.id ? def : def.copyWith(id: id);
+      imported = nextDef;
+      return s.copyWith(
+        customThemes: List.unmodifiable([...s.customThemes, nextDef]),
+        colorThemeId: nextDef.id,
+      );
+    });
+    return ok ? imported : null;
+  }
+
+  Future<bool> deleteCustomTheme(String id) => _update((s) {
     final list = s.customThemes
         .where((t) => t.id != id)
         .toList(growable: false);

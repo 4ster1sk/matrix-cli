@@ -1447,5 +1447,7 @@
   "settingsThemeErrorInvalidName": "テーマ名が正しくありません（1〜40 文字）",
   "settingsThemeErrorInvalidId": "テーマ ID が正しくありません",
   "settingsThemeErrorInvalidStructure": "テーマファイルの構造が正しくありません",
-  "settingsThemeErrorWriteFailed": "ファイルを書き出せませんでした"
+  "settingsThemeErrorWriteFailed": "ファイルを書き出せませんでした",
+  "settingsThemeErrorSaveFailed": "テーマ設定を保存できませんでした",
+  "settingsThemeEditorPreviewMessage2": "アクセントもいい感じ！"
 }

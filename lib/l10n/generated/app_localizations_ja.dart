@@ -2089,4 +2089,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsThemeErrorWriteFailed => 'ファイルを書き出せませんでした';
+
+  @override
+  String get settingsThemeErrorSaveFailed => 'テーマ設定を保存できませんでした';
+
+  @override
+  String get settingsThemeEditorPreviewMessage2 => 'アクセントもいい感じ！';
 }

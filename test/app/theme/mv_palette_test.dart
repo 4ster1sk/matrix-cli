@@ -215,6 +215,19 @@ void main() {
       }
     });
 
+    test('MvTypography は全スタイルが等しければ等価', () {
+      final p = MvBuiltinThemes.green.dark;
+      final a = MvTypography(p);
+      final b = MvTypography(p);
+      expect(a, b);
+      expect(a.hashCode, b.hashCode);
+      expect(a, isNot(MvTypography(MvBuiltinThemes.green.light)));
+      final themeA = buildMvTheme(p).extension<MvThemeData>();
+      final themeB = buildMvTheme(p).extension<MvThemeData>();
+      expect(themeA, themeB);
+      expect(themeA.hashCode, themeB.hashCode);
+    });
+
     test('MvTypography はパレットの色を使う', () {
       final p = MvBuiltinThemes.pink.light;
       final t = MvTypography(p);
@@ -266,18 +279,58 @@ void main() {
               );
             }
           }
-          for (final s in ['card', 'accentSurface']) {
-            final bg = s == 'card' ? p.card : p.accentSurface;
+          for (final s in [...surfaces, 'accentSurface']) {
+            final bg = s == 'accentSurface' ? p.accentSurface : surface(s);
             expect(
               contrastRatio(p.accentText, bg),
               greaterThanOrEqualTo(4.5),
               reason: '$label: accentText on $s',
             );
           }
+          for (final bg in [p.accentBright, p.accent, p.accentGradientEnd]) {
+            expect(
+              contrastRatio(p.onAccent, bg),
+              greaterThanOrEqualTo(4.5),
+              reason: '$label: onAccent on accent tokens',
+            );
+          }
+          for (final s in ['input', 'hover', 'accentSurface']) {
+            final bg = switch (s) {
+              'input' => p.input,
+              'hover' => p.hover,
+              _ => p.accentSurface,
+            };
+            expect(
+              contrastRatio(p.textDim, bg),
+              greaterThanOrEqualTo(4.5),
+              reason: '$label: textDim on $s',
+            );
+          }
+          for (final status in [
+            p.danger,
+            p.warning,
+            p.info,
+            p.online,
+            p.idle,
+          ]) {
+            for (final bg in [p.card, p.cardRaised]) {
+              expect(
+                contrastRatio(status, bg),
+                greaterThanOrEqualTo(4.5),
+                reason: '$label: status color as text',
+              );
+            }
+          }
+          final onError = buildMvTheme(p).colorScheme.onError;
           expect(
-            contrastRatio(p.onAccent, p.accentBright),
+            contrastRatio(onError, p.danger),
             greaterThanOrEqualTo(4.5),
-            reason: '$label: onAccent on accentBright',
+            reason: '$label: onError on danger',
+          );
+          expect(
+            onError == Colors.white || onError == p.background,
+            isTrue,
+            reason: '$label: onError should be white or background',
           );
           for (final accent in [p.accent, p.accentBright]) {
             for (final s in surfaces) {
@@ -310,7 +363,7 @@ void main() {
   });
 
   group('MvPalette / buildMvTheme', () {
-    test('グリーンダークは従来の MvColors と同一の値', () {
+    test('グリーンダークは従来の MvColors を基準に最小限の調整のみ', () {
       final p = MvBuiltinThemes.green.dark;
       expect(p.background, const Color(0xFF111215));
       expect(p.base, const Color(0xFF15161A));
@@ -324,7 +377,7 @@ void main() {
       expect(p.text, const Color(0xFFE5E7EB));
       expect(p.textSoft, const Color(0xFFC4C9D4));
       expect(p.textMuted, const Color(0xFF9CA3AF));
-      expect(p.textDim, const Color(0xFF8B92A0));
+      expect(p.textDim, const Color(0xFF8D93A1));
       expect(p.accent, const Color(0xFF86B300));
       expect(p.accentBright, const Color(0xFFA3D900));
       expect(p.accentGradientEnd, const Color(0xFFB0E010));
@@ -333,7 +386,7 @@ void main() {
       expect(p.accentSurface, const Color(0xFF263014));
       expect(p.accentSurfaceDeep, const Color(0xFF14180A));
       expect(p.onAccent, const Color(0xFF14180A));
-      expect(p.danger, const Color(0xFFF43F5E));
+      expect(p.danger, const Color(0xFFF54E6A));
       expect(p.dangerSurface, const Color(0xFF3B1D26));
       expect(p.warning, const Color(0xFFF59E0B));
       expect(p.info, const Color(0xFF38BDF8));
@@ -361,6 +414,12 @@ void main() {
               ? SystemUiOverlayStyle.light
               : SystemUiOverlayStyle.dark,
         );
+        expect(
+          theme.textButtonTheme.style?.foregroundColor?.resolve({}),
+          p.accentText,
+        );
+        expect(theme.sliderTheme.thumbColor, p.accentText);
+        expect(theme.sliderTheme.thumbShape, isNotNull);
         final ext = theme.extension<MvThemeData>();
         expect(ext, isNotNull);
         expect(ext!.palette, p);

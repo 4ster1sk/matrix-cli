@@ -56,8 +56,18 @@ extension MvThemeContext on BuildContext {
 }
 
 /// パレットからアプリ全体の [ThemeData] を組み立てる。
+Color _onErrorColor(MvPalette palette) {
+  const white = Colors.white;
+  final dark = palette.background;
+  return contrastRatio(white, palette.danger) >=
+          contrastRatio(dark, palette.danger)
+      ? white
+      : dark;
+}
+
 ThemeData buildMvTheme(MvPalette palette) {
   final isDark = palette.brightness == Brightness.dark;
+  final onError = _onErrorColor(palette);
   final scheme = isDark
       ? ColorScheme.dark(
           primary: palette.accentBright,
@@ -72,7 +82,7 @@ ThemeData buildMvTheme(MvPalette palette) {
           surfaceContainerHigh: palette.cardRaised,
           surfaceContainerHighest: palette.input,
           error: palette.danger,
-          onError: Colors.white,
+          onError: onError,
           outline: palette.borderStrong,
           outlineVariant: palette.border,
         )
@@ -89,7 +99,7 @@ ThemeData buildMvTheme(MvPalette palette) {
           surfaceContainerHigh: palette.cardRaised,
           surfaceContainerHighest: palette.input,
           error: palette.danger,
-          onError: Colors.white,
+          onError: onError,
           outline: palette.borderStrong,
           outlineVariant: palette.border,
         );
@@ -168,7 +178,7 @@ ThemeData buildMvTheme(MvPalette palette) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: palette.accentBright,
+        foregroundColor: palette.accentText,
         shape: const StadiumBorder(),
       ),
     ),
@@ -204,8 +214,9 @@ ThemeData buildMvTheme(MvPalette palette) {
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (s) =>
-            s.contains(WidgetState.selected) ? Colors.white : palette.textMuted,
+        (s) => s.contains(WidgetState.selected)
+            ? palette.onAccent
+            : palette.textMuted,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
@@ -217,7 +228,9 @@ ThemeData buildMvTheme(MvPalette palette) {
     sliderTheme: SliderThemeData(
       activeTrackColor: palette.accentBright,
       inactiveTrackColor: palette.input,
-      thumbColor: Colors.white,
+      thumbColor: palette.accentText,
+      disabledThumbColor: palette.textDim,
+      thumbShape: _MvSliderThumbShape(borderColor: palette.background),
       overlayColor: palette.accent.withValues(alpha: 0.2),
       trackHeight: 6,
     ),
@@ -237,4 +250,51 @@ ThemeData buildMvTheme(MvPalette palette) {
       side: BorderSide(color: palette.textMuted, width: 1.5),
     ),
   );
+}
+
+/// スライダーのつまみ。塗りは `accentText`、縁取りは背景色で、
+/// 明暗どちらのトラック上でも見分けられるようにする。
+class _MvSliderThumbShape extends SliderComponentShape {
+  const _MvSliderThumbShape({required this.borderColor});
+
+  final Color borderColor;
+  static const radius = 7.0;
+  static const borderWidth = 2.0;
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      const Size.fromRadius(radius);
+
+  @override
+  void paint(
+    PaintingContext context,
+    Offset center, {
+    required Animation<double> activationAnimation,
+    required Animation<double> enableAnimation,
+    required bool isDiscrete,
+    required TextPainter labelPainter,
+    required RenderBox parentBox,
+    required SliderThemeData sliderTheme,
+    required TextDirection textDirection,
+    required double value,
+    required double textScaleFactor,
+    required Size sizeWithOverflow,
+  }) {
+    final fill =
+        ColorTween(
+          begin: sliderTheme.disabledThumbColor,
+          end: sliderTheme.thumbColor,
+        ).evaluate(enableAnimation) ??
+        borderColor;
+    final canvas = context.canvas;
+    canvas.drawCircle(center, radius, Paint()..color = fill);
+    canvas.drawCircle(
+      center,
+      radius - borderWidth / 2,
+      Paint()
+        ..color = borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = borderWidth,
+    );
+  }
 }

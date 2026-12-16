@@ -3828,6 +3828,18 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'ファイルを書き出せませんでした'**
   String get settingsThemeErrorWriteFailed;
+
+  /// No description provided for @settingsThemeErrorSaveFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマ設定を保存できませんでした'**
+  String get settingsThemeErrorSaveFailed;
+
+  /// No description provided for @settingsThemeEditorPreviewMessage2.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセントもいい感じ！'**
+  String get settingsThemeEditorPreviewMessage2;
 }
 
 class _AppLocalizationsDelegate

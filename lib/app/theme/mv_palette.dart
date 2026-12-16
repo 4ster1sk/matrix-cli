@@ -52,7 +52,6 @@ enum MvThemeValidationKind {
   version,
   id,
   name,
-  palette,
   missingToken,
   invalidColor,
 }
@@ -573,6 +572,35 @@ class MvTypography {
         handle: TextStyle.lerp(a.handle, b.handle, t) ?? b.handle,
         code: TextStyle.lerp(a.code, b.code, t) ?? b.code,
       );
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is MvTypography &&
+          header == other.header &&
+          category == other.category &&
+          channel == other.channel &&
+          user == other.user &&
+          message == other.message &&
+          time == other.time &&
+          dim == other.dim &&
+          section == other.section &&
+          handle == other.handle &&
+          code == other.code;
+
+  @override
+  int get hashCode => Object.hash(
+    header,
+    category,
+    channel,
+    user,
+    message,
+    time,
+    dim,
+    section,
+    handle,
+    code,
+  );
 }
 
 /// 1 テーマの定義（ダーク・ライト両方のパレット）。

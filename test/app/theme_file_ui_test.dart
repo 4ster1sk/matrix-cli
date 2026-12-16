@@ -212,6 +212,27 @@ void main() {
     );
   });
 
+  testWidgets('組み込みテーマカードからも書き出せる', (tester) async {
+    await pumpSettings(tester);
+    await tester.tap(
+      find.byKey(const Key('settings.themeExport.builtin.green')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(picker.saveCalls, 1);
+    expect(picker.dialogTitle, l10n.settingsThemeExportDialogTitle);
+    expect(picker.fileName, 'niboshi-theme-builtin.green.json');
+    expect(picker.mimeType, 'application/json');
+    expect(
+      decodeThemeDefinition(utf8.decode(picker.bytes!)).definition,
+      MvBuiltinThemes.green,
+    );
+    expect(
+      find.text(l10n.settingsThemeExportSuccess(picker.fileName!)),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('書き出しキャンセル時は SnackBar を出さない', (tester) async {
     picker.saveResult = false;
     await pumpSettings(tester, custom: [sakura]);

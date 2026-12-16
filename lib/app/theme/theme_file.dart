@@ -108,8 +108,7 @@ ThemeImportResult decodeThemeDefinition(String source) {
 
 ThemeFileErrorKind _mapValidationKind(MvThemeValidationKind kind) =>
     switch (kind) {
-      MvThemeValidationKind.structure ||
-      MvThemeValidationKind.palette => ThemeFileErrorKind.invalidStructure,
+      MvThemeValidationKind.structure => ThemeFileErrorKind.invalidStructure,
       MvThemeValidationKind.schema => ThemeFileErrorKind.schemaMismatch,
       MvThemeValidationKind.version => ThemeFileErrorKind.versionMismatch,
       MvThemeValidationKind.id => ThemeFileErrorKind.invalidId,

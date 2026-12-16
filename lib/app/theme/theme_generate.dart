@@ -116,16 +116,16 @@ MvPalette deriveOtherPalette(MvPalette source) {
   );
 
   // accentBright 上の文字は、ダーク／ライトどちらでも 4.5:1 を満たすよう選ぶ。
-  final brightHsl = HSLColor.fromColor(accentBright);
+  var adjustedBright = HSLColor.fromColor(accentBright);
   final darkOnAccent = HSLColor.fromAHSL(
     1,
-    brightHsl.hue,
+    adjustedBright.hue,
     0.25,
     0.07,
   ).toColor();
   final lightOnAccent = HSLColor.fromAHSL(
     1,
-    brightHsl.hue,
+    adjustedBright.hue,
     0.15,
     0.98,
   ).toColor();
@@ -133,16 +133,15 @@ MvPalette deriveOtherPalette(MvPalette source) {
       contrastRatio(darkOnAccent, accentBright) >=
       contrastRatio(lightOnAccent, accentBright);
   final onAccent = useDarkOnAccent ? darkOnAccent : lightOnAccent;
-  var adjustedBright = brightHsl;
   for (var i = 0; i < 30; i++) {
-    if (contrastRatio(onAccent, accentBright) >= 4.5) break;
+    if (contrastRatio(onAccent, adjustedBright.toColor()) >= 4.5) break;
     final nextL = useDarkOnAccent
         ? (adjustedBright.lightness + 0.02).clamp(0.0, 1.0)
         : (adjustedBright.lightness - 0.02).clamp(0.0, 1.0);
     if (nextL == adjustedBright.lightness) break;
     adjustedBright = adjustedBright.withLightness(nextL);
-    accentBright = adjustedBright.toColor();
   }
+  accentBright = adjustedBright.toColor();
 
   final danger = accent(source.danger, 0.50, 0.65, 0.40, 0.52);
   final dangerSurface = accent(

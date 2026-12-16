@@ -692,6 +692,7 @@ class _ThemeSection extends ConsumerWidget {
     final resolvedLabel = resolvedBrightness == Brightness.dark
         ? l10n.settingsThemeModeDark
         : l10n.settingsThemeModeLight;
+    final selectedThemeId = resolveThemeDefinition(settings).id;
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
@@ -710,7 +711,7 @@ class _ThemeSection extends ConsumerWidget {
             title: _modeTitle(l10n, mode),
             subtitle: _modeSubtitle(l10n, mode),
             tapKey: Key('settings.themeMode.${mode.name}'),
-            onTap: () => unawaited(notifier.setMode(mode)),
+            onTap: () => unawaited(_runUpdate(context, notifier.setMode(mode))),
           ),
         const SizedBox(height: 20),
         Text(l10n.settingsThemeColorTitle, style: context.mvText.section),
@@ -738,9 +739,13 @@ class _ThemeSection extends ConsumerWidget {
                   palette: resolvedBrightness == Brightness.dark
                       ? def.dark
                       : def.light,
-                  selected: settings.colorThemeId == def.id,
+                  selected: selectedThemeId == def.id,
                   tapKey: Key('settings.themeColor.${def.id}'),
-                  onTap: () => unawaited(notifier.selectColorTheme(def.id)),
+                  onTap: () => unawaited(
+                    _runUpdate(context, notifier.selectColorTheme(def.id)),
+                  ),
+                  exportKey: Key('settings.themeExport.${def.id}'),
+                  onExport: () => unawaited(_export(context, ref, def)),
                 );
               },
             );
@@ -782,7 +787,7 @@ class _ThemeSection extends ConsumerWidget {
                     minimumSize: const Size(0, 34),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  onPressed: () => unawaited(_openEditor(context, ref)),
+                  onPressed: () => unawaited(_openEditor(context)),
                   icon: const Icon(Icons.add, size: 16),
                   label: Text(l10n.settingsThemeCreate),
                 ),
@@ -800,9 +805,11 @@ class _ThemeSection extends ConsumerWidget {
               palette: resolvedBrightness == Brightness.dark
                   ? def.dark
                   : def.light,
-              selected: settings.colorThemeId == def.id,
-              onSelect: () => unawaited(notifier.selectColorTheme(def.id)),
-              onEdit: () => unawaited(_openEditor(context, ref, initial: def)),
+              selected: selectedThemeId == def.id,
+              onSelect: () => unawaited(
+                _runUpdate(context, notifier.selectColorTheme(def.id)),
+              ),
+              onEdit: () => unawaited(_openEditor(context, initial: def)),
               onExport: () => unawaited(_export(context, ref, def)),
               onDuplicate: () => unawaited(_duplicate(context, ref, def)),
               onDelete: () => unawaited(_delete(context, ref, def)),
@@ -815,9 +822,20 @@ class _ThemeSection extends ConsumerWidget {
     );
   }
 
+  void _showSnack(BuildContext context, String message) {
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _runUpdate(BuildContext context, Future<bool> update) async {
+    final ok = await update;
+    if (!ok && context.mounted) {
+      _showSnack(context, context.l10n.settingsThemeErrorSaveFailed);
+    }
+  }
+
   Future<void> _openEditor(
-    BuildContext context,
-    WidgetRef ref, {
+    BuildContext context, {
     MvThemeDefinition? initial,
   }) async {
     await Navigator.of(context).push<MvThemeDefinition>(
@@ -853,8 +871,10 @@ class _ThemeSection extends ConsumerWidget {
     );
     final copy = def.copyWith(id: id, name: name);
     final notifier = ref.read(themeSettingsProvider.notifier);
-    await notifier.upsertCustomTheme(copy);
-    await notifier.selectColorTheme(copy.id);
+    final ok = await notifier.upsertAndSelectCustomTheme(copy);
+    if (!ok && context.mounted) {
+      _showSnack(context, context.l10n.settingsThemeErrorSaveFailed);
+    }
   }
 
   Future<void> _delete(
@@ -887,7 +907,12 @@ class _ThemeSection extends ConsumerWidget {
       ),
     );
     if (ok != true) return;
-    await ref.read(themeSettingsProvider.notifier).deleteCustomTheme(def.id);
+    final deleted = await ref
+        .read(themeSettingsProvider.notifier)
+        .deleteCustomTheme(def.id);
+    if (!deleted && context.mounted) {
+      _showSnack(context, context.l10n.settingsThemeErrorSaveFailed);
+    }
   }
 
   Future<void> _export(
@@ -937,16 +962,19 @@ class _ThemeSection extends ConsumerWidget {
       );
       return;
     }
-    final settings =
-        ref.read(themeSettingsProvider).value ?? const ThemeSettings();
-    final imported = prepareImportedTheme(
-      result.definition!,
-      existingThemeIds(settings),
-    );
     final notifier = ref.read(themeSettingsProvider.notifier);
-    await notifier.upsertCustomTheme(imported);
-    await notifier.selectColorTheme(imported.id);
+    final imported = await notifier.importCustomTheme(result.definition!);
     if (!context.mounted) return;
+    if (imported == null) {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(
+            l10n.settingsThemeImportFailed(l10n.settingsThemeErrorSaveFailed),
+          ),
+        ),
+      );
+      return;
+    }
     messenger?.showSnackBar(
       SnackBar(content: Text(l10n.settingsThemeImportSuccess(imported.name))),
     );
@@ -978,12 +1006,7 @@ class _CustomThemeRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.mvColors;
     final l10n = context.l10n;
-    Widget menuItem(
-      BuildContext context,
-      IconData icon,
-      String label, {
-      bool danger = false,
-    }) => Row(
+    Widget menuItem(IconData icon, String label, {bool danger = false}) => Row(
       children: [
         Icon(icon, size: 17, color: danger ? colors.danger : colors.textMuted),
         const SizedBox(width: 10),
@@ -1069,17 +1092,12 @@ class _CustomThemeRow extends StatelessWidget {
               PopupMenuItem(
                 key: Key('settings.themeCustom.edit.${definition.id}'),
                 value: 'edit',
-                child: menuItem(
-                  context,
-                  Icons.edit_outlined,
-                  l10n.settingsThemeEdit,
-                ),
+                child: menuItem(Icons.edit_outlined, l10n.settingsThemeEdit),
               ),
               PopupMenuItem(
                 key: Key('settings.themeCustom.export.${definition.id}'),
                 value: 'export',
                 child: menuItem(
-                  context,
                   Icons.file_download_outlined,
                   l10n.settingsThemeExport,
                 ),
@@ -1088,7 +1106,6 @@ class _CustomThemeRow extends StatelessWidget {
                 key: Key('settings.themeCustom.duplicate.${definition.id}'),
                 value: 'duplicate',
                 child: menuItem(
-                  context,
                   Icons.copy_outlined,
                   l10n.settingsThemeDuplicate,
                 ),
@@ -1097,7 +1114,6 @@ class _CustomThemeRow extends StatelessWidget {
                 key: Key('settings.themeCustom.delete.${definition.id}'),
                 value: 'delete',
                 child: menuItem(
-                  context,
                   Icons.delete_outline,
                   l10n.settingsThemeDelete,
                   danger: true,
@@ -1118,6 +1134,8 @@ class _ThemeCard extends StatelessWidget {
     required this.selected,
     required this.onTap,
     required this.tapKey,
+    required this.exportKey,
+    required this.onExport,
   });
 
   final String name;
@@ -1125,6 +1143,8 @@ class _ThemeCard extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final Key tapKey;
+  final Key exportKey;
+  final VoidCallback onExport;
 
   @override
   Widget build(BuildContext context) {
@@ -1169,13 +1189,29 @@ class _ThemeCard extends StatelessWidget {
                       ),
                     ),
                     if (selected) ...[
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 2),
                       Icon(
                         Icons.check_circle,
-                        size: 15,
+                        size: 14,
                         color: colors.accentBright,
                       ),
                     ],
+                    IconButton(
+                      key: exportKey,
+                      tooltip: context.l10n.settingsThemeExport,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 24,
+                        height: 24,
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.file_download_outlined,
+                        size: 15,
+                        color: selected ? colors.accentText : colors.textMuted,
+                      ),
+                      onPressed: onExport,
+                    ),
                   ],
                 ),
               ],
@@ -1201,7 +1237,7 @@ class _ThemeSwatch extends StatelessWidget {
         return Container(
           decoration: BoxDecoration(
             color: p.background,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: MvRadius.brSm,
             border: Border.all(color: p.border),
           ),
           clipBehavior: Clip.antiAlias,
@@ -1234,7 +1270,7 @@ class _ThemeSwatch extends StatelessWidget {
                                   height: 6,
                                   decoration: BoxDecoration(
                                     color: p.accent,
-                                    borderRadius: BorderRadius.circular(999),
+                                    borderRadius: MvRadius.brPill,
                                   ),
                                 ),
                                 const SizedBox(width: 4),
@@ -1243,7 +1279,7 @@ class _ThemeSwatch extends StatelessWidget {
                                   height: 6,
                                   decoration: BoxDecoration(
                                     color: p.accentBright,
-                                    borderRadius: BorderRadius.circular(999),
+                                    borderRadius: MvRadius.brPill,
                                   ),
                                 ),
                               ],
@@ -1254,7 +1290,7 @@ class _ThemeSwatch extends StatelessWidget {
                               height: 7,
                               decoration: BoxDecoration(
                                 color: p.card,
-                                borderRadius: BorderRadius.circular(3),
+                                borderRadius: MvRadius.brSm,
                               ),
                             ),
                           ],

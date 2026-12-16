@@ -32,6 +32,20 @@ void main() {
       expect((srcHue - dstHue).abs(), lessThan(2.0));
     });
 
+    test('accentBright の調整分岐に入るケースでも target 範囲近傍に収まる', () {
+      final derived = deriveOtherPalette(MvBuiltinThemes.blue.light);
+      expect(derived.brightness, Brightness.dark);
+      final lightness = HSLColor.fromColor(derived.accentBright).lightness;
+      // 元の target 下限 0.52 から 1 段階だけ調整される。
+      expect(lightness, lessThan(0.52));
+      expect(lightness, greaterThanOrEqualTo(0.48));
+      expect(lightness, lessThanOrEqualTo(0.68));
+      expect(
+        contrastRatio(derived.onAccent, derived.accentBright),
+        greaterThanOrEqualTo(4.5),
+      );
+    });
+
     test('生成後も onAccent と accentBright のコントラストが 4.5 以上', () {
       for (final def in MvBuiltinThemes.all) {
         for (final src in [def.dark, def.light]) {

@@ -15,8 +15,24 @@ import 'package:matrix_voice/features/voice/voice_providers.dart';
 import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 class _MockClient extends Mock implements Client {}
+
+class _RejectingPreferencesStore extends InMemorySharedPreferencesStore {
+  // ignore: use_super_parameters
+  _RejectingPreferencesStore(Map<String, Object> data, this.rejectSubstring)
+    : super.withData(data);
+
+  final String rejectSubstring;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (value.toString().contains(rejectSubstring)) return false;
+    return super.setValue(valueType, key, value);
+  }
+}
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
@@ -47,14 +63,28 @@ void main() {
     List<MvThemeDefinition> custom = const [],
     String colorThemeId = MvBuiltinThemes.greenId,
     Size size = const Size(1000, 1000),
+    String? rejectWriteContaining,
   }) async {
     final settings = ThemeSettings(
       colorThemeId: colorThemeId,
       customThemes: custom,
     );
-    SharedPreferences.setMockInitialValues({
-      'theme_settings.v1': jsonEncode(settings.toJson()),
-    });
+    final rawSettings = jsonEncode(settings.toJson());
+    if (rejectWriteContaining != null) {
+      final original = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = _RejectingPreferencesStore({
+        'flutter.theme_settings.v1': rawSettings,
+      }, rejectWriteContaining);
+      SharedPreferences.resetStatic();
+      addTearDown(() {
+        SharedPreferencesStorePlatform.instance = original;
+        SharedPreferences.resetStatic();
+      });
+    } else {
+      SharedPreferences.setMockInitialValues({
+        'theme_settings.v1': rawSettings,
+      });
+    }
     final container = ProviderContainer(
       overrides: [
         clientProvider.overrideWithValue(client),
@@ -217,6 +247,45 @@ void main() {
     expect(copy.id, isNot(longTheme.id));
     expect(copy.name.runes.length, lessThanOrEqualTo(40));
     expect(copy.name, isNot(longName));
+  });
+
+  testWidgets('非選択のカスタムテーマを編集しても現在の選択を維持する', (tester) async {
+    final container = await pumpSettings(
+      tester,
+      custom: [sakura, ocean],
+      colorThemeId: sakura.id,
+    );
+    await openMenu(tester, ocean.id);
+    await tester.tap(find.byKey(Key('settings.themeCustom.edit.${ocean.id}')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('themeEditor.name')), '深海 改');
+    await tester.tap(find.byKey(const Key('themeEditor.save')));
+    await tester.pumpAndSettle();
+
+    final settings = container.read(themeSettingsProvider).value!;
+    expect(settings.colorThemeId, sakura.id);
+    expect(
+      settings.customThemes.firstWhere((t) => t.id == ocean.id).name,
+      '深海 改',
+    );
+  });
+
+  testWidgets('複製の保存に失敗したらエラーを表示し追加しない', (tester) async {
+    final container = await pumpSettings(
+      tester,
+      custom: [sakura],
+      rejectWriteContaining: '夜桜のコピー',
+    );
+    await openMenu(tester, sakura.id);
+    await tester.tap(
+      find.byKey(Key('settings.themeCustom.duplicate.${sakura.id}')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.settingsThemeErrorSaveFailed), findsOneWidget);
+    final settings = container.read(themeSettingsProvider).value!;
+    expect(settings.customThemes, hasLength(1));
+    expect(settings.colorThemeId, MvBuiltinThemes.greenId);
   });
 
   testWidgets('削除は確認ダイアログを出し、選択中ならグリーンへ戻る', (tester) async {
