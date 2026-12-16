@@ -1,6 +1,9 @@
 // サイドバーからのチャンネル参加（Issue #99）のテスト。
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart' as lg;
 import 'package:matrix/matrix.dart';
 import 'package:matrix_voice/features/spaces/space_actions.dart';
 import 'package:matrix_voice/features/spaces/space_tree.dart';
@@ -212,6 +215,75 @@ void main() {
         syncTimeout: const Duration(milliseconds: 20),
       ).timeout(const Duration(seconds: 2)),
       completes,
+    );
+  });
+
+  test('join 中に onSync がエラーになっても未処理例外を出さず完了する', () async {
+    final joinCompleter = Completer<RoomId>();
+    when(() => client.joinRoom(any(), via: any(named: 'via')))
+        .thenAnswer((_) => joinCompleter.future);
+    final records = <lg.LogRecord>[];
+    final logSub = lg.Logger.root.onRecord.listen(records.add);
+    addTearDown(logSub.cancel);
+
+    final errors = <Object>[];
+    await runZonedGuarded(() async {
+      final future = joinRoomAndWait(
+        client,
+        _roomId,
+        syncTimeout: const Duration(seconds: 2),
+      );
+      // join の応答前に onSync をエラーにする（クライアント破棄などを想定）。
+      syncClient.onSync.addError(StateError('sync failed'));
+      await Future<void>.delayed(Duration.zero);
+      joinCompleter.complete(const RoomId(_roomId));
+      expect(await future, const RoomId(_roomId));
+    }, (e, _) => errors.add(e));
+
+    expect(errors, isEmpty);
+    expect(
+      records.any(
+        (r) =>
+            r.loggerName == 'spaces' &&
+            r.level == lg.Level.WARNING &&
+            r.message.contains('ルーム $_roomId の参加を確認できませんでした'),
+      ),
+      isTrue,
+    );
+  });
+
+  test('join 中に onSync が閉じられても未処理例外を出さず完了する', () async {
+    final joinCompleter = Completer<RoomId>();
+    when(() => client.joinRoom(any(), via: any(named: 'via')))
+        .thenAnswer((_) => joinCompleter.future);
+    final records = <lg.LogRecord>[];
+    final logSub = lg.Logger.root.onRecord.listen(records.add);
+    addTearDown(logSub.cancel);
+
+    final errors = <Object>[];
+    await runZonedGuarded(() async {
+      final future = joinRoomAndWait(
+        client,
+        _roomId,
+        syncTimeout: const Duration(seconds: 2),
+      );
+      // join の応答前に onSync を閉じる。
+      final closed = syncClient.onSync.close();
+      await Future<void>.delayed(Duration.zero);
+      joinCompleter.complete(const RoomId(_roomId));
+      expect(await future, const RoomId(_roomId));
+      await closed;
+    }, (e, _) => errors.add(e));
+
+    expect(errors, isEmpty);
+    expect(
+      records.any(
+        (r) =>
+            r.loggerName == 'spaces' &&
+            r.level == lg.Level.WARNING &&
+            r.message.contains('ルーム $_roomId の参加を確認できませんでした'),
+      ),
+      isTrue,
     );
   });
 

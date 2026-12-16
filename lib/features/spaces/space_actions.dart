@@ -113,6 +113,9 @@ class _RoomSyncWait {
         }
       },
     );
+    // wait() が呼ばれる前に onSync がエラー・終了すると、エラーが未処理の
+    // 非同期例外として報告されるのを防ぐ。wait() 側では引き続き受け取れる。
+    _completer.future.ignore();
   }
 
   final RoomId roomId;
