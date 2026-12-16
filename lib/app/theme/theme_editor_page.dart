@@ -1,11 +1,14 @@
 // カスタムテーマの編集画面（テーマ名・ダーク/ライトのパレット・ライブプレビュー）。
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../l10n.dart';
 import '../theme.dart';
+import 'theme_file.dart';
 import 'theme_generate.dart';
 import 'theme_ids.dart';
 import 'theme_settings.dart';
@@ -290,11 +293,31 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
     Navigator.of(context).pop(def);
   }
 
-  void _export() {
-    // P3 で theme_file.dart のサービスに接続する。
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.settingsThemeExportPending)),
-    );
+  Future<void> _export() async {
+    final def = _buildDefinition();
+    if (def == null) return;
+    final l10n = context.l10n;
+    final result = await ref
+        .read(themeFileServiceProvider)
+        .exportTheme(def, dialogTitle: l10n.settingsThemeExportDialogTitle);
+    if (!mounted) return;
+    if (result.canceled) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (result.isSuccess) {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(l10n.settingsThemeExportSuccess(themeFileName(def.id))),
+        ),
+      );
+    } else {
+      final error = formatThemeFileError(
+        l10n,
+        result.errorKind ?? ThemeFileErrorKind.writeFailed,
+      );
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l10n.settingsThemeExportFailed(error))),
+      );
+    }
   }
 
   @override
@@ -491,7 +514,7 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
               Expanded(
                 child: OutlinedButton.icon(
                   key: const Key('themeEditor.export'),
-                  onPressed: _export,
+                  onPressed: () => unawaited(_export()),
                   icon: const Icon(Icons.file_download_outlined, size: 18),
                   label: Text(
                     l10n.settingsThemeEditorExport,

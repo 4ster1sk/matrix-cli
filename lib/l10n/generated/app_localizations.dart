@@ -3295,12 +3295,6 @@ abstract class AppLocalizations {
   /// **'{name}のコピー'**
   String settingsThemeCopyName(String name);
 
-  /// No description provided for @settingsThemeExportPending.
-  ///
-  /// In ja, this message translates to:
-  /// **'書き出しは準備中です'**
-  String get settingsThemeExportPending;
-
   /// No description provided for @settingsThemeEditorTitleNew.
   ///
   /// In ja, this message translates to:
@@ -3739,11 +3733,101 @@ abstract class AppLocalizations {
   /// **'オンライン'**
   String get settingsThemeEditorPreviewOnline;
 
-  /// No description provided for @settingsThemeImportPending.
+  /// No description provided for @settingsThemeExportDialogTitle.
   ///
   /// In ja, this message translates to:
-  /// **'読み込みは準備中です'**
-  String get settingsThemeImportPending;
+  /// **'テーマを書き出す'**
+  String get settingsThemeExportDialogTitle;
+
+  /// テーマの書き出し成功スナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'{fileName} を書き出しました'**
+  String settingsThemeExportSuccess(String fileName);
+
+  /// テーマの書き出し失敗スナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'書き出しに失敗しました: {error}'**
+  String settingsThemeExportFailed(String error);
+
+  /// No description provided for @settingsThemeImportDialogTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマファイルを読み込む'**
+  String get settingsThemeImportDialogTitle;
+
+  /// テーマの読み込み成功スナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'「{name}」を読み込みました'**
+  String settingsThemeImportSuccess(String name);
+
+  /// テーマの読み込み失敗スナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'読み込みに失敗しました: {error}'**
+  String settingsThemeImportFailed(String error);
+
+  /// No description provided for @settingsThemeErrorReadFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルを読み込めませんでした'**
+  String get settingsThemeErrorReadFailed;
+
+  /// No description provided for @settingsThemeErrorInvalidJson.
+  ///
+  /// In ja, this message translates to:
+  /// **'JSON ファイルとして読み込めませんでした'**
+  String get settingsThemeErrorInvalidJson;
+
+  /// No description provided for @settingsThemeErrorSchema.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマファイルの形式（schema）が一致しません'**
+  String get settingsThemeErrorSchema;
+
+  /// No description provided for @settingsThemeErrorVersion.
+  ///
+  /// In ja, this message translates to:
+  /// **'対応していないテーマファイルのバージョンです'**
+  String get settingsThemeErrorVersion;
+
+  /// No description provided for @settingsThemeErrorMissingToken.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマの色設定が不足しています'**
+  String get settingsThemeErrorMissingToken;
+
+  /// No description provided for @settingsThemeErrorInvalidColor.
+  ///
+  /// In ja, this message translates to:
+  /// **'色の形式が正しくありません（#RRGGBB または #AARRGGBB）'**
+  String get settingsThemeErrorInvalidColor;
+
+  /// No description provided for @settingsThemeErrorInvalidName.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマ名が正しくありません（1〜40 文字）'**
+  String get settingsThemeErrorInvalidName;
+
+  /// No description provided for @settingsThemeErrorInvalidId.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマ ID が正しくありません'**
+  String get settingsThemeErrorInvalidId;
+
+  /// No description provided for @settingsThemeErrorInvalidStructure.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマファイルの構造が正しくありません'**
+  String get settingsThemeErrorInvalidStructure;
+
+  /// No description provided for @settingsThemeErrorWriteFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルを書き出せませんでした'**
+  String get settingsThemeErrorWriteFailed;
 }
 
 class _AppLocalizationsDelegate

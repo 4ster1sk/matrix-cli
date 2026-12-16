@@ -45,12 +45,51 @@ final _hexColorPattern = RegExp(r'^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$');
 /// テーマ ID の形式。
 final mvThemeIdPattern = RegExp(r'^[a-z0-9][a-z0-9._-]{0,63}$');
 
+/// テーマ定義・パレット検証エラーの種類。
+enum MvThemeValidationKind {
+  structure,
+  schema,
+  version,
+  id,
+  name,
+  palette,
+  missingToken,
+  invalidColor,
+}
+
+/// 検証エラー。既存の `FormatException` としても扱える。
+class MvThemeValidationException implements FormatException {
+  const MvThemeValidationException(
+    this.kind,
+    this.message, {
+    this.field,
+    this.source,
+    this.offset,
+  });
+
+  final MvThemeValidationKind kind;
+  final String? field;
+
+  @override
+  final String message;
+
+  @override
+  final Object? source;
+
+  @override
+  final int? offset;
+
+  @override
+  String toString() => 'FormatException: $message';
+}
+
 /// テーマ定義 JSON の色文字列を [Color] に変換する。
 ///
 /// 形式が不正な場合は [FormatException] を投げる。
 Color parseMvColor(String value) {
   if (!_hexColorPattern.hasMatch(value)) {
-    throw FormatException(
+    throw MvThemeValidationException(
+      MvThemeValidationKind.invalidColor,
       'invalid color "$value": expected #RRGGBB or #AARRGGBB',
     );
   }
@@ -132,16 +171,28 @@ class MvPalette {
   }) {
     Color read(String key) {
       if (!json.containsKey(key)) {
-        throw FormatException('MvPalette: missing key "$key"');
+        throw MvThemeValidationException(
+          MvThemeValidationKind.missingToken,
+          'MvPalette: missing key "$key"',
+          field: key,
+        );
       }
       final raw = json[key];
       if (raw is! String) {
-        throw FormatException('MvPalette: "$key" must be a color string');
+        throw MvThemeValidationException(
+          MvThemeValidationKind.invalidColor,
+          'MvPalette: "$key" must be a color string',
+          field: key,
+        );
       }
       try {
         return parseMvColor(raw);
       } on FormatException catch (e) {
-        throw FormatException('MvPalette: "$key": ${e.message}');
+        throw MvThemeValidationException(
+          MvThemeValidationKind.invalidColor,
+          'MvPalette: "$key": ${e.message}',
+          field: key,
+        );
       }
     }
 
@@ -544,31 +595,38 @@ class MvThemeDefinition {
   factory MvThemeDefinition.fromJson(Map<String, Object?> json) {
     final schemaValue = json['schema'];
     if (schemaValue != schema) {
-      throw FormatException(
+      throw MvThemeValidationException(
+        MvThemeValidationKind.schema,
         'MvThemeDefinition: unsupported schema "$schemaValue" (expected "$schema")',
       );
     }
     final versionValue = json['version'];
     if (versionValue != version) {
-      throw FormatException(
+      throw MvThemeValidationException(
+        MvThemeValidationKind.version,
         'MvThemeDefinition: unsupported version "$versionValue" (expected $version)',
       );
     }
     final idValue = json['id'];
     if (idValue is! String || !mvThemeIdPattern.hasMatch(idValue)) {
-      throw FormatException('MvThemeDefinition: invalid id "$idValue"');
+      throw MvThemeValidationException(
+        MvThemeValidationKind.id,
+        'MvThemeDefinition: invalid id "$idValue"',
+      );
     }
     final nameValue = json['name'];
     if (nameValue is! String ||
         nameValue.trim().isEmpty ||
         nameValue.runes.length > 40) {
-      throw const FormatException(
+      throw const MvThemeValidationException(
+        MvThemeValidationKind.name,
         'MvThemeDefinition: invalid name (must be 1-40 characters)',
       );
     }
     final palettesValue = json['palettes'];
     if (palettesValue is! Map) {
-      throw const FormatException(
+      throw const MvThemeValidationException(
+        MvThemeValidationKind.structure,
         'MvThemeDefinition: "palettes" must be an object',
       );
     }
@@ -578,11 +636,15 @@ class MvThemeDefinition {
     );
     final darkValue = palettes['dark'];
     if (darkValue is! Map) {
-      throw const FormatException('MvThemeDefinition: missing "palettes.dark"');
+      throw const MvThemeValidationException(
+        MvThemeValidationKind.structure,
+        'MvThemeDefinition: missing "palettes.dark"',
+      );
     }
     final lightValue = palettes['light'];
     if (lightValue is! Map) {
-      throw const FormatException(
+      throw const MvThemeValidationException(
+        MvThemeValidationKind.structure,
         'MvThemeDefinition: missing "palettes.light"',
       );
     }
@@ -644,7 +706,10 @@ Map<String, Object?> _stringKeyedMap(Map<Object?, Object?> raw, String name) {
   final out = <String, Object?>{};
   raw.forEach((key, value) {
     if (key is! String) {
-      throw FormatException('$name: keys must be strings');
+      throw MvThemeValidationException(
+        MvThemeValidationKind.structure,
+        '$name: keys must be strings',
+      );
     }
     out[key] = value;
   });

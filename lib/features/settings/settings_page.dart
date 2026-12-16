@@ -11,6 +11,7 @@ import '../../app/l10n.dart';
 import '../../app/session_reset.dart';
 import '../../app/theme.dart';
 import '../../app/theme/theme_editor_page.dart';
+import '../../app/theme/theme_file.dart';
 import '../../app/theme/theme_ids.dart';
 import '../../app/theme/theme_settings.dart';
 import '../../app/ui_action.dart';
@@ -767,7 +768,7 @@ class _ThemeSection extends ConsumerWidget {
                     minimumSize: const Size(0, 34),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
-                  onPressed: () => _import(context, ref),
+                  onPressed: () => unawaited(_import(context, ref)),
                   icon: const Icon(Icons.file_upload_outlined, size: 16),
                   label: Text(l10n.settingsThemeImport),
                 ),
@@ -802,7 +803,7 @@ class _ThemeSection extends ConsumerWidget {
               selected: settings.colorThemeId == def.id,
               onSelect: () => unawaited(notifier.selectColorTheme(def.id)),
               onEdit: () => unawaited(_openEditor(context, ref, initial: def)),
-              onExport: () => _export(context, ref, def),
+              onExport: () => unawaited(_export(context, ref, def)),
               onDuplicate: () => unawaited(_duplicate(context, ref, def)),
               onDelete: () => unawaited(_delete(context, ref, def)),
             ),
@@ -881,17 +882,65 @@ class _ThemeSection extends ConsumerWidget {
     await ref.read(themeSettingsProvider.notifier).deleteCustomTheme(def.id);
   }
 
-  void _export(BuildContext context, WidgetRef ref, MvThemeDefinition def) {
-    // P3 で theme_file.dart のサービスに接続する。
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.settingsThemeExportPending)),
-    );
+  Future<void> _export(
+    BuildContext context,
+    WidgetRef ref,
+    MvThemeDefinition def,
+  ) async {
+    final l10n = context.l10n;
+    final result = await ref
+        .read(themeFileServiceProvider)
+        .exportTheme(def, dialogTitle: l10n.settingsThemeExportDialogTitle);
+    if (!context.mounted) return;
+    if (result.canceled) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (result.isSuccess) {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: Text(l10n.settingsThemeExportSuccess(themeFileName(def.id))),
+        ),
+      );
+    } else {
+      final error = formatThemeFileError(
+        l10n,
+        result.errorKind ?? ThemeFileErrorKind.writeFailed,
+      );
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l10n.settingsThemeExportFailed(error))),
+      );
+    }
   }
 
-  void _import(BuildContext context, WidgetRef ref) {
-    // P3 で theme_file.dart のサービスに接続する。
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.settingsThemeImportPending)),
+  Future<void> _import(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
+    final result = await ref
+        .read(themeFileServiceProvider)
+        .importTheme(dialogTitle: l10n.settingsThemeImportDialogTitle);
+    if (result == null) return;
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (!result.isSuccess) {
+      final error = formatThemeFileError(
+        l10n,
+        result.errorKind ?? ThemeFileErrorKind.invalidStructure,
+      );
+      messenger?.showSnackBar(
+        SnackBar(content: Text(l10n.settingsThemeImportFailed(error))),
+      );
+      return;
+    }
+    final settings =
+        ref.read(themeSettingsProvider).value ?? const ThemeSettings();
+    final imported = prepareImportedTheme(
+      result.definition!,
+      existingThemeIds(settings),
+    );
+    final notifier = ref.read(themeSettingsProvider.notifier);
+    await notifier.upsertCustomTheme(imported);
+    await notifier.selectColorTheme(imported.id);
+    if (!context.mounted) return;
+    messenger?.showSnackBar(
+      SnackBar(content: Text(l10n.settingsThemeImportSuccess(imported.name))),
     );
   }
 }

@@ -1284,7 +1284,6 @@
       }
     }
   },
-  "settingsThemeExportPending": "書き出しは準備中です",
   "settingsThemeEditorTitleNew": "テーマを新規作成",
   "settingsThemeEditorTitleEdit": "テーマを編集",
   "settingsThemeEditorUntitled": "新しいテーマ",
@@ -1401,5 +1400,52 @@
   "settingsThemeEditorExport": "ファイルに書き出す",
   "settingsThemeEditorPreviewChannelLounge": "ラウンジ",
   "settingsThemeEditorPreviewOnline": "オンライン",
-  "settingsThemeImportPending": "読み込みは準備中です"
+  "settingsThemeExportDialogTitle": "テーマを書き出す",
+  "settingsThemeExportSuccess": "{fileName} を書き出しました",
+  "@settingsThemeExportSuccess": {
+    "description": "テーマの書き出し成功スナックバー",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsThemeExportFailed": "書き出しに失敗しました: {error}",
+  "@settingsThemeExportFailed": {
+    "description": "テーマの書き出し失敗スナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsThemeImportDialogTitle": "テーマファイルを読み込む",
+  "settingsThemeImportSuccess": "「{name}」を読み込みました",
+  "@settingsThemeImportSuccess": {
+    "description": "テーマの読み込み成功スナックバー",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsThemeImportFailed": "読み込みに失敗しました: {error}",
+  "@settingsThemeImportFailed": {
+    "description": "テーマの読み込み失敗スナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsThemeErrorReadFailed": "ファイルを読み込めませんでした",
+  "settingsThemeErrorInvalidJson": "JSON ファイルとして読み込めませんでした",
+  "settingsThemeErrorSchema": "テーマファイルの形式（schema）が一致しません",
+  "settingsThemeErrorVersion": "対応していないテーマファイルのバージョンです",
+  "settingsThemeErrorMissingToken": "テーマの色設定が不足しています",
+  "settingsThemeErrorInvalidColor": "色の形式が正しくありません（#RRGGBB または #AARRGGBB）",
+  "settingsThemeErrorInvalidName": "テーマ名が正しくありません（1〜40 文字）",
+  "settingsThemeErrorInvalidId": "テーマ ID が正しくありません",
+  "settingsThemeErrorInvalidStructure": "テーマファイルの構造が正しくありません",
+  "settingsThemeErrorWriteFailed": "ファイルを書き出せませんでした"
 }

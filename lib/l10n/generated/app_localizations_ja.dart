@@ -1805,9 +1805,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get settingsThemeExportPending => '書き出しは準備中です';
-
-  @override
   String get settingsThemeEditorTitleNew => 'テーマを新規作成';
 
   @override
@@ -2037,5 +2034,59 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsThemeEditorPreviewOnline => 'オンライン';
 
   @override
-  String get settingsThemeImportPending => '読み込みは準備中です';
+  String get settingsThemeExportDialogTitle => 'テーマを書き出す';
+
+  @override
+  String settingsThemeExportSuccess(String fileName) {
+    return '$fileName を書き出しました';
+  }
+
+  @override
+  String settingsThemeExportFailed(String error) {
+    return '書き出しに失敗しました: $error';
+  }
+
+  @override
+  String get settingsThemeImportDialogTitle => 'テーマファイルを読み込む';
+
+  @override
+  String settingsThemeImportSuccess(String name) {
+    return '「$name」を読み込みました';
+  }
+
+  @override
+  String settingsThemeImportFailed(String error) {
+    return '読み込みに失敗しました: $error';
+  }
+
+  @override
+  String get settingsThemeErrorReadFailed => 'ファイルを読み込めませんでした';
+
+  @override
+  String get settingsThemeErrorInvalidJson => 'JSON ファイルとして読み込めませんでした';
+
+  @override
+  String get settingsThemeErrorSchema => 'テーマファイルの形式（schema）が一致しません';
+
+  @override
+  String get settingsThemeErrorVersion => '対応していないテーマファイルのバージョンです';
+
+  @override
+  String get settingsThemeErrorMissingToken => 'テーマの色設定が不足しています';
+
+  @override
+  String get settingsThemeErrorInvalidColor =>
+      '色の形式が正しくありません（#RRGGBB または #AARRGGBB）';
+
+  @override
+  String get settingsThemeErrorInvalidName => 'テーマ名が正しくありません（1〜40 文字）';
+
+  @override
+  String get settingsThemeErrorInvalidId => 'テーマ ID が正しくありません';
+
+  @override
+  String get settingsThemeErrorInvalidStructure => 'テーマファイルの構造が正しくありません';
+
+  @override
+  String get settingsThemeErrorWriteFailed => 'ファイルを書き出せませんでした';
 }
