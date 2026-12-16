@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:ui' show Locale, Size;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -17,6 +18,9 @@ import '../core/logging.dart';
 import '../l10n/generated/app_localizations.dart';
 
 final _log = log('desktop');
+
+/// ネイティブ側（Linux / Windows）に終了開始を伝えるチャネル。
+const _lifecycleChannel = MethodChannel('dev.ast.matrixvoice/lifecycle');
 
 bool get isDesktop => !kIsWeb && (Platform.isLinux || Platform.isWindows);
 
@@ -201,6 +205,8 @@ class DesktopShell {
   }
 
   Future<void> showWindow() async {
+    // 終了中は隠したウィンドウを再表示しない（トレイクリック等）。
+    if (_quitting) return;
     _window
       ?..show()
       ..focus();
@@ -210,6 +216,9 @@ class DesktopShell {
     if (_quitting) return;
     _quitting = true;
     try {
+      // ネイティブ側の quitting フラグが立ってからウィンドウを隠す。終了待ちの
+      // 間に2個目が起動しても、ネイティブ側は activate を無視する。
+      await _notifyNativeQuitting();
       try {
         _window?.hide();
       } on Object catch (e) {
@@ -223,6 +232,18 @@ class DesktopShell {
     } finally {
       _cleanupNativeResources();
       _exit(0);
+    }
+  }
+
+  /// ネイティブ側に「終了中」を伝える。テスト環境などプラグインが無い場合は
+  /// 失敗するが、終了処理そのものは続ける。
+  Future<void> _notifyNativeQuitting() async {
+    try {
+      await _lifecycleChannel
+          .invokeMethod<void>('setQuitting')
+          .timeout(const Duration(milliseconds: 500));
+    } on Object catch (e) {
+      _log.fine('終了中の通知に失敗: $e');
     }
   }
 

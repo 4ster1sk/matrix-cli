@@ -298,6 +298,9 @@ class _CategorySectionState extends ConsumerState<_CategorySection> {
   }
 }
 
+/// 参加処理中のルーム ID（同一チャンネルの二重タップで重複リクエストしない）。
+final Set<String> _joiningRoomIds = {};
+
 /// 未参加なら参加してから開く。参加できなければスナックバーで知らせて false を返す。
 Future<bool> _openOrJoin(
   BuildContext context,
@@ -305,17 +308,26 @@ Future<bool> _openOrJoin(
   ChannelEntry ch, {
   MainView view = MainView.chat,
 }) async {
-  final client = ref.read(clientProvider);
-  final nav = ref.read(navProvider.notifier);
+  if (!_joiningRoomIds.add(ch.roomId)) return false;
   var ok = false;
-  await runUiAction(context, () async {
-    if (!ch.joined) {
-      await client.joinRoom(ch.roomId);
-      await client.waitForRoomInSync(RoomId(ch.roomId), join: true);
-    }
-    nav.openRoom(ch.roomId, view: view);
-    ok = true;
-  }, errorMessage: context.l10n.shellJoinChannelFailed);
+  try {
+    final client = ref.read(clientProvider);
+    final nav = ref.read(navProvider.notifier);
+    final spaceId = ref.read(navProvider).spaceId;
+    await runUiAction(context, () async {
+      if (!ch.joined) {
+        await joinChannel(client, ch);
+        // 未参加の子スペースに参加した場合だけ階層を取り直す。
+        if (spaceId != null && !ch.parentSpaceJoined && context.mounted) {
+          ref.invalidate(spaceHierarchyProvider(spaceId));
+        }
+      }
+      nav.openRoom(ch.roomId, view: view);
+      ok = true;
+    }, errorMessage: context.l10n.shellJoinChannelFailed);
+  } finally {
+    _joiningRoomIds.remove(ch.roomId);
+  }
   return ok;
 }
 
@@ -426,9 +438,16 @@ class VoiceChannelTile extends ConsumerWidget {
                 color: context.mvColors.accentText,
                 fontWeight: FontWeight.w700,
               )
-            : context.mvText.channel,
+            : entry.joined
+            ? context.mvText.channel
+            : context.mvText.channel.copyWith(color: context.mvColors.textDim),
       ),
       trailing: [
+        if (!entry.joined && !inThis)
+          Text(
+            context.l10n.shellJoin,
+            style: TextStyle(fontSize: 10.5, color: context.mvColors.textDim),
+          ),
         if (active)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
