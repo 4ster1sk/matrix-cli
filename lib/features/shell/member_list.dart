@@ -15,6 +15,12 @@ import '../spaces/space_tree.dart';
 import '../voice/voice_models.dart';
 import '../voice/voice_providers.dart';
 
+/// ルーム ID からサーバー名を取り出す。
+///
+/// `split(':')` ではポート付きドメインや IPv6 リテラルが途中で切れてしまうため、
+/// SDK の [RoomId.domain] を使う（Issue #25）。
+String roomServerName(String roomId) => RoomId(roomId).domain ?? '';
+
 /// メンバーの一覧（サーバーから全員分を取得する）。
 final roomMembersProvider = FutureProvider.autoDispose
     .family<List<User>, String>((ref, roomId) async {
@@ -279,7 +285,7 @@ class RoomInfoWidget extends ConsumerWidget {
     final client = ref.watch(clientProvider);
     final room = client.getRoomById(RoomId(roomId));
     if (room == null) return const SizedBox.shrink();
-    final server = room.id.contains(':') ? room.id.split(':').last : '';
+    final server = roomServerName(room.id);
     final call = ref.watch(voiceCallStateProvider).value;
     final inThis = call?.roomId == roomId && (call?.isActive ?? false);
 
