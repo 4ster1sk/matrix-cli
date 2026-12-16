@@ -836,9 +836,17 @@ class _ThemeSection extends ConsumerWidget {
     final settings =
         ref.read(themeSettingsProvider).value ?? const ThemeSettings();
     final rawName = l10n.settingsThemeCopyName(def.name);
-    final name = rawName.runes.length > 40
-        ? String.fromCharCodes(rawName.runes.take(40))
-        : rawName;
+    String name;
+    if (rawName.runes.length <= 40) {
+      name = rawName;
+    } else {
+      final suffix = l10n.settingsThemeCopyName('');
+      final maxBase = 40 - suffix.runes.length;
+      final base = maxBase > 0
+          ? String.fromCharCodes(def.name.runes.take(maxBase))
+          : '';
+      name = '$base$suffix';
+    }
     final id = generateCustomThemeId(
       name: name,
       existingIds: existingThemeIds(settings),

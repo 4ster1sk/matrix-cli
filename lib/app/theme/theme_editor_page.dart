@@ -488,9 +488,12 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
             ],
           );
         }
-        return ListView(
+        return SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          children: [...form, const SizedBox(height: 24), preview],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [...form, const SizedBox(height: 24), preview],
+          ),
         );
       },
     );

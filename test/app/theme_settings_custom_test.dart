@@ -46,6 +46,7 @@ void main() {
     WidgetTester tester, {
     List<MvThemeDefinition> custom = const [],
     String colorThemeId = MvBuiltinThemes.greenId,
+    Size size = const Size(1000, 1000),
   }) async {
     final settings = ThemeSettings(
       colorThemeId: colorThemeId,
@@ -64,7 +65,7 @@ void main() {
     addTearDown(container.dispose);
     await container.read(themeSettingsProvider.future);
 
-    tester.view.physicalSize = const Size(1000, 1000);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -176,6 +177,46 @@ void main() {
     expect(settings.customThemes.single.id, sakura.id);
     expect(settings.customThemes.single.name, '夜桜 改');
     expect(find.text('夜桜 改'), findsOneWidget);
+  });
+
+  testWidgets('狭い画面でも外観サブページを開いて新規作成できる', (tester) async {
+    final container = await pumpSettings(tester, size: const Size(420, 800));
+    expect(
+      find.widgetWithText(AppBar, l10n.settingsSectionTheme),
+      findsOneWidget,
+    );
+    final create = find.byKey(const Key('settings.themeCustom.create'));
+    await tester.ensureVisible(create);
+    await tester.pumpAndSettle();
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.byType(ThemeEditorPage), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('themeEditor.name')), 'Narrow');
+    await tester.tap(find.byKey(const Key('themeEditor.save')));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(themeSettingsProvider).value?.customThemes.single.name,
+      'Narrow',
+    );
+  });
+
+  testWidgets('40 文字のテーマを複製しても名前が 40 文字以内に収まる', (tester) async {
+    final longName = 'あ' * 40;
+    final longTheme = MvBuiltinThemes.pink.copyWith(
+      id: 'custom-long-1a2b3c',
+      name: longName,
+    );
+    final container = await pumpSettings(tester, custom: [longTheme]);
+    await openMenu(tester, longTheme.id);
+    await tester.tap(
+      find.byKey(Key('settings.themeCustom.duplicate.${longTheme.id}')),
+    );
+    await tester.pumpAndSettle();
+    final copy = container.read(themeSettingsProvider).value!.customThemes.last;
+    expect(copy.id, isNot(longTheme.id));
+    expect(copy.name.runes.length, lessThanOrEqualTo(40));
+    expect(copy.name, isNot(longName));
   });
 
   testWidgets('削除は確認ダイアログを出し、選択中ならグリーンへ戻る', (tester) async {

@@ -200,6 +200,21 @@ void main() {
     );
   });
 
+  testWidgets('狭い画面でもエディタを開いて詳細設定・保存ができる', (tester) async {
+    final container = await pumpEditor(tester, size: const Size(420, 800));
+    await enterName(tester, 'Narrow');
+    await tester.tap(find.byKey(const Key('themeEditor.detailsToggle')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('themeEditor.detailColor.shadow')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('themeEditor.save')));
+    await tester.pumpAndSettle();
+    final settings = container.read(themeSettingsProvider).value!;
+    expect(settings.customThemes.single.name, 'Narrow');
+  });
+
   testWidgets('コントラスト不足を警告し、ライブプレビューへ即時反映する', (tester) async {
     await pumpEditor(tester);
     await tester.enterText(
