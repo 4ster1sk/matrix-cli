@@ -110,6 +110,12 @@ class ThemeSettings {
       Object.hash(mode, colorThemeId, Object.hashAll(customThemes));
 }
 
+/// 組み込み・カスタムを合わせた既存テーマ ID の集合。
+Set<String> existingThemeIds(ThemeSettings settings) => {
+  for (final t in MvBuiltinThemes.all) t.id,
+  for (final t in settings.customThemes) t.id,
+};
+
 /// 選択中のテーマ定義を解決する。不明な ID は既定のグリーンにフォールバック。
 MvThemeDefinition resolveThemeDefinition(ThemeSettings settings) {
   final builtin = MvBuiltinThemes.byId(settings.colorThemeId);

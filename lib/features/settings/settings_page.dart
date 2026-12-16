@@ -10,6 +10,8 @@ import '../../app/app.dart';
 import '../../app/l10n.dart';
 import '../../app/session_reset.dart';
 import '../../app/theme.dart';
+import '../../app/theme/theme_editor_page.dart';
+import '../../app/theme/theme_ids.dart';
 import '../../app/theme/theme_settings.dart';
 import '../../app/ui_action.dart';
 import '../../app/widgets/mv_avatar.dart';
@@ -744,20 +746,310 @@ class _ThemeSection extends ConsumerWidget {
           },
         ),
         const SizedBox(height: 20),
-        Text(l10n.settingsThemeCustomTitle, style: context.mvText.section),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Text(l10n.settingsThemeCustomTitle, style: context.mvText.section),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  key: const Key('settings.themeCustom.import'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    minimumSize: const Size(0, 34),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => _import(context, ref),
+                  icon: const Icon(Icons.file_upload_outlined, size: 16),
+                  label: Text(l10n.settingsThemeImport),
+                ),
+                FilledButton.icon(
+                  key: const Key('settings.themeCustom.create'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    minimumSize: const Size(0, 34),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  onPressed: () => unawaited(_openEditor(context, ref)),
+                  icon: const Icon(Icons.add, size: 16),
+                  label: Text(l10n.settingsThemeCreate),
+                ),
+              ],
+            ),
+          ],
+        ),
         const SizedBox(height: 8),
         if (settings.customThemes.isEmpty)
           Text(l10n.settingsThemeCustomEmpty, style: context.mvText.dim)
         else
-          for (final def in settings.customThemes)
-            _ChoiceCard(
+          for (final def in settings.customThemes) ...[
+            _CustomThemeRow(
+              definition: def,
+              palette: resolvedBrightness == Brightness.dark
+                  ? def.dark
+                  : def.light,
               selected: settings.colorThemeId == def.id,
-              title: def.name,
-              subtitle: l10n.settingsThemeCustomMeta,
-              tapKey: Key('settings.themeColor.${def.id}'),
-              onTap: () => unawaited(notifier.selectColorTheme(def.id)),
+              onSelect: () => unawaited(notifier.selectColorTheme(def.id)),
+              onEdit: () => unawaited(_openEditor(context, ref, initial: def)),
+              onExport: () => _export(context, ref, def),
+              onDuplicate: () => unawaited(_duplicate(context, ref, def)),
+              onDelete: () => unawaited(_delete(context, ref, def)),
             ),
+            const SizedBox(height: 8),
+          ],
+        const SizedBox(height: 4),
+        Text(l10n.settingsThemeCustomNote, style: context.mvText.dim),
       ],
+    );
+  }
+
+  Future<void> _openEditor(
+    BuildContext context,
+    WidgetRef ref, {
+    MvThemeDefinition? initial,
+  }) async {
+    await Navigator.of(context).push<MvThemeDefinition>(
+      MaterialPageRoute<MvThemeDefinition>(
+        builder: (_) => ThemeEditorPage(initial: initial),
+      ),
+    );
+  }
+
+  Future<void> _duplicate(
+    BuildContext context,
+    WidgetRef ref,
+    MvThemeDefinition def,
+  ) async {
+    final l10n = context.l10n;
+    final settings =
+        ref.read(themeSettingsProvider).value ?? const ThemeSettings();
+    final rawName = l10n.settingsThemeCopyName(def.name);
+    final name = rawName.runes.length > 40
+        ? String.fromCharCodes(rawName.runes.take(40))
+        : rawName;
+    final id = generateCustomThemeId(
+      name: name,
+      existingIds: existingThemeIds(settings),
+    );
+    final copy = def.copyWith(id: id, name: name);
+    final notifier = ref.read(themeSettingsProvider.notifier);
+    await notifier.upsertCustomTheme(copy);
+    await notifier.selectColorTheme(copy.id);
+  }
+
+  Future<void> _delete(
+    BuildContext context,
+    WidgetRef ref,
+    MvThemeDefinition def,
+  ) async {
+    final l10n = context.l10n;
+    final colors = context.mvColors;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.settingsThemeDeleteConfirmTitle),
+        content: Text(l10n.settingsThemeDeleteConfirmBody(def.name)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            key: const Key('settings.themeCustom.deleteConfirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.danger,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l10n.settingsThemeDelete),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ref.read(themeSettingsProvider.notifier).deleteCustomTheme(def.id);
+  }
+
+  void _export(BuildContext context, WidgetRef ref, MvThemeDefinition def) {
+    // P3 で theme_file.dart のサービスに接続する。
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.settingsThemeExportPending)),
+    );
+  }
+
+  void _import(BuildContext context, WidgetRef ref) {
+    // P3 で theme_file.dart のサービスに接続する。
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.settingsThemeImportPending)),
+    );
+  }
+}
+
+class _CustomThemeRow extends StatelessWidget {
+  const _CustomThemeRow({
+    required this.definition,
+    required this.palette,
+    required this.selected,
+    required this.onSelect,
+    required this.onEdit,
+    required this.onExport,
+    required this.onDuplicate,
+    required this.onDelete,
+  });
+
+  final MvThemeDefinition definition;
+  final MvPalette palette;
+  final bool selected;
+  final VoidCallback onSelect;
+  final VoidCallback onEdit;
+  final VoidCallback onExport;
+  final VoidCallback onDuplicate;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.mvColors;
+    final l10n = context.l10n;
+    Widget menuItem(
+      BuildContext context,
+      IconData icon,
+      String label, {
+      bool danger = false,
+    }) => Row(
+      children: [
+        Icon(icon, size: 17, color: danger ? colors.danger : colors.textMuted),
+        const SizedBox(width: 10),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            color: danger ? colors.danger : colors.text,
+          ),
+        ),
+      ],
+    );
+    return Material(
+      color: selected
+          ? colors.accentSurface.withValues(alpha: 0.45)
+          : colors.cardRaised,
+      shape: RoundedRectangleBorder(
+        borderRadius: MvRadius.brLg,
+        side: BorderSide(color: selected ? colors.accent : colors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              key: Key('settings.themeColor.${definition.id}'),
+              onTap: onSelect,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                child: Row(
+                  children: [
+                    Icon(
+                      selected
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      size: 20,
+                      color: selected ? colors.accentBright : colors.textMuted,
+                    ),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 52,
+                      height: 34,
+                      child: _ThemeSwatch(palette: palette),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            definition.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: selected ? colors.accentText : colors.text,
+                            ),
+                          ),
+                          Text(
+                            l10n.settingsThemeCustomMeta,
+                            style: context.mvText.handle,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          PopupMenuButton<String>(
+            key: Key('settings.themeCustom.menu.${definition.id}'),
+            icon: Icon(Icons.more_vert, size: 18, color: colors.textMuted),
+            onSelected: (value) => switch (value) {
+              'edit' => onEdit(),
+              'export' => onExport(),
+              'duplicate' => onDuplicate(),
+              'delete' => onDelete(),
+              _ => null,
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                key: Key('settings.themeCustom.edit.${definition.id}'),
+                value: 'edit',
+                child: menuItem(
+                  context,
+                  Icons.edit_outlined,
+                  l10n.settingsThemeEdit,
+                ),
+              ),
+              PopupMenuItem(
+                key: Key('settings.themeCustom.export.${definition.id}'),
+                value: 'export',
+                child: menuItem(
+                  context,
+                  Icons.file_download_outlined,
+                  l10n.settingsThemeExport,
+                ),
+              ),
+              PopupMenuItem(
+                key: Key('settings.themeCustom.duplicate.${definition.id}'),
+                value: 'duplicate',
+                child: menuItem(
+                  context,
+                  Icons.copy_outlined,
+                  l10n.settingsThemeDuplicate,
+                ),
+              ),
+              PopupMenuItem(
+                key: Key('settings.themeCustom.delete.${definition.id}'),
+                value: 'delete',
+                child: menuItem(
+                  context,
+                  Icons.delete_outline,
+                  l10n.settingsThemeDelete,
+                  danger: true,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -846,59 +1138,76 @@ class _ThemeSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    return Container(
-      decoration: BoxDecoration(
-        color: p.background,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: p.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children: [
-          Container(width: 20, color: p.card),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 22,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: p.accent,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Container(
-                        width: 10,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: p.accentBright,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 5),
-                  Container(
-                    width: 32,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      color: p.card,
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 80;
+        return Container(
+          decoration: BoxDecoration(
+            color: p.background,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: p.border),
           ),
-        ],
-      ),
+          clipBehavior: Clip.antiAlias,
+          child: compact
+              ? Row(
+                  children: [
+                    Expanded(child: ColoredBox(color: p.background)),
+                    Expanded(child: ColoredBox(color: p.card)),
+                    Expanded(child: ColoredBox(color: p.accent)),
+                    Expanded(child: ColoredBox(color: p.accentBright)),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Container(width: 20, color: p.card),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 6,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 22,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: p.accent,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Container(
+                                  width: 10,
+                                  height: 6,
+                                  decoration: BoxDecoration(
+                                    color: p.accentBright,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 5),
+                            Container(
+                              width: 32,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: p.card,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        );
+      },
     );
   }
 }

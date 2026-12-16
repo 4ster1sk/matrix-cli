@@ -3234,6 +3234,516 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'ダーク / ライト ・ カスタム'**
   String get settingsThemeCustomMeta;
+
+  /// No description provided for @settingsThemeCustomNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'カスタムテーマは JSON ファイルとして書き出し・読み込みできます。'**
+  String get settingsThemeCustomNote;
+
+  /// No description provided for @settingsThemeCreate.
+  ///
+  /// In ja, this message translates to:
+  /// **'新規作成'**
+  String get settingsThemeCreate;
+
+  /// No description provided for @settingsThemeImport.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルから読み込む'**
+  String get settingsThemeImport;
+
+  /// No description provided for @settingsThemeEdit.
+  ///
+  /// In ja, this message translates to:
+  /// **'編集'**
+  String get settingsThemeEdit;
+
+  /// No description provided for @settingsThemeExport.
+  ///
+  /// In ja, this message translates to:
+  /// **'書き出す'**
+  String get settingsThemeExport;
+
+  /// No description provided for @settingsThemeDuplicate.
+  ///
+  /// In ja, this message translates to:
+  /// **'複製'**
+  String get settingsThemeDuplicate;
+
+  /// No description provided for @settingsThemeDelete.
+  ///
+  /// In ja, this message translates to:
+  /// **'削除'**
+  String get settingsThemeDelete;
+
+  /// No description provided for @settingsThemeDeleteConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマを削除しますか？'**
+  String get settingsThemeDeleteConfirmTitle;
+
+  /// カスタムテーマ削除の確認ダイアログ本文
+  ///
+  /// In ja, this message translates to:
+  /// **'「{name}」を削除します。この操作は取り消せません。'**
+  String settingsThemeDeleteConfirmBody(String name);
+
+  /// 複製したカスタムテーマの名前
+  ///
+  /// In ja, this message translates to:
+  /// **'{name}のコピー'**
+  String settingsThemeCopyName(String name);
+
+  /// No description provided for @settingsThemeExportPending.
+  ///
+  /// In ja, this message translates to:
+  /// **'書き出しは準備中です'**
+  String get settingsThemeExportPending;
+
+  /// No description provided for @settingsThemeEditorTitleNew.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマを新規作成'**
+  String get settingsThemeEditorTitleNew;
+
+  /// No description provided for @settingsThemeEditorTitleEdit.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマを編集'**
+  String get settingsThemeEditorTitleEdit;
+
+  /// No description provided for @settingsThemeEditorUntitled.
+  ///
+  /// In ja, this message translates to:
+  /// **'新しいテーマ'**
+  String get settingsThemeEditorUntitled;
+
+  /// No description provided for @settingsThemeEditorNameLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマ名'**
+  String get settingsThemeEditorNameLabel;
+
+  /// テーマエディタに表示するテーマ ID
+  ///
+  /// In ja, this message translates to:
+  /// **'ID: {id}'**
+  String settingsThemeEditorId(String id);
+
+  /// No description provided for @settingsThemeEditorGenerateFromOther.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一方から生成'**
+  String get settingsThemeEditorGenerateFromOther;
+
+  /// No description provided for @settingsThemeEditorMainColorsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'主要カラー'**
+  String get settingsThemeEditorMainColorsTitle;
+
+  /// No description provided for @settingsThemeEditorMainColorsHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'色をタップして編集'**
+  String get settingsThemeEditorMainColorsHint;
+
+  /// No description provided for @settingsThemeEditorDetailsOpen.
+  ///
+  /// In ja, this message translates to:
+  /// **'詳細設定を開く'**
+  String get settingsThemeEditorDetailsOpen;
+
+  /// No description provided for @settingsThemeEditorDetailsClose.
+  ///
+  /// In ja, this message translates to:
+  /// **'詳細設定を閉じる'**
+  String get settingsThemeEditorDetailsClose;
+
+  /// No description provided for @settingsThemeEditorDetailsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'詳細カラー（28 トークン）'**
+  String get settingsThemeEditorDetailsTitle;
+
+  /// No description provided for @settingsThemeEditorSaveNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存するとダーク・ライト両方のパレットが保存されます。'**
+  String get settingsThemeEditorSaveNote;
+
+  /// No description provided for @settingsThemeEditorNameInvalid.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマ名は 1〜40 文字で入力してください'**
+  String get settingsThemeEditorNameInvalid;
+
+  /// テーマエディタのライブプレビュー見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'ライブプレビュー（{name}・{mode}）'**
+  String settingsThemeEditorPreviewTitle(String name, String mode);
+
+  /// No description provided for @settingsThemeEditorPreviewChannelGeneral.
+  ///
+  /// In ja, this message translates to:
+  /// **'一般'**
+  String get settingsThemeEditorPreviewChannelGeneral;
+
+  /// No description provided for @settingsThemeEditorPreviewChannelRandom.
+  ///
+  /// In ja, this message translates to:
+  /// **'雑談'**
+  String get settingsThemeEditorPreviewChannelRandom;
+
+  /// No description provided for @settingsThemeEditorPreviewChannelNotice.
+  ///
+  /// In ja, this message translates to:
+  /// **'お知らせ'**
+  String get settingsThemeEditorPreviewChannelNotice;
+
+  /// No description provided for @settingsThemeEditorPreviewChannelVoice.
+  ///
+  /// In ja, this message translates to:
+  /// **'ボイス'**
+  String get settingsThemeEditorPreviewChannelVoice;
+
+  /// No description provided for @settingsThemeEditorPreviewUser.
+  ///
+  /// In ja, this message translates to:
+  /// **'shiroha'**
+  String get settingsThemeEditorPreviewUser;
+
+  /// No description provided for @settingsThemeEditorPreviewMessage.
+  ///
+  /// In ja, this message translates to:
+  /// **'テーマいい感じ！'**
+  String get settingsThemeEditorPreviewMessage;
+
+  /// No description provided for @settingsThemeEditorPreviewInput.
+  ///
+  /// In ja, this message translates to:
+  /// **'メッセージを送信'**
+  String get settingsThemeEditorPreviewInput;
+
+  /// No description provided for @settingsThemeEditorPreviewButton.
+  ///
+  /// In ja, this message translates to:
+  /// **'送信'**
+  String get settingsThemeEditorPreviewButton;
+
+  /// No description provided for @settingsThemeTokenBackground.
+  ///
+  /// In ja, this message translates to:
+  /// **'背景'**
+  String get settingsThemeTokenBackground;
+
+  /// No description provided for @settingsThemeTokenBase.
+  ///
+  /// In ja, this message translates to:
+  /// **'下地'**
+  String get settingsThemeTokenBase;
+
+  /// No description provided for @settingsThemeTokenCard.
+  ///
+  /// In ja, this message translates to:
+  /// **'カード'**
+  String get settingsThemeTokenCard;
+
+  /// No description provided for @settingsThemeTokenCardRaised.
+  ///
+  /// In ja, this message translates to:
+  /// **'カード内パネル'**
+  String get settingsThemeTokenCardRaised;
+
+  /// No description provided for @settingsThemeTokenInput.
+  ///
+  /// In ja, this message translates to:
+  /// **'入力欄'**
+  String get settingsThemeTokenInput;
+
+  /// No description provided for @settingsThemeTokenHover.
+  ///
+  /// In ja, this message translates to:
+  /// **'ホバー'**
+  String get settingsThemeTokenHover;
+
+  /// No description provided for @settingsThemeTokenBorder.
+  ///
+  /// In ja, this message translates to:
+  /// **'境界線'**
+  String get settingsThemeTokenBorder;
+
+  /// No description provided for @settingsThemeTokenBorderStrong.
+  ///
+  /// In ja, this message translates to:
+  /// **'強い境界線'**
+  String get settingsThemeTokenBorderStrong;
+
+  /// No description provided for @settingsThemeTokenTextStrong.
+  ///
+  /// In ja, this message translates to:
+  /// **'強調テキスト'**
+  String get settingsThemeTokenTextStrong;
+
+  /// No description provided for @settingsThemeTokenText.
+  ///
+  /// In ja, this message translates to:
+  /// **'テキスト'**
+  String get settingsThemeTokenText;
+
+  /// No description provided for @settingsThemeTokenTextSoft.
+  ///
+  /// In ja, this message translates to:
+  /// **'ソフトテキスト'**
+  String get settingsThemeTokenTextSoft;
+
+  /// No description provided for @settingsThemeTokenTextMuted.
+  ///
+  /// In ja, this message translates to:
+  /// **'補助テキスト'**
+  String get settingsThemeTokenTextMuted;
+
+  /// No description provided for @settingsThemeTokenTextDim.
+  ///
+  /// In ja, this message translates to:
+  /// **'淡いテキスト'**
+  String get settingsThemeTokenTextDim;
+
+  /// No description provided for @settingsThemeTokenAccent.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセント'**
+  String get settingsThemeTokenAccent;
+
+  /// No description provided for @settingsThemeTokenAccentBright.
+  ///
+  /// In ja, this message translates to:
+  /// **'明るいアクセント'**
+  String get settingsThemeTokenAccentBright;
+
+  /// No description provided for @settingsThemeTokenAccentGradientEnd.
+  ///
+  /// In ja, this message translates to:
+  /// **'グラデーション終端'**
+  String get settingsThemeTokenAccentGradientEnd;
+
+  /// No description provided for @settingsThemeTokenAccentText.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセント文字'**
+  String get settingsThemeTokenAccentText;
+
+  /// No description provided for @settingsThemeTokenAccentCode.
+  ///
+  /// In ja, this message translates to:
+  /// **'コード文字'**
+  String get settingsThemeTokenAccentCode;
+
+  /// No description provided for @settingsThemeTokenAccentSurface.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセント面'**
+  String get settingsThemeTokenAccentSurface;
+
+  /// No description provided for @settingsThemeTokenAccentSurfaceDeep.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセント面（濃）'**
+  String get settingsThemeTokenAccentSurfaceDeep;
+
+  /// No description provided for @settingsThemeTokenOnAccent.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセント上の文字'**
+  String get settingsThemeTokenOnAccent;
+
+  /// No description provided for @settingsThemeTokenDanger.
+  ///
+  /// In ja, this message translates to:
+  /// **'危険'**
+  String get settingsThemeTokenDanger;
+
+  /// No description provided for @settingsThemeTokenDangerSurface.
+  ///
+  /// In ja, this message translates to:
+  /// **'危険の面'**
+  String get settingsThemeTokenDangerSurface;
+
+  /// No description provided for @settingsThemeTokenWarning.
+  ///
+  /// In ja, this message translates to:
+  /// **'警告'**
+  String get settingsThemeTokenWarning;
+
+  /// No description provided for @settingsThemeTokenInfo.
+  ///
+  /// In ja, this message translates to:
+  /// **'情報'**
+  String get settingsThemeTokenInfo;
+
+  /// No description provided for @settingsThemeTokenOnline.
+  ///
+  /// In ja, this message translates to:
+  /// **'オンライン'**
+  String get settingsThemeTokenOnline;
+
+  /// No description provided for @settingsThemeTokenIdle.
+  ///
+  /// In ja, this message translates to:
+  /// **'離席'**
+  String get settingsThemeTokenIdle;
+
+  /// No description provided for @settingsThemeTokenShadow.
+  ///
+  /// In ja, this message translates to:
+  /// **'影'**
+  String get settingsThemeTokenShadow;
+
+  /// No description provided for @settingsThemeTokenGroupSurfaces.
+  ///
+  /// In ja, this message translates to:
+  /// **'面'**
+  String get settingsThemeTokenGroupSurfaces;
+
+  /// No description provided for @settingsThemeTokenGroupText.
+  ///
+  /// In ja, this message translates to:
+  /// **'テキスト'**
+  String get settingsThemeTokenGroupText;
+
+  /// No description provided for @settingsThemeTokenGroupAccent.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセント'**
+  String get settingsThemeTokenGroupAccent;
+
+  /// No description provided for @settingsThemeTokenGroupStatus.
+  ///
+  /// In ja, this message translates to:
+  /// **'ステータス'**
+  String get settingsThemeTokenGroupStatus;
+
+  /// No description provided for @settingsThemeTokenGroupEffect.
+  ///
+  /// In ja, this message translates to:
+  /// **'効果'**
+  String get settingsThemeTokenGroupEffect;
+
+  /// カラーピッカーダイアログの見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'{label}を選択'**
+  String settingsThemePickerTitle(String label);
+
+  /// No description provided for @settingsThemePickerHexLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'Hex'**
+  String get settingsThemePickerHexLabel;
+
+  /// No description provided for @settingsThemePickerHue.
+  ///
+  /// In ja, this message translates to:
+  /// **'色相 (H)'**
+  String get settingsThemePickerHue;
+
+  /// No description provided for @settingsThemePickerSaturation.
+  ///
+  /// In ja, this message translates to:
+  /// **'彩度 (S)'**
+  String get settingsThemePickerSaturation;
+
+  /// No description provided for @settingsThemePickerValue.
+  ///
+  /// In ja, this message translates to:
+  /// **'明度 (V)'**
+  String get settingsThemePickerValue;
+
+  /// No description provided for @settingsThemePickerPresets.
+  ///
+  /// In ja, this message translates to:
+  /// **'プリセット'**
+  String get settingsThemePickerPresets;
+
+  /// カラーピッカー内のコントラスト比表示
+  ///
+  /// In ja, this message translates to:
+  /// **'コントラスト: {ratio}:1'**
+  String settingsThemePickerContrast(String ratio);
+
+  /// No description provided for @settingsThemeContrastTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'コントラスト'**
+  String get settingsThemeContrastTitle;
+
+  /// No description provided for @settingsThemeContrastBodyCard.
+  ///
+  /// In ja, this message translates to:
+  /// **'本文 / カード'**
+  String get settingsThemeContrastBodyCard;
+
+  /// No description provided for @settingsThemeContrastAccentTextCard.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセント文字 / カード'**
+  String get settingsThemeContrastAccentTextCard;
+
+  /// No description provided for @settingsThemeContrastAccentTextSurface.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセント文字 / アクセント面'**
+  String get settingsThemeContrastAccentTextSurface;
+
+  /// No description provided for @settingsThemeContrastOnAccent.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクセント上の文字 / 明るいアクセント'**
+  String get settingsThemeContrastOnAccent;
+
+  /// No description provided for @settingsThemeContrastGood.
+  ///
+  /// In ja, this message translates to:
+  /// **'良好'**
+  String get settingsThemeContrastGood;
+
+  /// No description provided for @settingsThemeContrastLow.
+  ///
+  /// In ja, this message translates to:
+  /// **'不足'**
+  String get settingsThemeContrastLow;
+
+  /// カラーフィールドに表示するコントラスト不足の警告
+  ///
+  /// In ja, this message translates to:
+  /// **'コントラスト不足 ({ratio}:1)'**
+  String settingsThemeContrastLowDetail(String ratio);
+
+  /// No description provided for @settingsThemeEditorExport.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルに書き出す'**
+  String get settingsThemeEditorExport;
+
+  /// No description provided for @settingsThemeEditorPreviewChannelLounge.
+  ///
+  /// In ja, this message translates to:
+  /// **'ラウンジ'**
+  String get settingsThemeEditorPreviewChannelLounge;
+
+  /// No description provided for @settingsThemeEditorPreviewOnline.
+  ///
+  /// In ja, this message translates to:
+  /// **'オンライン'**
+  String get settingsThemeEditorPreviewOnline;
+
+  /// No description provided for @settingsThemeImportPending.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み込みは準備中です'**
+  String get settingsThemeImportPending;
 }
 
 class _AppLocalizationsDelegate
