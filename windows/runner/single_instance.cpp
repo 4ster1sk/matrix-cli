@@ -127,6 +127,8 @@ void SetSingleInstanceMainWindow(HWND window) {
 
 void SetSingleInstanceQuitting(bool quitting) { g_quitting = quitting; }
 
+bool IsSingleInstanceQuitting() { return g_quitting; }
+
 bool ActivateExistingInstance() {
   HWND window = FindWindowW(kWindowClassName, nullptr);
   for (int attempt = 1; window == nullptr && attempt < kFindWindowAttempts;

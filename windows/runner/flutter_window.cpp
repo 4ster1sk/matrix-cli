@@ -48,7 +48,16 @@ bool FlutterWindow::OnCreate() {
       });
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
+    // Shutdown may have started before the first frame; do not show the window
+    // again in that case.
+    if (IsSingleInstanceQuitting()) {
+      return;
+    }
     this->Show();
+    // Register the main window only after it is shown so a second launch cannot
+    // make it appear before the first frame. Activates that arrive earlier are
+    // kept pending in g_activation_pending.
+    SetSingleInstanceMainWindow(GetHandle());
   });
 
   // Flutter can complete the first frame before the "show window" callback is

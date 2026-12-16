@@ -28,6 +28,9 @@ bool ActivateExistingInstance();
 // finishes.
 void SetSingleInstanceQuitting(bool quitting);
 
+// Returns true while the process is shutting down.
+bool IsSingleInstanceQuitting();
+
 // Releases the mutex acquired by AcquireSingleInstanceMutex(). For the primary
 // instance it also destroys the hidden window and unregisters its class.
 void ReleaseSingleInstance();

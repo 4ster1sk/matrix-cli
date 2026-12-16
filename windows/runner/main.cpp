@@ -6,20 +6,43 @@
 #include "single_instance.h"
 #include "utils.h"
 
+namespace {
+
+// The primary instance may be tearing down its hidden window before it closes
+// the mutex. Retry acquiring the mutex briefly so a launch during that window
+// can take over as the primary instead of failing.
+constexpr int kSingleInstanceRetryAttempts = 20;
+constexpr DWORD kSingleInstanceRetryDelayMs = 50;
+
+}  // namespace
+
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   // Only one instance may run per logon session. A second launch must not
   // touch the database or the Flutter engine; it just brings the existing
   // window to the foreground. This runs before any of that is initialized.
   if (!AcquireSingleInstanceMutex()) {
-    if (!ActivateExistingInstance()) {
+    if (ActivateExistingInstance()) {
+      ReleaseSingleInstance();
+      return EXIT_SUCCESS;
+    }
+    // Close the handle opened for the existing mutex before retrying;
+    // AcquireSingleInstanceMutex() leaves g_mutex set when it returns false.
+    ReleaseSingleInstance();
+    bool acquired = false;
+    for (int attempt = 0; attempt < kSingleInstanceRetryAttempts; ++attempt) {
+      ::Sleep(kSingleInstanceRetryDelayMs);
+      if (AcquireSingleInstanceMutex()) {
+        acquired = true;
+        break;
+      }
+      ReleaseSingleInstance();
+    }
+    if (!acquired) {
       ::OutputDebugStringW(
           L"Matrix Voice: could not activate the running instance");
-      ReleaseSingleInstance();
       return EXIT_FAILURE;
     }
-    ReleaseSingleInstance();
-    return EXIT_SUCCESS;
   }
 
   // Lets later launches ask this process to come to the front. The mutex alone
@@ -54,7 +77,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
-  SetSingleInstanceMainWindow(window.GetHandle());
 
   ::MSG msg;
   while (::GetMessage(&msg, nullptr, 0, 0)) {
