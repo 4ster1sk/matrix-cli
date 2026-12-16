@@ -59,6 +59,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSectionLanguage => '言語';
 
   @override
+  String get settingsSectionTheme => '外観';
+
+  @override
   String get settingsSectionVoice => '音声';
 
   @override
@@ -1704,4 +1707,66 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get updateErrorConnectionFailed => 'GitHub に接続できません';
+
+  @override
+  String get settingsThemeDescription => 'アプリの明るさと配色を選びます。';
+
+  @override
+  String get settingsThemeModeTitle => '外観モード';
+
+  @override
+  String settingsThemeModeCurrent(String mode) {
+    return '現在: $mode';
+  }
+
+  @override
+  String get settingsThemeModeSystem => 'システムに従う';
+
+  @override
+  String get settingsThemeModeSystemSub => 'OS の設定に合わせる';
+
+  @override
+  String get settingsThemeModeLight => 'ライト';
+
+  @override
+  String get settingsThemeModeLightSub => '明るい配色';
+
+  @override
+  String get settingsThemeModeDark => 'ダーク';
+
+  @override
+  String get settingsThemeModeDarkSub => '暗い配色';
+
+  @override
+  String get settingsThemeColorTitle => 'カラーテーマ';
+
+  @override
+  String get settingsThemeColorDescription => 'アプリ全体の配色を選びます。タップで即時に切り替わります。';
+
+  @override
+  String get settingsThemeBuiltinGreen => 'グリーン';
+
+  @override
+  String get settingsThemeBuiltinPink => 'ピンク';
+
+  @override
+  String get settingsThemeBuiltinBlue => 'ブルー';
+
+  @override
+  String get settingsThemeBuiltinOrange => 'オレンジ';
+
+  @override
+  String get settingsThemeBuiltinPurple => 'パープル';
+
+  @override
+  String get settingsThemeBuiltinGray => 'グレー';
+
+  @override
+  String get settingsThemeCustomTitle => 'カスタムテーマ';
+
+  @override
+  String get settingsThemeCustomEmpty => 'カスタムテーマはまだありません。';
+
+  @override
+  String get settingsThemeCustomMeta => 'ダーク / ライト ・ カスタム';
 }

@@ -19,6 +19,7 @@ import 'l10n.dart';
 import 'responsive_shell.dart';
 import 'session_reset.dart';
 import 'theme.dart';
+import 'theme/theme_settings.dart';
 
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
@@ -31,12 +32,16 @@ class MatrixVoiceApp extends ConsumerWidget {
     // ロケール設定の変更で再構築する（実際のロケールは下の provider で解決）。
     ref.watch(localeSettingsProvider);
     final locale = ref.watch(effectiveLocaleProvider);
+    // テーマ設定の変更で再構築する。読み込み中は既定（システム追従 + グリーン）。
+    final themeSettings =
+        ref.watch(themeSettingsProvider).value ?? const ThemeSettings();
+    final themeDefinition = resolveThemeDefinition(themeSettings);
     return MaterialApp(
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
-      theme: buildMvTheme(MvBuiltinThemes.green.dark),
-      darkTheme: buildMvTheme(MvBuiltinThemes.green.dark),
-      themeMode: ThemeMode.dark,
+      theme: buildMvTheme(themeDefinition.light),
+      darkTheme: buildMvTheme(themeDefinition.dark),
+      themeMode: themeSettings.mode.toThemeMode(),
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,

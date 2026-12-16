@@ -10,6 +10,7 @@ import '../../app/app.dart';
 import '../../app/l10n.dart';
 import '../../app/session_reset.dart';
 import '../../app/theme.dart';
+import '../../app/theme/theme_settings.dart';
 import '../../app/ui_action.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
@@ -83,6 +84,7 @@ enum _Section {
   security,
   chat,
   language,
+  theme,
   voice,
   camera,
   screenShare,
@@ -176,6 +178,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     _Section.security => const _SecuritySection(),
     _Section.chat => const _ChatSection(),
     _Section.language => const _LanguageSection(),
+    _Section.theme => const _ThemeSection(),
     _Section.voice => const VoiceSettingsPage(embedded: true),
     _Section.camera => const CameraSettingsPage(embedded: true),
     _Section.screenShare => const ScreenShareSettingsPage(embedded: true),
@@ -189,6 +192,7 @@ String _titleOf(AppLocalizations l10n, _Section s) => switch (s) {
   _Section.security => l10n.settingsSectionSecurity,
   _Section.chat => l10n.settingsSectionChat,
   _Section.language => l10n.settingsSectionLanguage,
+  _Section.theme => l10n.settingsSectionTheme,
   _Section.voice => l10n.settingsSectionVoice,
   _Section.camera => l10n.settingsSectionCamera,
   _Section.screenShare => l10n.settingsSectionScreenShare,
@@ -216,6 +220,7 @@ class _Nav extends StatelessWidget {
       _Section.security: Icons.lock_outline,
       _Section.chat: Icons.chat_bubble_outline,
       _Section.language: Icons.language,
+      _Section.theme: Icons.palette_outlined,
       _Section.voice: Icons.mic_none,
       _Section.camera: Icons.videocam_outlined,
       _Section.screenShare: Icons.screen_share_outlined,
@@ -641,6 +646,259 @@ class _LanguageSection extends ConsumerWidget {
             onTap: () => unawaited(n.setLocale(locale.toLanguageTag())),
           ),
       ],
+    );
+  }
+}
+
+String _modeTitle(AppLocalizations l10n, MvThemeMode mode) => switch (mode) {
+  MvThemeMode.system => l10n.settingsThemeModeSystem,
+  MvThemeMode.light => l10n.settingsThemeModeLight,
+  MvThemeMode.dark => l10n.settingsThemeModeDark,
+};
+
+String _modeSubtitle(AppLocalizations l10n, MvThemeMode mode) => switch (mode) {
+  MvThemeMode.system => l10n.settingsThemeModeSystemSub,
+  MvThemeMode.light => l10n.settingsThemeModeLightSub,
+  MvThemeMode.dark => l10n.settingsThemeModeDarkSub,
+};
+
+String _builtinThemeName(AppLocalizations l10n, String id) => switch (id) {
+  MvBuiltinThemes.greenId => l10n.settingsThemeBuiltinGreen,
+  MvBuiltinThemes.pinkId => l10n.settingsThemeBuiltinPink,
+  MvBuiltinThemes.blueId => l10n.settingsThemeBuiltinBlue,
+  MvBuiltinThemes.orangeId => l10n.settingsThemeBuiltinOrange,
+  MvBuiltinThemes.purpleId => l10n.settingsThemeBuiltinPurple,
+  MvBuiltinThemes.grayId => l10n.settingsThemeBuiltinGray,
+  _ => id,
+};
+
+class _ThemeSection extends ConsumerWidget {
+  const _ThemeSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final settings =
+        ref.watch(themeSettingsProvider).value ?? const ThemeSettings();
+    final notifier = ref.read(themeSettingsProvider.notifier);
+    final resolvedBrightness = switch (settings.mode) {
+      MvThemeMode.system => MediaQuery.platformBrightnessOf(context),
+      MvThemeMode.light => Brightness.light,
+      MvThemeMode.dark => Brightness.dark,
+    };
+    final resolvedLabel = resolvedBrightness == Brightness.dark
+        ? l10n.settingsThemeModeDark
+        : l10n.settingsThemeModeLight;
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text(l10n.settingsThemeDescription, style: context.mvText.dim),
+        const SizedBox(height: 18),
+        Text(l10n.settingsThemeModeTitle, style: context.mvText.section),
+        const SizedBox(height: 4),
+        Text(
+          l10n.settingsThemeModeCurrent(resolvedLabel),
+          style: context.mvText.dim,
+        ),
+        const SizedBox(height: 10),
+        for (final mode in MvThemeMode.values)
+          _ChoiceCard(
+            selected: settings.mode == mode,
+            title: _modeTitle(l10n, mode),
+            subtitle: _modeSubtitle(l10n, mode),
+            tapKey: Key('settings.themeMode.${mode.name}'),
+            onTap: () => unawaited(notifier.setMode(mode)),
+          ),
+        const SizedBox(height: 20),
+        Text(l10n.settingsThemeColorTitle, style: context.mvText.section),
+        const SizedBox(height: 4),
+        Text(l10n.settingsThemeColorDescription, style: context.mvText.dim),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final columns = width >= 560 ? 3 : (width >= 320 ? 2 : 1);
+            return GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: MvBuiltinThemes.all.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                mainAxisExtent: 104,
+              ),
+              itemBuilder: (context, index) {
+                final def = MvBuiltinThemes.all[index];
+                return _ThemeCard(
+                  name: _builtinThemeName(l10n, def.id),
+                  palette: resolvedBrightness == Brightness.dark
+                      ? def.dark
+                      : def.light,
+                  selected: settings.colorThemeId == def.id,
+                  tapKey: Key('settings.themeColor.${def.id}'),
+                  onTap: () => unawaited(notifier.selectColorTheme(def.id)),
+                );
+              },
+            );
+          },
+        ),
+        const SizedBox(height: 20),
+        Text(l10n.settingsThemeCustomTitle, style: context.mvText.section),
+        const SizedBox(height: 8),
+        if (settings.customThemes.isEmpty)
+          Text(l10n.settingsThemeCustomEmpty, style: context.mvText.dim)
+        else
+          for (final def in settings.customThemes)
+            _ChoiceCard(
+              selected: settings.colorThemeId == def.id,
+              title: def.name,
+              subtitle: l10n.settingsThemeCustomMeta,
+              tapKey: Key('settings.themeColor.${def.id}'),
+              onTap: () => unawaited(notifier.selectColorTheme(def.id)),
+            ),
+      ],
+    );
+  }
+}
+
+class _ThemeCard extends StatelessWidget {
+  const _ThemeCard({
+    required this.name,
+    required this.palette,
+    required this.selected,
+    required this.onTap,
+    required this.tapKey,
+  });
+
+  final String name;
+  final MvPalette palette;
+  final bool selected;
+  final VoidCallback onTap;
+  final Key tapKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.mvColors;
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected
+            ? colors.accentSurface.withValues(alpha: 0.45)
+            : colors.cardRaised,
+        shape: RoundedRectangleBorder(
+          borderRadius: MvRadius.brLg,
+          side: BorderSide(color: selected ? colors.accent : colors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: tapKey,
+          borderRadius: MvRadius.brLg,
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: _ThemeSwatch(palette: palette)),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: selected ? colors.accentText : colors.text,
+                        ),
+                      ),
+                    ),
+                    if (selected) ...[
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.check_circle,
+                        size: 15,
+                        color: colors.accentBright,
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeSwatch extends StatelessWidget {
+  const _ThemeSwatch({required this.palette});
+
+  final MvPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return Container(
+      decoration: BoxDecoration(
+        color: p.background,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: p.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Container(width: 20, color: p.card),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 22,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: p.accent,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Container(
+                        width: 10,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: p.accentBright,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Container(
+                    width: 32,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: p.card,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

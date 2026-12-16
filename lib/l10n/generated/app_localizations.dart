@@ -187,6 +187,12 @@ abstract class AppLocalizations {
   /// **'言語'**
   String get settingsSectionLanguage;
 
+  /// No description provided for @settingsSectionTheme.
+  ///
+  /// In ja, this message translates to:
+  /// **'外観'**
+  String get settingsSectionTheme;
+
   /// No description provided for @settingsSectionVoice.
   ///
   /// In ja, this message translates to:
@@ -3108,6 +3114,126 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'GitHub に接続できません'**
   String get updateErrorConnectionFailed;
+
+  /// No description provided for @settingsThemeDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'アプリの明るさと配色を選びます。'**
+  String get settingsThemeDescription;
+
+  /// No description provided for @settingsThemeModeTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'外観モード'**
+  String get settingsThemeModeTitle;
+
+  /// 外観モード設定で、現在実際に適用されている明暗
+  ///
+  /// In ja, this message translates to:
+  /// **'現在: {mode}'**
+  String settingsThemeModeCurrent(String mode);
+
+  /// No description provided for @settingsThemeModeSystem.
+  ///
+  /// In ja, this message translates to:
+  /// **'システムに従う'**
+  String get settingsThemeModeSystem;
+
+  /// No description provided for @settingsThemeModeSystemSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'OS の設定に合わせる'**
+  String get settingsThemeModeSystemSub;
+
+  /// No description provided for @settingsThemeModeLight.
+  ///
+  /// In ja, this message translates to:
+  /// **'ライト'**
+  String get settingsThemeModeLight;
+
+  /// No description provided for @settingsThemeModeLightSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'明るい配色'**
+  String get settingsThemeModeLightSub;
+
+  /// No description provided for @settingsThemeModeDark.
+  ///
+  /// In ja, this message translates to:
+  /// **'ダーク'**
+  String get settingsThemeModeDark;
+
+  /// No description provided for @settingsThemeModeDarkSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'暗い配色'**
+  String get settingsThemeModeDarkSub;
+
+  /// No description provided for @settingsThemeColorTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'カラーテーマ'**
+  String get settingsThemeColorTitle;
+
+  /// No description provided for @settingsThemeColorDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'アプリ全体の配色を選びます。タップで即時に切り替わります。'**
+  String get settingsThemeColorDescription;
+
+  /// No description provided for @settingsThemeBuiltinGreen.
+  ///
+  /// In ja, this message translates to:
+  /// **'グリーン'**
+  String get settingsThemeBuiltinGreen;
+
+  /// No description provided for @settingsThemeBuiltinPink.
+  ///
+  /// In ja, this message translates to:
+  /// **'ピンク'**
+  String get settingsThemeBuiltinPink;
+
+  /// No description provided for @settingsThemeBuiltinBlue.
+  ///
+  /// In ja, this message translates to:
+  /// **'ブルー'**
+  String get settingsThemeBuiltinBlue;
+
+  /// No description provided for @settingsThemeBuiltinOrange.
+  ///
+  /// In ja, this message translates to:
+  /// **'オレンジ'**
+  String get settingsThemeBuiltinOrange;
+
+  /// No description provided for @settingsThemeBuiltinPurple.
+  ///
+  /// In ja, this message translates to:
+  /// **'パープル'**
+  String get settingsThemeBuiltinPurple;
+
+  /// No description provided for @settingsThemeBuiltinGray.
+  ///
+  /// In ja, this message translates to:
+  /// **'グレー'**
+  String get settingsThemeBuiltinGray;
+
+  /// No description provided for @settingsThemeCustomTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'カスタムテーマ'**
+  String get settingsThemeCustomTitle;
+
+  /// No description provided for @settingsThemeCustomEmpty.
+  ///
+  /// In ja, this message translates to:
+  /// **'カスタムテーマはまだありません。'**
+  String get settingsThemeCustomEmpty;
+
+  /// No description provided for @settingsThemeCustomMeta.
+  ///
+  /// In ja, this message translates to:
+  /// **'ダーク / ライト ・ カスタム'**
+  String get settingsThemeCustomMeta;
 }
 
 class _AppLocalizationsDelegate
