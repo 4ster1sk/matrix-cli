@@ -37,6 +37,6 @@
 
 - 設定は `SharedPreferences` の `theme_settings.v1` に JSON で保存します（`ThemeSettingsNotifier`、`lib/app/theme/theme_settings.dart`）。
 - カスタムテーマは設定「外観」のカスタムテーマ節から新規作成・編集・複製・削除・JSON 書き出し・読み込みができます。
-- エディタ（`lib/app/theme/theme_editor_page.dart`）ではテーマ名、ダーク / ライトのタブ、主要 5 色と全 28 トークン、コントラスト警告、ライブプレビューを扱います。色はスウォッチをタップして `flutter_colorpicker` の `ColorPicker` を開いて編集し（hex 入力欄は置き換え済み）、`shadow` のみ alpha スライダーを有効にします。プリセットからの選択にも対応しています。
+- エディタ（`lib/app/theme/theme_editor_page.dart`）ではテーマ名、ダーク / ライトのタブ、主要 5 色と全 28 トークン、コントラスト警告、ライブプレビューを扱います。色はスウォッチをタップして `flutter_colorpicker` の `ColorPicker` を開いて編集します。エディタ行の hex 入力欄は削除済みで、ピッカーにも hex 入力はありません（`hexInputBar: false`）。`shadow` のみ alpha スライダーを有効にし、それ以外のトークンは不透明に固定します。プリセットからの選択にも対応しています。
 - 「もう一方から生成」は `deriveOtherPalette`（`lib/app/theme/theme_generate.dart`）で HSL の明度反転とアクセント調整を決定的に行います。
 - ファイル入出力は `ThemeFileService` / `ThemeFilePicker`（`lib/app/theme/theme_file.dart`）に分離し、`file_picker` を利用します。

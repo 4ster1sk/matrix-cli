@@ -213,7 +213,15 @@ void main() {
     expect(picker.hexInputBar, isFalse);
     expect(picker.labelTypes, isEmpty);
     expect(picker.enableAlpha, isFalse);
-    expect(picker.colorPickerWidth, lessThanOrEqualTo(300));
+    expect(picker.colorPickerWidth, equals(280));
+    expect(find.byKey(const Key('themeEditor.color.accent.hex')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextField),
+      ),
+      findsNothing,
+    );
 
     picker.onColorChanged(const Color(0xFF123456));
     await tester.pump();
@@ -237,6 +245,92 @@ void main() {
     await tester.tap(find.text(l10n.commonClose));
     await tester.pumpAndSettle();
     expect(previewPalette(tester).accent, const Color(0xFFC95B84));
+  });
+
+  testWidgets('ピッカーで彩度を 0 にしても色相が保持される', (tester) async {
+    await pumpEditor(tester);
+    await tester.tap(find.byKey(const Key('themeEditor.color.accent.picker')));
+    await tester.pumpAndSettle();
+
+    final initial = HSVColor.fromColor(const Color(0xFF86B300));
+    var picker = tester.widget<ColorPicker>(
+      find.byKey(const Key('themeEditor.picker')),
+    );
+    expect(picker.pickerHsvColor!.hue, closeTo(initial.hue, 0.01));
+    expect(
+      picker.pickerHsvColor!.saturation,
+      closeTo(initial.saturation, 0.01),
+    );
+
+    picker.onHsvColorChanged!(picker.pickerHsvColor!.withSaturation(0));
+    await tester.pump();
+    picker = tester.widget<ColorPicker>(
+      find.byKey(const Key('themeEditor.picker')),
+    );
+    expect(picker.pickerHsvColor!.saturation, 0);
+    expect(picker.pickerHsvColor!.hue, closeTo(initial.hue, 0.01));
+
+    picker.onHsvColorChanged!(
+      picker.pickerHsvColor!.withSaturation(initial.saturation),
+    );
+    await tester.pump();
+    picker = tester.widget<ColorPicker>(
+      find.byKey(const Key('themeEditor.picker')),
+    );
+    expect(picker.pickerHsvColor!.hue, closeTo(initial.hue, 0.01));
+    expect(picker.pickerColor, const Color(0xFF86B300));
+  });
+
+  testWidgets('shadow は alpha を保持し非 shadow は不透明に正規化される', (tester) async {
+    final container = await pumpEditor(tester);
+    await enterName(tester, 'Alpha');
+
+    await tester.tap(find.byKey(const Key('themeEditor.color.accent.picker')));
+    await tester.pumpAndSettle();
+    var picker = tester.widget<ColorPicker>(
+      find.byKey(const Key('themeEditor.picker')),
+    );
+    picker.onColorChanged(const Color(0x80123456));
+    await tester.pump();
+    picker = tester.widget<ColorPicker>(
+      find.byKey(const Key('themeEditor.picker')),
+    );
+    expect(picker.pickerColor, const Color(0xFF123456));
+    await tester.tap(find.text(l10n.commonClose));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('themeEditor.detailsToggle')));
+    await tester.pumpAndSettle();
+    final shadowPicker = find.byKey(
+      const Key('themeEditor.detailColor.shadow.picker'),
+    );
+    await tester.ensureVisible(shadowPicker);
+    await tester.pumpAndSettle();
+    await tester.tap(shadowPicker);
+    await tester.pumpAndSettle();
+    picker = tester.widget<ColorPicker>(
+      find.byKey(const Key('themeEditor.picker')),
+    );
+    expect(picker.enableAlpha, isTrue);
+    picker.onColorChanged(const Color(0x80123456));
+    await tester.pump();
+    picker = tester.widget<ColorPicker>(
+      find.byKey(const Key('themeEditor.picker')),
+    );
+    expect((picker.pickerColor.a * 255).round(), 0x80);
+    await tester.tap(find.text(l10n.commonClose));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('themeEditor.save')));
+    await tester.pumpAndSettle();
+    final def = container
+        .read(themeSettingsProvider)
+        .value!
+        .customThemes
+        .single;
+    expect(def.dark.accent, const Color(0xFF123456));
+    expect((def.dark.accent.a * 255).round(), 0xFF);
+    expect((def.dark.shadow.a * 255).round(), 0x80);
   });
 
   testWidgets('shadow は alpha 編集可、他トークンは不透明に固定される', (tester) async {

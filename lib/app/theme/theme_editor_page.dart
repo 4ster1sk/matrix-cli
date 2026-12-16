@@ -704,21 +704,31 @@ class _ColorPickerDialog extends StatefulWidget {
 }
 
 class _ColorPickerDialogState extends State<_ColorPickerDialog> {
-  late Color _current;
+  late HSVColor _currentHsv;
+
+  Color get _current => _currentHsv.toColor();
+
+  HSVColor _normalizeHsv(HSVColor hsv) =>
+      widget.enableAlpha ? hsv : hsv.withAlpha(1.0);
 
   @override
   void initState() {
     super.initState();
-    _current = widget.initial;
+    _currentHsv = _normalizeHsv(HSVColor.fromColor(widget.initial));
   }
 
-  Color _normalize(Color color) =>
-      widget.enableAlpha ? color : color.withValues(alpha: 1.0);
+  void _applyColor(Color color) {
+    final normalized = widget.enableAlpha
+        ? color
+        : color.withValues(alpha: 1.0);
+    setState(() => _currentHsv = HSVColor.fromColor(normalized));
+    widget.onChanged(normalized);
+  }
 
-  void _apply(Color color) {
-    final next = _normalize(color);
-    setState(() => _current = next);
-    widget.onChanged(next);
+  void _applyHsv(HSVColor hsv) {
+    final normalized = _normalizeHsv(hsv);
+    setState(() => _currentHsv = normalized);
+    widget.onChanged(normalized.toColor());
   }
 
   @override
@@ -755,7 +765,9 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                 child: ColorPicker(
                   key: const Key('themeEditor.picker'),
                   pickerColor: _current,
-                  onColorChanged: _apply,
+                  pickerHsvColor: _currentHsv,
+                  onColorChanged: _applyColor,
+                  onHsvColorChanged: _applyHsv,
                   enableAlpha: widget.enableAlpha,
                   hexInputBar: false,
                   labelTypes: const [],
@@ -776,7 +788,7 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                     InkWell(
                       key: Key('themeEditor.picker.preset.$i'),
                       borderRadius: MvRadius.brSm,
-                      onTap: () => _apply(_pickerPresets[i]),
+                      onTap: () => _applyColor(_pickerPresets[i]),
                       child: Container(
                         width: 26,
                         height: 26,
