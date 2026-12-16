@@ -130,9 +130,9 @@ typedef ScreenShareStateChangedCallback = void Function({
 
 /// ローカル画面共有配信の開始・停止・事前取得・キャプチャ元列挙を直列に処理する。
 ///
-/// [VoiceController] の状態・設定・接続はコールバック経由で毎回参照し、
+/// `VoiceController` の状態・設定・接続はコールバック経由で毎回参照し、
 /// キャッシュしない（テストで LiveKit ルームや接続状態を差し替えるため）。
-/// 状態の反映は [onStateChanged] と [onRebuildParticipants] に委ねる。
+/// 状態の反映は `onStateChanged` と `onRebuildParticipants` に委ねる。
 class VoiceScreenShareController {
   VoiceScreenShareController({
     ScreenShareTracksFactory? tracksFactory,
@@ -374,7 +374,7 @@ class VoiceScreenShareController {
     }
     final gen = _generation();
     // 開始直後に停止された場合は、ポータルのプロンプトやキャプチャ自体を起動しない。
-    if (gen != _generation() || _stopRequested) return;
+    if (_stopRequested) return;
 
     // 生成待ちの間に停止要求・退出があったら公開せず破棄する。
     bool shouldAbort() => gen != _generation() || _stopRequested;
@@ -751,7 +751,7 @@ class VoiceScreenShareController {
 
   /// 退出・破棄時に、最初の await より前に画面共有状態を同期的に落とす。
   ///
-  /// 進行中の生成・publish は [generation] と [_stopRequested] で中断させる。
+  /// 進行中の生成・publish は `generation` と [_stopRequested] で中断させる。
   /// [_stopRequested] はここで false に戻さない（元の挙動）。
   ({lk.LocalVideoTrack? video, lk.LocalAudioTrack? audio}) beginTeardown() {
     _stopRequested = true;

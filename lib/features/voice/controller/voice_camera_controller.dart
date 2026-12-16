@@ -29,9 +29,9 @@ typedef CameraStateChangedCallback = void Function({
 
 /// ローカルカメラ配信の開始・停止・向き切替を直列に処理する。
 ///
-/// [VoiceController] の状態・設定・接続はコールバック経由で毎回参照し、
+/// `VoiceController` の状態・設定・接続はコールバック経由で毎回参照し、
 /// キャッシュしない（テストで LiveKit ルームや接続状態を差し替えるため）。
-/// 状態の反映は [onStateChanged] と [onRebuildParticipants] に委ねる。
+/// 状態の反映は `onStateChanged` と `onRebuildParticipants` に委ねる。
 class VoiceCameraController {
   VoiceCameraController({
     required CameraTrackFactory trackFactory,
@@ -174,7 +174,7 @@ class VoiceCameraController {
 
   /// 退出・破棄時に、最初の await より前にカメラ状態を同期的に落とす。
   ///
-  /// 進行中の生成・publish は [generation] と [_stopRequested] で中断させる。
+  /// 進行中の生成・publish は `generation` と [_stopRequested] で中断させる。
   /// [_facing] は保持し、[_stopRequested] はここで false に戻さない（元の挙動）。
   lk.LocalVideoTrack? beginTeardown() {
     _stopRequested = true;

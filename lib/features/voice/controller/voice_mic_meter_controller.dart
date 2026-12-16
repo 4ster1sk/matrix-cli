@@ -18,9 +18,9 @@ import 'voice_capture.dart';
 
 /// マイクの入力レベルを測り、VAD ゲートとマイクテストを制御する。
 ///
-/// [VoiceController] の設定・通話状態はコールバック経由で毎回参照し、キャッシュしない
+/// `VoiceController` の設定・通話状態はコールバック経由で毎回参照し、キャッシュしない
 /// （設定変更やミュートの反映タイミングを元実装と同じに保つため）。
-/// 送信状態・発話表示の更新は [onTransmitStateChanged] と [onSpeakingChanged] に委ねる。
+/// 送信状態・発話表示の更新は `onTransmitStateChanged` と `onSpeakingChanged` に委ねる。
 class VoiceMicMeterController {
   VoiceMicMeterController({
     required AudioSettings Function() settings,

@@ -28,7 +28,7 @@ class SubscriberSfuCleanupHandle {
 
 /// Multi-SFU で他参加者の音声を受信するための追加 SFU 接続を管理する。
 ///
-/// [VoiceController] のルーム・トークン・状態はコールバック経由で毎回参照し、
+/// `VoiceController` のルーム・トークン・状態はコールバック経由で毎回参照し、
 /// キャッシュしない（接続中に退出・再接続したときの状態と元実装のタイミングを
 /// 維持するため）。
 class VoiceSubscriberSfuManager {
@@ -108,7 +108,7 @@ class VoiceSubscriberSfuManager {
 
   final Map<String, _SubscriberSfu> _subscriberSfus = {};
 
-  /// 接続中の購読 SFU ルーム（接続開始前・切断済みのものは含まない）。
+  /// 接続中・接続済みの購読 SFU ルーム（接続開始前・破棄済みのものは含まない）。
   Iterable<lk.Room> get rooms sync* {
     for (final s in _subscriberSfus.values) {
       if (s.room != null) yield s.room!;
@@ -470,7 +470,7 @@ class VoiceSubscriberSfuManager {
 
   /// 退出・破棄時に、最初の await より前に全購読 SFU のタイマーを停止する。
   ///
-  /// 接続中の処理は [generation] と `disposed` で中断させる。返り値のハンドルは
+  /// 接続中の処理は `generation` と `disposed` で中断させる。返り値のハンドルは
   /// 後続の [disposeHandles] で非同期に解放する。
   List<SubscriberSfuCleanupHandle> beginTeardown() {
     final subs = _subscriberSfus.values.toList();

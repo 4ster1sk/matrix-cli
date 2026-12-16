@@ -47,7 +47,7 @@ VoiceQuality _quality(lk.ConnectionQuality? q) => switch (q) {
   _ => VoiceQuality.unknown,
 };
 
-/// [_rebuildParticipants] に渡すスナップショット。
+/// `_rebuildParticipants` に渡すスナップショット。
 class VoiceParticipantBuildInput {
   const VoiceParticipantBuildInput({
     required this.room,

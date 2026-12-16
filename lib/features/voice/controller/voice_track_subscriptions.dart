@@ -31,7 +31,7 @@ bool shouldSubscribeStreamAudio({
 
 /// LiveKit のトラック購読と視聴中・拡大表示中の配信状態を管理する。
 ///
-/// [VoiceController] の通話状態・ルーム・設定はコールバック経由で毎回参照し、
+/// `VoiceController` の通話状態・ルーム・設定はコールバック経由で毎回参照し、
 /// キャッシュしない。
 class VoiceTrackSubscriptionController {
   VoiceTrackSubscriptionController({

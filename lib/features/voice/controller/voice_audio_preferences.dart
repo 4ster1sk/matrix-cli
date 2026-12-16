@@ -14,7 +14,7 @@ import 'voice_identity.dart';
 
 /// 配信音声・参加者ノイズ除去・参加者音量の状態と永続化を管理する。
 ///
-/// [VoiceController] の通話状態・ルーム・設定はコールバック経由で毎回参照し、
+/// `VoiceController` の通話状態・ルーム・設定はコールバック経由で毎回参照し、
 /// キャッシュしない。復元時の再適用や参加者一覧の更新は注入されたコールバックに委ねる。
 class VoiceAudioPreferences {
   VoiceAudioPreferences({
@@ -193,12 +193,16 @@ class VoiceAudioPreferences {
     if (_participantNsRestoreStarted && !_participantNsRestored) {
       await _participantNsRestore;
     }
-    if (_participantNsSave != null) {
-      await _participantNsSave;
-    }
-    if (_participantNsSavePending) {
+    for (;;) {
+      _participantNsSaveTimer?.cancel();
+      _participantNsSaveTimer = null;
+      final save = _participantNsSave;
+      if (save != null) {
+        await save;
+        continue;
+      }
+      if (!_participantNsSavePending) break;
       _startParticipantNoiseSuppressionSave();
-      await _participantNsSave;
     }
   }
 
