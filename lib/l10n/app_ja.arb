@@ -1321,8 +1321,8 @@
   "settingsThemeEditorPreviewChannelRandom": "雑談",
   "settingsThemeEditorPreviewChannelNotice": "お知らせ",
   "settingsThemeEditorPreviewChannelVoice": "ボイス",
-  "settingsThemeEditorPreviewUser": "shiroha",
-  "settingsThemeEditorPreviewMessage": "テーマいい感じ！",
+  "settingsThemeEditorPreviewUser": "あおい",
+  "settingsThemeEditorPreviewMessage": "こんにちは、サンプルメッセージです",
   "settingsThemeEditorPreviewInput": "メッセージを送信",
   "settingsThemeEditorPreviewButton": "送信",
   "settingsThemeTokenBackground": "背景",
@@ -1367,10 +1367,6 @@
       }
     }
   },
-  "settingsThemePickerHexLabel": "Hex",
-  "settingsThemePickerHue": "色相 (H)",
-  "settingsThemePickerSaturation": "彩度 (S)",
-  "settingsThemePickerValue": "明度 (V)",
   "settingsThemePickerPresets": "プリセット",
   "settingsThemePickerContrast": "コントラスト: {ratio}:1",
   "@settingsThemePickerContrast": {
@@ -1399,7 +1395,6 @@
   },
   "settingsThemeEditorExport": "ファイルに書き出す",
   "settingsThemeEditorPreviewChannelLounge": "ラウンジ",
-  "settingsThemeEditorPreviewOnline": "オンライン",
   "settingsThemeExportDialogTitle": "テーマを書き出す",
   "settingsThemeExportSuccess": "{fileName} を書き出しました",
   "@settingsThemeExportSuccess": {
@@ -1449,5 +1444,5 @@
   "settingsThemeErrorInvalidStructure": "テーマファイルの構造が正しくありません",
   "settingsThemeErrorWriteFailed": "ファイルを書き出せませんでした",
   "settingsThemeErrorSaveFailed": "テーマ設定を保存できませんでした",
-  "settingsThemeEditorPreviewMessage2": "アクセントもいい感じ！"
+  "settingsThemeEditorPreviewMessage2": "ここにメッセージが表示されます"
 }

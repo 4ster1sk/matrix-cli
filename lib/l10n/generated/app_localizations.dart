@@ -3406,13 +3406,13 @@ abstract class AppLocalizations {
   /// No description provided for @settingsThemeEditorPreviewUser.
   ///
   /// In ja, this message translates to:
-  /// **'shiroha'**
+  /// **'あおい'**
   String get settingsThemeEditorPreviewUser;
 
   /// No description provided for @settingsThemeEditorPreviewMessage.
   ///
   /// In ja, this message translates to:
-  /// **'テーマいい感じ！'**
+  /// **'こんにちは、サンプルメッセージです'**
   String get settingsThemeEditorPreviewMessage;
 
   /// No description provided for @settingsThemeEditorPreviewInput.
@@ -3631,30 +3631,6 @@ abstract class AppLocalizations {
   /// **'{label}を選択'**
   String settingsThemePickerTitle(String label);
 
-  /// No description provided for @settingsThemePickerHexLabel.
-  ///
-  /// In ja, this message translates to:
-  /// **'Hex'**
-  String get settingsThemePickerHexLabel;
-
-  /// No description provided for @settingsThemePickerHue.
-  ///
-  /// In ja, this message translates to:
-  /// **'色相 (H)'**
-  String get settingsThemePickerHue;
-
-  /// No description provided for @settingsThemePickerSaturation.
-  ///
-  /// In ja, this message translates to:
-  /// **'彩度 (S)'**
-  String get settingsThemePickerSaturation;
-
-  /// No description provided for @settingsThemePickerValue.
-  ///
-  /// In ja, this message translates to:
-  /// **'明度 (V)'**
-  String get settingsThemePickerValue;
-
   /// No description provided for @settingsThemePickerPresets.
   ///
   /// In ja, this message translates to:
@@ -3726,12 +3702,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'ラウンジ'**
   String get settingsThemeEditorPreviewChannelLounge;
-
-  /// No description provided for @settingsThemeEditorPreviewOnline.
-  ///
-  /// In ja, this message translates to:
-  /// **'オンライン'**
-  String get settingsThemeEditorPreviewOnline;
 
   /// No description provided for @settingsThemeExportDialogTitle.
   ///
@@ -3838,7 +3808,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsThemeEditorPreviewMessage2.
   ///
   /// In ja, this message translates to:
-  /// **'アクセントもいい感じ！'**
+  /// **'ここにメッセージが表示されます'**
   String get settingsThemeEditorPreviewMessage2;
 }
 

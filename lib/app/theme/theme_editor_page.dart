@@ -2,6 +2,7 @@
 
 import 'dart:async';
 
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -214,7 +215,6 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
   Brightness _editing = Brightness.dark;
   bool _showDetails = false;
   String? _nameError;
-  final Set<String> _invalidHexFields = <String>{};
 
   @override
   void initState() {
@@ -268,22 +268,6 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
     });
   }
 
-  void _setHexValidity(String key, bool valid) {
-    if (valid) {
-      _invalidHexFields.remove(key);
-    } else {
-      _invalidHexFields.add(key);
-    }
-  }
-
-  bool _checkHexFields(BuildContext context) {
-    if (_invalidHexFields.isEmpty) return true;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(content: Text(context.l10n.settingsThemeErrorInvalidColor)),
-    );
-    return false;
-  }
-
   MvThemeDefinition? _buildDefinition({bool validateName = true}) {
     final l10n = context.l10n;
     final name = _nameController.text.trim();
@@ -301,7 +285,6 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
   }
 
   Future<void> _save() async {
-    if (!_checkHexFields(context)) return;
     final def = _buildDefinition();
     if (def == null) return;
     final notifier = ref.read(themeSettingsProvider.notifier);
@@ -322,7 +305,6 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
   }
 
   Future<void> _export() async {
-    if (!_checkHexFields(context)) return;
     final def = _buildDefinition();
     if (def == null) return;
     final l10n = context.l10n;
@@ -429,14 +411,11 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
       const SizedBox(height: 10),
       for (final token in _mainTokens) ...[
         _ColorField(
-          key: ValueKey('${_editing.name}:main:$token'),
           token: token,
           label: _tokenLabel(l10n, token),
           value: _colorOf(_currentPalette, token),
           contrast: _contrastTargets(_currentPalette, token),
           onChanged: (c) => _setToken(token, c),
-          onValidityChanged: (valid) =>
-              _setHexValidity('${_editing.name}:main:$token', valid),
         ),
         const SizedBox(height: 8),
       ],
@@ -472,15 +451,12 @@ class _ThemeEditorPageState extends ConsumerState<ThemeEditorPage> {
           const SizedBox(height: 6),
           for (final token in entry.value) ...[
             _ColorField(
-              key: ValueKey('${_editing.name}:detail:$token'),
               keyPrefix: 'themeEditor.detailColor',
               token: token,
               label: _tokenLabel(l10n, token),
               value: _colorOf(_currentPalette, token),
               contrast: _contrastTargets(_currentPalette, token),
               onChanged: (c) => _setToken(token, c),
-              onValidityChanged: (valid) =>
-                  _setHexValidity('${_editing.name}:detail:$token', valid),
             ),
             const SizedBox(height: 8),
           ],
@@ -619,15 +595,13 @@ class _EditorTab extends StatelessWidget {
   }
 }
 
-class _ColorField extends StatefulWidget {
+class _ColorField extends StatelessWidget {
   const _ColorField({
-    super.key,
     this.keyPrefix = 'themeEditor.color',
     required this.token,
     required this.label,
     required this.value,
     required this.onChanged,
-    this.onValidityChanged,
     this.contrast,
   });
 
@@ -636,74 +610,17 @@ class _ColorField extends StatefulWidget {
   final String label;
   final Color value;
   final ValueChanged<Color> onChanged;
-  final ValueChanged<bool>? onValidityChanged;
   final ({List<Color> backgrounds, double min})? contrast;
 
-  @override
-  State<_ColorField> createState() => _ColorFieldState();
-}
-
-class _ColorFieldState extends State<_ColorField> {
-  late final TextEditingController _hexController;
-  bool _hexInvalid = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _hexController = TextEditingController(text: formatMvColor(widget.value));
-  }
-
-  @override
-  void didUpdateWidget(covariant _ColorField oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final formatted = formatMvColor(widget.value);
-    if (oldWidget.value != widget.value && _hexController.text != formatted) {
-      final parsed = _tryParse(_hexController.text);
-      if (parsed != widget.value) {
-        _hexController.text = formatted;
-        _hexInvalid = false;
-        widget.onValidityChanged?.call(true);
-      }
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.onValidityChanged?.call(true);
-    _hexController.dispose();
-    super.dispose();
-  }
-
-  Color? _tryParse(String raw) {
-    try {
-      return parseMvColor(raw.trim());
-    } on FormatException {
-      return null;
-    }
-  }
-
-  void _onHexChanged(String raw) {
-    final parsed = _tryParse(raw);
-    setState(() => _hexInvalid = parsed == null);
-    widget.onValidityChanged?.call(parsed != null);
-    if (parsed != null && parsed != widget.value) {
-      widget.onChanged(parsed);
-    }
-  }
-
-  Future<void> _openPicker() async {
-    final label = widget.label;
+  Future<void> _openPicker(BuildContext context) async {
     await showDialog<void>(
       context: context,
       builder: (_) => _ColorPickerDialog(
         label: label,
-        initial: widget.value,
-        contrast: widget.contrast,
-        onChanged: (c) {
-          if (_hexInvalid) setState(() => _hexInvalid = false);
-          widget.onValidityChanged?.call(true);
-          widget.onChanged(c);
-        },
+        initial: value,
+        enableAlpha: token == 'shadow',
+        contrast: contrast,
+        onChanged: onChanged,
       ),
     );
   }
@@ -712,35 +629,33 @@ class _ColorFieldState extends State<_ColorField> {
   Widget build(BuildContext context) {
     final colors = context.mvColors;
     final l10n = context.l10n;
-    final ratio = widget.contrast == null
+    final ratio = contrast == null
         ? null
-        : _worstContrastRatio(widget.value, widget.contrast!.backgrounds);
+        : _worstContrastRatio(value, contrast!.backgrounds);
     final lowContrast =
-        ratio != null &&
-        widget.contrast != null &&
-        ratio < widget.contrast!.min;
+        ratio != null && contrast != null && ratio < contrast!.min;
     return Column(
-      key: Key('${widget.keyPrefix}.${widget.token}'),
+      key: Key('$keyPrefix.$token'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             InkWell(
-              key: Key('${widget.keyPrefix}.${widget.token}.picker'),
+              key: Key('$keyPrefix.$token.picker'),
               borderRadius: MvRadius.brSm,
-              onTap: _openPicker,
+              onTap: () => _openPicker(context),
               child: Container(
                 width: 38,
                 height: 38,
                 decoration: BoxDecoration(
-                  color: widget.value,
+                  color: value,
                   borderRadius: MvRadius.brSm,
                   border: Border.all(color: colors.borderStrong),
                 ),
                 child: Icon(
                   Icons.colorize,
                   size: 16,
-                  color: contrastRatio(widget.value, colors.textStrong) > 2
+                  color: contrastRatio(value, colors.textStrong) > 2
                       ? colors.textStrong
                       : colors.text,
                 ),
@@ -749,37 +664,8 @@ class _ColorFieldState extends State<_ColorField> {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                widget.label,
+                label,
                 style: TextStyle(fontSize: 12.5, color: colors.text),
-              ),
-            ),
-            SizedBox(
-              width: 116,
-              child: TextField(
-                key: Key('${widget.keyPrefix}.${widget.token}.hex'),
-                controller: _hexController,
-                onChanged: _onHexChanged,
-                style: const TextStyle(fontSize: 12, fontFamily: MvFonts.mono),
-                decoration: InputDecoration(
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 8,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: MvRadius.brSm,
-                    borderSide: BorderSide(
-                      color: _hexInvalid ? colors.danger : colors.border,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: MvRadius.brSm,
-                    borderSide: BorderSide(
-                      color: _hexInvalid ? colors.danger : colors.accent,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
               ),
             ),
           ],
@@ -789,7 +675,7 @@ class _ColorFieldState extends State<_ColorField> {
             padding: const EdgeInsets.only(left: 48, top: 4),
             child: Text(
               l10n.settingsThemeContrastLowDetail(ratio.toStringAsFixed(1)),
-              key: Key('${widget.keyPrefix}.${widget.token}.warning'),
+              key: Key('$keyPrefix.$token.warning'),
               style: TextStyle(fontSize: 10.5, color: colors.warning),
             ),
           ),
@@ -802,12 +688,14 @@ class _ColorPickerDialog extends StatefulWidget {
   const _ColorPickerDialog({
     required this.label,
     required this.initial,
+    required this.enableAlpha,
     required this.onChanged,
     this.contrast,
   });
 
   final String label;
   final Color initial;
+  final bool enableAlpha;
   final ValueChanged<Color> onChanged;
   final ({List<Color> backgrounds, double min})? contrast;
 
@@ -816,38 +704,30 @@ class _ColorPickerDialog extends StatefulWidget {
 }
 
 class _ColorPickerDialogState extends State<_ColorPickerDialog> {
-  late HSVColor _hsv;
-  late final TextEditingController _hexController;
+  late Color _current;
 
   @override
   void initState() {
     super.initState();
-    _hsv = HSVColor.fromColor(widget.initial);
-    _hexController = TextEditingController(text: formatMvColor(widget.initial));
+    _current = widget.initial;
   }
 
-  @override
-  void dispose() {
-    _hexController.dispose();
-    super.dispose();
-  }
+  Color _normalize(Color color) =>
+      widget.enableAlpha ? color : color.withValues(alpha: 1.0);
 
   void _apply(Color color) {
-    setState(() {
-      _hsv = HSVColor.fromColor(color);
-      _hexController.text = formatMvColor(color);
-    });
-    widget.onChanged(color);
+    final next = _normalize(color);
+    setState(() => _current = next);
+    widget.onChanged(next);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final colors = context.mvColors;
-    final current = _hsv.toColor();
     final ratio = widget.contrast == null
         ? null
-        : _worstContrastRatio(current, widget.contrast!.backgrounds);
+        : _worstContrastRatio(_current, widget.contrast!.backgrounds);
     final low =
         ratio != null &&
         widget.contrast != null &&
@@ -861,70 +741,29 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: current,
-                      borderRadius: MvRadius.brSm,
-                      border: Border.all(color: colors.borderStrong),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      key: const Key('themeEditor.picker.hex'),
-                      controller: _hexController,
-                      onChanged: (raw) {
-                        try {
-                          final c = parseMvColor(raw.trim());
-                          setState(() => _hsv = HSVColor.fromColor(c));
-                          widget.onChanged(c);
-                        } on FormatException {
-                          // 入力途中は無視する。
-                        }
-                      },
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontFamily: MvFonts.mono,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: l10n.settingsThemePickerHexLabel,
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: _current,
+                  borderRadius: MvRadius.brSm,
+                  border: Border.all(color: colors.borderStrong),
+                ),
               ),
-              const SizedBox(height: 12),
-              _HsvSlider(
-                sliderKey: const Key('themeEditor.picker.hue'),
-                label: l10n.settingsThemePickerHue,
-                valueLabel: '${_hsv.hue.round()}°',
-                value: _hsv.hue,
-                min: 0,
-                max: 360,
-                onChanged: (v) => _apply(_hsv.withHue(v).toColor()),
-              ),
-              _HsvSlider(
-                sliderKey: const Key('themeEditor.picker.saturation'),
-                label: l10n.settingsThemePickerSaturation,
-                valueLabel: '${(_hsv.saturation * 100).round()}%',
-                value: _hsv.saturation,
-                min: 0,
-                max: 1,
-                onChanged: (v) => _apply(_hsv.withSaturation(v).toColor()),
-              ),
-              _HsvSlider(
-                sliderKey: const Key('themeEditor.picker.value'),
-                label: l10n.settingsThemePickerValue,
-                valueLabel: '${(_hsv.value * 100).round()}%',
-                value: _hsv.value,
-                min: 0,
-                max: 1,
-                onChanged: (v) => _apply(_hsv.withValue(v).toColor()),
+              const SizedBox(height: 8),
+              Center(
+                child: ColorPicker(
+                  key: const Key('themeEditor.picker'),
+                  pickerColor: _current,
+                  onColorChanged: _apply,
+                  enableAlpha: widget.enableAlpha,
+                  hexInputBar: false,
+                  labelTypes: const [],
+                  colorPickerWidth: 280,
+                  portraitOnly: true,
+                  pickerAreaHeightPercent: 0.7,
+                  pickerAreaBorderRadius: MvRadius.brSm,
+                ),
               ),
               const SizedBox(height: 8),
               Text(l10n.settingsThemePickerPresets, style: context.mvText.dim),
@@ -945,10 +784,10 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
                           color: _pickerPresets[i],
                           borderRadius: MvRadius.brSm,
                           border: Border.all(
-                            color: current == _pickerPresets[i]
+                            color: _current == _pickerPresets[i]
                                 ? colors.accentBright
                                 : colors.borderStrong,
-                            width: current == _pickerPresets[i] ? 2 : 1,
+                            width: _current == _pickerPresets[i] ? 2 : 1,
                           ),
                         ),
                       ),
@@ -978,53 +817,6 @@ class _ColorPickerDialogState extends State<_ColorPickerDialog> {
       ],
     );
   }
-}
-
-class _HsvSlider extends StatelessWidget {
-  const _HsvSlider({
-    required this.sliderKey,
-    required this.label,
-    required this.valueLabel,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.onChanged,
-  });
-
-  final Key sliderKey;
-  final String label;
-  final String valueLabel;
-  final double value;
-  final double min;
-  final double max;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      SizedBox(
-        width: 72,
-        child: Text(label, style: const TextStyle(fontSize: 11.5)),
-      ),
-      Expanded(
-        child: Slider(
-          key: sliderKey,
-          value: value.clamp(min, max),
-          min: min,
-          max: max,
-          onChanged: onChanged,
-        ),
-      ),
-      SizedBox(
-        width: 42,
-        child: Text(
-          valueLabel,
-          textAlign: TextAlign.right,
-          style: const TextStyle(fontSize: 11.5),
-        ),
-      ),
-    ],
-  );
 }
 
 class _ContrastSummary extends StatelessWidget {
@@ -1270,30 +1062,11 @@ class _ThemePreview extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    '# ${l10n.settingsThemeEditorPreviewChannelRandom}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: t.header.copyWith(fontSize: 12),
-                                  ),
-                                ),
-                                Container(
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    color: c.online,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  l10n.settingsThemeEditorPreviewOnline,
-                                  style: t.time.copyWith(fontSize: 9),
-                                ),
-                              ],
+                            Text(
+                              '# ${l10n.settingsThemeEditorPreviewChannelRandom}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.header.copyWith(fontSize: 12),
                             ),
                             const SizedBox(height: 8),
                             Expanded(

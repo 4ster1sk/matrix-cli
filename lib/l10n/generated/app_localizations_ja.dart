@@ -1863,10 +1863,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsThemeEditorPreviewChannelVoice => 'ボイス';
 
   @override
-  String get settingsThemeEditorPreviewUser => 'shiroha';
+  String get settingsThemeEditorPreviewUser => 'あおい';
 
   @override
-  String get settingsThemeEditorPreviewMessage => 'テーマいい感じ！';
+  String get settingsThemeEditorPreviewMessage => 'こんにちは、サンプルメッセージです';
 
   @override
   String get settingsThemeEditorPreviewInput => 'メッセージを送信';
@@ -1979,18 +1979,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get settingsThemePickerHexLabel => 'Hex';
-
-  @override
-  String get settingsThemePickerHue => '色相 (H)';
-
-  @override
-  String get settingsThemePickerSaturation => '彩度 (S)';
-
-  @override
-  String get settingsThemePickerValue => '明度 (V)';
-
-  @override
   String get settingsThemePickerPresets => 'プリセット';
 
   @override
@@ -2029,9 +2017,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsThemeEditorPreviewChannelLounge => 'ラウンジ';
-
-  @override
-  String get settingsThemeEditorPreviewOnline => 'オンライン';
 
   @override
   String get settingsThemeExportDialogTitle => 'テーマを書き出す';
@@ -2094,5 +2079,5 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsThemeErrorSaveFailed => 'テーマ設定を保存できませんでした';
 
   @override
-  String get settingsThemeEditorPreviewMessage2 => 'アクセントもいい感じ！';
+  String get settingsThemeEditorPreviewMessage2 => 'ここにメッセージが表示されます';
 }

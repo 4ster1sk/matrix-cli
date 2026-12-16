@@ -1,5 +1,6 @@
 // カスタムテーマエディタの Widget テスト。
 
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,6 +87,18 @@ void main() {
     await tester.pump();
   }
 
+  MvPalette previewPalette(WidgetTester tester) {
+    final theme = tester.widget<Theme>(
+      find
+          .ancestor(
+            of: find.byKey(const Key('themeEditor.preview')),
+            matching: find.byType(Theme),
+          )
+          .first,
+    );
+    return theme.data.extension<MvThemeData>()!.palette;
+  }
+
   testWidgets('新規テーマは名前を入力して保存すると自動採番 ID で追加・選択される', (tester) async {
     final container = await pumpEditor(tester);
     await enterName(tester, 'Sakura');
@@ -147,11 +160,14 @@ void main() {
   testWidgets('もう一方のモードからパレットを生成できる', (tester) async {
     final container = await pumpEditor(tester);
     await enterName(tester, 'Gen');
-    await tester.enterText(
-      find.byKey(const Key('themeEditor.color.accent.hex')),
-      '#112233',
-    );
+    await tester.tap(find.byKey(const Key('themeEditor.color.accent.picker')));
+    await tester.pumpAndSettle();
+    tester
+        .widget<ColorPicker>(find.byKey(const Key('themeEditor.picker')))
+        .onColorChanged(const Color(0xFF112233));
     await tester.pump();
+    await tester.tap(find.text(l10n.commonClose));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('themeEditor.generateFromOther')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('themeEditor.save')));
@@ -184,66 +200,73 @@ void main() {
     }
   });
 
-  testWidgets('カラーピッカーで HSV スライダーとプリセットを使える', (tester) async {
+  testWidgets('カラーピッカーを開いて色変更・プリセットを即時反映できる', (tester) async {
     await pumpEditor(tester);
     await tester.tap(find.byKey(const Key('themeEditor.color.accent.picker')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('themeEditor.picker.hue')), findsOneWidget);
-    expect(
-      find.byKey(const Key('themeEditor.picker.saturation')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('themeEditor.picker.value')), findsOneWidget);
 
-    final dialogHex = find.byKey(const Key('themeEditor.picker.hex'));
-    final before = tester.widget<TextField>(dialogHex).controller!.text;
-    await tester.drag(
-      find.byKey(const Key('themeEditor.picker.hue')),
-      const Offset(60, 0),
+    expect(find.byKey(const Key('themeEditor.picker')), findsOneWidget);
+    expect(find.byType(ColorPicker), findsOneWidget);
+    final picker = tester.widget<ColorPicker>(
+      find.byKey(const Key('themeEditor.picker')),
     );
+    expect(picker.hexInputBar, isFalse);
+    expect(picker.labelTypes, isEmpty);
+    expect(picker.enableAlpha, isFalse);
+    expect(picker.colorPickerWidth, lessThanOrEqualTo(300));
+
+    picker.onColorChanged(const Color(0xFF123456));
     await tester.pump();
-    final afterDrag = tester.widget<TextField>(dialogHex).controller!.text;
-    expect(afterDrag, isNot(before));
+    expect(
+      tester
+          .widget<ColorPicker>(find.byKey(const Key('themeEditor.picker')))
+          .pickerColor,
+      const Color(0xFF123456),
+    );
+    expect(previewPalette(tester).accent, const Color(0xFF123456));
 
     await tester.tap(find.byKey(const Key('themeEditor.picker.preset.11')));
     await tester.pump();
-    expect(tester.widget<TextField>(dialogHex).controller!.text, '#C95B84');
+    expect(
+      tester
+          .widget<ColorPicker>(find.byKey(const Key('themeEditor.picker')))
+          .pickerColor,
+      const Color(0xFFC95B84),
+    );
+
     await tester.tap(find.text(l10n.commonClose));
+    await tester.pumpAndSettle();
+    expect(previewPalette(tester).accent, const Color(0xFFC95B84));
+  });
+
+  testWidgets('shadow は alpha 編集可、他トークンは不透明に固定される', (tester) async {
+    await pumpEditor(tester);
+    await tester.tap(find.byKey(const Key('themeEditor.color.accent.picker')));
     await tester.pumpAndSettle();
     expect(
       tester
-          .widget<TextField>(
-            find.byKey(const Key('themeEditor.color.accent.hex')),
-          )
-          .controller!
-          .text,
-      '#C95B84',
+          .widget<ColorPicker>(find.byKey(const Key('themeEditor.picker')))
+          .enableAlpha,
+      isFalse,
     );
-  });
+    await tester.tap(find.text(l10n.commonClose));
+    await tester.pumpAndSettle();
 
-  testWidgets('不正な hex が残っていると保存・書き出しをブロックする', (tester) async {
-    final container = await pumpEditor(tester);
-    await enterName(tester, 'Invalid');
-    await tester.enterText(
-      find.byKey(const Key('themeEditor.color.accent.hex')),
-      '#12',
+    await tester.tap(find.byKey(const Key('themeEditor.detailsToggle')));
+    await tester.pumpAndSettle();
+    final shadowPicker = find.byKey(
+      const Key('themeEditor.detailColor.shadow.picker'),
     );
-    await tester.pump();
-
-    await tester.tap(find.byKey(const Key('themeEditor.save')));
+    await tester.ensureVisible(shadowPicker);
     await tester.pumpAndSettle();
-    expect(find.text(l10n.settingsThemeErrorInvalidColor), findsOneWidget);
-    expect(container.read(themeSettingsProvider).value?.customThemes, isEmpty);
-    expect(find.byKey(const Key('themeEditor.save')), findsOneWidget);
-
-    ScaffoldMessenger.of(
-      tester.element(find.byKey(const Key('themeEditor.save'))),
-    ).clearSnackBars();
+    await tester.tap(shadowPicker);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('themeEditor.export')));
-    await tester.pumpAndSettle();
-    expect(find.text(l10n.settingsThemeErrorInvalidColor), findsOneWidget);
-    expect(container.read(themeSettingsProvider).value?.customThemes, isEmpty);
+    expect(
+      tester
+          .widget<ColorPicker>(find.byKey(const Key('themeEditor.picker')))
+          .enableAlpha,
+      isTrue,
+    );
   });
 
   testWidgets('保存に失敗したらエラーを表示して画面を閉じない', (tester) async {
@@ -274,35 +297,41 @@ void main() {
 
   testWidgets('コントラスト不足を警告し、ライブプレビューへ即時反映する', (tester) async {
     await pumpEditor(tester);
-    await tester.enterText(
-      find.byKey(const Key('themeEditor.color.text.hex')),
-      '#111111',
-    );
+    await tester.tap(find.byKey(const Key('themeEditor.color.text.picker')));
+    await tester.pumpAndSettle();
+    tester
+        .widget<ColorPicker>(find.byKey(const Key('themeEditor.picker')))
+        .onColorChanged(const Color(0xFF111111));
     await tester.pump();
+    await tester.tap(find.text(l10n.commonClose));
+    await tester.pumpAndSettle();
     expect(
       find.byKey(const Key('themeEditor.color.text.warning')),
       findsOneWidget,
     );
 
-    await tester.enterText(
-      find.byKey(const Key('themeEditor.color.accent.hex')),
-      '#123456',
-    );
+    await tester.tap(find.byKey(const Key('themeEditor.color.accent.picker')));
+    await tester.pumpAndSettle();
+    tester
+        .widget<ColorPicker>(find.byKey(const Key('themeEditor.picker')))
+        .onColorChanged(const Color(0xFF123456));
     await tester.pump();
+    await tester.tap(find.text(l10n.commonClose));
+    await tester.pumpAndSettle();
     expect(find.byKey(const Key('themeEditor.preview')), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Theme &&
-            w.data.extension<MvThemeData>()?.palette.accent ==
-                const Color(0xFF123456),
-      ),
-      findsOneWidget,
-    );
+    expect(previewPalette(tester).accent, const Color(0xFF123456));
     expect(
       find.byKey(const Key('themeEditor.contrastSummary')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('プレビューに新しいサンプル文言が表示されオンライン表示は無い', (tester) async {
+    await pumpEditor(tester);
+    expect(find.text('あおい'), findsWidgets);
+    expect(find.text('こんにちは、サンプルメッセージです'), findsOneWidget);
+    expect(find.text('ここにメッセージが表示されます'), findsOneWidget);
+    expect(find.text('オンライン'), findsNothing);
   });
 }
 
