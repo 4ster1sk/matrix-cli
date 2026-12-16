@@ -485,6 +485,7 @@ class _VoiceParticipantRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = participant;
+    final locallyMuted = !p.isLocal && p.volume == 0;
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 3, 8, 3),
       child: Row(
@@ -508,7 +509,21 @@ class _VoiceParticipantRow extends StatelessWidget {
               ),
             ),
           ),
-          if (p.isSpeaking)
+          // 自分がローカルミュート（音量 0）にしている相手（#119）。
+          // 発話中でも隠さず、誰をミュートしているかが分かるようにする。
+          if (locallyMuted)
+            Tooltip(
+              message: context.l10n.voiceLocalMute,
+              child: const Icon(
+                Icons.volume_off,
+                size: 14,
+                color: MvColors.danger,
+              ),
+            ),
+          if (locallyMuted && (p.isDeafened || p.isMuted))
+            const SizedBox(width: 4),
+          // ローカルミュート中の発話はアバターの縁取りと太字で分かるので、タグは出さない。
+          if (p.isSpeaking && !locallyMuted)
             MvTag(context.l10n.shellSpeaking)
           else if (p.isDeafened)
             const Icon(Icons.headset_off, size: 14, color: MvColors.danger)
