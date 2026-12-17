@@ -16,6 +16,7 @@ import '../features/e2ee/verification_dialog.dart';
 import '../features/voice/voice_providers.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'l10n.dart';
+import 'login_state.dart';
 import 'responsive_shell.dart';
 import 'session_reset.dart';
 import 'theme.dart';
@@ -53,21 +54,20 @@ class _AuthGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(loginStateProvider, (prev, next) {
-      final wasLoggedIn = prev?.value == LoginState.loggedIn;
-      final nextState = next.value;
-      if (wasLoggedIn && nextState == LoginState.loggedOut) {
+      final action = loginStateAction(prev?.value, next.value);
+      if (action == LoginStateAction.resetSession) {
         rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
         resetSessionProviders(ref.container);
-      } else if (!wasLoggedIn && nextState == LoginState.loggedIn) {
+      } else if (action == LoginStateAction.refreshCryptoSetup) {
         ref.invalidate(cryptoSetupInfoProvider);
       }
     });
     final login = ref.watch(loginStateProvider);
     return switch (login) {
-      AsyncData(value: LoginState.loggedIn) => const _ClientListeners(
-        child: _E2eeGate(),
-      ),
-      AsyncData() => const LoginPage(),
+      // ソフトログアウト中のトークン更新では画面を切り替えず、シェルを維持する。
+      AsyncData(value: final state) when isLoggedInState(state) =>
+        const _ClientListeners(child: _E2eeGate()),
+      AsyncData(value: LoginState.loggedOut) => const LoginPage(),
       AsyncError(:final error) => Scaffold(
         body: SafeArea(child: Center(child: Text('$error'))),
       ),
