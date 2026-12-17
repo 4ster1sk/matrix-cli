@@ -1,4 +1,4 @@
-# Matrix Voice（niboshi）
+# Sardry
 
 チャットと常設のボイスチャンネルを備えた [Matrix](https://matrix.org) クライアントです。
 Flutter で書かれ、Linux・Windows・Android で動きます。
@@ -36,15 +36,17 @@ Flutter で書かれ、Linux・Windows・Android で動きます。
 
 ## Nightly ビルドと更新の通知
 
-main の最新のコミットからビルドしたテスト版を、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）で配布しています。ダウンロードに GitHub のログインは要りません。
+main の最新のコミットからビルドしたテスト版を、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）で配布しています。ダウンロードに GitHub のログインは要りません。Nightly は表示名 `Sardry Nightly`、アプリ ID `com.tomadoi.app.sardry.nightly` で、バージョンは `YYYY.MM.DD+<コミット数>` です。
 
-アプリは、起動して 20 秒後と、そのあと 6 時間ごとに新しいビルドがあるかを確かめます。
+以前のアプリ（アプリ ID `dev.ast.matrixvoice`）からは自動更新されず、別アプリとしてインストールされます。ログイン状態や E2EE の鍵は引き継がれないため、必要なら先にバックアップし、旧アプリをアンインストールしてください。
+
+アプリは、Nightly ビルドのときだけ、起動して 20 秒後と、そのあと 6 時間ごとに新しいビルドがあるかを確かめます。PR ビルド（`Sardry Debug`）や開発ビルドは更新の確認も通知もしません。
 
 - 動いているものより新しいビルドがあれば、画面の上部にバナーを出します。「ダウンロードページを開く」で `nightly` のリリースを開きます。
 - バナーを閉じると、そのビルドでは知らせません。もっと新しいビルドが出たら、また知らせます。
 - 設定の「このアプリについて」で、いまのビルド番号を確かめられます。確認をやめたり、すぐに確かめたりもできます。
 
-CI の仕組みは [docs/development.md](docs/development.md#nightly-ビルドci) を参照してください。
+CI の仕組みは [docs/development.md](docs/development.md#ci-ワークフロー) を参照してください。
 
 ## 入力感度（VAD）の動作
 

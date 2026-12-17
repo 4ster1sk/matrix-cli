@@ -16,12 +16,15 @@ import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _current = BuildInfo(
+  channel: BuildChannel.nightly,
+  versionName: '2026.12.13+100',
   buildNumber: 100,
   commitSha: 'aaaaaaa',
   repository: 'o/r',
 );
 
 final _remote = RemoteBuild(
+  version: '2026.12.13+120',
   buildNumber: 120,
   commitSha: 'bbbbbbbcccc',
   pageUrl: Uri.parse('https://github.com/o/r/releases/tag/nightly'),

@@ -1,14 +1,12 @@
-name: build
+name: build-nightly
 
 on:
   push:
     branches: [main]
-    tags: ['v*']
-  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   analyze-test:
@@ -36,17 +34,38 @@ jobs:
       - name: 統合テスト（xvfb）
         run: xvfb-run -a flutter test integration_test -d linux
 
-  build-linux:
-    needs: analyze-test
+  # バージョンとビルド番号は 1 回だけ決めて、全ビルドと nightly.json で共有する。
+  prepare:
     runs-on: ubuntu-24.04
+    outputs:
+      build_date: ${{ steps.version.outputs.build_date }}
+      build_number: ${{ steps.version.outputs.build_number }}
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
           # ビルド番号（main のコミット数）を数えるため、履歴をすべて取る。
           fetch-depth: 0
-      - name: ビルド番号を決める
+      - name: バージョンとビルド番号を決める
+        id: version
         shell: bash
-        run: echo "MV_BUILD_NUMBER=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+        run: |
+          build_date="$(TZ=Asia/Tokyo date +%Y.%m.%d)"
+          build_number="$(git rev-list --count HEAD)"
+          echo "build_date=$build_date" >> "$GITHUB_OUTPUT"
+          echo "build_number=$build_number" >> "$GITHUB_OUTPUT"
+          echo "version=$build_date+$build_number" >> "$GITHUB_OUTPUT"
+
+  build-linux:
+    needs: [analyze-test, prepare]
+    runs-on: ubuntu-24.04
+    env:
+      SARDRY_CHANNEL: nightly
+      MV_BUILD_DATE: ${{ needs.prepare.outputs.build_date }}
+      MV_BUILD_VERSION_NAME: ${{ needs.prepare.outputs.version }}
+      MV_BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
+    steps:
+      - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - name: Linux の依存パッケージを導入
         run: |
@@ -58,29 +77,24 @@ jobs:
         with:
           flutter-version-file: .fvmrc
           cache: true
-      - run: flutter build linux --release --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+      - run: flutter build linux --release --build-name=${{ env.MV_BUILD_DATE }} --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_CHANNEL=nightly "--dart-define=MV_APP_NAME=Sardry Nightly" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
       - name: tar.gz を作成
-        run: tar -C build/linux/x64/release/bundle -czf matrix-voice-linux-x64.tar.gz .
+        run: tar -C build/linux/x64/release/bundle -czf "sardry-v${MV_BUILD_VERSION_NAME}-linux-x64.tar.gz" .
       - uses: actions/upload-artifact@v4
         with:
-          name: matrix-voice-linux-x64
-          path: matrix-voice-linux-x64.tar.gz
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          files: matrix-voice-linux-x64.tar.gz
+          name: sardry-nightly-linux-x64
+          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-linux-x64.tar.gz
 
   build-android:
-    needs: analyze-test
+    needs: [analyze-test, prepare]
     runs-on: ubuntu-24.04
+    env:
+      SARDRY_CHANNEL: nightly
+      MV_BUILD_DATE: ${{ needs.prepare.outputs.build_date }}
+      MV_BUILD_VERSION_NAME: ${{ needs.prepare.outputs.version }}
+      MV_BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          # ビルド番号（main のコミット数）を数えるため、履歴をすべて取る。
-          fetch-depth: 0
-      - name: ビルド番号を決める
-        shell: bash
-        run: echo "MV_BUILD_NUMBER=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -101,11 +115,6 @@ jobs:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
-            # フォーク PR には Secrets が渡らないため、その場合だけデバッグ鍵を許す。
-            if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-              echo "::warning::リリース鍵が未設定のため、デバッグ鍵で署名します（フォーク PR など）。"
-              exit 0
-            fi
             echo "::error::$GITHUB_EVENT_NAME のビルドには ANDROID_KEYSTORE_BASE64 が必要です。"
             exit 1
           fi
@@ -116,11 +125,27 @@ jobs:
           chmod 600 "$RUNNER_TEMP/release.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
       - name: APK をビルド
-        run: flutter build apk --release --split-per-abi --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+        run: flutter build apk --release --flavor nightly --split-per-abi --build-name=${{ env.MV_BUILD_DATE }} --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_CHANNEL=nightly "--dart-define=MV_APP_NAME=Sardry Nightly" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: APK ファイル名にバージョンを含める
+        shell: bash
+        run: |
+          version="${{ env.MV_BUILD_VERSION_NAME }}"
+          shopt -s nullglob
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            base="$(basename "$apk")"
+            abi=""
+            case "$base" in
+              *-arm64-v8a-*) abi="-arm64-v8a" ;;
+              *-armeabi-v7a-*) abi="-armeabi-v7a" ;;
+              *-x86_64-*) abi="-x86_64" ;;
+            esac
+            mv "$apk" "build/app/outputs/flutter-apk/sardry-v${version}${abi}.apk"
+          done
+          ls -l build/app/outputs/flutter-apk/*.apk
       - name: APK の署名を検証
         env:
           ANDROID_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
@@ -161,48 +186,44 @@ jobs:
         run: rm -f "$RUNNER_TEMP/release.keystore"
       - uses: actions/upload-artifact@v4
         with:
-          name: matrix-voice-android
+          name: sardry-nightly-android
           path: build/app/outputs/flutter-apk/*.apk
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          files: build/app/outputs/flutter-apk/*.apk
 
   build-windows:
-    needs: analyze-test
+    needs: [analyze-test, prepare]
     runs-on: windows-latest
+    env:
+      SARDRY_CHANNEL: nightly
+      MV_BUILD_DATE: ${{ needs.prepare.outputs.build_date }}
+      MV_BUILD_VERSION_NAME: ${{ needs.prepare.outputs.version }}
+      MV_BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          # ビルド番号（main のコミット数）を数えるため、履歴をすべて取る。
-          fetch-depth: 0
-      - name: ビルド番号を決める
-        shell: bash
-        run: echo "MV_BUILD_NUMBER=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .fvmrc
           cache: true
-      - run: flutter build windows --release --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+      - run: flutter build windows --release --build-name=${{ env.MV_BUILD_DATE }} --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_CHANNEL=nightly "--dart-define=MV_APP_NAME=Sardry Nightly" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
       - name: zip を作成
         shell: pwsh
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath matrix-voice-windows-x64.zip
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "sardry-v${env:MV_BUILD_VERSION_NAME}-windows-x64.zip"
       - uses: actions/upload-artifact@v4
         with:
-          name: matrix-voice-windows-x64
-          path: matrix-voice-windows-x64.zip
-      - uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
-        with:
-          files: matrix-voice-windows-x64.zip
+          name: sardry-nightly-windows-x64
+          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-windows-x64.zip
 
   # main に push されたら、ビルドした成果物で Releases の `nightly`（プレリリース）を差し替える。
   # アプリのアップデーターは `nightly` の nightly.json を見て新しいビルドを知らせる。
   publish-nightly:
-    needs: [build-linux, build-android, build-windows]
+    needs: [prepare, build-linux, build-android, build-windows]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      NUMBER: ${{ needs.prepare.outputs.build_number }}
+      VERSION: ${{ needs.prepare.outputs.version }}
     # 続けて push されたら、待っている古い方は取りやめる。
     concurrency:
       group: nightly
@@ -238,17 +259,16 @@ jobs:
         env:
           PREVIOUS: ${{ steps.decide.outputs.previous }}
         run: |
-          number="$(git rev-list --count HEAD)"
-          echo "NUMBER=$number" >> "$GITHUB_ENV"
           jq -n \
-            --argjson build "$number" \
+            --arg version "$VERSION" \
+            --argjson build "$NUMBER" \
             --arg commit "$GITHUB_SHA" \
             --arg title "$(git log -1 --format=%s)" \
             --arg created_at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{build: $build, commit: $commit, title: $title, created_at: $created_at}' \
+            '{version: $version, build: $build, commit: $commit, title: $title, created_at: $created_at}' \
             > dist/nightly.json
           {
-            echo "main の最新のコミットから自動で作るテスト版です（ビルド $number、\`${GITHUB_SHA::7}\`）。"
+            echo "main の最新のコミットから自動で作るテスト版です（$VERSION、ビルド $NUMBER、\`${GITHUB_SHA::7}\`）。"
             echo
             if [ -n "$PREVIOUS" ] && git merge-base --is-ancestor "$PREVIOUS" HEAD; then
               echo "## 前回の Nightly からの変更"
@@ -266,5 +286,5 @@ jobs:
           gh release create nightly dist/* \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "Nightly（ビルド $NUMBER）" \
+            --title "Nightly（$VERSION）" \
             --notes-file notes.md

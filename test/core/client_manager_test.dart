@@ -39,11 +39,7 @@ void main() {
       await sdkDb.close();
     });
 
-    final uri = Uri(
-      scheme: 'cache',
-      host: 'file',
-      path: 'Matrix Voice-1-12345',
-    );
+    final uri = Uri(scheme: 'cache', host: 'file', path: 'Sardry-1-12345');
     final payload = Uint8List.fromList([1, 2, 3, 4, 5]);
 
     await sdkDb.storeFile(uri, payload, DateTime.now().millisecondsSinceEpoch);

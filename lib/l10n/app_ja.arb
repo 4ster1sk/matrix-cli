@@ -1189,7 +1189,7 @@
   "updateOpenDownloadPage": "ダウンロードページを開く",
   "updateBannerDismissTooltip": "このビルドの通知を閉じる",
   "settingsUpdateDescription": "GitHub Releases の Nightly ビルドを確かめて、新しければ知らせます",
-  "settingsUpdateStatusDevBuild": "手元でビルドしたアプリなので、新しいビルドは確かめません。",
+  "settingsUpdateStatusDevBuild": "Nightly ビルドではないため、新しいビルドは確かめません。",
   "settingsUpdateStatusDisabled": "新しいビルドを確かめない設定になっています。",
   "settingsUpdateStatusChecking": "確かめています…",
   "settingsUpdateStatusFailed": "確かめられませんでした: {error}",

@@ -3034,7 +3034,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsUpdateStatusDevBuild.
   ///
   /// In ja, this message translates to:
-  /// **'手元でビルドしたアプリなので、新しいビルドは確かめません。'**
+  /// **'Nightly ビルドではないため、新しいビルドは確かめません。'**
   String get settingsUpdateStatusDevBuild;
 
   /// No description provided for @settingsUpdateStatusDisabled.
