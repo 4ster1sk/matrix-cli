@@ -54,9 +54,68 @@ class VoiceSettingsToggleCard extends StatelessWidget {
   );
 }
 
-/// 画面共有の解像度選択肢（元の解像度 / 720p / 1080p / 1440p）のチップ一覧。
+/// 選択肢のチップ一覧（1 つだけ選べる）。画面共有の解像度・エンコーダー・コーデックで共用する。
 ///
-/// ピッカーと設定画面で共用する。テスト用キーは `'$keyPrefix.resolution.${r.name}'`。
+/// テスト用キーは `'$keyPrefix.${keyOf(value)}'`。[enabled] が false を返す選択肢は
+/// 押せない（選択中でも薄く表示する）。
+class VoiceChoiceChips<T> extends StatelessWidget {
+  const VoiceChoiceChips({
+    super.key,
+    required this.keyPrefix,
+    required this.values,
+    required this.value,
+    required this.labelOf,
+    required this.keyOf,
+    required this.onChanged,
+    this.enabled,
+  });
+
+  final String keyPrefix;
+  final List<T> values;
+  final T value;
+  final String Function(T value) labelOf;
+  final String Function(T value) keyOf;
+  final ValueChanged<T> onChanged;
+  final bool Function(T value)? enabled;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 6,
+    runSpacing: 6,
+    children: [for (final v in values) _chip(v)],
+  );
+
+  Widget _chip(T v) {
+    final selected = value == v;
+    final isEnabled = enabled?.call(v) ?? true;
+    return Opacity(
+      opacity: isEnabled ? 1 : 0.45,
+      child: ChoiceChip(
+        key: Key('$keyPrefix.${keyOf(v)}'),
+        label: Text(labelOf(v)),
+        selected: selected,
+        showCheckmark: false,
+        onSelected: isEnabled ? (_) => onChanged(v) : null,
+        backgroundColor: MvColors.input,
+        disabledColor: selected ? MvColors.accentSurface : MvColors.input,
+        selectedColor: MvColors.accentSurface,
+        side: BorderSide(color: selected ? MvColors.accent : MvColors.border),
+        shape: const RoundedRectangleBorder(borderRadius: MvRadius.brPill),
+        labelStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          color: selected ? MvColors.accentText : MvColors.textMuted,
+        ),
+        visualDensity: VisualDensity.compact,
+      ),
+    );
+  }
+}
+
+/// 画面共有の解像度選択肢（元の解像度 / 480p〜2160p / カスタム）のチップ一覧。
+///
+/// ピッカー・設定画面・配信中の画質パネルで共用する。
+/// テスト用キーは `'$keyPrefix.resolution.${r.name}'`。
 class ScreenShareResolutionChips extends StatelessWidget {
   const ScreenShareResolutionChips({
     super.key,
@@ -74,42 +133,24 @@ class ScreenShareResolutionChips extends StatelessWidget {
     ScreenShareResolution resolution,
   ) => switch (resolution) {
     ScreenShareResolution.source => l10n.voiceScreenShareResolutionSource,
+    ScreenShareResolution.p480 => l10n.voiceScreenShareResolution480,
     ScreenShareResolution.p720 => l10n.voiceScreenShareResolution720,
     ScreenShareResolution.p1080 => l10n.voiceScreenShareResolution1080,
     ScreenShareResolution.p1440 => l10n.voiceScreenShareResolution1440,
+    ScreenShareResolution.p2160 => l10n.voiceScreenShareResolution2160,
+    ScreenShareResolution.custom => l10n.voiceScreenShareResolutionCustom,
   };
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final resolution in ScreenShareResolution.values)
-          _chip(l10n, resolution),
-      ],
-    );
-  }
-
-  Widget _chip(AppLocalizations l10n, ScreenShareResolution resolution) {
-    final selected = value == resolution;
-    return ChoiceChip(
-      key: Key('$keyPrefix.resolution.${resolution.name}'),
-      label: Text(labelOf(l10n, resolution)),
-      selected: selected,
-      showCheckmark: false,
-      onSelected: (_) => onChanged(resolution),
-      backgroundColor: MvColors.input,
-      selectedColor: MvColors.accentSurface,
-      side: BorderSide(color: selected ? MvColors.accent : MvColors.border),
-      shape: const RoundedRectangleBorder(borderRadius: MvRadius.brPill),
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.w700,
-        color: selected ? MvColors.accentText : MvColors.textMuted,
-      ),
-      visualDensity: VisualDensity.compact,
+    return VoiceChoiceChips<ScreenShareResolution>(
+      keyPrefix: '$keyPrefix.resolution',
+      values: ScreenShareResolution.values,
+      value: value,
+      labelOf: (r) => labelOf(l10n, r),
+      keyOf: (r) => r.name,
+      onChanged: onChanged,
     );
   }
 }

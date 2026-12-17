@@ -89,6 +89,7 @@ import 'rtc/matrix_rtc_api.dart';
 import 'rtc/matrix_rtc_session.dart';
 import 'rtc/membership_manager.dart';
 import 'rtc/transport_discovery.dart';
+import 'screen_share_stats.dart';
 import 'stream_audio_settings.dart';
 import 'voice_error_format.dart';
 import 'voice_models.dart';
@@ -204,6 +205,7 @@ class VoiceController {
       onLocalStreamStarted: _subscriptions.addLocalWatch,
       onLocalStreamStopped: _subscriptions.removeLocalWatch,
       onRebuildParticipants: _rebuildParticipants,
+      onStatsChanged: _emitScreenShareStats,
     );
     _subscriberSfuManager = VoiceSubscriberSfuManager(
       generation: () => _generation,
@@ -299,6 +301,26 @@ class VoiceController {
   Stream<VoiceCallState> get stateStream => _stateController.stream;
 
   final _roomChanged = StreamController<String>.broadcast();
+
+  final _screenShareStatsController =
+      StreamController<ScreenShareSendStats?>.broadcast();
+  ScreenShareSendStats? _screenShareStats;
+
+  /// 自分の画面共有の送信統計（共有していないときは null）。
+  ScreenShareSendStats? get screenShareStats => _screenShareStats;
+
+  /// [screenShareStats] の変化。共有中は数秒ごとに流れる。
+  Stream<ScreenShareSendStats?> get screenShareStatsStream =>
+      _screenShareStatsController.stream;
+
+  void _emitScreenShareStats(ScreenShareSendStats? stats) {
+    if (stats == null && _screenShareStats == null) return;
+    _screenShareStats = stats;
+    if (!_screenShareStatsController.isClosed) {
+      _screenShareStatsController.add(stats);
+    }
+  }
+
   StreamSubscription<String>? _sessionsSub;
   StreamSubscription<Object?>? _roomMemberSub;
 
@@ -1581,6 +1603,12 @@ class VoiceController {
   static lk.CameraPosition toLivekitCameraPosition(VoiceCameraFacing facing) =>
       VoiceCameraController.toLivekitCameraPosition(facing);
 
+  /// テスト用: 画面共有の送信統計を 1 回読み、送信解像度の倍率を合わせ直す。
+  ///
+  /// 本番では共有中に数秒ごとに自動で読む。
+  @visibleForTesting
+  Future<void> debugPollScreenShareStats() => _screenShare.pollStats();
+
   /// テスト用: 接続済み扱いの LiveKit ルームを差し込む。
   ///
   /// 本番経路からは呼ばない。`_connect` を通さずにカメラ・画面共有の制御だけを検証する
@@ -1834,13 +1862,15 @@ class VoiceController {
         }),
       );
     }
-    // 画面共有中にフレームレート・ビットレートが変わったら、次回の開始を待たずに
-    // 送信エンコーディングへ即時反映する。ただしネイティブのキャプチャ FPS は
+    // 画面共有中に送信解像度・フレームレート・ビットレートが変わったら、次回の開始を
+    // 待たずに送信エンコーディングへ即時反映する。ただしネイティブのキャプチャ FPS は
     // 開始時に固定されるため、フレームレートは開始時の値以下への引き下げのみ効く。
-    // 解像度・システム音声の有無・カーソル表示・FPS の引き上げは次回開始時に反映される。
+    // システム音声の有無・カーソル表示・コーデック・FPS の引き上げは
+    // 次回開始時に反映される。
     if (_screenShare.isSharing &&
         (prev.screenShareFps != next.screenShareFps ||
-            prev.screenShareBitrateKbps != next.screenShareBitrateKbps)) {
+            prev.screenShareBitrateKbps != next.screenShareBitrateKbps ||
+            prev.screenShareMaxSize != next.screenShareMaxSize)) {
       await _screenShare.applyEncoding(next);
     }
   }
@@ -1899,6 +1929,7 @@ class VoiceController {
     if (_ownsSessions) await sessions.dispose();
     await _stateController.close();
     await _roomChanged.close();
+    await _screenShareStatsController.close();
     if (_ownsHttp) _http.close();
   }
 }

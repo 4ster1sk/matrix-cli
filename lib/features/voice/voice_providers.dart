@@ -15,6 +15,7 @@ import '../../core/client_manager.dart';
 import 'audio_settings.dart';
 import 'broadcast_settings.dart';
 import 'ptt_service.dart';
+import 'screen_share_stats.dart';
 import 'voice_controller.dart';
 import 'voice_models.dart';
 
@@ -57,6 +58,14 @@ final voiceScreenShareUiSupportedProvider = Provider<bool>(
 final voiceScreenShareNativePickerProvider = Provider<bool>(
   (_) => isLinuxWaylandSession(),
 );
+
+/// 自分の画面共有の送信統計（共有していないときは null）。
+final screenShareStatsProvider =
+    StreamProvider.autoDispose<ScreenShareSendStats?>((ref) async* {
+      final c = ref.watch(voiceControllerProvider);
+      yield c.screenShareStats;
+      yield* c.screenShareStatsStream;
+    });
 
 /// 自分の通話の状態。
 final voiceCallStateProvider = StreamProvider<VoiceCallState>((ref) async* {

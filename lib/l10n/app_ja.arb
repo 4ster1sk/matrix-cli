@@ -989,6 +989,29 @@
   "voiceScreenShareResolution720": "720p",
   "voiceScreenShareResolution1080": "1080p",
   "voiceScreenShareResolution1440": "1440p",
+  "voiceScreenShareResolution480": "480p",
+  "voiceScreenShareResolution2160": "2160p（4K）",
+  "voiceScreenShareResolutionCustom": "カスタム",
+  "voiceScreenShareCustomWidth": "幅",
+  "voiceScreenShareCustomHeight": "高さ",
+  "voiceScreenShareCustomSizeNote": "{minWidth}×{minHeight}〜{maxWidth}×{maxHeight}。縦横比を保ったまま、この大きさに収まるよう縮小します（拡大はしません）",
+  "@voiceScreenShareCustomSizeNote": {
+    "description": "画面共有のカスタム解像度の入力欄の説明",
+    "placeholders": {
+      "minWidth": {
+        "type": "int"
+      },
+      "minHeight": {
+        "type": "int"
+      },
+      "maxWidth": {
+        "type": "int"
+      },
+      "maxHeight": {
+        "type": "int"
+      }
+    }
+  },
   "voiceScreenShareFpsTitle": "フレームレート",
   "voiceScreenShareFpsValue": "{value} fps",
   "@voiceScreenShareFpsValue": {
@@ -1013,7 +1036,74 @@
   "voiceScreenShareAudioSub": "PC で再生している音も一緒に配信します",
   "voiceScreenShareCursorTitle": "カーソルを表示",
   "voiceScreenShareCursorSub": "共有映像にマウスカーソルを含めます",
-  "voiceScreenShareApplyNote": "解像度・システム音声・カーソルとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます",
+  "voiceScreenShareApplyNote": "解像度・ビットレートとフレームレートの引き下げは配信中にもすぐ反映されます。システム音声・カーソル・コーデックとフレームレートの引き上げは、次の共有開始から反映されます",
+  "voiceScreenShareBitrateInputLabel": "数値で入力（kbps）",
+  "voiceScreenShareCodecTitle": "コーデック",
+  "voiceScreenShareCodecNote": "どれも CPU でエンコードします。VP9 は同じビットレートでも VP8 よりきれいになりやすい代わりに、CPU の負荷が上がります。サーバーが対応していないコーデックは自動で別のコーデックに切り替わります",
+  "voiceScreenShareQualityButton": "配信の画質",
+  "voiceScreenShareQualityTitle": "配信の画質",
+  "voiceScreenShareQualityLiveNote": "解像度・ビットレートとフレームレートの引き下げはすぐに反映されます。フレームレートは共有を始めたときの値より上げられません。コーデックは次の共有から反映されます",
+  "voiceScreenShareStatsTitle": "配信の状態",
+  "voiceScreenShareStatsLoading": "送信の状態を取得しています…",
+  "voiceScreenShareStatsEncoder": "エンコーダー",
+  "voiceScreenShareStatsEncoderHardware": "{name}（ハードウェア）",
+  "@voiceScreenShareStatsEncoderHardware": {
+    "description": "配信の状態: 省電力（ハードウェア）エンコーダーと報告されたエンコーダー名",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceScreenShareStatsCodec": "コーデック",
+  "voiceScreenShareStatsResolution": "送信解像度",
+  "voiceScreenShareStatsSize": "{width}×{height}",
+  "@voiceScreenShareStatsSize": {
+    "description": "配信の状態: 映像の幅×高さ",
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceScreenShareStatsSizeWithSource": "{width}×{height}（元 {sourceWidth}×{sourceHeight}）",
+  "@voiceScreenShareStatsSizeWithSource": {
+    "description": "配信の状態: 送信している映像の幅×高さと、キャプチャした元の映像の幅×高さ",
+    "placeholders": {
+      "width": {
+        "type": "int"
+      },
+      "height": {
+        "type": "int"
+      },
+      "sourceWidth": {
+        "type": "int"
+      },
+      "sourceHeight": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceScreenShareStatsFps": "フレームレート",
+  "voiceScreenShareStatsBitrate": "ビットレート",
+  "voiceScreenShareStatsBitrateValue": "{value} Mbps",
+  "@voiceScreenShareStatsBitrateValue": {
+    "description": "配信の状態: 送信ビットレート（Mbps、小数 1 桁の文字列）",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceScreenShareStatsLimitation": "画質の制限",
+  "voiceScreenShareStatsLimitationNone": "なし",
+  "voiceScreenShareStatsLimitationBandwidth": "回線の帯域",
+  "voiceScreenShareStatsLimitationCpu": "CPU の負荷",
+  "voiceScreenShareStatsLimitationOther": "その他",
+  "voiceScreenShareStatsUnknown": "不明",
   "voicePttShortcut": "PTT ショートカット",
   "voicePttPressKey": "キーを押してください…",
   "voicePttAndroidNote": "※ Android では通話画面の PTT ボタンを使います",

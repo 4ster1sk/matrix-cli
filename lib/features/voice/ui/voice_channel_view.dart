@@ -25,6 +25,7 @@ import '../voice_providers.dart';
 import 'fullscreen_video_view.dart';
 import 'participant_tile.dart';
 import 'screen_share_picker_dialog.dart';
+import 'screen_share_quality_controls.dart';
 import 'video_stream_tile.dart';
 import 'video_view_helpers.dart';
 import 'voice_settings_page.dart';
@@ -1252,6 +1253,19 @@ class _ControlsState extends ConsumerState<_Controls> {
                     : () => unawaited(_toggleScreenShare(call)),
               ),
             ),
+            // 共有中は、その場で画質（解像度・ビットレートなど）を変えるパネルを開ける。
+            if (call.screenShareEnabled) ...[
+              const SizedBox(width: 14),
+              MvRoundButton(
+                key: const Key('voiceChannelView.screenShareQualityButton'),
+                icon: Icons.tune,
+                tooltip: context.l10n.voiceScreenShareQualityButton,
+                size: 48,
+                iconSize: 22,
+                onPressed: () =>
+                    unawaited(showScreenShareQualityPanel(context)),
+              ),
+            ],
           ],
           const SizedBox(width: 14),
           MvRoundButton(

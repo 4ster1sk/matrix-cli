@@ -12,6 +12,7 @@ import 'package:meta/meta.dart';
 
 import '../../../core/logging.dart';
 import '../broadcast_settings.dart';
+import '../screen_share_stats.dart';
 import '../voice_error_format.dart';
 import '../voice_models.dart';
 import 'voice_track_utils.dart';
@@ -148,6 +149,9 @@ class VoiceScreenShareController {
     required void Function(String streamId) onLocalStreamStarted,
     required void Function(String streamId) onLocalStreamStopped,
     required void Function() onRebuildParticipants,
+    void Function(ScreenShareSendStats? stats)? onStatsChanged,
+    Duration statsInterval = const Duration(seconds: 2),
+    double Function()? nowMs,
   }) : _tracksFactory = tracksFactory ?? _defaultScreenShareTracksFactory,
        _desktopSourcesFetcher =
            desktopSourcesFetcher ?? _defaultDesktopSourcesFetcher,
@@ -161,7 +165,13 @@ class VoiceScreenShareController {
        _onStateChanged = onStateChanged,
        _onLocalStreamStarted = onLocalStreamStarted,
        _onLocalStreamStopped = onLocalStreamStopped,
-       _onRebuildParticipants = onRebuildParticipants;
+       _onRebuildParticipants = onRebuildParticipants,
+       _onStatsChanged = onStatsChanged,
+       _statsInterval = statsInterval,
+       _nowMs = nowMs ?? _monotonicNowMs;
+
+  static final Stopwatch _clock = Stopwatch()..start();
+  static double _monotonicNowMs() => _clock.elapsedMicroseconds / 1000;
 
   final ScreenShareTracksFactory _tracksFactory;
   final DesktopSourcesFetcher _desktopSourcesFetcher;
@@ -176,6 +186,21 @@ class VoiceScreenShareController {
   final void Function(String streamId) _onLocalStreamStarted;
   final void Function(String streamId) _onLocalStreamStopped;
   final void Function() _onRebuildParticipants;
+  final void Function(ScreenShareSendStats? stats)? _onStatsChanged;
+  final Duration _statsInterval;
+  final double Function() _nowMs;
+
+  /// 共有中に送信統計を定期的に読むタイマー。
+  Timer? _statsTimer;
+
+  /// 送信統計を読んでいる最中か（重ねて読まない）。
+  bool _pollingStats = false;
+
+  /// 直近の送信統計（ビットレート計算と送信解像度の倍率計算に使う）。
+  ScreenShareStatsSample? _lastStatsSample;
+
+  /// 送信側に設定済みの縮小倍率（`scaleResolutionDownBy`）。
+  double _appliedScale = 1;
 
   lk.LocalVideoTrack? _track;
   lk.LocalTrackPublication<lk.LocalVideoTrack>? _publication;
@@ -552,6 +577,7 @@ class VoiceScreenShareController {
     // E2EE ルームでは自分の鍵インデックスを画面共有の送信側にも適用する。
     if (_isE2ee()) await _applyOwnKeyIndex();
     _onRebuildParticipants();
+    _startStatsMonitor();
   }
 
   Future<void> _stopScreenShare() async {
@@ -570,6 +596,7 @@ class VoiceScreenShareController {
     _audioTrack = null;
     _audioPublication = null;
     _sourceName = null;
+    _stopStatsMonitor();
     final local = _room()?.localParticipant;
     if (local != null) {
       if (publication != null) {
@@ -693,13 +720,61 @@ class VoiceScreenShareController {
     return VoiceScreenShareErrorCode.unavailable;
   }
 
-  /// 配信中の画面共有へビットレート・フレームレートを即時反映する。
+  /// 配信中の画面共有へ、送信解像度・ビットレート・フレームレートを即時反映する。
+  ///
+  /// 送信解像度は、直近の送信統計で分かった元の映像の寸法から縮小倍率を求めて
+  /// `scaleResolutionDownBy` に設定する。寸法がまだ分からないときは倍率を変えず、
+  /// 次に統計を読んだときに反映する（[pollStats]）。
   ///
   /// simulcast を使わない設定なのでエンコーディングは 1 つ。ネゴシエーション前などで
   /// `encodings` が空の場合は何もしない（その場合は次回開始時の publishOptions が効く）。
-  Future<void> applyEncoding(BroadcastSettings settings) async {
-    final sender = _track?.sender;
-    if (sender == null) return;
+  Future<void> applyEncoding(BroadcastSettings settings) =>
+      _applyEncoding(settings, scale: _scaleFor(settings, _lastStatsSample));
+
+  /// [sample] の元の映像の寸法から、[settings] の送信解像度に収める縮小倍率を求める。
+  /// 寸法が分からなければ今の倍率のまま。
+  double _scaleFor(BroadcastSettings settings, ScreenShareStatsSample? sample) {
+    final width = sample?.sourceWidth;
+    final height = sample?.sourceHeight;
+    if (width == null || height == null) return _appliedScale;
+    final size = settings.screenShareMaxSize;
+    return screenShareScaleResolutionDownBy(
+      sourceWidth: width,
+      sourceHeight: height,
+      maxWidth: size.width,
+      maxHeight: size.height,
+    );
+  }
+
+  Future<void> _applyEncoding(
+    BroadcastSettings settings, {
+    required double scale,
+  }) async {
+    final track = _track;
+    final sender = track?.sender;
+    if (track == null || sender == null) return;
+    final maxBitrate =
+        clampScreenShareBitrateKbps(settings.screenShareBitrateKbps) * 1000;
+    final maxFramerate = clampScreenShareFps(settings.screenShareFps);
+    final applied = await _applyEncodingToSender(
+      sender,
+      maxBitrate: maxBitrate,
+      maxFramerate: maxFramerate,
+      scale: scale,
+    );
+    if (applied && identical(_track, track)) _appliedScale = scale;
+  }
+
+  /// [sender] の全エンコーディングへ値を設定する。変わらなければ何もしない。
+  ///
+  /// 設定が拒否・失敗したら元の値へ戻し、次回の再試行で差分として検出できるようにする。
+  /// 反映できた（または変更が無かった）ら true。
+  Future<bool> _applyEncodingToSender(
+    rtc.RTCRtpSender sender, {
+    required int maxBitrate,
+    required int maxFramerate,
+    required double scale,
+  }) async {
     try {
       final params = sender.parameters;
       final encodings = params.encodings;
@@ -707,18 +782,17 @@ class VoiceScreenShareController {
         // ネゴシエーション前など、まだエンコーディングが無い場合は何もできない。
         // 次回の共有開始時に publishOptions として反映される。
         log('voice').fine('画面共有のエンコーディングがまだ無いため、設定の即時反映をスキップします');
-        return;
+        return false;
       }
-      final maxBitrate =
-          clampScreenShareBitrateKbps(settings.screenShareBitrateKbps) * 1000;
-      final maxFramerate = clampScreenShareFps(settings.screenShareFps);
       final previous = [
-        for (final e in encodings) (e.maxBitrate, e.maxFramerate),
+        for (final e in encodings)
+          (e.maxBitrate, e.maxFramerate, e.scaleResolutionDownBy),
       ];
       void rollback() {
         for (var i = 0; i < encodings.length; i++) {
           encodings[i].maxBitrate = previous[i].$1;
           encodings[i].maxFramerate = previous[i].$2;
+          encodings[i].scaleResolutionDownBy = previous[i].$3;
         }
       }
 
@@ -732,20 +806,88 @@ class VoiceScreenShareController {
           encoding.maxFramerate = maxFramerate;
           changed = true;
         }
+        // 未設定（null）は 1 倍と同じ。わずかな差では設定し直さない（エンコーダーの
+        // 再設定でキーフレームが出るため）。
+        final current = encoding.scaleResolutionDownBy ?? 1;
+        if ((current - scale).abs() > 0.01) {
+          encoding.scaleResolutionDownBy = scale;
+          changed = true;
+        }
       }
-      if (!changed) return;
+      if (!changed) return true;
       try {
         final result = await sender.setParameters(params);
         if (!result) {
           rollback();
-          log('voice').warning('画面共有のビットレート・フレームレートの反映が拒否されました');
+          log('voice').warning('画面共有の送信設定の反映が拒否されました');
+          return false;
         }
+        return true;
       } on Object catch (e) {
         rollback();
-        log('voice').warning('画面共有のビットレート・フレームレートの反映に失敗しました', e);
+        log('voice').warning('画面共有の送信設定の反映に失敗しました', e);
+        return false;
       }
     } on Object catch (e) {
-      log('voice').warning('画面共有のビットレート・フレームレートの反映に失敗しました', e);
+      log('voice').warning('画面共有の送信設定の反映に失敗しました', e);
+      return false;
+    }
+  }
+
+  void _startStatsMonitor() {
+    _stopStatsMonitor();
+    // 共有の開始直後は元の解像度のまま送り始めるので、最初の 1 回は早めに読む。
+    _statsTimer = Timer(const Duration(milliseconds: 500), () {
+      unawaited(pollStats());
+      _statsTimer = Timer.periodic(
+        _statsInterval,
+        (_) => unawaited(pollStats()),
+      );
+    });
+  }
+
+  void _stopStatsMonitor() {
+    _statsTimer?.cancel();
+    _statsTimer = null;
+    _lastStatsSample = null;
+    _appliedScale = 1;
+    _onStatsChanged?.call(null);
+  }
+
+  /// 送信統計を 1 回読み、表示用の統計を通知して、送信解像度の倍率を合わせ直す。
+  ///
+  /// 元の映像の寸法はウィンドウのサイズ変更などで変わるので、読むたびに倍率を
+  /// 計算し直す。共有中でなければ何もしない。共有中は数秒ごとに自動で呼ばれる。
+  Future<void> pollStats() async {
+    final track = _track;
+    final sender = track?.sender;
+    if (track == null || sender == null || _pollingStats) return;
+    _pollingStats = true;
+    try {
+      final List<rtc.StatsReport> reports;
+      try {
+        reports = await sender.getStats();
+      } on Object catch (e) {
+        log('voice').fine('画面共有の送信統計を取得できませんでした', e);
+        return;
+      }
+      // 読んでいる間に停止・差し替えされたら捨てる。
+      if (!identical(_track, track)) return;
+      final sample = parseScreenShareSenderStats(
+        reports,
+        timestampMs: _nowMs(),
+      );
+      if (sample == null) return;
+      final previous = _lastStatsSample;
+      _lastStatsSample = sample;
+      _onStatsChanged?.call(ScreenShareSendStats.from(sample, previous));
+      final settings = _broadcastSettings();
+      final scale = _scaleFor(settings, sample);
+      if ((scale - _appliedScale).abs() > 0.01) {
+        await _applyEncoding(settings, scale: scale);
+      }
+    } finally {
+      _pollingStats = false;
     }
   }
 
@@ -763,6 +905,7 @@ class VoiceScreenShareController {
     _audioTrack = null;
     _audioPublication = null;
     _sourceName = null;
+    _stopStatsMonitor();
     return (video: video, audio: audio);
   }
 }

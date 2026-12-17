@@ -2,8 +2,8 @@
 //
 // モニター（画面全体）とウィンドウをタブで切り替え、サムネイル付きの
 // グリッドから 1 つ選ばせる。ダイアログ下部には開始前のクイック設定
-// （解像度・フレームレート・ビットレート・システム音声）を置き、
-// 変更はその場で [broadcastSettingsProvider] へ保存する。
+// （解像度・フレームレート・ビットレート・コーデック・システム音声）を
+// 置き、変更はその場で [broadcastSettingsProvider] へ保存する。
 //
 // プラットフォーム分岐は持たない。画面共有が使えない環境では
 // 呼び出し側（通話画面）がこのダイアログを開かない前提。
@@ -23,6 +23,7 @@ import '../voice_controller.dart';
 import '../voice_error_format.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
+import 'screen_share_quality_controls.dart';
 import 'voice_settings_widgets.dart';
 
 /// テスト差し替え用: Wayland 事前取得済みトラックのプレビュー描画ビルダー。
@@ -95,14 +96,10 @@ class _ScreenSharePickerDialogState
   /// OS ポータルでの画面選択に失敗したときのエラー。
   Object? _nativeError;
 
-  /// スライダーのドラッグ中だけ使う表示用の値。null なら設定値を表示する。
-  double? _draggingFps;
-  double? _draggingBitrate;
-
   /// 古い取得結果が新しい結果を上書きしないための世代番号。
   int _loadToken = 0;
 
-  /// 事前取得（OS ポータル）中に解像度・音声設定が変更された場合に旧設定トラックを
+  /// 事前取得（OS ポータル）中にシステム音声の設定が変更された場合に旧設定トラックを
   /// 破棄するための世代番号。
   int _prepareToken = 0;
 
@@ -151,10 +148,10 @@ class _ScreenSharePickerDialogState
       final currentSettings =
           ref.read(broadcastSettingsProvider).value ??
           const BroadcastSettings();
+      // 解像度は送信側で縮小するのでキャプチャに影響しない。システム音声の有無だけが
+      // キャプチャ時に決まる。
       final stale =
           token != _prepareToken ||
-          currentSettings.screenShareResolution !=
-              initialSettings.screenShareResolution ||
           currentSettings.screenShareAudioEnabled !=
               initialSettings.screenShareAudioEnabled;
       if (!mounted || stale) {
@@ -242,7 +239,7 @@ class _ScreenSharePickerDialogState
     bool invalidatesPrepared = false,
   }) {
     unawaited(ref.read(broadcastSettingsProvider.notifier).change(change));
-    // 解像度・システム音声はキャプチャ開始時の制約のため、事前取得中または
+    // システム音声はキャプチャ開始時に決まるため、事前取得中または
     // 事前取得後に変更された場合は旧設定のキャプチャを無効化・破棄する。
     if (invalidatesPrepared) {
       ++_prepareToken;
@@ -288,15 +285,6 @@ class _ScreenSharePickerDialogState
     }
 
     final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
-    final fps = (_draggingFps ?? settings.screenShareFps.toDouble()).clamp(
-      kMinScreenShareFps.toDouble(),
-      kMaxScreenShareFps.toDouble(),
-    );
-    final bitrate =
-        (_draggingBitrate ?? settings.screenShareBitrateKbps.toDouble()).clamp(
-          kMinScreenShareBitrateKbps.toDouble(),
-          kMaxScreenShareBitrateKbps.toDouble(),
-        );
 
     return Dialog(
       insetPadding: const EdgeInsets.all(24),
@@ -330,7 +318,7 @@ class _ScreenSharePickerDialogState
                     const Divider(height: 1),
                   ],
                   const SizedBox(height: 14),
-                  _buildQuickSettings(l10n, settings, fps, bitrate),
+                  _buildQuickSettings(l10n, settings),
                 ],
               ),
             ),
@@ -681,10 +669,8 @@ class _ScreenSharePickerDialogState
   Widget _buildQuickSettings(
     AppLocalizations l10n,
     BroadcastSettings settings,
-    double fps,
-    double bitrate,
   ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Row(
         children: [
@@ -694,55 +680,17 @@ class _ScreenSharePickerDialogState
         ],
       ),
       const SizedBox(height: 12),
-      Text(l10n.voiceScreenShareResolutionTitle, style: MvText.dim),
-      const SizedBox(height: 6),
-      ScreenShareResolutionChips(
+      const ScreenShareQualityControls(
         keyPrefix: 'screenSharePicker',
-        value: settings.screenShareResolution,
-        onChanged: (resolution) => _update(
-          (s) => s.copyWith(screenShareResolution: resolution),
-          invalidatesPrepared: resolution != settings.screenShareResolution,
-        ),
+        labelStyle: MvText.dim,
+        sliderHeaderPadding: EdgeInsets.symmetric(horizontal: 2),
       ),
       const SizedBox(height: 14),
-      ScreenShareSettingSlider(
-        sliderKey: const Key('screenSharePicker.fpsSlider'),
-        title: l10n.voiceScreenShareFpsTitle,
-        titleStyle: MvText.dim,
-        headerPadding: const EdgeInsets.symmetric(horizontal: 2),
-        formatValue: l10n.voiceScreenShareFpsValue,
-        min: kMinScreenShareFps,
-        max: kMaxScreenShareFps,
-        divisions: kMaxScreenShareFps - kMinScreenShareFps,
-        value: fps,
-        clampValue: clampScreenShareFps,
-        onChanged: (v) => setState(() => _draggingFps = v),
-        onChangeEnd: (next) {
-          setState(() => _draggingFps = null);
-          _update((s) => s.copyWith(screenShareFps: next));
-        },
+      const ScreenShareCodecControls(
+        keyPrefix: 'screenSharePicker',
+        labelStyle: MvText.dim,
       ),
-      const SizedBox(height: 4),
-      ScreenShareSettingSlider(
-        sliderKey: const Key('screenSharePicker.bitrateSlider'),
-        title: l10n.voiceScreenShareBitrateTitle,
-        titleStyle: MvText.dim,
-        headerPadding: const EdgeInsets.symmetric(horizontal: 2),
-        formatValue: l10n.voiceScreenShareBitrateValue,
-        min: kMinScreenShareBitrateKbps,
-        max: kMaxScreenShareBitrateKbps,
-        // 100 kbps 刻み。
-        divisions:
-            (kMaxScreenShareBitrateKbps - kMinScreenShareBitrateKbps) ~/ 100,
-        value: bitrate,
-        clampValue: clampScreenShareBitrateKbps,
-        onChanged: (v) => setState(() => _draggingBitrate = v),
-        onChangeEnd: (next) {
-          setState(() => _draggingBitrate = null);
-          _update((s) => s.copyWith(screenShareBitrateKbps: next));
-        },
-      ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 12),
       KeyedSubtree(
         key: const Key('screenSharePicker.audioToggle'),
         child: VoiceSettingsToggleCard(
