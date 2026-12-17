@@ -15,32 +15,15 @@ import 'package:matrix_voice/features/e2ee/bootstrap_wizard.dart';
 import 'package:matrix_voice/features/e2ee/key_backup.dart';
 import 'package:matrix_voice/features/voice/audio_settings.dart';
 import 'package:matrix_voice/features/voice/broadcast_settings.dart';
-import 'package:matrix_voice/features/voice/ptt_service.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
 import 'package:matrix_voice/features/voice/voice_models.dart';
 import 'package:matrix_voice/features/voice/voice_providers.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _MockClient extends Mock implements Client {}
-
-class _MockEvent extends Mock implements Event {}
-
-class _MockVoiceController extends Mock implements VoiceController {}
-
-class _MockPttService extends Mock implements PttService {}
-
-class _FakeDb extends Fake implements DatabaseApi {}
-
-class _FakeAudioSettings extends Fake implements AudioSettings {}
-
-class _FakeBroadcastSettings extends Fake implements BroadcastSettings {}
+import 'auth_gate_test_helpers.dart';
 
 void main() {
-  setUpAll(() {
-    registerFallbackValue(_FakeAudioSettings());
-    registerFallbackValue(_FakeBroadcastSettings());
-  });
+  setUpAll(registerAuthGateFallbacks);
 
   test('resetSessionProviders が E2EE スキップ・ナビ・コンポーザ・暗号化情報・VoiceController をすべて初期化する', () async {
     var cryptoLoads = 0;
@@ -59,7 +42,7 @@ void main() {
         }),
         voiceControllerProvider.overrideWith((ref) {
           voiceCreated++;
-          final v = _MockVoiceController();
+          final v = MockVoiceController();
           when(() => v.dispose()).thenAnswer((_) async {});
           ref.onDispose(() => unawaited(v.dispose()));
           return v;
@@ -74,7 +57,7 @@ void main() {
         .read(navProvider.notifier)
         .openRoom('!room:example.org', spaceId: '!space:example.org');
     container.read(navProvider.notifier).openThread(r'$root');
-    final ev = _MockEvent();
+    final ev = MockEvent();
     container
         .read(composerTargetProvider('!room:example.org').notifier)
         .reply(ev);
@@ -154,14 +137,14 @@ void main() {
       final callOrder = <String>[];
       var loggedIn = true;
 
-      final client = _MockClient();
+      final client = MockClient();
       when(() => client.isLogged()).thenAnswer((_) => loggedIn);
       when(() => client.logout()).thenAnswer((_) async {
         callOrder.add('logout');
         loggedIn = false;
       });
 
-      final voice = _MockVoiceController();
+      final voice = MockVoiceController();
       when(() => voice.state).thenReturn(
         const VoiceCallState(
           roomId: '!voice:example.org',
@@ -199,13 +182,13 @@ void main() {
     'performLogout は voice.leave() が失敗しても client.logout() とリセットを続行する',
     () async {
       var loggedIn = true;
-      final client = _MockClient();
+      final client = MockClient();
       when(() => client.isLogged()).thenAnswer((_) => loggedIn);
       when(() => client.logout()).thenAnswer((_) async {
         loggedIn = false;
       });
 
-      final voice = _MockVoiceController();
+      final voice = MockVoiceController();
       when(() => voice.state).thenReturn(
         const VoiceCallState(
           roomId: '!voice:example.org',
@@ -237,13 +220,13 @@ void main() {
 
   test('performLogout は非通話時に voice.leave() を呼ばない', () async {
     var loggedIn = true;
-    final client = _MockClient();
+    final client = MockClient();
     when(() => client.isLogged()).thenAnswer((_) => loggedIn);
     when(() => client.logout()).thenAnswer((_) async {
       loggedIn = false;
     });
 
-    final voice = _MockVoiceController();
+    final voice = MockVoiceController();
     when(() => voice.state).thenReturn(const VoiceCallState());
     when(() => voice.dispose()).thenAnswer((_) async {});
 
@@ -267,11 +250,11 @@ void main() {
   test(
     'performLogout で client.logout() が例外を投げた場合、isLogged() に応じてリセットする',
     () async {
-      final clientStillLoggedIn = _MockClient();
+      final clientStillLoggedIn = MockClient();
       when(() => clientStillLoggedIn.isLogged()).thenReturn(true);
       when(() => clientStillLoggedIn.logout()).thenThrow(Exception('network'));
 
-      final voice1 = _MockVoiceController();
+      final voice1 = MockVoiceController();
       when(() => voice1.state).thenReturn(const VoiceCallState());
       when(() => voice1.dispose()).thenAnswer((_) async {});
 
@@ -293,11 +276,11 @@ void main() {
       );
       expect(c1.read(e2eeSetupSkippedProvider), isTrue);
 
-      final clientLoggedOut = _MockClient();
+      final clientLoggedOut = MockClient();
       when(() => clientLoggedOut.isLogged()).thenReturn(false);
       when(() => clientLoggedOut.logout()).thenThrow(Exception('server error'));
 
-      final voice2 = _MockVoiceController();
+      final voice2 = MockVoiceController();
       when(() => voice2.state).thenReturn(const VoiceCallState());
       when(() => voice2.dispose()).thenAnswer((_) async {});
 
@@ -328,38 +311,10 @@ void main() {
       final loginCtrl = StreamController<LoginState>();
       addTearDown(loginCtrl.close);
 
-      final realClient = Client('test_session_reset', database: _FakeDb());
+      final realClient = Client('test_session_reset', database: FakeDb());
+      final client = mockClient(realClient);
 
-      final client = _MockClient();
-      when(() => client.isLogged()).thenReturn(true);
-      when(() => client.onUiaRequest).thenReturn(realClient.onUiaRequest);
-      when(() => client.onKeyVerificationRequest)
-          .thenReturn(realClient.onKeyVerificationRequest);
-      when(() => client.onSync).thenReturn(realClient.onSync);
-      when(() => client.onRoomState).thenReturn(realClient.onRoomState);
-      when(() => client.onLoginStateChanged)
-          .thenReturn(realClient.onLoginStateChanged);
-      when(() => client.rooms).thenReturn([]);
-      when(() => client.userID).thenReturn(const UserId('@a:example.org'));
-      when(() => client.homeserver)
-          .thenReturn(Uri.parse('https://example.org'));
-      when(() => client.encryption).thenReturn(null);
-      when(() => client.encryptionEnabled).thenReturn(false);
-      when(() => client.fetchOwnProfile()).thenAnswer(
-        (_) async =>
-            Profile(userId: const UserId('@a:example.org'), displayName: 'A'),
-      );
-
-      final voices = <_MockVoiceController>[];
-      final ptt = _MockPttService();
-      when(
-        () => ptt.configure(
-          keyName: any(named: 'keyName'),
-          enabled: any(named: 'enabled'),
-        ),
-      ).thenAnswer((_) async {});
-      when(() => ptt.dispose()).thenAnswer((_) async {});
-
+      final voices = <MockVoiceController>[];
       const customSettings = AudioSettings(
         inputMode: VoiceInputMode.pushToTalk,
       );
@@ -367,47 +322,29 @@ void main() {
       const customBroadcast = BroadcastSettings(frontCameraEnabled: false);
       await BroadcastSettingsStore().save(customBroadcast);
 
-      final container = ProviderContainer(
-        overrides: [
-          clientProvider.overrideWithValue(client),
-          loginStateProvider.overrideWith((ref) async* {
-            yield LoginState.loggedIn;
-            yield* loginCtrl.stream;
-          }),
-          cryptoSetupInfoProvider.overrideWith((ref) async {
-            return const CryptoSetupInfo(
-              status: CryptoSetupStatus.ready,
-              hasSsss: false,
-              hasKeyBackup: false,
-              hasOtherDevices: false,
-            );
-          }),
-          voiceControllerProvider.overrideWith((ref) {
-            final v = _MockVoiceController();
-            var currentSettings = const AudioSettings();
-            var currentBroadcast = const BroadcastSettings();
-            when(() => v.state).thenReturn(const VoiceCallState());
-            when(() => v.stateStream).thenAnswer((_) => const Stream.empty());
-            when(() => v.settings).thenAnswer((_) => currentSettings);
-            when(() => v.broadcastSettings).thenAnswer((_) => currentBroadcast);
-            when(() => v.updateSettings(any())).thenAnswer((inv) async {
-              currentSettings = inv.positionalArguments.first as AudioSettings;
-            });
-            when(() => v.updateBroadcastSettings(any()))
-                .thenAnswer((inv) async {
-                  currentBroadcast =
-                      inv.positionalArguments.first as BroadcastSettings;
-                });
-            when(() => v.dispose()).thenAnswer((_) async {});
-            voices.add(v);
-            ref.onDispose(() => unawaited(v.dispose()));
-            return v;
-          }),
-          pttServiceProvider.overrideWith((ref) {
-            ref.onDispose(() => unawaited(ptt.dispose()));
-            return ptt;
-          }),
-        ],
+      final container = createAuthGateContainer(
+        client: client,
+        initialLoginState: LoginState.loggedIn,
+        loginController: loginCtrl,
+        createVoice: () {
+          final v = MockVoiceController();
+          var currentSettings = const AudioSettings();
+          var currentBroadcast = const BroadcastSettings();
+          when(() => v.state).thenReturn(const VoiceCallState());
+          when(() => v.stateStream).thenAnswer((_) => const Stream.empty());
+          when(() => v.settings).thenAnswer((_) => currentSettings);
+          when(() => v.broadcastSettings).thenAnswer((_) => currentBroadcast);
+          when(() => v.updateSettings(any())).thenAnswer((inv) async {
+            currentSettings = inv.positionalArguments.first as AudioSettings;
+          });
+          when(() => v.updateBroadcastSettings(any())).thenAnswer((inv) async {
+            currentBroadcast =
+                inv.positionalArguments.first as BroadcastSettings;
+          });
+          when(() => v.dispose()).thenAnswer((_) async {});
+          voices.add(v);
+          return v;
+        },
       );
       addTearDown(container.dispose);
 
