@@ -132,23 +132,41 @@ class MvAvatar extends StatelessWidget {
     );
     if (dim) avatar = Opacity(opacity: 0.45, child: avatar);
 
+    // リングはレイアウトサイズを変えずに外側へ重ねて描く。
+    // アバターとの間に 2px の隙間を空けるため、外周は 4px 外側に取る。
+    const ringOutset = 4.0;
     if (speaking) {
-      avatar = Container(
-        padding: const EdgeInsets.all(2),
-        decoration: ShapeDecoration(
-          shape: square
-              ? RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(size * 0.34),
-                  side: const BorderSide(
-                    color: MvColors.accentBright,
-                    width: 2,
-                  ),
-                )
-              : const CircleBorder(
-                  side: BorderSide(color: MvColors.accentBright, width: 2),
+      avatar = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          avatar,
+          Positioned(
+            left: -ringOutset,
+            top: -ringOutset,
+            right: -ringOutset,
+            bottom: -ringOutset,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: square
+                      ? RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(size * 0.34),
+                          side: const BorderSide(
+                            color: MvColors.accentBright,
+                            width: 2,
+                          ),
+                        )
+                      : const CircleBorder(
+                          side: BorderSide(
+                            color: MvColors.accentBright,
+                            width: 2,
+                          ),
+                        ),
                 ),
-        ),
-        child: avatar,
+              ),
+            ),
+          ),
+        ],
       );
     }
 
@@ -159,13 +177,15 @@ class MvAvatar extends StatelessWidget {
       _ => MvColors.textDim,
     };
     final dot = size * 0.32;
+    // 発話中リングがあるときは、その外周に合わせてドットの位置を保つ。
+    final dotOutset = speaking ? ringOutset + 1 : 1.0;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         avatar,
         Positioned(
-          right: -1,
-          bottom: -1,
+          right: -dotOutset,
+          bottom: -dotOutset,
           child: Container(
             width: dot,
             height: dot,

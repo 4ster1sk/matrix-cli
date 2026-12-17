@@ -214,7 +214,6 @@
       }
     }
   },
-  "shellSpeaking": "発話中",
   "shellHome": "ホーム",
   "shellInviteSection": "招待 — {count}",
   "@shellInviteSection": {

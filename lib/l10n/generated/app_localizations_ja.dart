@@ -407,9 +407,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get shellSpeaking => '発話中';
-
-  @override
   String get shellHome => 'ホーム';
 
   @override

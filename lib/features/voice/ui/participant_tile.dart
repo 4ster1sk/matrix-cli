@@ -54,7 +54,7 @@ class ParticipantTile extends ConsumerWidget {
           Positioned(
             left: 10,
             bottom: 10,
-            right: 44,
+            right: _statusIconCount(p) > 1 ? 70 : 44,
             child: Align(
               alignment: Alignment.centerLeft,
               child: Container(
@@ -150,34 +150,67 @@ class ParticipantTile extends ConsumerWidget {
   }
 }
 
+bool _isLocallyMuted(VoiceParticipant p) => !p.isLocal && p.volume == 0;
+
+int _statusIconCount(VoiceParticipant p) =>
+    (_isLocallyMuted(p) ? 1 : 0) + (p.isDeafened || p.isMuted ? 1 : 0);
+
 class _StatusIcon extends StatelessWidget {
   const _StatusIcon({required this.p});
   final VoiceParticipant p;
 
   @override
   Widget build(BuildContext context) {
-    IconData? icon;
-    if (p.isDeafened) {
-      icon = Icons.headset_off;
-    } else if (p.isMuted) {
-      icon = Icons.mic_off;
-    } else if (p.volume == 0) {
-      icon = Icons.volume_off;
-    }
-    if (icon == null) {
+    final neutralBackground = MvColors.background.withValues(alpha: 0.85);
+    final badges = <Widget>[
+      if (_isLocallyMuted(p))
+        const _StatusBadge(
+          icon: Icons.volume_off,
+          foreground: MvColors.danger,
+          background: MvColors.dangerSurface,
+        ),
+      if (p.isDeafened)
+        _StatusBadge(
+          icon: Icons.headset_off,
+          foreground: MvColors.textSoft,
+          background: neutralBackground,
+        )
+      else if (p.isMuted)
+        _StatusBadge(
+          icon: Icons.mic_off,
+          foreground: MvColors.textSoft,
+          background: neutralBackground,
+        ),
+    ];
+    if (badges.isEmpty) {
       return p.isSpeaking
           ? const Icon(Icons.graphic_eq, size: 18, color: MvColors.accentBright)
           : const SizedBox.shrink();
     }
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: const BoxDecoration(
-        color: MvColors.dangerSurface,
-        shape: BoxShape.circle,
-      ),
-      child: Icon(icon, size: 14, color: MvColors.danger),
+    if (badges.length == 1) return badges.single;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [badges[0], const SizedBox(width: 4), badges[1]],
     );
   }
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({
+    required this.icon,
+    required this.foreground,
+    required this.background,
+  });
+  final IconData icon;
+  final Color foreground;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(5),
+    decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+    child: Icon(icon, size: 14, color: foreground),
+  );
 }
 
 class _VolumePopover extends ConsumerStatefulWidget {

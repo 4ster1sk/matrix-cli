@@ -407,6 +407,9 @@ class VoiceChannelTile extends ConsumerWidget {
     final call =
         ref.watch(voiceCallStateProvider).value ?? const VoiceCallState();
     final inThis = call.roomId == entry.roomId && call.isActive;
+    final streamingKeys = inThis
+        ? {for (final s in call.videoStreams) s.participantKey}
+        : const <String>{};
     final active = participants.isNotEmpty;
 
     final header = _SidebarTile(
@@ -461,7 +464,11 @@ class VoiceChannelTile extends ConsumerWidget {
 
     final list = [
       for (final p in participants)
-        _VoiceParticipantRow(participant: p, roomId: entry.roomId),
+        _VoiceParticipantRow(
+          participant: p,
+          roomId: entry.roomId,
+          isStreaming: streamingKeys.contains(p.key),
+        ),
     ];
 
     if (!active) return header;
@@ -497,14 +504,20 @@ class VoiceChannelTile extends ConsumerWidget {
 }
 
 class _VoiceParticipantRow extends StatelessWidget {
-  const _VoiceParticipantRow({required this.participant, required this.roomId});
+  const _VoiceParticipantRow({
+    required this.participant,
+    required this.roomId,
+    required this.isStreaming,
+  });
   final VoiceParticipant participant;
   final String roomId;
+  final bool isStreaming;
 
   @override
   Widget build(BuildContext context) {
     final p = participant;
     final locallyMuted = !p.isLocal && p.volume == 0;
+    final hasMuteIndicator = locallyMuted || p.isDeafened || p.isMuted;
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 3, 8, 3),
       child: Row(
@@ -528,6 +541,25 @@ class _VoiceParticipantRow extends StatelessWidget {
               ),
             ),
           ),
+          // 配信中の相手には赤い LIVE バッジを出す。
+          if (isStreaming)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: const BoxDecoration(
+                color: MvColors.danger,
+                borderRadius: MvRadius.brPill,
+              ),
+              child: const Text(
+                'LIVE',
+                style: TextStyle(
+                  fontSize: 9,
+                  height: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          if (isStreaming && hasMuteIndicator) const SizedBox(width: 4),
           // 自分がローカルミュート（音量 0）にしている相手（#119）。
           // 発話中でも隠さず、誰をミュートしているかが分かるようにする。
           if (locallyMuted)
@@ -541,13 +573,11 @@ class _VoiceParticipantRow extends StatelessWidget {
             ),
           if (locallyMuted && (p.isDeafened || p.isMuted))
             const SizedBox(width: 4),
-          // ローカルミュート中の発話はアバターの縁取りと太字で分かるので、タグは出さない。
-          if (p.isSpeaking && !locallyMuted)
-            MvTag(context.l10n.shellSpeaking)
-          else if (p.isDeafened)
-            const Icon(Icons.headset_off, size: 14, color: MvColors.danger)
+          // 発話中はアバターの縁取りと太字で分かるため、タグは出さない。
+          if (p.isDeafened)
+            const Icon(Icons.headset_off, size: 14, color: MvColors.textSoft)
           else if (p.isMuted)
-            const Icon(Icons.mic_off, size: 14, color: MvColors.danger),
+            const Icon(Icons.mic_off, size: 14, color: MvColors.textSoft),
         ],
       ),
     );
