@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/features/chat/emoji_only.dart';
+import 'package:sardry/features/chat/emoji_only.dart';
 
 void main() {
   group('emojiOnlyCount', () {

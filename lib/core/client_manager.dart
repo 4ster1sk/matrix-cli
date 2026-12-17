@@ -63,7 +63,7 @@ class ClientManager {
   static Future<ClientManager> create({
     SecureStore? secureStore,
     DatabaseApi? database,
-    String dbName = 'matrix_voice',
+    String dbName = 'sardry',
   }) async {
     await initVodozemac();
     await SecureStore.probe();

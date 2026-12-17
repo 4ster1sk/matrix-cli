@@ -4,12 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/app/l10n.dart';
-import 'package:matrix_voice/core/client_manager.dart';
-import 'package:matrix_voice/features/settings/settings_page.dart';
-import 'package:matrix_voice/features/voice/voice_providers.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/l10n.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/settings/settings_page.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockClient extends Mock implements Client {}

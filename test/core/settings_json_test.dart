@@ -2,11 +2,11 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/features/chat/chat_settings.dart';
-import 'package:matrix_voice/features/voice/audio_settings.dart';
-import 'package:matrix_voice/features/voice/broadcast_settings.dart';
-import 'package:matrix_voice/features/voice/voice_models.dart';
-import 'package:matrix_voice/platform/notification_settings.dart';
+import 'package:sardry/features/chat/chat_settings.dart';
+import 'package:sardry/features/voice/audio_settings.dart';
+import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/platform/notification_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

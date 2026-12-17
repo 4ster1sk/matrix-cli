@@ -8,11 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:matrix_voice/features/update/build_info.dart';
-import 'package:matrix_voice/features/update/update_banner.dart';
-import 'package:matrix_voice/features/update/update_checker.dart';
-import 'package:matrix_voice/features/update/update_providers.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations.dart';
+import 'package:sardry/features/update/build_info.dart';
+import 'package:sardry/features/update/update_banner.dart';
+import 'package:sardry/features/update/update_checker.dart';
+import 'package:sardry/features/update/update_providers.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _current = BuildInfo(

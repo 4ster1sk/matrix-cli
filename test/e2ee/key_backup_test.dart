@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/features/e2ee/key_backup.dart';
+import 'package:sardry/features/e2ee/key_backup.dart';
 
 void main() {
   CryptoIdentitySnapshot snap({

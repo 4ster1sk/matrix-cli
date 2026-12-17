@@ -24,8 +24,8 @@ import 'theme.dart';
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
-class MatrixVoiceApp extends ConsumerWidget {
-  const MatrixVoiceApp({super.key});
+class SardryApp extends ConsumerWidget {
+  const SardryApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

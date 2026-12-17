@@ -7,9 +7,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/core/client_manager.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:path/path.dart' as p;
+import 'package:sardry/core/client_manager.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 class _MockClient extends Mock implements Client {}
@@ -30,7 +30,7 @@ void main() {
       client = _MockClient();
       database = _MockDatabase();
       when(() => client.database).thenReturn(database);
-      when(() => client.clientName).thenReturn('matrix_voice');
+      when(() => client.clientName).thenReturn('sardry');
       when(() => client.homeserver)
           .thenReturn(Uri.parse('https://example.org'));
       when(() => client.userID).thenReturn(const UserId('@a:example.org'));

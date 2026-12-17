@@ -1,18 +1,18 @@
-// 認証ゲート（MatrixVoiceApp）のウィジェットテスト用の共通モックとヘルパー。
+// 認証ゲート（SardryApp）のウィジェットテスト用の共通モックとヘルパー。
 
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/core/client_manager.dart';
-import 'package:matrix_voice/features/e2ee/key_backup.dart';
-import 'package:matrix_voice/features/voice/audio_settings.dart';
-import 'package:matrix_voice/features/voice/broadcast_settings.dart';
-import 'package:matrix_voice/features/voice/ptt_service.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
-import 'package:matrix_voice/features/voice/voice_models.dart';
-import 'package:matrix_voice/features/voice/voice_providers.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/e2ee/key_backup.dart';
+import 'package:sardry/features/voice/audio_settings.dart';
+import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/ptt_service.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
+import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
 
 class MockClient extends Mock implements Client {}
 

@@ -6,13 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/app/app.dart';
-import 'package:matrix_voice/app/login_state.dart';
-import 'package:matrix_voice/app/navigation.dart';
-import 'package:matrix_voice/app/responsive_shell.dart';
-import 'package:matrix_voice/features/auth/login_page.dart';
-import 'package:matrix_voice/features/e2ee/bootstrap_wizard.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/app.dart';
+import 'package:sardry/app/login_state.dart';
+import 'package:sardry/app/navigation.dart';
+import 'package:sardry/app/responsive_shell.dart';
+import 'package:sardry/features/auth/login_page.dart';
+import 'package:sardry/features/e2ee/bootstrap_wizard.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'auth_gate_test_helpers.dart';
@@ -87,7 +87,7 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: const MatrixVoiceApp(),
+          child: const SardryApp(),
         ),
       );
       await tester.pump();
@@ -143,10 +143,7 @@ void main() {
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const MatrixVoiceApp(),
-      ),
+      UncontrolledProviderScope(container: container, child: const SardryApp()),
     );
     await tester.pump();
     await tester.pump();
@@ -174,10 +171,7 @@ void main() {
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const MatrixVoiceApp(),
-      ),
+      UncontrolledProviderScope(container: container, child: const SardryApp()),
     );
     await tester.pump();
     await tester.pump();
@@ -209,10 +203,7 @@ void main() {
     addTearDown(container.dispose);
 
     await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const MatrixVoiceApp(),
-      ),
+      UncontrolledProviderScope(container: container, child: const SardryApp()),
     );
     await tester.pump();
     await tester.pump();

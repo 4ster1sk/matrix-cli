@@ -97,11 +97,11 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "dev.ast" "\0"
+            VALUE "CompanyName", "tomadoi.com" "\0"
             VALUE "FileDescription", SARD_APPLICATION_NAME "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "sardry" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 dev.ast. All rights reserved." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 4sterisk. All rights reserved." "\0"
             VALUE "OriginalFilename", "sardry.exe" "\0"
             VALUE "ProductName", SARD_APPLICATION_NAME "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"

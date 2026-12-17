@@ -265,6 +265,8 @@ class VoiceController {
   }
 
   /// スピーカーミュートを共有する LiveKit の参加者属性のキー（このアプリ独自）。
+  /// ローカルストレージのキーではなくプロトコル上の識別子なので、
+  /// 既存クライアントとの互換性のため旧パッケージ名のまま維持する。
   static const deafenedAttribute = 'matrix_voice.deafened';
 
   final Client client;

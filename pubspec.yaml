@@ -1,4 +1,4 @@
-name: matrix_voice
+name: sardry
 description: "Discord風 Matrix クライアント（音声・チャット）"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.

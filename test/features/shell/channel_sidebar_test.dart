@@ -11,15 +11,15 @@ import 'package:matrix/matrix.dart';
 // `Room.spaceChildren` の要素型として組み立てる必要がある。
 // ignore: implementation_imports
 import 'package:matrix/src/utils/space_child.dart';
-import 'package:matrix_voice/app/navigation.dart';
-import 'package:matrix_voice/core/client_manager.dart';
-import 'package:matrix_voice/features/shell/channel_sidebar.dart';
-import 'package:matrix_voice/features/spaces/space_actions.dart';
-import 'package:matrix_voice/features/spaces/space_tree.dart';
-import 'package:matrix_voice/features/voice/voice_models.dart';
-import 'package:matrix_voice/features/voice/voice_providers.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/navigation.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/shell/channel_sidebar.dart';
+import 'package:sardry/features/spaces/space_actions.dart';
+import 'package:sardry/features/spaces/space_tree.dart';
+import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockClient extends Mock implements Client {}
