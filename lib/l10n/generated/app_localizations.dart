@@ -835,12 +835,6 @@ abstract class AppLocalizations {
   /// **'{count}人'**
   String shellParticipantCount(int count);
 
-  /// No description provided for @shellSpeaking.
-  ///
-  /// In ja, this message translates to:
-  /// **'発話中'**
-  String get shellSpeaking;
-
   /// No description provided for @shellHome.
   ///
   /// In ja, this message translates to:
