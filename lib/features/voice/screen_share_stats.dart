@@ -68,10 +68,29 @@ class ScreenShareStatsSample {
   final double? framesPerSecond;
 
   /// キャプチャした元の映像の幅・高さ（`media-source`）。
+  ///
+  /// デスクトップの libwebrtc では報告されないことがある。その場合は送信側が
+  /// 送信解像度と縮小倍率から推定した値を [withSource] で入れる。
   final int? sourceWidth;
   final int? sourceHeight;
 
   final ScreenShareQualityLimitation? qualityLimitation;
+
+  /// 元の映像の寸法だけを差し替えた複製。
+  ScreenShareStatsSample withSource(int width, int height) =>
+      ScreenShareStatsSample(
+        timestampMs: timestampMs,
+        bytesSent: bytesSent,
+        encoderImplementation: encoderImplementation,
+        powerEfficientEncoder: powerEfficientEncoder,
+        codecMimeType: codecMimeType,
+        frameWidth: frameWidth,
+        frameHeight: frameHeight,
+        framesPerSecond: framesPerSecond,
+        sourceWidth: width,
+        sourceHeight: height,
+        qualityLimitation: qualityLimitation,
+      );
 
   /// 送信しているコーデック。不明なら null。
   ScreenShareCodec? get codec => ScreenShareCodec.fromMimeType(codecMimeType);

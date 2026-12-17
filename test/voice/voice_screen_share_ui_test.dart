@@ -15,7 +15,9 @@ import 'package:matrix_voice/core/client_manager.dart';
 import 'package:matrix_voice/features/settings/settings_page.dart';
 import 'package:matrix_voice/features/voice/audio_settings.dart';
 import 'package:matrix_voice/features/voice/broadcast_settings.dart';
+import 'package:matrix_voice/features/voice/screen_share_stats.dart';
 import 'package:matrix_voice/features/voice/ui/screen_share_picker_dialog.dart';
+import 'package:matrix_voice/features/voice/ui/screen_share_quality_controls.dart';
 import 'package:matrix_voice/features/voice/ui/screen_share_settings_page.dart';
 import 'package:matrix_voice/features/voice/ui/video_stream_tile.dart';
 import 'package:matrix_voice/features/voice/ui/voice_channel_view.dart';
@@ -181,6 +183,7 @@ void main() {
     bool cameraUiSupported = false,
     bool nativePicker = false,
     Size size = const Size(1200, 900),
+    ScreenShareSendStats? screenShareStats,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -208,6 +211,9 @@ void main() {
         voiceScreenShareNativePickerProvider.overrideWithValue(nativePicker),
         screenShareNativePreviewBuilderProvider.overrideWithValue(
           (_) => const SizedBox.shrink(),
+        ),
+        screenShareStatsProvider.overrideWith(
+          (ref) => Stream.value(screenShareStats),
         ),
       ],
     );
@@ -343,6 +349,97 @@ void main() {
         matching: find.byType(Scrollable),
       )
       .first;
+
+  group('配信の画質パネル', () {
+    const qualityButton = Key('voiceChannelView.screenShareQualityButton');
+
+    String rowText(WidgetTester tester, String key) =>
+        tester.widget<Text>(find.byKey(Key('screenShareStats.$key'))).data!;
+
+    testWidgets('共有していないときはボタンを出さない', (tester) async {
+      await pumpCall(tester, callState: joinedState());
+      expect(find.byKey(qualityButton), findsNothing);
+    });
+
+    testWidgets('共有中はボタンから開け、統計が無いうちは取得中と表示する', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(
+          screenShareEnabled: true,
+          streams: [localScreenShare()],
+        ),
+      );
+      expect(find.byKey(qualityButton), findsOneWidget);
+      expect(
+        find.byTooltip(l10n.voiceScreenShareQualityButton),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(qualityButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(ScreenShareQualityPanel), findsOneWidget);
+      expect(find.text(l10n.voiceScreenShareStatsLoading), findsOneWidget);
+      expect(
+        find.byKey(const Key('screenShareQuality.resolution.p1080')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('screenShareQuality.bitrateSlider')),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.byKey(const Key('screenShareQuality.closeButton')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(ScreenShareQualityPanel), findsNothing);
+    });
+
+    testWidgets('統計が届くと各行を表示する', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(
+          screenShareEnabled: true,
+          streams: [localScreenShare()],
+        ),
+        screenShareStats: const ScreenShareSendStats(
+          sample: ScreenShareStatsSample(
+            timestampMs: 0,
+            encoderImplementation: 'libvpx',
+            codecMimeType: 'video/VP9',
+            frameWidth: 1920,
+            frameHeight: 1080,
+            framesPerSecond: 29.6,
+            sourceWidth: 3840,
+            sourceHeight: 2160,
+            qualityLimitation: ScreenShareQualityLimitation.cpu,
+          ),
+          bitrateBps: 2500000,
+        ),
+      );
+      await tester.tap(find.byKey(qualityButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(l10n.voiceScreenShareStatsLoading), findsNothing);
+      expect(rowText(tester, 'encoder'), 'libvpx');
+      expect(rowText(tester, 'codec'), 'VP9');
+      expect(
+        rowText(tester, 'resolution'),
+        l10n.voiceScreenShareStatsSizeWithSource(1920, 1080, 3840, 2160),
+      );
+      expect(rowText(tester, 'fps'), l10n.voiceScreenShareFpsValue(30));
+      expect(
+        rowText(tester, 'bitrate'),
+        l10n.voiceScreenShareStatsBitrateValue('2.5'),
+      );
+      expect(
+        rowText(tester, 'limitation'),
+        l10n.voiceScreenShareStatsLimitationCpu,
+      );
+    });
+  });
 
   group('通話バーの画面共有ボタン', () {
     testWidgets('非対応環境では表示しない', (tester) async {

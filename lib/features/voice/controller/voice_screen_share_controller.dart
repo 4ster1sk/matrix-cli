@@ -196,11 +196,18 @@ class VoiceScreenShareController {
   /// 送信統計を読んでいる最中か（重ねて読まない）。
   bool _pollingStats = false;
 
-  /// 直近の送信統計（ビットレート計算と送信解像度の倍率計算に使う）。
+  /// 直近の送信統計（ビットレートの計算に使う）。
   ScreenShareStatsSample? _lastStatsSample;
 
-  /// 送信側に設定済みの縮小倍率（`scaleResolutionDownBy`）。
-  double _appliedScale = 1;
+  /// 分かっている元の映像の寸法（送信解像度の倍率計算に使う）。
+  ({int width, int height})? _sourceSize;
+
+  /// 送信側の縮小倍率を最後に変えた時刻（[_nowMs] の値）。
+  double? _scaleChangedAtMs;
+
+  /// 縮小倍率を変えてから、送信される映像の寸法が新しい倍率に追いつくまでの猶予。
+  /// この間は送信解像度から元の寸法を推定しない（古い倍率の映像で誤推定するため）。
+  static const double _scaleSettleMs = 1000;
 
   lk.LocalVideoTrack? _track;
   lk.LocalTrackPublication<lk.LocalVideoTrack>? _publication;
@@ -722,27 +729,77 @@ class VoiceScreenShareController {
 
   /// 配信中の画面共有へ、送信解像度・ビットレート・フレームレートを即時反映する。
   ///
-  /// 送信解像度は、直近の送信統計で分かった元の映像の寸法から縮小倍率を求めて
+  /// 送信解像度は、送信統計で分かった元の映像の寸法から縮小倍率を求めて
   /// `scaleResolutionDownBy` に設定する。寸法がまだ分からないときは倍率を変えず、
   /// 次に統計を読んだときに反映する（[pollStats]）。
   ///
   /// simulcast を使わない設定なのでエンコーディングは 1 つ。ネゴシエーション前などで
   /// `encodings` が空の場合は何もしない（その場合は次回開始時の publishOptions が効く）。
   Future<void> applyEncoding(BroadcastSettings settings) =>
-      _applyEncoding(settings, scale: _scaleFor(settings, _lastStatsSample));
+      _applyEncoding(settings, scale: _scaleFor(settings));
 
-  /// [sample] の元の映像の寸法から、[settings] の送信解像度に収める縮小倍率を求める。
-  /// 寸法が分からなければ今の倍率のまま。
-  double _scaleFor(BroadcastSettings settings, ScreenShareStatsSample? sample) {
-    final width = sample?.sourceWidth;
-    final height = sample?.sourceHeight;
-    if (width == null || height == null) return _appliedScale;
+  /// 元の映像の寸法から、[settings] の送信解像度に収める縮小倍率を求める。
+  /// 寸法が分からなければ送信側に今設定されている倍率のまま。
+  double _scaleFor(BroadcastSettings settings) {
+    final source = _sourceSize;
+    if (source == null) return _currentScale(_track?.sender);
     final size = settings.screenShareMaxSize;
     return screenShareScaleResolutionDownBy(
-      sourceWidth: width,
-      sourceHeight: height,
+      sourceWidth: source.width,
+      sourceHeight: source.height,
       maxWidth: size.width,
       maxHeight: size.height,
+    );
+  }
+
+  /// [sender] に今設定されている縮小倍率。未設定・不明なら 1。
+  ///
+  /// 記録しておいた値ではなく送信側の値を読む。full reconnect で送信側が作り直されると
+  /// 倍率は外れるので、記録と比べると設定し直しの要否を誤るため。
+  static double _currentScale(rtc.RTCRtpSender? sender) {
+    try {
+      final encodings = sender?.parameters.encodings;
+      if (encodings == null || encodings.isEmpty) return 1;
+      return encodings.first.scaleResolutionDownBy ?? 1;
+    } on Object {
+      return 1;
+    }
+  }
+
+  /// [sample] から元の映像の寸法を求める。分からなければ null。
+  ///
+  /// `media-source` の寸法が報告されていればそれを使う。デスクトップの libwebrtc では
+  /// 報告されないことがあるので、その場合は送信している映像の寸法に、今の縮小倍率
+  /// [currentScale] を掛けて推定する（画面共有は解像度優先で、帯域による縮小は
+  /// しない設定）。倍率を変えた直後は、送信中の映像がまだ古い倍率のことがあるので
+  /// 推定しない。
+  ({int width, int height})? _sourceSizeFrom(
+    ScreenShareStatsSample sample,
+    double currentScale,
+  ) {
+    final sourceWidth = sample.sourceWidth;
+    final sourceHeight = sample.sourceHeight;
+    if (sourceWidth != null &&
+        sourceHeight != null &&
+        sourceWidth > 0 &&
+        sourceHeight > 0) {
+      return (width: sourceWidth, height: sourceHeight);
+    }
+    final frameWidth = sample.frameWidth;
+    final frameHeight = sample.frameHeight;
+    if (frameWidth == null ||
+        frameHeight == null ||
+        frameWidth <= 0 ||
+        frameHeight <= 0) {
+      return null;
+    }
+    final changedAt = _scaleChangedAtMs;
+    if (changedAt != null && sample.timestampMs - changedAt < _scaleSettleMs) {
+      return null;
+    }
+    return (
+      width: (frameWidth * currentScale).round(),
+      height: (frameHeight * currentScale).round(),
     );
   }
 
@@ -756,13 +813,16 @@ class VoiceScreenShareController {
     final maxBitrate =
         clampScreenShareBitrateKbps(settings.screenShareBitrateKbps) * 1000;
     final maxFramerate = clampScreenShareFps(settings.screenShareFps);
+    final before = _currentScale(sender);
     final applied = await _applyEncodingToSender(
       sender,
       maxBitrate: maxBitrate,
       maxFramerate: maxFramerate,
       scale: scale,
     );
-    if (applied && identical(_track, track)) _appliedScale = scale;
+    if (applied && identical(_track, track) && (before - scale).abs() > 0.01) {
+      _scaleChangedAtMs = _nowMs();
+    }
   }
 
   /// [sender] の全エンコーディングへ値を設定する。変わらなければ何もしない。
@@ -850,14 +910,17 @@ class VoiceScreenShareController {
     _statsTimer?.cancel();
     _statsTimer = null;
     _lastStatsSample = null;
-    _appliedScale = 1;
+    _sourceSize = null;
+    _scaleChangedAtMs = null;
     _onStatsChanged?.call(null);
   }
 
-  /// 送信統計を 1 回読み、表示用の統計を通知して、送信解像度の倍率を合わせ直す。
+  /// 送信統計を 1 回読み、表示用の統計を通知して、送信設定を合わせ直す。
   ///
   /// 元の映像の寸法はウィンドウのサイズ変更などで変わるので、読むたびに倍率を
-  /// 計算し直す。共有中でなければ何もしない。共有中は数秒ごとに自動で呼ばれる。
+  /// 計算し直す。送信側の実際の値と比べて違えば設定し直すので、full reconnect で
+  /// 送信側が作り直されて倍率・ビットレートが外れたときも戻る。
+  /// 共有中でなければ何もしない。共有中は数秒ごとに自動で呼ばれる。
   Future<void> pollStats() async {
     final track = _track;
     final sender = track?.sender;
@@ -878,14 +941,18 @@ class VoiceScreenShareController {
         timestampMs: _nowMs(),
       );
       if (sample == null) return;
+      final source =
+          _sourceSizeFrom(sample, _currentScale(sender)) ?? _sourceSize;
+      _sourceSize = source;
+      final shown = source != null && sample.sourceWidth == null
+          ? sample.withSource(source.width, source.height)
+          : sample;
       final previous = _lastStatsSample;
-      _lastStatsSample = sample;
-      _onStatsChanged?.call(ScreenShareSendStats.from(sample, previous));
+      _lastStatsSample = shown;
+      _onStatsChanged?.call(ScreenShareSendStats.from(shown, previous));
       final settings = _broadcastSettings();
-      final scale = _scaleFor(settings, sample);
-      if ((scale - _appliedScale).abs() > 0.01) {
-        await _applyEncoding(settings, scale: scale);
-      }
+      // 変わりがなければ setParameters は呼ばれない（_applyEncodingToSender）。
+      await _applyEncoding(settings, scale: _scaleFor(settings));
     } finally {
       _pollingStats = false;
     }

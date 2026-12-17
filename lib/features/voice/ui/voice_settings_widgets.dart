@@ -54,10 +54,9 @@ class VoiceSettingsToggleCard extends StatelessWidget {
   );
 }
 
-/// 選択肢のチップ一覧（1 つだけ選べる）。画面共有の解像度・エンコーダー・コーデックで共用する。
+/// 選択肢のチップ一覧（1 つだけ選べる）。画面共有の解像度・コーデックで共用する。
 ///
-/// テスト用キーは `'$keyPrefix.${keyOf(value)}'`。[enabled] が false を返す選択肢は
-/// 押せない（選択中でも薄く表示する）。
+/// テスト用キーは `'$keyPrefix.${keyOf(value)}'`。
 class VoiceChoiceChips<T> extends StatelessWidget {
   const VoiceChoiceChips({
     super.key,
@@ -67,7 +66,6 @@ class VoiceChoiceChips<T> extends StatelessWidget {
     required this.labelOf,
     required this.keyOf,
     required this.onChanged,
-    this.enabled,
   });
 
   final String keyPrefix;
@@ -76,7 +74,6 @@ class VoiceChoiceChips<T> extends StatelessWidget {
   final String Function(T value) labelOf;
   final String Function(T value) keyOf;
   final ValueChanged<T> onChanged;
-  final bool Function(T value)? enabled;
 
   @override
   Widget build(BuildContext context) => Wrap(
@@ -87,27 +84,22 @@ class VoiceChoiceChips<T> extends StatelessWidget {
 
   Widget _chip(T v) {
     final selected = value == v;
-    final isEnabled = enabled?.call(v) ?? true;
-    return Opacity(
-      opacity: isEnabled ? 1 : 0.45,
-      child: ChoiceChip(
-        key: Key('$keyPrefix.${keyOf(v)}'),
-        label: Text(labelOf(v)),
-        selected: selected,
-        showCheckmark: false,
-        onSelected: isEnabled ? (_) => onChanged(v) : null,
-        backgroundColor: MvColors.input,
-        disabledColor: selected ? MvColors.accentSurface : MvColors.input,
-        selectedColor: MvColors.accentSurface,
-        side: BorderSide(color: selected ? MvColors.accent : MvColors.border),
-        shape: const RoundedRectangleBorder(borderRadius: MvRadius.brPill),
-        labelStyle: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: selected ? MvColors.accentText : MvColors.textMuted,
-        ),
-        visualDensity: VisualDensity.compact,
+    return ChoiceChip(
+      key: Key('$keyPrefix.${keyOf(v)}'),
+      label: Text(labelOf(v)),
+      selected: selected,
+      showCheckmark: false,
+      onSelected: (_) => onChanged(v),
+      backgroundColor: MvColors.input,
+      selectedColor: MvColors.accentSurface,
+      side: BorderSide(color: selected ? MvColors.accent : MvColors.border),
+      shape: const RoundedRectangleBorder(borderRadius: MvRadius.brPill),
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: selected ? MvColors.accentText : MvColors.textMuted,
       ),
+      visualDensity: VisualDensity.compact,
     );
   }
 }

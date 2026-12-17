@@ -136,6 +136,7 @@ class VoiceController {
     CameraTrackFactory? cameraTrackFactory,
     ScreenShareTracksFactory? screenShareTracksFactory,
     DesktopSourcesFetcher? desktopSourcesFetcher,
+    @visibleForTesting double Function()? screenShareNowMs,
     AppLocalizations Function()? l10n,
   }) : _settings = settings,
        // 公開引数名を broadcastSettings に保つため、フィールドは非公開のまま初期化する。
@@ -206,6 +207,7 @@ class VoiceController {
       onLocalStreamStopped: _subscriptions.removeLocalWatch,
       onRebuildParticipants: _rebuildParticipants,
       onStatsChanged: _emitScreenShareStats,
+      nowMs: screenShareNowMs,
     );
     _subscriberSfuManager = VoiceSubscriberSfuManager(
       generation: () => _generation,

@@ -201,11 +201,13 @@ void main() {
     BroadcastSettings broadcastSettings = const BroadcastSettings(),
     required ScreenShareTracksFactory tracksFactory,
     DesktopSourcesFetcher? sourcesFetcher,
+    double Function()? nowMs,
   }) => VoiceController(
     client,
     broadcastSettings: broadcastSettings,
     screenShareTracksFactory: tracksFactory,
     desktopSourcesFetcher: sourcesFetcher,
+    screenShareNowMs: nowMs,
   );
 
   /// 送信統計（outbound-rtp + codec + media-source）を返す。
@@ -233,6 +235,22 @@ void main() {
       'width': sourceWidth,
       'height': sourceHeight,
     }),
+  ];
+
+  /// media-source の寸法が無い送信統計（デスクトップの libwebrtc で起こりうる）。
+  /// 分かるのは送信している映像の寸法だけ。
+  List<rtc.StatsReport> frameOnlyStats({
+    required int frameWidth,
+    required int frameHeight,
+  }) => [
+    rtc.StatsReport('OT1', 'outbound-rtp', 0, {
+      'kind': 'video',
+      'bytesSent': 1000,
+      'mediaSourceId': 'S1',
+      'frameWidth': frameWidth,
+      'frameHeight': frameHeight,
+    }),
+    rtc.StatsReport('S1', 'media-source', 0, {'kind': 'video'}),
   ];
 
   final localStreamId = '@me:example.org|DEV0|screenShare';
@@ -1250,7 +1268,10 @@ void main() {
       rtc.RTCRtpEncoding encoding,
       _MockScreenShareVideoTrack video,
     })
-    setUpSharing({BroadcastSettings settings = const BroadcastSettings()}) {
+    setUpSharing({
+      BroadcastSettings settings = const BroadcastSettings(),
+      double Function()? nowMs,
+    }) {
       final video = screenShareVideoTrack();
       final publication = videoPublication('TR_SHARE', track: video);
       final sender = _MockRtpSender();
@@ -1265,6 +1286,7 @@ void main() {
       final vc = createController(
         broadcastSettings: settings,
         tracksFactory: (_) async => [video],
+        nowMs: nowMs,
       );
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
@@ -1371,6 +1393,83 @@ void main() {
       // 寸法が分からないので倍率は既定の 1 倍のまま。
       expect(t.encoding.scaleResolutionDownBy, 1.0);
       expect(t.encoding.maxBitrate, 9000 * 1000);
+    });
+
+    test('media-source に寸法が無くても、送信中の映像の寸法と倍率から元の寸法を推定して縮小する', () async {
+      var now = 0.0;
+      final t = setUpSharing(nowMs: () => now);
+      var frameWidth = 3840;
+      var frameHeight = 2160;
+      when(() => t.sender.getStats()).thenAnswer(
+        (_) async =>
+            frameOnlyStats(frameWidth: frameWidth, frameHeight: frameHeight),
+      );
+      await t.vc.startScreenShare(sourceId: 'screen:1');
+
+      // 倍率 1 で 4K を送っている → 元は 4K と推定し、1080p 枠へ半分にする。
+      await t.vc.debugPollScreenShareStats();
+      expect(t.encoding.scaleResolutionDownBy, 2.0);
+      expect(t.vc.screenShareStats!.sample.sourceWidth, 3840);
+      expect(t.vc.screenShareStats!.sample.sourceHeight, 2160);
+
+      // 倍率を変えた直後は、送信中の映像がまだ 4K でも推定し直さない（4 倍にしない）。
+      now = 500;
+      await t.vc.debugPollScreenShareStats();
+      expect(t.encoding.scaleResolutionDownBy, 2.0);
+
+      // 新しい倍率に追いついた（1920x1080）→ 元は 3840x2160 のままで倍率も変わらない。
+      frameWidth = 1920;
+      frameHeight = 1080;
+      now = 2500;
+      clearInteractions(t.sender);
+      await t.vc.debugPollScreenShareStats();
+      expect(t.encoding.scaleResolutionDownBy, 2.0);
+      verifyNever(() => t.sender.setParameters(any()));
+      expect(t.vc.screenShareStats!.sample.sourceWidth, 3840);
+
+      // 共有中に 720p へ下げる → 推定済みの元の寸法から 3 倍。
+      await t.vc.updateBroadcastSettings(
+        const BroadcastSettings(
+          screenShareResolution: ScreenShareResolution.p720,
+        ),
+      );
+      expect(t.encoding.scaleResolutionDownBy, 3.0);
+
+      // ウィンドウが縮んで、3 倍で 640x360 → 元は 1920x1080 → 720p 枠へ 1.5 倍。
+      frameWidth = 640;
+      frameHeight = 360;
+      now = 5000;
+      await t.vc.debugPollScreenShareStats();
+      expect(t.encoding.scaleResolutionDownBy, 1.5);
+    });
+
+    test('full reconnect で送信側が作り直され倍率が外れたら、次の統計で設定し直す', () async {
+      final t = setUpSharing();
+      when(() => t.sender.getStats()).thenAnswer(
+        (_) async => senderStats(sourceWidth: 3840, sourceHeight: 2160),
+      );
+      await t.vc.startScreenShare(sourceId: 'screen:1');
+      await t.vc.debugPollScreenShareStats();
+      expect(t.encoding.scaleResolutionDownBy, 2.0);
+
+      // rePublishAllTracks で新しい送信側になる（倍率・ビットレートは公開時の値）。
+      final newSender = _MockRtpSender();
+      final newEncoding = rtc.RTCRtpEncoding(
+        maxBitrate: kDefaultScreenShareBitrateKbps * 1000,
+        maxFramerate: kDefaultScreenShareFps,
+      );
+      when(() => newSender.parameters)
+          .thenReturn(rtc.RTCRtpParameters(encodings: [newEncoding]));
+      when(() => newSender.setParameters(any())).thenAnswer((_) async => true);
+      when(() => newSender.getStats()).thenAnswer(
+        (_) async => senderStats(sourceWidth: 3840, sourceHeight: 2160),
+      );
+      when(() => t.video.sender).thenReturn(newSender);
+
+      await t.vc.debugPollScreenShareStats();
+
+      expect(newEncoding.scaleResolutionDownBy, 2.0);
+      verify(() => newSender.setParameters(any())).called(1);
     });
 
     test('停止すると送信統計を消す', () async {
