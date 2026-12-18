@@ -36,11 +36,13 @@ void main() {
 
   group('VerificationDialog の方式選択', () {
     late _MockKeyVerification v;
+    final l10n = lookupAppLocalizations(const Locale('ja'));
 
     setUp(() {
       v = _MockKeyVerification();
       when(() => v.canceled).thenReturn(false);
       when(() => v.state).thenReturn(KeyVerificationState.askChoice);
+      when(() => v.startedVerification).thenReturn(false);
     });
 
     Future<void> pumpDialog(WidgetTester tester) async {
@@ -54,15 +56,33 @@ void main() {
       );
     }
 
-    testWidgets('SAS のみのときは絵文字ボタンを出さず開始を待つ', (tester) async {
+    testWidgets('承諾側で SAS のみのときは絵文字ボタンを出さず開始を待つ', (tester) async {
       when(() => v.possibleMethods).thenReturn([EventTypes.Sas]);
 
       await pumpDialog(tester);
 
-      expect(find.text('相手の操作を待っています'), findsOneWidget);
-      expect(find.text('もう一方のデバイスが検証を開始するのを待っています。'), findsOneWidget);
-      expect(find.text('絵文字で検証'), findsNothing);
-      expect(find.text('キャンセル'), findsOneWidget);
+      expect(find.text(l10n.e2eeVerifyWaitingTitle), findsOneWidget);
+      expect(find.text(l10n.e2eeVerifyWaitingStartBody), findsOneWidget);
+      expect(find.text(l10n.e2eeVerifyEmojiAction), findsNothing);
+      expect(find.text(l10n.commonCancel), findsOneWidget);
+    });
+
+    testWidgets('開始側で SAS のみのときは絵文字ボタンを表示して start を送る', (tester) async {
+      when(() => v.startedVerification).thenReturn(true);
+      when(() => v.possibleMethods).thenReturn([EventTypes.Sas]);
+      when(() => v.continueVerification(EventTypes.Sas))
+          .thenAnswer((_) async {});
+
+      await pumpDialog(tester);
+
+      expect(find.text(l10n.e2eeVerifyEmojiAction), findsOneWidget);
+      await tester.tap(find.text(l10n.e2eeVerifyEmojiAction));
+      await tester.pumpAndSettle();
+
+      verifyInOrder([
+        () => v.startedVerification = true,
+        () => v.continueVerification(EventTypes.Sas),
+      ]);
     });
 
     testWidgets('SAS 以外の方式があるときは選択でき、開始側として扱う', (tester) async {
@@ -73,8 +93,8 @@ void main() {
 
       await pumpDialog(tester);
 
-      expect(find.text('絵文字で検証'), findsOneWidget);
-      await tester.tap(find.text('絵文字で検証'));
+      expect(find.text(l10n.e2eeVerifyEmojiAction), findsOneWidget);
+      await tester.tap(find.text(l10n.e2eeVerifyEmojiAction));
       await tester.pumpAndSettle();
 
       verifyInOrder([

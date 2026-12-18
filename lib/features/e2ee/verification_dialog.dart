@@ -170,10 +170,11 @@ class _VerificationDialogState extends State<VerificationDialog> {
           ],
         );
       case KeyVerificationState.askChoice:
-        if (isSasOnlyVerification(v.possibleMethods)) {
+        if (!v.startedVerification &&
+            isSasOnlyVerification(v.possibleMethods)) {
           // QR 非対応で SAS のみ選択可能な場合、承諾側から start を送ると
           // 開始側と同時に start を送る glare になり、SAS 入力の順序が
-          // 食い違うことがある。開始側からの start 到着を待つ。
+          // 食い違うことがある。承諾側は開始側からの start 到着を待つ。
           return (
             l10n.e2eeVerifyWaitingTitle,
             Row(
