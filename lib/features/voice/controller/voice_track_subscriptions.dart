@@ -1,4 +1,4 @@
-// LiveKit のトラック購読制御と視聴・拡大状態の管理。
+// LiveKit のトラック購読制御と視聴状態の管理。
 
 import 'dart:async';
 
@@ -29,7 +29,7 @@ bool shouldSubscribeStreamAudio({
   required bool muted,
 }) => !deafened && !muted && watchedStreamIds.contains(streamId);
 
-/// LiveKit のトラック購読と視聴中・拡大表示中の配信状態を管理する。
+/// LiveKit のトラック購読と視聴中の配信状態を管理する。
 ///
 /// `VoiceController` の通話状態・ルーム・設定はコールバック経由で毎回参照し、
 /// キャッシュしない。
@@ -54,15 +54,8 @@ class VoiceTrackSubscriptionController {
 
   /// 視聴中の映像トラック（リモート配信とローカルカメラ・ローカル画面共有）。
   final Set<String> _watchedStreamIds = {};
-  String? _focusedStreamId;
 
   Set<String> get watchedStreamIds => _watchedStreamIds;
-
-  String? get focusedStreamId => _focusedStreamId;
-
-  void setFocusedId(String? streamId) {
-    _focusedStreamId = streamId;
-  }
 
   void forgetPendingSid(String sid) {
     _pendingSubscribeSids.remove(sid);
@@ -179,43 +172,29 @@ class VoiceTrackSubscriptionController {
 
   void removeLocalWatch(String streamId) {
     _watchedStreamIds.remove(streamId);
-    if (_focusedStreamId == streamId) _focusedStreamId = null;
   }
 
-  void clearWatchedAndFocus() {
+  void clearWatched() {
     _watchedStreamIds.clear();
-    _focusedStreamId = null;
   }
 
   /// メンバーシップ遅延到着でハッシュ化 ID が解決されたときに、
-  /// 視聴中・拡大表示中の配信 ID を正規キーへ移行する。
+  /// 視聴中の配信 ID を正規キーへ移行する。
   void migrateWatchedIds(Map<String, String> identityMap) {
-    if (_watchedStreamIds.isNotEmpty) {
-      final migrated = {
-        for (final id in _watchedStreamIds) migrateStreamId(id, identityMap),
-      };
-      _watchedStreamIds
-        ..clear()
-        ..addAll(migrated);
-    }
-    if (_focusedStreamId != null) {
-      _focusedStreamId = migrateStreamId(_focusedStreamId!, identityMap);
-    }
+    if (_watchedStreamIds.isEmpty) return;
+    final migrated = {
+      for (final id in _watchedStreamIds) migrateStreamId(id, identityMap),
+    };
+    _watchedStreamIds
+      ..clear()
+      ..addAll(migrated);
   }
 
-  /// 視聴中・拡大表示中の状態を現在存在する配信だけに絞る。
+  /// 視聴中の状態を現在存在する配信だけに絞る。
   /// 何か変わったら true を返す。
   bool pruneToActive(Set<String> activeStreamIds) {
-    var changed = false;
     final before = _watchedStreamIds.length;
     _watchedStreamIds.removeWhere((id) => !activeStreamIds.contains(id));
-    if (_watchedStreamIds.length != before) changed = true;
-    if (_focusedStreamId != null &&
-        (!activeStreamIds.contains(_focusedStreamId) ||
-            !_watchedStreamIds.contains(_focusedStreamId))) {
-      _focusedStreamId = null;
-      changed = true;
-    }
-    return changed;
+    return _watchedStreamIds.length != before;
   }
 }

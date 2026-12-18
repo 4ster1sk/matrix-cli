@@ -265,7 +265,6 @@ class VoiceCallState with _$VoiceCallState {
     this.participants = const [],
     this.videoStreams = const [],
     this.watchedStreamIds = const {},
-    this.focusedStreamId,
     this.selfMuted = false,
     this.selfDeafened = false,
     this.inputMode = VoiceInputMode.vad,
@@ -294,9 +293,6 @@ class VoiceCallState with _$VoiceCallState {
 
   /// 視聴（購読）中の配信 ID の集合。複数同時に視聴できる。
   final Set<String> watchedStreamIds;
-
-  /// メインステージに拡大表示している配信 ID。未選択なら null。
-  final String? focusedStreamId;
 
   /// マイクミュート（ユーザー操作によるもの）。
   final bool selfMuted;
