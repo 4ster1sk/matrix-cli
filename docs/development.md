@@ -170,6 +170,7 @@ GitHub Actions のワークフローは用途別に 3 つあります。
 
 - `main` に push されるたびに、Linux・Android・Windows 向けに Nightly をビルドし、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）を差し替えます。ダウンロードに GitHub のログインは要りません。
 - `analyze-test` の内容は PR ビルドと同じです。それが通ると各ビルドジョブが並行して動き、最後に `publish-nightly` が成果物を集めて `nightly` リリースを差し替えます。
+- `publish-nightly` が `nightly` を公開したあと、`publish-fdroid` が arm64-v8a の APK だけを使って F-Droid リポジトリを更新し、GitHub Pages に公開します。詳しい仕組みと初回設定は [F-Droid リポジトリの設定](fdroid-repo.md) を参照してください。
 - Artifact 名は Linux が `sardry-nightly-linux-x64`、Android が `sardry-nightly-android`、Windows が `sardry-nightly-windows-x64` です。Android は `--flavor nightly --split-per-abi` のリリースビルドで、既存のリリース鍵で署名・検証します。中身のファイル名にはバージョンが入ります（Linux は `sardry-v<version>-linux-x64.tar.gz`、Android は `sardry-v<version>-<abi>.apk`、Windows は `sardry-v<version>-windows-x64.zip`）。
 
 ### バージョンとビルド番号

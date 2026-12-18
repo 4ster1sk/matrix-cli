@@ -221,6 +221,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+    outputs:
+      publish: ${{ steps.decide.outputs.publish }}
     env:
       NUMBER: ${{ needs.prepare.outputs.build_number }}
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -288,3 +290,171 @@ jobs:
             --prerelease \
             --title "Nightly（$VERSION）" \
             --notes-file notes.md
+
+  # Nightly のリリース公開後、arm64-v8a の APK だけを F-Droid の自前リポジトリとして
+  # GitHub Pages に公開する。APK は Releases ではなく build-android の artifact を使う。
+  publish-fdroid:
+    needs: [prepare, build-android, publish-nightly]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.publish-nightly.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # nightly タグと比較するため、履歴をすべて取る。
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: sardry-nightly-android
+          path: ${{ runner.temp }}/fdroid/repo
+      - name: F-Droid 配布用に arm64-v8a の APK だけを残す
+        shell: bash
+        run: |
+          repo_dir="$RUNNER_TEMP/fdroid/repo"
+          shopt -s nullglob
+          arm64_apks=("$repo_dir"/*-arm64-v8a.apk)
+          if [ "${#arm64_apks[@]}" -ne 1 ]; then
+            echo "::error::arm64-v8a の APK が 1 つだけ見つかるはずでしたが ${#arm64_apks[@]} 個でした。"
+            ls -la "$repo_dir" || true
+            exit 1
+          fi
+          arm64_apk="${arm64_apks[0]}"
+          for apk in "$repo_dir"/*.apk; do
+            if [ "$apk" != "$arm64_apk" ]; then
+              echo "F-Droid 配布対象外の APK を削除: $(basename "$apk")"
+              rm -f "$apk"
+            fi
+          done
+          remaining=("$repo_dir"/*.apk)
+          if [ "${#remaining[@]}" -ne 1 ] || [ "${remaining[0]}" != "$arm64_apk" ]; then
+            echo "::error::repo ディレクトリに arm64-v8a 以外の APK が残っています。"
+            ls -la "$repo_dir" || true
+            exit 1
+          fi
+          echo "F-Droid で配布する APK: $(basename "$arm64_apk")"
+          ls -l "$repo_dir"
+      - name: fdroidserver を導入
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            apksigner default-jdk-headless git python3-venv
+          python3 -m venv "$RUNNER_TEMP/fdroid-venv"
+          "$RUNNER_TEMP/fdroid-venv/bin/pip" install --no-cache-dir \
+            fdroidserver==2.4.6 androguard==4.1.4
+      - name: F-Droid リポジトリ署名鍵を復号
+        shell: bash
+        env:
+          FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in FDROID_KEYSTORE_BASE64 FDROID_KEYSTORE_PASSWORD FDROID_KEY_ALIAS FDROID_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name が未設定です。docs/fdroid-repo.md を参照して F-Droid リポジトリ署名用の Secrets を登録してください。"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/fdroid/metadata"
+          umask 077
+          printf '%s' "$FDROID_KEYSTORE_BASE64" \
+            | tr -d ' \t\r\n' \
+            | base64 --decode > "$RUNNER_TEMP/fdroid/keystore.p12"
+          chmod 600 "$RUNNER_TEMP/fdroid/keystore.p12"
+      - name: F-Droid の config.yml を作る
+        env:
+          FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+          FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+          FDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEY_PASSWORD }}
+        run: |
+          umask 077
+          jq -n \
+            --arg keystorepass "$FDROID_KEYSTORE_PASSWORD" \
+            --arg repo_keyalias "$FDROID_KEY_ALIAS" \
+            --arg keypass "$FDROID_KEY_PASSWORD" \
+            '{
+              repo_url: "https://sardry-dev.github.io/sardry/repo",
+              repo_name: "Sardry Nightly",
+              repo_description: "Sardryのナイトリービルド。",
+              keystore: "keystore.p12",
+              keystorepass: $keystorepass,
+              repo_keyalias: $repo_keyalias,
+              keypass: $keypass,
+              keydname: "CN=Sardry F-Droid, OU=fdroid, O=sardry-dev",
+              archive_older: 0,
+              make_current_version_link: false
+            }' > "$RUNNER_TEMP/fdroid/config.yml"
+          chmod 600 "$RUNNER_TEMP/fdroid/config.yml"
+      - name: F-Droid メタデータをコピー
+        run: |
+          mkdir -p "$RUNNER_TEMP/fdroid/metadata"
+          cp fdroid/metadata/*.yml "$RUNNER_TEMP/fdroid/metadata/"
+          ls -l "$RUNNER_TEMP/fdroid/metadata"
+      - name: F-Droid リポジトリを更新
+        run: |
+          cd "$RUNNER_TEMP/fdroid"
+          "$RUNNER_TEMP/fdroid-venv/bin/fdroid" update --verbose
+      - name: 生成した F-Droid リポジトリを検証
+        run: |
+          repo_dir="$RUNNER_TEMP/fdroid/repo"
+          for name in index-v1.jar index-v2.json entry.jar; do
+            if [ ! -f "$repo_dir/$name" ]; then
+              echo "::error::F-Droid リポジトリに $name がありません。"
+              exit 1
+            fi
+          done
+          if ! jq -e '.packages["com.tomadoi.app.sardry.nightly"].versions | type == "object" and length > 0' "$repo_dir/index-v2.json" > /dev/null; then
+            echo "::error::index-v2.json に com.tomadoi.app.sardry.nightly のバージョンがありません。"
+            exit 1
+          fi
+          echo "F-Droid リポジトリの生成物を確認しました。"
+      - name: より新しい nightly が公開されていないか確かめる
+        id: freshness
+        shell: bash
+        run: |
+          tag_refs="$(git ls-remote --tags origin refs/tags/nightly)"
+          if [ -z "$tag_refs" ]; then
+            echo "nightly タグがまだありません。Pages にデプロイします。"
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --force --no-tags origin +refs/tags/nightly:refs/tags/nightly
+          current="$(git rev-parse -q --verify 'refs/tags/nightly^{commit}')"
+          if [ "$current" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$GITHUB_SHA" "$current"; then
+            echo "nightly は $current（このコミット以降）なので Pages をデプロイしません。"
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Pages 用に F-Droid リポジトリを配置
+        if: steps.freshness.outputs.deploy == 'true'
+        run: |
+          # fdroidserver は repo_url が /repo で終わることを要求するため、
+          # Pages では site/repo/ に置く（config.yml や鍵は公開しない）。
+          mkdir -p "$RUNNER_TEMP/fdroid-pages"
+          mv "$RUNNER_TEMP/fdroid/repo" "$RUNNER_TEMP/fdroid-pages/repo"
+      - uses: actions/configure-pages@v5
+        if: steps.freshness.outputs.deploy == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.freshness.outputs.deploy == 'true'
+        with:
+          path: ${{ runner.temp }}/fdroid-pages
+      - id: deployment
+        if: steps.freshness.outputs.deploy == 'true'
+        uses: actions/deploy-pages@v4
+      - name: 一時ファイルを削除
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/fdroid" "$RUNNER_TEMP/fdroid-pages" "$RUNNER_TEMP/fdroid-venv"
