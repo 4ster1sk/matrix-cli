@@ -29,13 +29,48 @@ class NoopVoiceSoundEffectPlayer implements VoiceSoundEffectPlayer {
   Future<void> dispose() async {}
 }
 
+/// 効果音再生に使うオーディオエンジンの抽象（テスト差し替え用）。
+abstract class VoiceSoundEffectAudioBackend {
+  bool get isInitialized;
+  Future<void> init();
+  Future<Object> loadAsset(String assetPath);
+  void play(Object source, {required double volume});
+  Future<void> disposeSource(Object source);
+}
+
+class _FlutterSoLoudBackend implements VoiceSoundEffectAudioBackend {
+  SoLoud get _soloud => SoLoud.instance;
+
+  @override
+  bool get isInitialized => _soloud.isInitialized;
+
+  @override
+  Future<void> init() => _soloud.init();
+
+  @override
+  Future<Object> loadAsset(String assetPath) => _soloud.loadAsset(assetPath);
+
+  @override
+  void play(Object source, {required double volume}) {
+    _soloud.play(source as AudioSource, volume: volume);
+  }
+
+  @override
+  Future<void> disposeSource(Object source) =>
+      _soloud.disposeSource(source as AudioSource);
+}
+
 /// `flutter_soloud` を使う実装。
 ///
 /// 初回再生時に遅延初期化し、全効果音のアセットをロードしてキャッシュする。
 /// 初期化・ロード・再生の失敗はログに記録するだけで例外を投げない。
 class SoLoudVoiceSoundEffectPlayer implements VoiceSoundEffectPlayer {
+  SoLoudVoiceSoundEffectPlayer({VoiceSoundEffectAudioBackend? backend})
+    : _backend = backend ?? _FlutterSoLoudBackend();
+
+  final VoiceSoundEffectAudioBackend _backend;
   Future<void>? _initialization;
-  final Map<VoiceSoundEffect, AudioSource> _sources = {};
+  final Map<VoiceSoundEffect, Object> _sources = {};
   bool _disposed = false;
 
   bool get _hasAllSources =>
@@ -44,11 +79,10 @@ class SoLoudVoiceSoundEffectPlayer implements VoiceSoundEffectPlayer {
   Future<void> _disposeLoadedSources() async {
     final sources = _sources.values.toList();
     _sources.clear();
-    final soloud = SoLoud.instance;
-    if (!soloud.isInitialized) return;
+    if (!_backend.isInitialized) return;
     for (final source in sources) {
       try {
-        await soloud.disposeSource(source);
+        await _backend.disposeSource(source);
       } on Object catch (e) {
         log('voice').fine('効果音の解放をスキップ: $e');
       }
@@ -56,40 +90,52 @@ class SoLoudVoiceSoundEffectPlayer implements VoiceSoundEffectPlayer {
   }
 
   Future<void> _ensureInitialized() async {
-    final existing = _initialization;
-    if (existing != null) {
+    while (true) {
+      final existing = _initialization;
+      if (existing != null) {
+        try {
+          await existing;
+        } on Object {
+          if (identical(_initialization, existing)) _initialization = null;
+          rethrow;
+        }
+        if (!identical(_initialization, existing)) continue;
+        if (_backend.isInitialized && _hasAllSources) return;
+        // 外部要因でエンジンが停止したり音源が欠けたりした場合は作り直す。
+      } else if (_backend.isInitialized && _hasAllSources) {
+        return;
+      }
+      if (_disposed) return;
+      // await より前に Future を設定し、並行呼び出しを同じ初期化に相乗りさせる。
+      final future = _disposeAndInitialize();
+      _initialization = future;
       try {
-        await existing;
+        await future;
       } on Object {
-        if (identical(_initialization, existing)) _initialization = null;
+        if (identical(_initialization, future)) _initialization = null;
         rethrow;
       }
-      if (SoLoud.instance.isInitialized && _hasAllSources) return;
-      // 外部要因でエンジンが停止したり音源が欠けたりした場合は作り直す。
-      await _disposeLoadedSources();
-      _initialization = null;
-    } else if (!SoLoud.instance.isInitialized || !_hasAllSources) {
-      await _disposeLoadedSources();
-    }
-    final future = _initialize();
-    _initialization = future;
-    try {
-      await future;
-    } on Object {
-      if (identical(_initialization, future)) _initialization = null;
-      rethrow;
+      return;
     }
   }
 
+  Future<void> _disposeAndInitialize() async {
+    if (_disposed) return;
+    await _disposeLoadedSources();
+    if (_disposed) return;
+    await _initialize();
+  }
+
   Future<void> _initialize() async {
-    final soloud = SoLoud.instance;
+    if (_disposed) return;
     try {
-      if (!soloud.isInitialized) {
-        await soloud.init();
+      if (!_backend.isInitialized) {
+        await _backend.init();
+        if (_disposed) return;
       }
       for (final effect in VoiceSoundEffect.values) {
         if (_disposed) break;
-        _sources[effect] = await soloud.loadAsset(effect.assetPath);
+        _sources[effect] = await _backend.loadAsset(effect.assetPath);
       }
       if (_disposed) await _disposeLoadedSources();
     } on Object {
@@ -106,7 +152,7 @@ class SoLoudVoiceSoundEffectPlayer implements VoiceSoundEffectPlayer {
       if (_disposed) return;
       final source = _sources[effect];
       if (source == null) return;
-      SoLoud.instance.play(source, volume: volume.clamp(0.0, 1.0).toDouble());
+      _backend.play(source, volume: volume.clamp(0.0, 1.0).toDouble());
     } on Object catch (e, st) {
       log('voice').warning('効果音の再生に失敗しました (${effect.name})', e, st);
     }
