@@ -13,6 +13,7 @@ import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
 import 'package:sardry/features/voice/ui/camera_settings_page.dart';
+import 'package:sardry/features/voice/ui/stream_stage_tile.dart';
 import 'package:sardry/features/voice/ui/video_stream_tile.dart';
 import 'package:sardry/features/voice/ui/voice_channel_view.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
@@ -98,7 +99,6 @@ void main() {
     when(() => controller.setCameraEnabled(any())).thenAnswer((_) async {});
     when(() => controller.switchCamera()).thenAnswer((_) async {});
     when(() => controller.videoTrackFor(any())).thenReturn(null);
-    when(() => controller.setFocusedStream(any())).thenAnswer((_) {});
     when(() => controller.watchStream(any())).thenAnswer((_) {});
     when(() => controller.unwatchStream(any())).thenAnswer((_) {});
     when(() => controller.leave()).thenAnswer((_) async {});
@@ -599,7 +599,7 @@ void main() {
 
       expect(
         find.descendant(
-          of: find.byType(VideoStreamTile),
+          of: find.byType(StreamStageTile),
           matching: find.byTooltip(l10n.voiceCameraStop),
         ),
         findsOneWidget,

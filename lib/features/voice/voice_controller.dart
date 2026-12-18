@@ -966,7 +966,7 @@ class VoiceController {
     _participants.clearVideoTracks();
     _subscriptions.clearPendingIds();
     // 配信音声の音量・ローカルミュートは通話をまたいで記憶するためクリアしない。
-    _subscriptions.clearWatchedAndFocus();
+    _subscriptions.clearWatched();
     _micMeter.resetGate();
     await _micMeter.update();
   }
@@ -1097,18 +1097,11 @@ class VoiceController {
   /// スピーカーミュート中は音声トラックを購読せず、配信映像・配信音声は視聴中のものだけ購読する。
   void _syncTrackSubscriptions() => _subscriptions.syncAll();
 
-  /// 指定した配信の視聴（購読）を開始する（拡大表示には切り替えない）。
+  /// 指定した配信の視聴（購読）を開始する。
   void watchStream(String streamId) => _participants.watchStream(streamId);
 
-  /// 指定した配信の視聴（購読）を終了する。拡大表示中だった場合は解除する。
+  /// 指定した配信の視聴（購読）を終了する。
   void unwatchStream(String streamId) => _participants.unwatchStream(streamId);
-
-  /// メインステージに拡大表示する配信を選択する（null で小画面モードへ戻す）。
-  ///
-  /// 未視聴の配信を指定した場合は自動的に視聴（購読）も開始する。
-  /// null を指定した場合は拡大表示のみ解除し、視聴（購読）は継続する。
-  void setFocusedStream(String? streamId) =>
-      _participants.setFocusedStream(streamId);
 
   /// 配信 ID に対応する映像トラックを返す（UI の VideoTrackRenderer 用）。
   lk.VideoTrack? videoTrackFor(String streamId) =>
