@@ -15,6 +15,7 @@ import 'voice_identity.dart' as voice_identity;
 import 'voice_mic_meter_controller.dart';
 import 'voice_participant_builder.dart';
 import 'voice_screen_share_controller.dart';
+import 'voice_sound_effect_controller.dart';
 import 'voice_track_subscriptions.dart';
 
 // コンストラクタの引数名を読みやすい公開名に保つため、private フィールドへの
@@ -62,6 +63,7 @@ class VoiceParticipantSyncController {
     required void Function(Map<String, String> identityMap)
     migrateStreamAudioKeys,
     required void Function() syncTrackSubscriptions,
+    required VoiceSoundEffectController soundEffects,
     required void Function(String roomId) notifyRoomChanged,
   }) : _builder = builder,
        _subscriptions = subscriptions,
@@ -92,6 +94,7 @@ class VoiceParticipantSyncController {
        _effectiveNoiseSuppression = effectiveNoiseSuppression,
        _migrateStreamAudioKeys = migrateStreamAudioKeys,
        _syncTrackSubscriptions = syncTrackSubscriptions,
+       _soundEffects = soundEffects,
        _notifyRoomChanged = notifyRoomChanged;
 
   final VoiceParticipantBuilder _builder;
@@ -129,6 +132,10 @@ class VoiceParticipantSyncController {
   final void Function(Map<String, String> identityMap) _migrateStreamAudioKeys;
   final void Function() _syncTrackSubscriptions;
   final void Function(String roomId) _notifyRoomChanged;
+  final VoiceSoundEffectController _soundEffects;
+
+  /// 再接続完了後の再構築で、配信をベースラインとして静かに登録するか。
+  bool _resetSoundBaselineOnRebuild = false;
 
   /// 視聴中の映像トラック（リモート配信とローカルカメラ・ローカル画面共有）。
   final Map<String, lk.VideoTrack> _videoTracks = {};
@@ -145,6 +152,7 @@ class VoiceParticipantSyncController {
     if (identityMap.isNotEmpty) {
       _migrateStreamAudioKeys(identityMap);
       _subscriptions.migrateWatchedIds(identityMap);
+      _soundEffects.migrateStreamIds(identityMap);
     }
     final cameraTrack = _camera.track;
     final screenShareTrack = _screenShare.track;
@@ -215,29 +223,36 @@ class VoiceParticipantSyncController {
         screenShareEnabled == state.screenShareEnabled &&
         screenShareBusy == state.screenShareBusy &&
         screenShareSourceName == state.screenShareSourceName;
-    if (participantsUnchanged &&
+    if (!(participantsUnchanged &&
         streamsUnchanged &&
         watchedUnchanged &&
         focusUnchanged &&
-        broadcastUnchanged) {
-      return;
+        broadcastUnchanged)) {
+      _emit(
+        state.copyWith(
+          participants: List.unmodifiable(out),
+          videoStreams: List.unmodifiable(streams),
+          watchedStreamIds: Set.unmodifiable(_subscriptions.watchedStreamIds),
+          focusedStreamId: _subscriptions.focusedStreamId,
+          cameraEnabled: cameraEnabled,
+          cameraBusy: cameraBusy,
+          cameraFacing: cameraFacing,
+          screenShareEnabled: screenShareEnabled,
+          screenShareBusy: screenShareBusy,
+          screenShareSourceName: screenShareSourceName,
+        ),
+      );
+      if (!participantsUnchanged) {
+        _notifyRoomChanged(room.id);
+      }
     }
-    _emit(
-      state.copyWith(
-        participants: List.unmodifiable(out),
-        videoStreams: List.unmodifiable(streams),
-        watchedStreamIds: Set.unmodifiable(_subscriptions.watchedStreamIds),
-        focusedStreamId: _subscriptions.focusedStreamId,
-        cameraEnabled: cameraEnabled,
-        cameraBusy: cameraBusy,
-        cameraFacing: cameraFacing,
-        screenShareEnabled: screenShareEnabled,
-        screenShareBusy: screenShareBusy,
-        screenShareSourceName: screenShareSourceName,
-      ),
-    );
-    if (!participantsUnchanged) {
-      _notifyRoomChanged(room.id);
+    final streamIds = [for (final s in streams) s.streamId];
+    final resetSoundBaseline = _resetSoundBaselineOnRebuild;
+    _resetSoundBaselineOnRebuild = false;
+    if (resetSoundBaseline) {
+      _soundEffects.onReconnected(streamIds: streamIds);
+    } else {
+      _soundEffects.updateStreams(streamIds, status: state.status);
     }
   }
 
@@ -253,6 +268,7 @@ class VoiceParticipantSyncController {
       case lk.RoomReconnectedEvent():
         if (_state().status == VoiceConnectionStatus.reconnecting) {
           _emit(_state().copyWith(status: VoiceConnectionStatus.connected));
+          _resetSoundBaselineOnRebuild = true;
         }
         unawaited(_publishDeafenedAttribute());
         _subscriptions.clearPendingForRoom(_primaryLkRoom());

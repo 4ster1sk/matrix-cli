@@ -80,6 +80,7 @@ import 'controller/voice_participant_builder.dart';
 import 'controller/voice_participant_sync_controller.dart';
 import 'controller/voice_screen_share_controller.dart';
 import 'controller/voice_settings_controller.dart';
+import 'controller/voice_sound_effect_controller.dart';
 import 'controller/voice_subscriber_sfu_manager.dart';
 import 'controller/voice_track_subscriptions.dart' as voice_track_subscriptions;
 import 'controller/voice_track_utils.dart';
@@ -95,6 +96,7 @@ import 'rtc/transport_discovery.dart';
 import 'stream_audio_settings.dart';
 import 'voice_error_format.dart';
 import 'voice_models.dart';
+import 'voice_sound_effect_player.dart';
 
 export 'controller/voice_camera_controller.dart' show CameraTrackFactory;
 export 'controller/voice_capture.dart';
@@ -138,6 +140,7 @@ class VoiceController {
     CameraTrackFactory? cameraTrackFactory,
     ScreenShareTracksFactory? screenShareTracksFactory,
     DesktopSourcesFetcher? desktopSourcesFetcher,
+    VoiceSoundEffectPlayer? soundEffects,
     AppLocalizations Function()? l10n,
   }) : _settings = settings,
        // 公開引数名を broadcastSettings に保つため、フィールドは非公開のまま初期化する。
@@ -270,6 +273,10 @@ class VoiceController {
       applyRemoteVolume: _applyRemoteVolume,
       applyRemoteNoiseSuppression: _applyRemoteNoiseSuppression,
     );
+    _soundEffects = VoiceSoundEffectController(
+      player: soundEffects ?? const NoopVoiceSoundEffectPlayer(),
+      volume: () => _settings.soundEffectVolume,
+    );
     _settingsController = VoiceSettingsController(
       settings: () => _settings,
       setSettings: (next) => _settings = next,
@@ -324,6 +331,7 @@ class VoiceController {
       effectiveNoiseSuppression: effectiveParticipantNoiseSuppression,
       migrateStreamAudioKeys: _audioControl.migrateStreamAudioKeys,
       syncTrackSubscriptions: _syncTrackSubscriptions,
+      soundEffects: _soundEffects,
       notifyRoomChanged: (roomId) {
         if (!_roomChanged.isClosed) _roomChanged.add(roomId);
       },
@@ -464,6 +472,7 @@ class VoiceController {
 
   // ---- 設定・参加者同期 ----
   late final VoiceSettingsController _settingsController;
+  late final VoiceSoundEffectController _soundEffects;
   late final VoiceParticipantSyncController _participants;
 
   bool get micTestRunning => _micMeter.micTestRunning;
@@ -740,6 +749,9 @@ class VoiceController {
       _state.copyWith(status: VoiceConnectionStatus.connected, error: null),
     );
     _rebuildParticipants();
+    _soundEffects.onConnected(
+      streamIds: _state.videoStreams.map((s) => s.streamId),
+    );
   }
 
   void _startEncryption(
@@ -865,6 +877,7 @@ class VoiceController {
   }
 
   Future<void> _leaveInternal() async {
+    _soundEffects.onLeave(explicit: true, status: _state.status);
     _generation++;
     final roomId = _state.roomId;
     await _teardown(sendLeave: true);
@@ -900,6 +913,7 @@ class VoiceController {
   }
 
   Future<void> _teardown({required bool sendLeave}) async {
+    _soundEffects.reset();
     // 最初の await より前にカメラの進行中操作を中断し、新しい配信を防ぐ。
     final cameraTrack = _camera.beginTeardown();
     // 画面共有も同じく、最初の await より前に中断フラグとフィールドを落とす。
@@ -1170,6 +1184,27 @@ class VoiceController {
   void debugSetConnectionStatusForCameraTest(VoiceConnectionStatus status) =>
       _emit(_state.copyWith(status: status));
 
+  /// テスト用: 参加者一覧・映像配信一覧を再構築する。
+  @visibleForTesting
+  void debugRebuildParticipantsForTest() => _rebuildParticipants();
+
+  /// テスト用: LiveKit イベントを直接処理する（再接続イベント等の検証用）。
+  @visibleForTesting
+  void debugHandleLivekitEventForTest(lk.RoomEvent event) =>
+      _onLivekitEvent(_generation, event);
+
+  /// テスト用: メンバーシップ解決の検証用にセッションを差し込む。
+  @visibleForTesting
+  void debugSetSessionForTest(MatrixRtcSession session) => _session = session;
+
+  /// テスト用: 接続成功相当として効果音の通話中状態を有効にする。
+  @visibleForTesting
+  void debugActivateSoundEffectsForTest() {
+    _soundEffects.onConnected(
+      streamIds: _state.videoStreams.map((s) => s.streamId),
+    );
+  }
+
   /// カメラ配信を開始（true）／停止（false）する。
   ///
   /// 開始は接続済みのときだけ行い、未接続・再接続中なら何もしない（例外にしない）。
@@ -1309,6 +1344,7 @@ class VoiceController {
     // _teardown の update() はマイクテスト中のまま実行し、そのあとでメーターを
     // 止める（元実装と同じ順序）。
     await _micMeter.dispose();
+    await _soundEffects.dispose();
     if (_ownsSessions) await sessions.dispose();
     await _stateController.close();
     await _roomChanged.close();

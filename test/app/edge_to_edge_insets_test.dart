@@ -92,8 +92,15 @@ void main() {
       matching: find.byType(Scrollable),
     );
 
-    await tester.drag(scrollable, const Offset(0, -4000));
-    await tester.pumpAndSettle();
+    // ListView は未構築の項目の高さを概算するため、1 回の大きなドラッグでは
+    // 最大スクロール量が後から伸びて途中で止まることがある。末端に達するまで
+    // ドラッグを繰り返す。
+    for (var i = 0; i < 20; i++) {
+      final position = bodyScrollPosition(tester);
+      if ((position.maxScrollExtent - position.pixels).abs() <= 0.5) break;
+      await tester.drag(scrollable, const Offset(0, -400));
+      await tester.pumpAndSettle();
+    }
 
     // 末端まで到達していること（途中で止まったまま判定しない）。
     final position = bodyScrollPosition(tester);

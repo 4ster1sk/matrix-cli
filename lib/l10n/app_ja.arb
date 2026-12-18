@@ -933,6 +933,7 @@
   "voiceOff": "オフ",
   "voiceNoiseSuppressionWebrtc": "ノイズ抑制 (WebRTC)",
   "voiceMicGain": "マイク入力ゲイン",
+  "voiceSoundEffectVolume": "効果音の音量",
   "voiceResetGain": "0.0 dB にリセット",
   "voiceMicGainUnsupported": "※ マイク入力ゲインは現在 Linux / Windows のみ対応しています",
   "voiceCameraSettingsTitle": "カメラ設定",
