@@ -1819,6 +1819,12 @@ abstract class AppLocalizations {
   /// **'もう一方のデバイスで検証を受け入れてください。'**
   String get e2eeVerifyWaitingBody;
 
+  /// No description provided for @e2eeVerifyWaitingStartBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一方のデバイスが検証を開始するのを待っています。'**
+  String get e2eeVerifyWaitingStartBody;
+
   /// No description provided for @e2eeUiaCanceled.
   ///
   /// In ja, this message translates to:
