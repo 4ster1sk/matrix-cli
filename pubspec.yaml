@@ -1,5 +1,5 @@
 name: sardry
-description: "Discord風 Matrix クライアント（音声・チャット）"
+description: "Matrix クライアント"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none'
