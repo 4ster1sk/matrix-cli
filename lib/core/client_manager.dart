@@ -228,14 +228,30 @@ final loginStateProvider = StreamProvider<LoginState>((ref) async* {
 });
 
 /// sync のたびに値が変わる（Room 一覧など、同期結果に依存する UI の再描画用）。
-/// 状態イベントやタイムラインが変わったルームの ID 集合を流す。
+/// ローカル DB からのルーム一覧読み込み完了時にも 1 度更新し、初回 sync 前に
+/// シェルを表示した場合でもキャッシュ済みルームがすぐ描画されるようにする。
 final syncTickProvider = StreamProvider<int>((ref) {
   final client = ref.watch(clientProvider);
   var tick = 0;
+  var disposed = false;
   final controller = StreamController<int>();
+  void emit() {
+    if (!disposed && !controller.isClosed) {
+      controller.add(++tick);
+    }
+  }
+
   controller.add(tick);
-  final sub = client.onSync.stream.listen((_) => controller.add(++tick));
+  final roomsLoading = client.roomsLoading;
+  if (roomsLoading != null) {
+    unawaited(roomsLoading.then((_) => emit(), onError: (Object _) {}));
+  }
+  final sub = client.onSync.stream.listen(
+    (_) => emit(),
+    onError: (Object _) {},
+  );
   ref.onDispose(() {
+    disposed = true;
     unawaited(sub.cancel());
     unawaited(controller.close());
   });
