@@ -273,40 +273,144 @@ void main() {
   });
 
   group('loadCryptoSetupInfo', () {
-    test('ローカルキャッシュで ready と確定できる場合は firstSyncReceived やネットワークを待たない', () async {
-      final neverCompletes = Completer<void>();
+    test(
+      'ローカルキャッシュで全アカウントデータが揃い ready と確定できる場合は firstSyncReceived やネットワークを待たない',
+      () async {
+        final neverCompletes = Completer<void>();
+        final m = _createCryptoMocks(
+          keyBackupEnabled: true,
+          crossSigningEnabled: true,
+          keyBackupCached: true,
+          crossSigningCached: true,
+          isSelfSigned: true,
+          defaultSsssKeyId: 'key1',
+          firstSyncReceived: neverCompletes.future,
+        );
+        for (final type in const [
+          EventTypes.MegolmBackup,
+          EventTypes.CrossSigningSelfSigning,
+          EventTypes.CrossSigningUserSigning,
+          EventTypes.CrossSigningMasterKey,
+          'm.secret_storage.default_key',
+        ]) {
+          m.accountData[type] = BasicEvent(type: type, content: const {});
+        }
+
+        final userKeys = _MockDeviceKeysList();
+        when(() => userKeys.masterKey).thenReturn(_MockCrossSigningKey());
+        when(() => userKeys.deviceKeys)
+            .thenReturn({'DEV1': _MockDeviceKeys(), 'DEV2': _MockDeviceKeys()});
+        m.userDeviceKeys['@alice:example.org'] = userKeys;
+
+        final info = await loadCryptoSetupInfo(m.client);
+
+        expect(info.status, CryptoSetupStatus.ready);
+        expect(info.hasSsss, isTrue);
+        expect(info.hasKeyBackup, isTrue);
+        expect(info.hasOtherDevices, isTrue);
+        verifyNever(() => m.client.getAccountData(any(), any()));
+        verifyNever(
+          () => m.client.queryKeys(any(), timeout: any(named: 'timeout')),
+        );
+        verifyNever(
+          () => m.client.updateUserDeviceKeys(
+            additionalUsers: any(named: 'additionalUsers'),
+          ),
+        );
+      },
+    );
+
+    test('ローカルで ready でも欠落アカウントデータがある場合は補完して再分類する', () async {
       final m = _createCryptoMocks(
-        keyBackupEnabled: true,
         crossSigningEnabled: true,
-        keyBackupCached: true,
         crossSigningCached: true,
         isSelfSigned: true,
         defaultSsssKeyId: 'key1',
-        firstSyncReceived: neverCompletes.future,
+        firstSyncReceived: Future<void>.value(),
       );
-
+      // クロス署名と SSSS はあるが m.megolm_backup.v1 がローカルに欠落している状態。
+      for (final type in const [
+        EventTypes.CrossSigningSelfSigning,
+        EventTypes.CrossSigningUserSigning,
+        EventTypes.CrossSigningMasterKey,
+        'm.secret_storage.default_key',
+      ]) {
+        m.accountData[type] = BasicEvent(type: type, content: const {});
+      }
       final userKeys = _MockDeviceKeysList();
       when(() => userKeys.masterKey).thenReturn(_MockCrossSigningKey());
-      when(() => userKeys.deviceKeys)
-          .thenReturn({'DEV1': _MockDeviceKeys(), 'DEV2': _MockDeviceKeys()});
+      when(() => userKeys.deviceKeys).thenReturn({'DEV1': _MockDeviceKeys()});
       m.userDeviceKeys['@alice:example.org'] = userKeys;
+
+      // サーバーから m.megolm_backup.v1 が補完されたら keyManager.enabled が true になる挙動を模倣。
+      when(
+        () => m.keyManager.enabled,
+      ).thenAnswer((_) => m.accountData.containsKey(EventTypes.MegolmBackup));
+      when(
+        () => m.client.getAccountData(
+          const UserId('@alice:example.org'),
+          EventTypes.MegolmBackup,
+        ),
+      ).thenAnswer((_) async => const {'encrypted': {}});
 
       final info = await loadCryptoSetupInfo(m.client);
 
-      expect(info.status, CryptoSetupStatus.ready);
-      expect(info.hasSsss, isTrue);
+      expect(info.status, CryptoSetupStatus.needsRestore);
       expect(info.hasKeyBackup, isTrue);
-      expect(info.hasOtherDevices, isTrue);
-      verifyNever(() => m.client.getAccountData(any(), any()));
-      verifyNever(
-        () => m.client.queryKeys(any(), timeout: any(named: 'timeout')),
-      );
-      verifyNever(
-        () => m.client.updateUserDeviceKeys(
-          additionalUsers: any(named: 'additionalUsers'),
+      verify(
+        () => m.client.getAccountData(
+          const UserId('@alice:example.org'),
+          EventTypes.MegolmBackup,
         ),
-      );
+      ).called(1);
     });
+
+    test(
+      'queryKeys 後に client.userDeviceKeys が同期更新されてから isSelfSigned が評価される',
+      () async {
+        final m = _createCryptoMocks(firstSyncReceived: Future<void>.value());
+
+        final notFound = MatrixException.fromJson({
+          'errcode': 'M_NOT_FOUND',
+          'error': 'Account data not found',
+        });
+        when(() => m.client.getAccountData(any(), any())).thenThrow(notFound);
+        when(() => m.client.queryKeys(any(), timeout: any(named: 'timeout')))
+            .thenAnswer(
+              (_) async => QueryKeysResponse(
+                masterKeys: {
+                  '@alice:example.org': MatrixCrossSigningKey.fromJson({
+                    'user_id': '@alice:example.org',
+                    'usage': ['master'],
+                    'keys': {'ed25519:masterPub': 'masterPub'},
+                  }),
+                },
+                selfSigningKeys: {
+                  '@alice:example.org': MatrixCrossSigningKey.fromJson({
+                    'user_id': '@alice:example.org',
+                    'usage': ['self_signing'],
+                    'keys': {'ed25519:selfPub': 'selfPub'},
+                  }),
+                },
+              ),
+            );
+        // isSelfSigned が呼ばれた時点で client.userDeviceKeys['@alice:example.org'] に
+        // masterKey と selfSigningKey が反映済みであれば true を返す。
+        when(() => m.crossSigning.isSelfSigned).thenAnswer((_) {
+          final keys = m.userDeviceKeys['@alice:example.org'];
+          return keys?.masterKey != null && keys?.selfSigningKey != null;
+        });
+
+        final info = await loadCryptoSetupInfo(m.client);
+
+        expect(info.status, CryptoSetupStatus.ready);
+        expect(m.userDeviceKeys['@alice:example.org']?.masterKey, isNotNull);
+        expect(
+          m.userDeviceKeys['@alice:example.org']?.selfSigningKey,
+          isNotNull,
+        );
+      },
+    );
 
     test(
       '未検証デバイスでは firstSyncReceived が未完了でも onSync 発火で進み、自ユーザーの queryKeys で判定する',

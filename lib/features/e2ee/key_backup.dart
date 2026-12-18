@@ -105,6 +105,83 @@ const _cryptoAccountDataTypes = [
   'm.secret_storage.default_key',
 ];
 
+bool _hasMissingCryptoAccountData(Client client) =>
+    _cryptoAccountDataTypes.any((type) => client.accountData[type] == null);
+
+/// `queryKeys` のレスポンスから自ユーザー分の鍵を `client.userDeviceKeys[userId]` に
+/// 同期的に反映する。
+///
+/// `updateUserDeviceKeys()` は他の outdated な連合ユーザーを巻き込んで最大 10 秒かかるため
+/// 非同期で走らせるが、その完了を待たずに直後の `crossSigning.isSelfSigned` 判定や
+/// 設定画面のデバイス一覧が最新の自ユーザー鍵を参照できるようにしておく。
+void _applyOwnQueryKeysToCache(
+  Client client,
+  UserId userId,
+  QueryKeysResponse response,
+) {
+  final rawDevices = response.deviceKeys?[userId];
+  final crossSigningEntries = <String, MatrixCrossSigningKey?>{
+    'master': response.masterKeys?[userId],
+    'self_signing': response.selfSigningKeys?[userId],
+    'user_signing': response.userSigningKeys?[userId],
+  };
+  final hasAnyCrossSigning = crossSigningEntries.values.any((k) => k != null);
+  if ((rawDevices == null || rawDevices.isEmpty) && !hasAnyCrossSigning) {
+    return;
+  }
+
+  final userKeys = client.userDeviceKeys[userId] ??= DeviceKeysList(
+    userId,
+    client,
+  );
+
+  if (rawDevices != null) {
+    final oldDevices = Map<String, DeviceKeys>.from(userKeys.deviceKeys);
+    for (final rawEntry in rawDevices.entries) {
+      final deviceId = DeviceId(rawEntry.key);
+      try {
+        final entry = DeviceKeys.fromMatrixDeviceKeys(
+          rawEntry.value,
+          client,
+          oldDevices[deviceId]?.lastActive,
+        );
+        if (!entry.isValid ||
+            entry.deviceId != deviceId ||
+            entry.ed25519Key == null ||
+            entry.curve25519Key == null) {
+          continue;
+        }
+        final oldKey = oldDevices[deviceId];
+        if (oldKey == null ||
+            (oldKey.ed25519Key == entry.ed25519Key &&
+                oldKey.curve25519Key == entry.curve25519Key)) {
+          if (oldKey != null) {
+            entry.validSignatures = oldKey.validSignatures;
+          }
+          userKeys.deviceKeys[deviceId] = entry;
+        }
+      } catch (_) {}
+    }
+  }
+
+  for (final csEntry in crossSigningEntries.entries) {
+    final rawKey = csEntry.value;
+    if (rawKey == null) continue;
+    try {
+      final entry = CrossSigningKey.fromMatrixCrossSigningKey(rawKey, client);
+      final publicKey = entry.publicKey;
+      if (!entry.isValid || publicKey == null) continue;
+      final oldKey = userKeys.crossSigningKeys[publicKey];
+      if (oldKey == null || oldKey.ed25519Key == entry.ed25519Key) {
+        if (oldKey != null) {
+          entry.validSignatures = oldKey.validSignatures;
+        }
+        userKeys.crossSigningKeys[publicKey] = entry;
+      }
+    } catch (_) {}
+  }
+}
+
 /// 初回 `/sync` のアカウントデータ反映（`onSync`）または `firstSyncReceived` の完了を待つ。
 ///
 /// SDK の `firstSyncReceived` は `/sync` 受信・DB 反映後に走る `updateUserDeviceKeys()`
@@ -250,9 +327,21 @@ Future<CryptoSetupInfo> loadCryptoSetupInfo(
     // ローカル DB 読み込みに失敗しても、スローパスでサーバーから確認する。
   }
   final localInfo = await _buildCryptoSetupInfo(client);
-  if (localInfo.status == CryptoSetupStatus.ready ||
-      localInfo.status == CryptoSetupStatus.unavailable) {
+  if (localInfo.status == CryptoSetupStatus.unavailable) {
     return localInfo;
+  }
+  if (localInfo.status == CryptoSetupStatus.ready) {
+    if (!_hasMissingCryptoAccountData(client)) {
+      return localInfo;
+    }
+    // ローカルに欠落している暗号化アカウントデータがある場合（Synapse #15500 等）は、
+    // 鍵バックアップやクロス署名の見落としを防ぐため欠落分だけ並列補完して再分類する。
+    await _syncMissingCryptoAccountData(client, networkTimeout);
+    final refreshed = await _buildCryptoSetupInfo(client);
+    if (refreshed.status == CryptoSetupStatus.ready ||
+        refreshed.status == CryptoSetupStatus.unavailable) {
+      return refreshed;
+    }
   }
 
   // ローカルだけでは ready と確定できない場合（新規ログイン・未復元など）は
@@ -275,13 +364,14 @@ Future<CryptoSetupInfo> loadCryptoSetupInfo(
       final response = await client
           .queryKeys({userId: []}, timeout: networkTimeout.inMilliseconds)
           .timeout(networkTimeout);
+      _applyOwnQueryKeysToCache(client, userId, response);
       queriedServerCrossSigning = response.masterKeys?[userId] != null;
       queriedOtherDevices =
           response.deviceKeys?[userId]?.keys.any(
             (id) => id != client.deviceID,
           ) ??
           false;
-      // 設定画面のデバイス一覧や isSelfSigned 判定用に SDK 側の鍵キャッシュも非同期で埋めておく。
+      // DB 永続化と seen チェックは SDK 標準処理に任せるため非同期で更新する。
       unawaited(
         client
             .updateUserDeviceKeys(additionalUsers: {userId})
