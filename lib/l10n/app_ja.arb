@@ -561,6 +561,8 @@
       }
     }
   },
+  "chatAttachmentLoadFailed": "画像を読み込めませんでした",
+  "chatAttachmentRetry": "再試行",
   "chatEncrypted": "暗号化",
   "chatChooseAttachFile": "添付するファイルを選択",
   "chatFileReadFailed": "ファイルを読み込めませんでした ({name}): {error}",

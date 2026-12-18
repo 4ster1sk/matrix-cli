@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 
 import '../core/logging.dart';
+import '../features/chat/attachment_cache.dart';
 import '../features/chat/composer_state.dart';
 import '../features/chat/composer_ui_state.dart';
 import '../features/e2ee/bootstrap_wizard.dart';
@@ -19,7 +20,7 @@ import 'widgets/mxc_image.dart';
 ///
 /// 言語設定（localeSettingsProvider）はアカウントではなく端末の設定なので、
 /// ここではリセットしない（別アカウントでログインし直しても表示言語を維持する）。
-void resetSessionProviders(ProviderContainer container) {
+Future<void> resetSessionProviders(ProviderContainer container) async {
   clearMxcThumbCache();
   // 前アカウントの画面位置が次回起動時に復元されないよう消す。
   // navProvider は invalidate せずリセットする（空状態の保存で clear を
@@ -34,6 +35,7 @@ void resetSessionProviders(ProviderContainer container) {
     ..invalidate(composerUiProvider)
     ..invalidate(userAvatarFallbackProvider)
     ..invalidate(voiceControllerProvider);
+  await clearAttachmentCache();
 }
 
 /// 通話中であれば先に退出してからログアウトし、必要に応じてセッション依存の状態を初期化する。
@@ -54,7 +56,7 @@ Future<void> performLogout({
     await client.logout();
   } finally {
     if (resetProviders && !client.isLogged()) {
-      resetSessionProviders(container);
+      await resetSessionProviders(container);
     }
   }
 }

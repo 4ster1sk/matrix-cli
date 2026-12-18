@@ -1321,6 +1321,18 @@ abstract class AppLocalizations {
   /// **'保存できませんでした: {error}'**
   String chatSaveFileFailed(String error);
 
+  /// No description provided for @chatAttachmentLoadFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像を読み込めませんでした'**
+  String get chatAttachmentLoadFailed;
+
+  /// No description provided for @chatAttachmentRetry.
+  ///
+  /// In ja, this message translates to:
+  /// **'再試行'**
+  String get chatAttachmentRetry;
+
   /// No description provided for @chatEncrypted.
   ///
   /// In ja, this message translates to:

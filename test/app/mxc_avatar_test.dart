@@ -320,7 +320,7 @@ void main() {
           ),
           Uri.parse('mxc://example.org/v1'),
         );
-        resetSessionProviders(container);
+        await resetSessionProviders(container);
         expect(
           await container.read(
             userAvatarFallbackProvider('@alice:example.org').future,
