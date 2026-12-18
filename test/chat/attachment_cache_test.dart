@@ -41,6 +41,8 @@ class _FakeCacheManager extends Fake implements BaseCacheManager {
   final puts = <_PutRecord>[];
   final removed = <String>[];
   var emptyCacheCalls = 0;
+  Object? emptyCacheError;
+  bool disposed = false;
 
   @override
   Future<FileInfo?> getFileFromCache(
@@ -81,7 +83,14 @@ class _FakeCacheManager extends Fake implements BaseCacheManager {
   @override
   Future<void> emptyCache() async {
     emptyCacheCalls++;
+    final error = emptyCacheError;
+    if (error != null) throw error;
     entries.clear();
+  }
+
+  @override
+  Future<void> dispose() async {
+    disposed = true;
   }
 }
 
@@ -368,6 +377,142 @@ void main() {
     expect(manager.entries, isEmpty);
   });
 
+  test('AttachmentFileSystem はディレクトリ生成失敗後に再試行できる', () async {
+    var calls = 0;
+    final fs = AttachmentFileSystem(
+      'retry-dir',
+      baseDirectory: () async {
+        calls++;
+        if (calls == 1) {
+          throw const FileSystemException('temporary failure');
+        }
+        return tempDir;
+      },
+    );
+
+    await expectLater(
+      fs.createFile('a.png'),
+      throwsA(isA<FileSystemException>()),
+    );
+    final file = await fs.createFile('a.png');
+    expect(file.path, contains('retry-dir'));
+    expect(calls, 2);
+  });
+
+  test('emptyCache 失敗時はディレクトリを削除し、古いキャッシュを再利用しない', () async {
+    manager.emptyCacheError = Exception('db error');
+    var deletes = 0;
+    final fallbackCache = AttachmentCache(
+      cacheManagerFactory: () => manager,
+      deleteCacheDirectory: () async {
+        deletes++;
+        manager.entries.clear();
+      },
+    );
+    final event = _event(r'$emptyFallback');
+    var downloads = 0;
+    when(
+      () => event.downloadAndDecryptAttachment(
+        getThumbnail: any(named: 'getThumbnail'),
+      ),
+    ).thenAnswer((_) async {
+      downloads++;
+      return _image('image.png');
+    });
+
+    await fallbackCache.load(event, thumbnail: true);
+    expect(downloads, 1);
+
+    await fallbackCache.clear();
+    expect(deletes, 1);
+    expect(manager.disposed, isTrue);
+    expect(manager.entries, isEmpty);
+
+    await fallbackCache.load(event, thumbnail: true);
+    expect(downloads, 2);
+  });
+
+  test('emptyCache とディレクトリ削除の両方が失敗したら clear は例外を投げ、古いキャッシュを再利用しない', () async {
+    manager.emptyCacheError = Exception('db error');
+    final failingCache = AttachmentCache(
+      cacheManagerFactory: () => manager,
+      deleteCacheDirectory: () async {
+        throw const FileSystemException('delete failed');
+      },
+    );
+    final event = _event(r'$emptyFail');
+    var downloads = 0;
+    when(
+      () => event.downloadAndDecryptAttachment(
+        getThumbnail: any(named: 'getThumbnail'),
+      ),
+    ).thenAnswer((_) async {
+      downloads++;
+      return _image('image.png');
+    });
+
+    await failingCache.load(event, thumbnail: true);
+    expect(downloads, 1);
+    expect(manager.entries, isNotEmpty);
+
+    await expectLater(failingCache.clear(), throwsA(isA<Exception>()));
+    expect(manager.disposed, isTrue);
+    expect(manager.entries, isNotEmpty);
+
+    await failingCache.load(event, thumbnail: true);
+    expect(downloads, 2);
+  });
+
+  test('forceRefresh はキャッシュを削除して再ダウンロードする', () async {
+    final event = _event(r'$refresh');
+    var downloads = 0;
+    when(
+      () => event.downloadAndDecryptAttachment(
+        getThumbnail: any(named: 'getThumbnail'),
+      ),
+    ).thenAnswer((_) async {
+      downloads++;
+      return _image('image.png');
+    });
+
+    await cache.load(event, thumbnail: true);
+    await cache.load(event, thumbnail: true);
+    expect(downloads, 1);
+
+    await cache.load(event, thumbnail: true, forceRefresh: true);
+    expect(downloads, 2);
+    expect(manager.removed, [_key(r'$refresh', 'thumb')]);
+    expect(manager.puts, hasLength(2));
+  });
+
+  test('ログイン状態リスナー経由のリセットは同じログアウトで二重実行されない', () async {
+    SharedPreferences.setMockInitialValues({});
+    AttachmentCache.instance = cache;
+    final event = _event(r'$dedupe');
+    when(
+      () => event.downloadAndDecryptAttachment(
+        getThumbnail: any(named: 'getThumbnail'),
+      ),
+    ).thenAnswer((_) async => _image('image.png'));
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await resetSessionProviders(container);
+    expect(manager.emptyCacheCalls, 1);
+
+    await cache.load(event, thumbnail: true);
+    expect(manager.entries, isNotEmpty);
+
+    await resetSessionForLoginState(container);
+    expect(manager.emptyCacheCalls, 1);
+    expect(manager.entries, isNotEmpty);
+
+    markSessionActive(container);
+    await resetSessionForLoginState(container);
+    expect(manager.emptyCacheCalls, 2);
+    expect(manager.entries, isEmpty);
+  });
+
   testWidgets('ライトボックスの読み込み失敗でエラーを表示し、再試行で表示できる', (tester) async {
     AttachmentCache.instance = cache;
     final event = _event(r'$lightbox');
@@ -415,6 +560,104 @@ void main() {
     );
 
     expect(fullDownloads, 2);
+    expect(find.text(l10n.chatAttachmentLoadFailed), findsNothing);
+    expect(find.byIcon(Icons.close), findsOneWidget);
+  });
+
+  testWidgets('プレビューの画像デコード失敗時はフォールバックカードを表示する', (tester) async {
+    AttachmentCache.instance = cache;
+    final event = _event(r'$previewDecode');
+    when(() => event.messageType).thenReturn(MessageTypes.Image);
+    when(() => event.infoMap).thenReturn(const {});
+    when(() => event.content).thenReturn(const <String, Object?>{});
+    when(() => event.body).thenReturn('');
+    when(() => event.isAttachmentEncrypted).thenReturn(false);
+    when(() => event.downloadAndDecryptAttachment(getThumbnail: true))
+        .thenAnswer(
+          (_) async => MatrixFile(
+            bytes: Uint8List.fromList([1, 2, 3, 4]),
+            name: 'broken.png',
+            mimeType: 'image/png',
+          ),
+        );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ja'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: AttachmentView(event: event)),
+      ),
+    );
+    for (var i = 0; i < 50; i++) {
+      await tester.pump();
+      if (find.byType(FileAttachmentCard).evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+    }
+
+    expect(find.byType(FileAttachmentCard), findsOneWidget);
+    expect(find.byType(RawImage), findsNothing);
+  });
+
+  testWidgets('ライトボックスの画像デコード失敗でエラーを表示し、再試行で再ダウンロードして表示できる', (tester) async {
+    AttachmentCache.instance = cache;
+    final event = _event(r'$decode');
+    when(() => event.messageType).thenReturn(MessageTypes.Image);
+    when(() => event.infoMap).thenReturn(const {});
+    when(() => event.downloadAndDecryptAttachment(getThumbnail: true))
+        .thenAnswer((_) async => _image('thumb.png'));
+    var fullDownloads = 0;
+    when(() => event.downloadAndDecryptAttachment(getThumbnail: false))
+        .thenAnswer((_) async {
+          fullDownloads++;
+          if (fullDownloads == 1) {
+            return MatrixFile(
+              bytes: Uint8List.fromList([1, 2, 3, 4]),
+              name: 'broken.png',
+              mimeType: 'image/png',
+            );
+          }
+          return _image('full.png');
+        });
+
+    final l10n = lookupAppLocalizations(const Locale('ja'));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ja'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(body: AttachmentView(event: event)),
+      ),
+    );
+    await _pumpUntil(tester, () => find.byType(Image).evaluate().isNotEmpty);
+
+    await tester.tap(find.byType(AttachmentView));
+    for (var i = 0; i < 50; i++) {
+      await tester.pump();
+      if (find.text(l10n.chatAttachmentLoadFailed).evaluate().isNotEmpty) {
+        break;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+    }
+
+    expect(fullDownloads, 1);
+    expect(find.text(l10n.chatAttachmentLoadFailed), findsOneWidget);
+
+    await tester.tap(find.text(l10n.chatAttachmentRetry));
+    await _pumpUntil(
+      tester,
+      () =>
+          fullDownloads == 2 &&
+          find.text(l10n.chatAttachmentLoadFailed).evaluate().isEmpty &&
+          find.byIcon(Icons.close).evaluate().isNotEmpty,
+    );
+
+    expect(fullDownloads, 2);
+    expect(manager.removed, contains(_key(r'$decode', 'full')));
     expect(find.text(l10n.chatAttachmentLoadFailed), findsNothing);
     expect(find.byIcon(Icons.close), findsOneWidget);
   });

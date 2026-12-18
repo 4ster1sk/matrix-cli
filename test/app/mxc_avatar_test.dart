@@ -14,6 +14,8 @@ import 'package:sardry/features/voice/rtc/matrix_rtc_session.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../chat/attachment_cache_test_helpers.dart';
+
 class _MockClient extends Mock implements Client {}
 
 void main() {
@@ -22,7 +24,10 @@ void main() {
     registerFallbackValue(const UserId('@fallback:example.org'));
   });
 
-  setUp(clearMxcThumbCache);
+  setUp(() {
+    clearMxcThumbCache();
+    useFakeAttachmentCache();
+  });
 
   group('MxcImage', () {
     testWidgets('サムネイル URI 解決の初回失敗はキャッシュされず、自動リトライで表示される', (tester) async {

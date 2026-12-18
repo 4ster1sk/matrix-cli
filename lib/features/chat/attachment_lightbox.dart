@@ -35,7 +35,11 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
 
   void _retry() {
     setState(() {
-      _future = loadAttachmentFile(widget.event, thumbnail: false);
+      _future = loadAttachmentFile(
+        widget.event,
+        thumbnail: false,
+        forceRefresh: true,
+      );
     });
   }
 
@@ -55,7 +59,12 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
                   future: _future,
                   builder: (context, snap) {
                     if (snap.hasData) {
-                      return Image.file(snap.data!, gaplessPlayback: true);
+                      return Image.file(
+                        snap.data!,
+                        gaplessPlayback: true,
+                        errorBuilder: (context, error, stackTrace) =>
+                            _LightboxLoadError(onRetry: _retry),
+                      );
                     }
                     if (snap.hasError) {
                       return _LightboxLoadError(onRetry: _retry);

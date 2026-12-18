@@ -97,6 +97,8 @@ class _ImageAttachmentState extends State<_ImageAttachment> {
                     snap.data!,
                     fit: BoxFit.cover,
                     gaplessPlayback: true,
+                    errorBuilder: (context, error, stackTrace) =>
+                        FileAttachmentCard(event: event, compact: true),
                   );
                 }
                 if (snap.hasError) {

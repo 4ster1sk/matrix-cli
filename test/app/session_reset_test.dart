@@ -21,10 +21,12 @@ import 'package:sardry/features/voice/voice_models.dart';
 import 'package:sardry/features/voice/voice_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../chat/attachment_cache_test_helpers.dart';
 import 'auth_gate_test_helpers.dart';
 
 void main() {
   setUpAll(registerAuthGateFallbacks);
+  setUp(useFakeAttachmentCache);
 
   test('resetSessionProviders が E2EE スキップ・ナビ・コンポーザ・暗号化情報・VoiceController をすべて初期化する', () async {
     var cryptoLoads = 0;

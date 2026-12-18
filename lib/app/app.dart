@@ -57,8 +57,9 @@ class _AuthGate extends ConsumerWidget {
       final action = loginStateAction(prev?.value, next.value);
       if (action == LoginStateAction.resetSession) {
         rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
-        unawaited(resetSessionProviders(ref.container));
+        unawaited(resetSessionForLoginState(ref.container));
       } else if (action == LoginStateAction.refreshCryptoSetup) {
+        markSessionActive(ref.container);
         ref.invalidate(cryptoSetupInfoProvider);
       }
     });
