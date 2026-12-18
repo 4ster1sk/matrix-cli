@@ -722,6 +722,7 @@
   "e2eeVerifyFailedBody": "もう一度やり直してください。",
   "e2eeVerifyWaitingTitle": "相手の操作を待っています",
   "e2eeVerifyWaitingBody": "もう一方のデバイスで検証を受け入れてください。",
+  "e2eeVerifyWaitingStartBody": "もう一方のデバイスが検証を開始するのを待っています。",
   "e2eeUiaCanceled": "キャンセルしました",
   "e2eeUiaUnsupportedStage": "この認証方式には対応していません: {stage}",
   "@e2eeUiaUnsupportedStage": {

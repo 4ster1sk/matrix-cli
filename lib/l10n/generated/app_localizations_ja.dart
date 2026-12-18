@@ -985,6 +985,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get e2eeVerifyWaitingBody => 'もう一方のデバイスで検証を受け入れてください。';
 
   @override
+  String get e2eeVerifyWaitingStartBody => 'もう一方のデバイスが検証を開始するのを待っています。';
+
+  @override
   String get e2eeUiaCanceled => 'キャンセルしました';
 
   @override
