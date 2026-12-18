@@ -58,32 +58,107 @@ jobs:
 
   build-linux:
     needs: [analyze-test, prepare]
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            bundle: build/linux/x64/release/bundle
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            bundle: build/linux/arm64/release/bundle
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm
     env:
       SARDRY_CHANNEL: nightly
       MV_BUILD_DATE: ${{ needs.prepare.outputs.build_date }}
       MV_BUILD_VERSION_NAME: ${{ needs.prepare.outputs.version }}
       MV_BUILD_NUMBER: ${{ needs.prepare.outputs.build_number }}
     steps:
+      - name: ビルドに必要なパッケージを導入
+        shell: bash
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y git curl ca-certificates jq xz-utils unzip build-essential dpkg-dev \
+            clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev \
+            libjsoncpp-dev libayatana-appindicator3-dev libnotify-dev libpulse-dev \
+            libkeybinder-3.0-dev libsqlite3-dev liblzma-dev
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Linux の依存パッケージを導入
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
-            libsecret-1-dev libjsoncpp-dev libayatana-appindicator3-dev libnotify-dev \
-            libpulse-dev libkeybinder-3.0-dev libsqlite3-dev liblzma-dev
       - uses: subosito/flutter-action@v2
+        if: matrix.arch == 'x64'
         with:
           flutter-version-file: .fvmrc
           cache: true
-      - run: flutter build linux --release --build-name=${{ env.MV_BUILD_DATE }} --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_CHANNEL=nightly "--dart-define=MV_APP_NAME=Sardry Nightly" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+      - name: Flutter のバージョンを読む
+        id: flutter-version
+        if: matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          version="$(sed -n 's/.*"flutter"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .fvmrc)"
+          if [ -z "$version" ]; then
+            echo "::error::.fvmrc から Flutter のバージョンを読めませんでした。"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: arm64 向け Flutter SDK をキャッシュ
+        if: matrix.arch == 'arm64'
+        uses: actions/cache@v4
+        with:
+          path: /opt/flutter-sdk
+          key: flutter-sdk-${{ runner.arch }}-${{ steps.flutter-version.outputs.version }}
+      - name: arm64 向け Flutter SDK を準備
+        if: matrix.arch == 'arm64'
+        shell: bash
+        env:
+          FLUTTER_VERSION: ${{ steps.flutter-version.outputs.version }}
+        run: |
+          mkdir -p "$HOME"
+          if [ ! -x /opt/flutter-sdk/bin/flutter ]; then
+            rm -rf /opt/flutter-sdk
+            git clone --depth 1 --branch "$FLUTTER_VERSION" \
+              https://github.com/flutter/flutter.git /opt/flutter-sdk
+          fi
+          git config --global --add safe.directory /opt/flutter-sdk
+          export PATH="/opt/flutter-sdk/bin:$PATH"
+          export FLUTTER_SUPPRESS_ANALYTICS=true
+          /opt/flutter-sdk/bin/flutter --version
+          /opt/flutter-sdk/bin/flutter precache --linux
+          echo "/opt/flutter-sdk/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=/opt/flutter-sdk" >> "$GITHUB_ENV"
+      - name: Linux のアプリをビルド
+        shell: bash
+        run: |
+          flutter build linux --release \
+            --build-name="${{ env.MV_BUILD_DATE }}" \
+            --build-number="${{ env.MV_BUILD_NUMBER }}" \
+            --dart-define=MV_BUILD_CHANNEL=nightly \
+            "--dart-define=MV_APP_NAME=Sardry Nightly" \
+            "--dart-define=MV_BUILD_VERSION_NAME=${MV_BUILD_VERSION_NAME}" \
+            "--dart-define=MV_BUILD_NUMBER=${MV_BUILD_NUMBER}" \
+            "--dart-define=MV_BUILD_SHA=${{ github.sha }}" \
+            "--dart-define=MV_BUILD_REPO=${{ github.repository }}"
       - name: tar.gz を作成
-        run: tar -C build/linux/x64/release/bundle -czf "sardry-v${MV_BUILD_VERSION_NAME}-linux-x64.tar.gz" .
+        shell: bash
+        run: |
+          tar -C "${{ matrix.bundle }}" -czf \
+            "sardry-v${MV_BUILD_VERSION_NAME}-linux-${{ matrix.arch }}.tar.gz" .
+      - name: .deb を作成
+        shell: bash
+        run: |
+          linux/packaging/build-deb.sh \
+            --channel "$SARDRY_CHANNEL" \
+            --version "$MV_BUILD_VERSION_NAME" \
+            --bundle "${{ matrix.bundle }}" \
+            --output .
       - uses: actions/upload-artifact@v4
         with:
-          name: sardry-nightly-linux-x64
-          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-linux-x64.tar.gz
+          name: sardry-nightly-linux-${{ matrix.arch }}
+          path: |
+            sardry-v${{ env.MV_BUILD_VERSION_NAME }}-linux-${{ matrix.arch }}.tar.gz
+            sardry-nightly_*.deb
 
   build-android:
     needs: [analyze-test, prepare]

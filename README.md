@@ -40,6 +40,8 @@ main の最新のコミットからビルドしたテスト版を、GitHub Relea
 
 Android の arm64-v8a 向け Nightly は、自前の F-Droid リポジトリ `https://sardry-dev.github.io/sardry/repo` からもインストール・更新できます。F-Droid で配布するのは arm64-v8a のみで、それ以外の ABI は GitHub Releases の `nightly` に置かれます。設定と注意点は [docs/fdroid-repo.md](docs/fdroid-repo.md) を参照してください。
 
+Linux 向け Nightly は、tar.gz に加えて Debian 12（bookworm）以降で使える `.deb`（amd64 / arm64）も配布しています。パッケージ名は `sardry-nightly` で、`sardry` などほかのチャンネルと並べてインストールできます。
+
 以前のアプリ（アプリ ID `dev.ast.matrixvoice`）からは自動更新されず、別アプリとしてインストールされます。ログイン状態や E2EE の鍵は引き継がれないため、必要なら先にバックアップし、旧アプリをアンインストールしてください。
 
 アプリは、Nightly ビルドのときだけ、起動して 20 秒後と、そのあと 6 時間ごとに新しいビルドがあるかを確かめます。PR ビルド（`Sardry Debug`）や開発ビルドは更新の確認も通知もしません。
