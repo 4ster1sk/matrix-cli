@@ -6,12 +6,14 @@
 
 import 'dart:convert';
 
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
-import 'package:meta/meta.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/logging.dart';
 import 'voice_models.dart';
+
+part 'broadcast_settings.freezed.dart';
 
 /// 画面共有の解像度。
 ///
@@ -73,8 +75,8 @@ int clampScreenShareFps(int fps) =>
 int clampScreenShareBitrateKbps(int kbps) =>
     kbps.clamp(kMinScreenShareBitrateKbps, kMaxScreenShareBitrateKbps).toInt();
 
-@immutable
-class BroadcastSettings {
+@Freezed(copyWith: false)
+class BroadcastSettings with _$BroadcastSettings {
   const BroadcastSettings({
     this.backCameraEnabled = true,
     this.frontCameraEnabled = true,

@@ -7,6 +7,7 @@ import 'package:matrix/matrix.dart';
 
 import '../core/logging.dart';
 import '../features/chat/composer_state.dart';
+import '../features/chat/composer_ui_state.dart';
 import '../features/e2ee/bootstrap_wizard.dart';
 import '../features/e2ee/key_backup.dart';
 import '../features/voice/voice_providers.dart';
@@ -30,6 +31,7 @@ void resetSessionProviders(ProviderContainer container) {
     ..invalidate(cryptoSetupInfoProvider)
     ..invalidate(cryptoSetupStatusProvider)
     ..invalidate(composerTargetProvider)
+    ..invalidate(composerUiProvider)
     ..invalidate(userAvatarFallbackProvider)
     ..invalidate(voiceControllerProvider);
 }

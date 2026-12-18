@@ -796,7 +796,7 @@ void main() {
       expect(state.videoStreams, [s1]);
       expect(state.focusedStreamId, s1.streamId);
 
-      final cleared = state.copyWith(clearFocusedStreamId: true);
+      final cleared = state.copyWith(focusedStreamId: null);
       expect(cleared.focusedStreamId, isNull);
     });
 
