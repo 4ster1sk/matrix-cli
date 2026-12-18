@@ -1136,9 +1136,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceZoomHint => 'ドラッグで移動 ・ ダブルタップでリセット';
 
   @override
-  String get voiceCloseFocusedStream => '配信の拡大表示を閉じる';
-
-  @override
   String get voiceChatTooltip => 'この通話ルームのチャット';
 
   @override

@@ -848,7 +848,6 @@
   },
   "voiceZoomReset": "ズームを等倍にリセット",
   "voiceZoomHint": "ドラッグで移動 ・ ダブルタップでリセット",
-  "voiceCloseFocusedStream": "配信の拡大表示を閉じる",
   "voiceChatTooltip": "この通話ルームのチャット",
   "voiceChatSidePaneClose": "チャットサイドペインを閉じる",
   "voiceChatSidePaneOpen": "チャットサイドペインを開く",

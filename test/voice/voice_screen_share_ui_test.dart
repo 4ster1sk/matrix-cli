@@ -115,7 +115,6 @@ void main() {
     when(() => controller.setCameraEnabled(any())).thenAnswer((_) async {});
     when(() => controller.switchCamera()).thenAnswer((_) async {});
     when(() => controller.videoTrackFor(any())).thenReturn(null);
-    when(() => controller.setFocusedStream(any())).thenAnswer((_) {});
     when(() => controller.watchStream(any())).thenAnswer((_) {});
     when(() => controller.unwatchStream(any())).thenAnswer((_) {});
     when(() => controller.leave()).thenAnswer((_) async {});

@@ -2077,12 +2077,6 @@ abstract class AppLocalizations {
   /// **'ドラッグで移動 ・ ダブルタップでリセット'**
   String get voiceZoomHint;
 
-  /// No description provided for @voiceCloseFocusedStream.
-  ///
-  /// In ja, this message translates to:
-  /// **'配信の拡大表示を閉じる'**
-  String get voiceCloseFocusedStream;
-
   /// No description provided for @voiceChatTooltip.
   ///
   /// In ja, this message translates to:

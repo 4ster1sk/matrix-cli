@@ -18,11 +18,11 @@ import '../broadcast_settings.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
 import 'empty_call.dart';
-import 'focused_stream_layout.dart';
 import 'participant_grid.dart';
 import 'stream_selector_layout.dart';
 import 'voice_channel_controls.dart';
 import 'voice_chat_button.dart';
+import 'watched_streams_layout.dart';
 
 class VoiceChannelView extends ConsumerWidget {
   const VoiceChannelView({
@@ -54,9 +54,15 @@ class VoiceChannelView extends ConsumerWidget {
     final l10n = context.l10n;
 
     final streams = joined ? call.videoStreams : const <VoiceVideoStream>[];
-    final focusedStream = joined && call.focusedStreamId != null
-        ? streams.where((s) => s.streamId == call.focusedStreamId).firstOrNull
-        : null;
+    final watchedIds = joined ? call.watchedStreamIds : const <String>{};
+    final watchedStreams = [
+      for (final s in streams)
+        if (watchedIds.contains(s.streamId)) s,
+    ];
+    final otherStreams = [
+      for (final s in streams)
+        if (!watchedIds.contains(s.streamId)) s,
+    ];
 
     final statusLine = joined
         ? [
@@ -146,25 +152,17 @@ class VoiceChannelView extends ConsumerWidget {
                   compact: compact,
                   enableAudioMenu: joined,
                 )
-              : focusedStream != null
-              ? FocusedStreamLayout(
-                  roomId: roomId,
-                  focused: focusedStream,
-                  otherStreams: [
-                    for (final s in streams)
-                      if (s.streamId != focusedStream.streamId) s,
-                  ],
-                  watchedStreamIds: call.watchedStreamIds,
-                  participants: participants,
-                  broadcastSettings: broadcastSettings,
-                  status: call.status,
-                  cameraBusy: call.cameraBusy,
-                  compact: compact,
-                )
-              : StreamSelectorLayout(
+              : watchedStreams.isEmpty
+              ? StreamSelectorLayout(
                   roomId: roomId,
                   streams: streams,
-                  watchedStreamIds: call.watchedStreamIds,
+                  participants: participants,
+                  compact: compact,
+                )
+              : WatchedStreamsLayout(
+                  roomId: roomId,
+                  watchedStreams: watchedStreams,
+                  otherStreams: otherStreams,
                   participants: participants,
                   broadcastSettings: broadcastSettings,
                   status: call.status,

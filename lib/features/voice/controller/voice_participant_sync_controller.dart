@@ -1,4 +1,4 @@
-// 参加者一覧・映像配信一覧の再構築と視聴・拡大状態の同期。
+// 参加者一覧・映像配信一覧の再構築と視聴状態の同期。
 
 import 'dart:async';
 
@@ -145,10 +145,9 @@ class VoiceParticipantSyncController {
     final state = _state();
     if (room == null || !state.isActive) return;
     final prevWatched = Set<String>.of(_subscriptions.watchedStreamIds);
-    final prevFocused = _subscriptions.focusedStreamId;
     final memberships = _memberships();
     final identityMap = voice_identity.buildIdentityKeyMap(memberships);
-    // メンバーシップ遅延到着でハッシュ化 ID が解決された場合、配信ミュート・音量・視聴・選択状態を引き継ぐ。
+    // メンバーシップ遅延到着でハッシュ化 ID が解決された場合、配信ミュート・音量・視聴状態を引き継ぐ。
     if (identityMap.isNotEmpty) {
       _migrateStreamAudioKeys(identityMap);
       _subscriptions.migrateWatchedIds(identityMap);
@@ -196,8 +195,7 @@ class VoiceParticipantSyncController {
     final out = output.participants;
     final streams = output.videoStreams;
     _subscriptions.pruneToActive(output.activeStreamIds);
-    if (!voiceSetEquals(_subscriptions.watchedStreamIds, prevWatched) ||
-        _subscriptions.focusedStreamId != prevFocused) {
+    if (!voiceSetEquals(_subscriptions.watchedStreamIds, prevWatched)) {
       _syncTrackSubscriptions();
     }
 
@@ -207,8 +205,6 @@ class VoiceParticipantSyncController {
       _subscriptions.watchedStreamIds,
       state.watchedStreamIds,
     );
-    final focusUnchanged =
-        _subscriptions.focusedStreamId == state.focusedStreamId;
     final cameraEnabled = _camera.isActive;
     final cameraBusy = _camera.busy;
     final cameraFacing = _camera.facing;
@@ -226,14 +222,12 @@ class VoiceParticipantSyncController {
     if (!(participantsUnchanged &&
         streamsUnchanged &&
         watchedUnchanged &&
-        focusUnchanged &&
         broadcastUnchanged)) {
       _emit(
         state.copyWith(
           participants: List.unmodifiable(out),
           videoStreams: List.unmodifiable(streams),
           watchedStreamIds: Set.unmodifiable(_subscriptions.watchedStreamIds),
-          focusedStreamId: _subscriptions.focusedStreamId,
           cameraEnabled: cameraEnabled,
           cameraBusy: cameraBusy,
           cameraFacing: cameraFacing,
@@ -352,7 +346,7 @@ class VoiceParticipantSyncController {
     );
   }
 
-  /// 指定した配信の視聴（購読）を開始する（拡大表示には切り替えない）。
+  /// 指定した配信の視聴（購読）を開始する。
   void watchStream(String streamId) {
     if (!_state().videoStreams.any((s) => s.streamId == streamId)) return;
     if (_subscriptions.watchedStreamIds.contains(streamId)) return;
@@ -365,46 +359,17 @@ class VoiceParticipantSyncController {
     _subscriptions.syncAll();
   }
 
-  /// 指定した配信の視聴（購読）を終了する。拡大表示中だった場合は解除する。
+  /// 指定した配信の視聴（購読）を終了する。
   void unwatchStream(String streamId) {
-    final removed = _subscriptions.watchedStreamIds.contains(streamId);
-    final clearedFocus = _subscriptions.focusedStreamId == streamId;
-    if (!removed && !clearedFocus) return;
+    if (!_subscriptions.watchedStreamIds.contains(streamId)) return;
     _subscriptions.removeLocalWatch(streamId);
     final state = _state();
     _emit(
       state.copyWith(
         watchedStreamIds: Set.unmodifiable(_subscriptions.watchedStreamIds),
-        focusedStreamId: clearedFocus ? null : state.focusedStreamId,
       ),
     );
     _subscriptions.syncAll();
-  }
-
-  /// メインステージに拡大表示する配信を選択する（null で小画面モードへ戻す）。
-  ///
-  /// 未視聴の配信を指定した場合は自動的に視聴（購読）も開始する。
-  /// null を指定した場合は拡大表示のみ解除し、視聴（購読）は継続する。
-  void setFocusedStream(String? streamId) {
-    if (streamId != null &&
-        !_state().videoStreams.any((s) => s.streamId == streamId)) {
-      return;
-    }
-    final addedWatch =
-        streamId != null && !_subscriptions.watchedStreamIds.contains(streamId);
-    if (_subscriptions.focusedStreamId == streamId && !addedWatch) return;
-    if (addedWatch) _subscriptions.addLocalWatch(streamId);
-    _subscriptions.setFocusedId(streamId);
-    final state = _state();
-    _emit(
-      state.copyWith(
-        watchedStreamIds: addedWatch
-            ? Set.unmodifiable(_subscriptions.watchedStreamIds)
-            : state.watchedStreamIds,
-        focusedStreamId: streamId,
-      ),
-    );
-    if (addedWatch) _subscriptions.syncAll();
   }
 
   /// 配信 ID に対応する映像トラックを返す（UI の VideoTrackRenderer 用）。

@@ -1,4 +1,5 @@
-// 状態 A: 配信はあるがメイン未拡大（小画面で個別視聴／タップで拡大できる画面）。
+// 状態 A: 配信はあるが視聴中の配信が 0 本のときの選択画面。
+// すべての配信を未視聴プレースホルダとして表示し、タップで視聴を開始する。
 
 import 'dart:async';
 
@@ -7,36 +8,26 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
-import '../broadcast_settings.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
 import 'fullscreen_video_view.dart';
 import 'participant_tile.dart';
 import 'video_stream_tile.dart';
 import 'video_view_helpers.dart';
-import 'voice_stream_feedback.dart';
 
-/// 状態 A: 配信はあるがメイン未拡大（小画面で個別視聴／タップで拡大できる画面）。
+/// 視聴中の配信がないときの配信選択画面。
 class StreamSelectorLayout extends ConsumerWidget {
   const StreamSelectorLayout({
     super.key,
     required this.roomId,
     required this.streams,
-    required this.watchedStreamIds,
     required this.participants,
-    required this.broadcastSettings,
-    required this.status,
-    required this.cameraBusy,
     required this.compact,
   });
 
   final String roomId;
   final List<VoiceVideoStream> streams;
-  final Set<String> watchedStreamIds;
   final List<VoiceParticipant> participants;
-  final BroadcastSettings broadcastSettings;
-  final VoiceConnectionStatus status;
-  final bool cameraBusy;
   final bool compact;
 
   @override
@@ -46,7 +37,8 @@ class StreamSelectorLayout extends ConsumerWidget {
     final tileHeight = compact ? 148.0 : 182.0;
 
     void openFullscreen(VoiceVideoStream stream) {
-      controller.setFocusedStream(stream.streamId);
+      if (!context.mounted) return;
+      controller.watchStream(stream.streamId);
       unawaited(
         openFullscreenVideo(context, roomId: roomId, streamId: stream.streamId),
       );
@@ -73,47 +65,15 @@ class StreamSelectorLayout extends ConsumerWidget {
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, i) {
                 final s = streams[i];
-                final watched = watchedStreamIds.contains(s.streamId);
-                final isLocal = s.isLocal;
-                final canSwitch = canSwitchLocalCamera(
-                  s,
-                  status,
-                  broadcastSettings,
-                  cameraBusy,
-                );
                 return SizedBox(
                   width: tileWidth,
                   child: VideoStreamTile(
                     key: ValueKey(s.streamId),
                     stream: s,
                     compact: compact,
-                    videoBuilder: watched
-                        ? (_) => buildLivekitVideo(controller, s)
-                        : null,
-                    onSelect: watched
-                        ? () => controller.setFocusedStream(s.streamId)
-                        : () => controller.watchStream(s.streamId),
+                    onSelect: () => controller.watchStream(s.streamId),
                     onFullscreen: () => openFullscreen(s),
-                    onSwitchCamera: canSwitch
-                        ? () =>
-                              unawaited(confirmAndSwitchCamera(context, ref, s))
-                        : null,
-                    onToggleAudioMute: watched && s.hasAudio
-                        ? () => unawaited(
-                            controller.setStreamAudioMuted(
-                              s.streamId,
-                              !s.isAudioMuted,
-                            ),
-                          )
-                        : null,
-                    onStopWatching: isLocal
-                        ? () => unawaited(
-                            stopLocalStreamWithFeedback(context, ref, s),
-                          )
-                        : watched
-                        ? () => controller.unwatchStream(s.streamId)
-                        : null,
-                    onOpenAudioMenu: isLocal
+                    onOpenAudioMenu: s.isLocal
                         ? null
                         : (pos) => unawaited(
                             openStreamAudioMenu(
