@@ -12,6 +12,7 @@ import 'package:sardry/app/navigation.dart';
 import 'package:sardry/app/session_reset.dart';
 import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/composer_state.dart';
+import 'package:sardry/features/chat/composer_ui_state.dart';
 import 'package:sardry/features/e2ee/bootstrap_wizard.dart';
 import 'package:sardry/features/e2ee/key_backup.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
@@ -61,6 +62,9 @@ void main() {
     container
         .read(composerTargetProvider('!room:example.org').notifier)
         .reply(ev);
+    container
+        .read(composerUiProvider('!room:example.org').notifier)
+        .setDragging(true);
     await container.read(cryptoSetupInfoProvider.future);
     final firstVoice = container.read(voiceControllerProvider);
 
@@ -85,6 +89,10 @@ void main() {
     expect(
       container.read(composerTargetProvider('!room:example.org')).isEmpty,
       isTrue,
+    );
+    expect(
+      container.read(composerUiProvider('!room:example.org')).dragging,
+      isFalse,
     );
 
     await container.read(cryptoSetupInfoProvider.future);
