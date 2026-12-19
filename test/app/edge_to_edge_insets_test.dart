@@ -125,7 +125,9 @@ void main() {
     );
   }
 
-  testWidgets('openVoiceSettings で開いた音声設定の最下部がナビゲーションバーに隠れない', (tester) async {
+  testWidgets('openSettings(voice) で開いた音声設定の最下部がナビゲーションバーに隠れない', (
+    tester,
+  ) async {
     useInsetViewport(tester);
     final container = useContainer();
 
@@ -141,7 +143,8 @@ void main() {
               builder: (context) => Center(
                 child: TextButton(
                   key: const Key('test.openVoiceSettings'),
-                  onPressed: () => openVoiceSettings(context),
+                  onPressed: () =>
+                      openSettings(context, section: SettingsSection.voice),
                   child: const Text('音声設定を開く'),
                 ),
               ),
@@ -151,7 +154,7 @@ void main() {
       ),
     );
 
-    // 実際の遷移（openVoiceSettings）でルートを開く。
+    // 実際の遷移（openSettings）でルートを開く。
     await tester.tap(find.byKey(const Key('test.openVoiceSettings')));
     await tester.pumpAndSettle();
     expect(find.byType(VoiceSettingsPage), findsOneWidget);

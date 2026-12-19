@@ -24,21 +24,6 @@ import 'voice_ptt_key_box.dart';
 import 'voice_settings_widgets.dart';
 import 'voice_vad_meter.dart';
 
-Future<void> openVoiceSettings(BuildContext context) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (context) => Scaffold(
-          backgroundColor: MvColors.base,
-          appBar: AppBar(
-            title: Text(context.l10n.voiceSettings),
-            backgroundColor: MvColors.base,
-          ),
-          // AppBar があるため上は詰めず、ナビゲーションバー分の下余白だけ確保する。
-          body: const SafeArea(top: false, child: VoiceSettingsPage()),
-        ),
-      ),
-    );
-
 class VoiceSettingsPage extends ConsumerStatefulWidget {
   const VoiceSettingsPage({super.key, this.embedded = false});
   final bool embedded;
