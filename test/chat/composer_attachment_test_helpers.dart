@@ -1,5 +1,6 @@
 // Composer 添付テスト用の共通モック・ヘルパー。
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -15,8 +16,24 @@ import 'package:sardry/app/app.dart';
 import 'package:sardry/features/chat/composer.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 
-Uint8List fixtureBytes(String name) =>
-    File('test/chat/fixtures/$name').readAsBytesSync();
+/// sardry_image_tools パッケージのテスト用フィクスチャを読み込む。
+///
+/// フィクスチャはライブラリ側の `test/fixtures/` にあり、git 依存でも
+/// パッケージのチェックアウトに含まれるため、package_config.json から
+/// パッケージルートを解決して読み込む。
+Uint8List fixtureBytes(String name) {
+  final packageConfigFile = File('.dart_tool/package_config.json');
+  final config =
+      jsonDecode(packageConfigFile.readAsStringSync()) as Map<String, dynamic>;
+  final packages = (config['packages'] as List<dynamic>)
+      .cast<Map<String, dynamic>>();
+  final package = packages.firstWhere((p) => p['name'] == 'sardry_image_tools');
+  final rootUri = package['rootUri'] as String;
+  final normalizedRoot = rootUri.endsWith('/') ? rootUri : '$rootUri/';
+  final packageRoot = packageConfigFile.absolute.uri.resolve(normalizedRoot);
+  final fixtureUri = packageRoot.resolve('test/fixtures/$name');
+  return File.fromUri(fixtureUri).readAsBytesSync();
+}
 
 /// Isolate を使う前処理が完了するまで実時間を進めながら pump する。
 Future<void> waitForPump(

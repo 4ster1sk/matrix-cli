@@ -1,30 +1,16 @@
 // 添付ファイルの前処理（HEIC 変換・EXIF 除去・HEIC 一括確認ダイアログ）。
 
-import 'dart:typed_data';
-
 import 'package:material_ui/material_ui.dart';
+import 'package:sardry_image_tools/sardry_image_tools.dart'
+    show PreparedAttachment, RawAttachment, prepareAttachments;
 
 import '../../app/l10n.dart';
 import '../../core/logging.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../platform/heic_converter.dart';
-import 'image_metadata_sanitizer.dart';
 
-/// 読み込み直後の添付ファイル。
-class RawAttachment {
-  const RawAttachment(this.name, this.bytes);
-
-  final String name;
-  final Uint8List bytes;
-}
-
-/// 前処理（HEIC 変換・メタデータ除去）済みの添付ファイル。
-class PreparedAttachment {
-  const PreparedAttachment(this.name, this.bytes);
-
-  final String name;
-  final Uint8List bytes;
-}
+export 'package:sardry_image_tools/sardry_image_tools.dart'
+    show PreparedAttachment, RawAttachment;
 
 /// 未変換 HEIC の添付確認ダイアログ。承認なら `true`、拒否・外側タップなら `false` または `null`。
 Future<bool?> showHeicAttachConfirmDialog(
@@ -83,88 +69,20 @@ Future<List<PreparedAttachment>> prepareAttachmentsForComposer(
   List<RawAttachment> files, {
   required BuildContext context,
   required HeicToJpegConverter heicConverter,
-}) async {
-  if (files.isEmpty) return const [];
-  final prepared = List<PreparedAttachment?>.filled(files.length, null);
-  final unconverted = <int, RawAttachment>{};
-
-  for (var i = 0; i < files.length; i++) {
-    final file = files[i];
-    if (isHeicBytes(file.bytes, fileName: file.name)) {
-      final converted = await _convertHeic(file, heicConverter);
-      if (converted != null) {
-        final sanitized = await _sanitizeOrOriginal(converted, file.name);
-        prepared[i] = PreparedAttachment(
-          replaceExtensionWithJpg(file.name),
-          sanitized,
-        );
-      } else {
-        unconverted[i] = file;
-      }
-    } else {
-      final sanitized = await _sanitizeOrOriginal(file.bytes, file.name);
-      prepared[i] = PreparedAttachment(file.name, sanitized);
-    }
-  }
-
-  if (unconverted.isNotEmpty) {
-    var confirmed = false;
-    if (context.mounted) {
-      confirmed = await _confirmUnconvertedHeic(
+}) {
+  return prepareAttachments(
+    files,
+    heicConverter: heicConverter,
+    confirmUnconvertedHeic: (heicFileNames, {required hasOtherFiles}) async {
+      if (!context.mounted) return false;
+      final result = await showHeicAttachConfirmDialog(
         context,
-        unconverted.values.map((f) => f.name).toList(),
-        hasOtherFiles: files.length > unconverted.length,
+        heicFileNames: heicFileNames,
+        hasOtherFiles: hasOtherFiles,
       );
-    }
-    if (confirmed) {
-      unconverted.forEach((index, file) {
-        prepared[index] = PreparedAttachment(file.name, file.bytes);
-      });
-    }
-  }
-
-  return [for (final file in prepared) ?file];
-}
-
-Future<Uint8List> _sanitizeOrOriginal(Uint8List bytes, String name) async {
-  try {
-    return await sanitizeImageMetadata(bytes);
-  } on Object catch (e, s) {
-    log('chat').warning('画像メタデータを除去できませんでした: $name', e, s);
-    return bytes;
-  }
-}
-
-Future<Uint8List?> _convertHeic(
-  RawAttachment file,
-  HeicToJpegConverter converter,
-) async {
-  try {
-    final converted = await converter(file.bytes, quality: 90);
-    if (converted == null) return null;
-    if (converted.length < 3 ||
-        converted[0] != 0xFF ||
-        converted[1] != 0xD8 ||
-        converted[2] != 0xFF) {
-      log('chat').warning('HEIC 変換結果が JPEG ではありません: ${file.name}');
-      return null;
-    }
-    return converted;
-  } on Object catch (e, s) {
-    log('chat').warning('HEIC の変換に失敗しました: ${file.name}', e, s);
-    return null;
-  }
-}
-
-Future<bool> _confirmUnconvertedHeic(
-  BuildContext context,
-  List<String> names, {
-  required bool hasOtherFiles,
-}) async {
-  final result = await showHeicAttachConfirmDialog(
-    context,
-    heicFileNames: names,
-    hasOtherFiles: hasOtherFiles,
+      return result == true;
+    },
+    onWarning: (message, [error, stackTrace]) =>
+        log('chat').warning(message, error, stackTrace),
   );
-  return result == true;
 }

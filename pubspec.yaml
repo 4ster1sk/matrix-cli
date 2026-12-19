@@ -33,6 +33,10 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   material_ui: ^1.1.0
+  sardry_image_tools:
+    git:
+      url: https://github.com/sardry-dev/sardry_image_tools.git
+      ref: b9b0e33a1413df39da5bf7240ca6c2f6d3514135
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
