@@ -2,7 +2,7 @@
 // 暗号化メディアは SDK の downloadAndDecryptAttachment で復号する。
 
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,16 +13,8 @@ import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../core/logging.dart';
 import '../../l10n/generated/app_localizations.dart';
-
-final _memCache = <String, Future<Uint8List>>{};
-
-Future<Uint8List> _loadBytes(Event event, {required bool thumbnail}) =>
-    _memCache.putIfAbsent('${event.eventId}:$thumbnail', () async {
-      final file = await event.downloadAndDecryptAttachment(
-        getThumbnail: thumbnail && event.hasThumbnail,
-      );
-      return file.bytes;
-    });
+import 'attachment_cache.dart';
+import 'attachment_lightbox.dart';
 
 String formatBytes(int? bytes) {
   if (bytes == null) return '';
@@ -45,12 +37,38 @@ class AttachmentView extends StatelessWidget {
   }
 }
 
-class _ImageAttachment extends StatelessWidget {
+class _ImageAttachment extends StatefulWidget {
   const _ImageAttachment({required this.event});
   final Event event;
 
   @override
+  State<_ImageAttachment> createState() => _ImageAttachmentState();
+}
+
+class _ImageAttachmentState extends State<_ImageAttachment> {
+  late Future<File> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = loadAttachmentFile(widget.event, thumbnail: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ImageAttachment oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget.event;
+    final current = widget.event;
+    if (old.eventId != current.eventId ||
+        old.roomId != current.roomId ||
+        old.hasThumbnail != current.hasThumbnail) {
+      _future = loadAttachmentFile(current, thumbnail: true);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final event = widget.event;
     final info = event.infoMap;
     final w = (info['w'] as num?)?.toDouble();
     final h = (info['h'] as num?)?.toDouble();
@@ -71,14 +89,16 @@ class _ImageAttachment extends StatelessWidget {
             width: dw,
             height: dh,
             color: MvColors.input,
-            child: FutureBuilder<Uint8List>(
-              future: _loadBytes(event, thumbnail: true),
+            child: FutureBuilder<File>(
+              future: _future,
               builder: (context, snap) {
                 if (snap.hasData) {
-                  return Image.memory(
+                  return Image.file(
                     snap.data!,
                     fit: BoxFit.cover,
                     gaplessPlayback: true,
+                    errorBuilder: (context, error, stackTrace) =>
+                        FileAttachmentCard(event: event, compact: true),
                   );
                 }
                 if (snap.hasError) {
@@ -104,48 +124,10 @@ void _openLightbox(BuildContext context, Event event) {
     showDialog<void>(
       context: context,
       barrierColor: const Color(0xE6000000),
-      builder: (context) {
-        final l10n = context.l10n;
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                onTap: () => Navigator.pop(context),
-                child: InteractiveViewer(
-                  maxScale: 6,
-                  child: Center(
-                    child: FutureBuilder<Uint8List>(
-                      future: _loadBytes(event, thumbnail: false),
-                      builder: (context, snap) => snap.hasData
-                          ? Image.memory(snap.data!)
-                          : const CircularProgressIndicator(),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 16,
-              right: 16,
-              child: Row(
-                children: [
-                  IconButton.filledTonal(
-                    tooltip: l10n.commonSave,
-                    onPressed: () => unawaited(saveAttachment(event, l10n)),
-                    icon: const Icon(Icons.download),
-                  ),
-                  const SizedBox(width: 8),
-                  IconButton.filledTonal(
-                    tooltip: l10n.commonClose,
-                    onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
+      builder: (_) => AttachmentLightbox(
+        event: event,
+        onSave: (l10n) => unawaited(saveAttachment(event, l10n)),
+      ),
     ),
   );
 }

@@ -711,6 +711,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get chatAttachmentLoadFailed => '画像を読み込めませんでした';
+
+  @override
+  String get chatAttachmentRetry => '再試行';
+
+  @override
   String get chatEncrypted => '暗号化';
 
   @override
