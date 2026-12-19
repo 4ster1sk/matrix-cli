@@ -80,7 +80,7 @@ linux/packaging/build-deb.sh \
 ## Android
 
 Android SDK Platform 37（`compileSdk`）、JDK 17、NDK が必要です。Rust のターゲットも追加します:
-`rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`
+`rustup target add aarch64-linux-android x86_64-linux-android`
 
 Android には `prod`（リリース用）、`nightly`、`pr`（PR／デバッグチャンネル用）の 3 つのプロダクトフレーバーがあります。`pr` フレーバーはアプリ ID が `.debug` になり、表示名は `Sardry Debug` です（buildType の `debug` と名前が衝突するため、フレーバー名は `pr` にしています）。ローカル開発用のデバッグビルドは `prod` フレーバーと debug ビルド種別の組み合わせでも作成でき、ビルド種別のサフィックスで ID が `.debug` になります。
 
@@ -95,19 +95,23 @@ flutter run -d <device> --flavor prod \
 ```sh
 # ローカル開発用デバッグビルド（ID: com.tomadoi.app.sardry.debug、表示名: Sardry Debug）
 flutter build apk --debug --flavor prod \
+  --target-platform android-arm64,android-x64 \
   --dart-define=MV_BUILD_CHANNEL=debug "--dart-define=MV_APP_NAME=Sardry Debug"
 
 # PR／デバッグチャンネルのリリースビルド（ID: com.tomadoi.app.sardry.debug、表示名: Sardry Debug）
 # SARDRY_CHANNEL=debug を指定すると、リリース鍵が設定されていてもデバッグ鍵で署名されます
 SARDRY_CHANNEL=debug flutter build apk --release --flavor pr --split-per-abi \
+  --target-platform android-arm64,android-x64 \
   --dart-define=MV_BUILD_CHANNEL=debug "--dart-define=MV_APP_NAME=Sardry Debug"
 
 # リリース（ID: com.tomadoi.app.sardry、表示名: Sardry）
 flutter build apk --release --flavor prod --split-per-abi \
+  --target-platform android-arm64,android-x64 \
   --dart-define=MV_BUILD_CHANNEL=release "--dart-define=MV_APP_NAME=Sardry"
 
 # Nightly（ID: com.tomadoi.app.sardry.nightly、表示名: Sardry Nightly）
 flutter build apk --release --flavor nightly --split-per-abi \
+  --target-platform android-arm64,android-x64 \
   --dart-define=MV_BUILD_CHANNEL=nightly "--dart-define=MV_APP_NAME=Sardry Nightly"
 # → build/app/outputs/flutter-apk/
 ```
@@ -190,7 +194,7 @@ GitHub Actions のワークフローは用途別に 3 つあります。
 - `verify-deb` は `build-linux` の成果物を使い、Debian `bookworm` / `trixie` × `x64` / `arm64` のマトリクスで `.deb` を `apt-get install` して依存解決を確認します。`ldd` で実行ファイルと同梱ライブラリに未解決の依存がないこと、デスクトップエントリ（`desktop-file-validate`）・シンボリックリンク・アイコン・`copyright` を検証します。
 - `build-android`・`build-windows` はそれぞれ `--release` でビルドします。PR ビルドはデバッグモードではなく、デバッグチャンネルの識別情報（表示名 `Sardry Debug`、アプリ ID `com.tomadoi.app.sardry.debug`）を持つリリースビルドです。Android は `pr` フレーバーのリリースビルドをデバッグ鍵で署名します。リリース鍵は使いません。
 - Artifact 名は Linux が `sardry-pr-linux-x64` と `sardry-pr-linux-arm64`、Android が `sardry-pr-android`、Windows が `sardry-pr-windows-x64` です（Nightly の `sardry-nightly-*` と区別しています）。Linux の各 Artifact には `sardry-v<version>-linux-<arch>.tar.gz` と `sardry-debug_<version>-1_<debarch>.deb` が入ります。Android は `sardry-v<version>-<abi>.apk`、Windows は `sardry-v<version>-windows-x64.zip` です。
-- Android は `--flavor pr --split-per-abi` のリリースビルドで、`SARDRY_CHANNEL=debug` によりリリース鍵が存在しても常にデバッグ鍵で署名します。APK は `sardry-v<version>-<abi>.apk` にリネームしてアップロードします。
+- Android は `--flavor pr --split-per-abi --target-platform android-arm64,android-x64` のリリースビルドで、`SARDRY_CHANNEL=debug` によりリリース鍵が存在しても常にデバッグ鍵で署名します。ビルドする ABI は `arm64-v8a` と `x86_64` です。APK は `sardry-v<version>-<abi>.apk` にリネームしてアップロードします。
 - コミット数を数えず、バージョンは `pubspec.yaml` の値（現在 `1.0.0+1`）をそのまま使います。`--build-name` / `--build-number` は渡さず、表示用に `pubspec.yaml` の値を `MV_BUILD_VERSION_NAME` として埋め込みます。
 - `MV_BUILD_CHANNEL=debug`・`MV_APP_NAME=Sardry Debug` を渡すため、PR ビルドは更新の確認も通知もしません。
 
@@ -199,7 +203,7 @@ GitHub Actions のワークフローは用途別に 3 つあります。
 - `main` に push されるたびに、Linux・Android・Windows 向けに Nightly をビルドし、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）を差し替えます。ダウンロードに GitHub のログインは要りません。Linux は PR ビルドと同じく `debian:bookworm` コンテナ内で x64 / arm64 をビルドし、tar.gz と `.deb` を作ります。
 - `analyze-test` の内容は PR ビルドと同じです。それが通ると各ビルドジョブが並行して動き、最後に `publish-nightly` が成果物を集めて `nightly` リリースを差し替えます。
 - `publish-nightly` が `nightly` を公開したあと、`publish-fdroid` が arm64-v8a の APK だけを使って F-Droid リポジトリを更新し、GitHub Pages に公開します。詳しい仕組みと初回設定は [F-Droid リポジトリの設定](fdroid-repo.md) を参照してください。
-- Artifact 名は Linux が `sardry-nightly-linux-x64` と `sardry-nightly-linux-arm64`、Android が `sardry-nightly-android`、Windows が `sardry-nightly-windows-x64` です。Linux の各 Artifact には `sardry-v<version>-linux-<arch>.tar.gz` と `sardry-nightly_<version>-1_<debarch>.deb` が入ります。`publish-nightly` は全 Artifact を `dist/` にまとめて `dist/*` をリリースに添付するため、`.deb` もそのまま公開されます。Android は `--flavor nightly --split-per-abi` のリリースビルドで、既存のリリース鍵で署名・検証します。APK は `sardry-v<version>-<abi>.apk`、Windows は `sardry-v<version>-windows-x64.zip` です。
+- Artifact 名は Linux が `sardry-nightly-linux-x64` と `sardry-nightly-linux-arm64`、Android が `sardry-nightly-android`、Windows が `sardry-nightly-windows-x64` です。Linux の各 Artifact には `sardry-v<version>-linux-<arch>.tar.gz` と `sardry-nightly_<version>-1_<debarch>.deb` が入ります。`publish-nightly` は全 Artifact を `dist/` にまとめて `dist/*` をリリースに添付するため、`.deb` もそのまま公開されます。Android は `--flavor nightly --split-per-abi --target-platform android-arm64,android-x64` のリリースビルドで、ビルドする ABI は `arm64-v8a` と `x86_64` です。既存のリリース鍵で署名・検証します。APK は `sardry-v<version>-<abi>.apk`、Windows は `sardry-v<version>-windows-x64.zip` です。
 - `.deb` のインストール検証は PR ビルドの `verify-deb` で行います。
 
 ### バージョンとビルド番号
