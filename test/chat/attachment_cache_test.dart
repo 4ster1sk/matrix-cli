@@ -16,8 +16,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/session_reset.dart';
 import 'package:sardry/features/chat/attachment_cache.dart';
 import 'package:sardry/features/chat/attachments.dart';
+import 'package:sardry/features/chat/custom_emoji_cache.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'attachment_cache_test_helpers.dart';
 
 class _MockEvent extends Mock implements Event {}
 
@@ -153,10 +156,12 @@ void main() {
     tempDir = Directory.systemTemp.createTempSync('sardry_attachment_test_');
     manager = _FakeCacheManager(tempDir);
     cache = AttachmentCache(cacheManagerFactory: () => manager);
+    useFakeCustomEmojiCache();
   });
 
   tearDown(() {
     resetAttachmentCacheForTest();
+    resetCustomEmojiCacheForTest();
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
