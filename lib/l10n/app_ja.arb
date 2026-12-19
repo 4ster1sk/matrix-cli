@@ -607,6 +607,42 @@
       }
     }
   },
+  "chatHeicAttachConfirmTitle": "HEIC 画像をそのまま添付しますか？",
+  "chatHeicAttachConfirmMessageSingle": "この端末では「{name}」を JPEG に変換できないため、位置情報（GPS）などの EXIF 情報を削除できません。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。",
+  "@chatHeicAttachConfirmMessageSingle": {
+    "description": "未変換 HEIC が 1 件のときの添付確認ダイアログ本文",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatHeicAttachConfirmMessageMultiple": "この端末では位置情報（GPS）などの EXIF 情報を削除できない HEIC 画像が {count} 件含まれています（{names}）。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。",
+  "@chatHeicAttachConfirmMessageMultiple": {
+    "description": "未変換 HEIC が複数件のときの添付確認ダイアログ本文",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "chatHeicAttachConfirmNamesOverflow": "{names} ほか {remaining} 件",
+  "@chatHeicAttachConfirmNamesOverflow": {
+    "description": "添付確認ダイアログで表示するファイル名が 3 件を超える場合の省略表示",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      },
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "chatHeicAttachConfirmAction": "そのまま添付",
+  "chatHeicAttachExcludeAction": "HEIC を除外",
   "chatSendFailedWithError": "送信できませんでした: {error}",
   "@chatSendFailedWithError": {
     "description": "メッセージ送信の失敗",

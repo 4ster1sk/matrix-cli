@@ -1435,6 +1435,42 @@ abstract class AppLocalizations {
   /// **'ファイルを選択できませんでした: {error}'**
   String chatFilePickFailed(String error);
 
+  /// No description provided for @chatHeicAttachConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'HEIC 画像をそのまま添付しますか？'**
+  String get chatHeicAttachConfirmTitle;
+
+  /// 未変換 HEIC が 1 件のときの添付確認ダイアログ本文
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末では「{name}」を JPEG に変換できないため、位置情報（GPS）などの EXIF 情報を削除できません。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。'**
+  String chatHeicAttachConfirmMessageSingle(String name);
+
+  /// 未変換 HEIC が複数件のときの添付確認ダイアログ本文
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末では位置情報（GPS）などの EXIF 情報を削除できない HEIC 画像が {count} 件含まれています（{names}）。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。'**
+  String chatHeicAttachConfirmMessageMultiple(int count, String names);
+
+  /// 添付確認ダイアログで表示するファイル名が 3 件を超える場合の省略表示
+  ///
+  /// In ja, this message translates to:
+  /// **'{names} ほか {remaining} 件'**
+  String chatHeicAttachConfirmNamesOverflow(String names, int remaining);
+
+  /// No description provided for @chatHeicAttachConfirmAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'そのまま添付'**
+  String get chatHeicAttachConfirmAction;
+
+  /// No description provided for @chatHeicAttachExcludeAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'HEIC を除外'**
+  String get chatHeicAttachExcludeAction;
+
   /// メッセージ送信の失敗
   ///
   /// In ja, this message translates to:

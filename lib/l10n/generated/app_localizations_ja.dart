@@ -777,6 +777,30 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get chatHeicAttachConfirmTitle => 'HEIC 画像をそのまま添付しますか？';
+
+  @override
+  String chatHeicAttachConfirmMessageSingle(String name) {
+    return 'この端末では「$name」を JPEG に変換できないため、位置情報（GPS）などの EXIF 情報を削除できません。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。';
+  }
+
+  @override
+  String chatHeicAttachConfirmMessageMultiple(int count, String names) {
+    return 'この端末では位置情報（GPS）などの EXIF 情報を削除できない HEIC 画像が $count 件含まれています（$names）。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。';
+  }
+
+  @override
+  String chatHeicAttachConfirmNamesOverflow(String names, int remaining) {
+    return '$names ほか $remaining 件';
+  }
+
+  @override
+  String get chatHeicAttachConfirmAction => 'そのまま添付';
+
+  @override
+  String get chatHeicAttachExcludeAction => 'HEIC を除外';
+
+  @override
   String chatSendFailedWithError(String error) {
     return '送信できませんでした: $error';
   }
