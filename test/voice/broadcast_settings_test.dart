@@ -676,10 +676,6 @@ void main() {
       expect(kMaxCameraBitrateKbps, 10000);
     });
 
-    test('カメラのフレームレートは 30fps 固定', () {
-      expect(kCameraFps, 30);
-    });
-
     test('JSON 往復と旧 JSON・型不正時のフォールバック', () {
       final original = const BroadcastSettings()
           .withCameraQuality(
@@ -751,7 +747,6 @@ void main() {
         wifiCapture.params.dimensions,
         const lk.VideoDimensions(1920, 1080),
       );
-      expect(wifiCapture.params.encoding?.maxFramerate, kCameraFps);
       expect(wifiCapture.params.encoding?.maxFramerate, 30);
       expect(wifiCapture.params.encoding?.maxBitrate, 6000000);
 

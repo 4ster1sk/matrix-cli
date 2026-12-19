@@ -397,7 +397,7 @@ class VoiceCameraController {
     _onRebuildParticipants();
   }
 
-  /// 配信中のカメラへ現在の回線種別に応じたビットレート・フレームレートを即時反映する。
+  /// 配信中のカメラへ現在の回線種別に応じたビットレートを即時反映する。
   Future<void> applyEncoding(BroadcastSettings settings) =>
       _encodingApplier.applyEncoding(settings);
 

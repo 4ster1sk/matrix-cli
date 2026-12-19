@@ -860,7 +860,7 @@ void main() {
       expect(monitor.hasListener, isFalse);
     });
 
-    test('配信中に Wi-Fi ↔ モバイル回線へ切り替わるとビットレートを即時反映する（FPS は 30 固定）', () async {
+    test('配信中に Wi-Fi ↔ モバイル回線へ切り替わるとビットレートを即時反映する', () async {
       final track = cameraTrack();
       final sender = _MockRtpSender();
       final encoding = rtc.RTCRtpEncoding(
@@ -901,7 +901,6 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(encoding.maxBitrate, 1100000);
-      expect(encoding.maxFramerate, kCameraFps);
       verify(() => sender.setParameters(params)).called(1);
 
       // Wi-Fi に戻すと Wi-Fi 設定へ復帰する。
@@ -909,7 +908,6 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(encoding.maxBitrate, kDefaultCameraWifiBitrateKbps * 1000);
-      expect(encoding.maxFramerate, kCameraFps);
       verify(() => sender.setParameters(params)).called(1);
     });
 
@@ -961,7 +959,6 @@ void main() {
         ),
       );
       expect(encoding.maxBitrate, 4500000);
-      expect(encoding.maxFramerate, kCameraFps);
       verify(() => sender.setParameters(params)).called(1);
 
       // setParameters が false を返したら直前の値へロールバックする。
@@ -973,7 +970,6 @@ void main() {
         ),
       );
       expect(encoding.maxBitrate, 4500000);
-      expect(encoding.maxFramerate, kCameraFps);
 
       // setParameters が例外を投げた場合も直前の値へロールバックする。
       when(() => sender.setParameters(any()))
@@ -985,7 +981,6 @@ void main() {
         ),
       );
       expect(encoding.maxBitrate, 4500000);
-      expect(encoding.maxFramerate, kCameraFps);
     });
 
     test('currentNetwork 例外時は Wi-Fi にフォールバックし、leave で回線監視を解除する', () async {
@@ -1087,7 +1082,6 @@ void main() {
 
       expect(callCount, 2);
       expect(encoding.maxBitrate, 900000);
-      expect(encoding.maxFramerate, kCameraFps);
     });
 
     test('開始直後の回線再確認は、待機中に届いた新しい回線イベントを上書きしない', () async {
@@ -1140,13 +1134,11 @@ void main() {
       monitor.emit(CameraNetworkType.mobile);
       await Future<void>.delayed(Duration.zero);
       expect(encoding.maxBitrate, 1100000);
-      expect(encoding.maxFramerate, kCameraFps);
 
       // 古い Wi-Fi 結果が遅れて返っても、新しいモバイル設定を上書きしない。
       reconcileGate.complete(CameraNetworkType.wifi);
       await Future<void>.delayed(Duration.zero);
       expect(encoding.maxBitrate, 1100000);
-      expect(encoding.maxFramerate, kCameraFps);
       verify(() => sender.setParameters(params)).called(1);
     });
 
@@ -1197,7 +1189,6 @@ void main() {
       ready = true;
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(encoding.maxBitrate, 900000);
-      expect(encoding.maxFramerate, kCameraFps);
       verify(() => sender.setParameters(readyParams)).called(1);
     });
   });

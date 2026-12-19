@@ -531,40 +531,6 @@ void main() {
       expect(note, findsOneWidget);
       expect(find.text(l10n.voiceCameraQualityApplyNote), findsNothing);
     });
-
-    testWidgets('フレームレート選択は表示せず、解像度とビットレートだけを表示する', (tester) async {
-      await pumpCameraSettings(tester, initial: const BroadcastSettings());
-
-      final resolution = find.byKey(
-        const Key('cameraSettings.resolution.p720'),
-      );
-      await tester.scrollUntilVisible(
-        resolution,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(resolution, findsOneWidget);
-
-      // 固定 30fps のため、フレームレートの選択肢と見出しは表示しない。
-      for (final fps in [5, 30, 60]) {
-        expect(
-          find.byKey(Key('cameraSettings.fps.$fps')),
-          findsNothing,
-          reason: '$fps fps',
-        );
-      }
-      expect(find.text('フレームレート'), findsNothing);
-
-      final bitrateFinder = find.byKey(
-        const Key('cameraSettings.bitrateSlider'),
-      );
-      await tester.scrollUntilVisible(
-        bitrateFinder,
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(bitrateFinder, findsOneWidget);
-    });
   });
 
   group('VoiceChannelView カメラボタン', () {

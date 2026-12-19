@@ -12,7 +12,9 @@ import 'voice_camera_network_monitor.dart';
 // 代入には initializing formal を使わない。
 // ignore_for_file: prefer_initializing_formals
 
-/// カメラ配信の回線種別を監視し、回線や設定の変化に応じて送信エンコーディングを反映する。
+/// カメラ配信の回線種別を監視し、回線や設定の変化に応じて送信ビットレートを反映する。
+///
+/// フレームレートは 30fps 固定のため配信中には変更しない。
 ///
 /// 状態は `VoiceCameraController` からコールバックで毎回参照し、キャッシュしない。
 class CameraEncodingApplier {
@@ -69,7 +71,7 @@ class CameraEncodingApplier {
     _cancelEncodingRetry();
   }
 
-  /// 配信中のカメラへ現在の回線種別に応じたビットレート・フレームレートを即時反映する。
+  /// 配信中のカメラへ現在の回線種別に応じたビットレートを即時反映する（フレームレートは 30fps 固定）。
   ///
   /// 設定変更と回線切替が重なっても `sender.setParameters` とロールバックが
   /// 競合しないよう、実行を直列化して常に最新の設定・回線種別を適用する。
@@ -118,14 +120,10 @@ class CameraEncodingApplier {
       }
       final quality = settings.cameraQualityFor(_networkType);
       final maxBitrate = clampCameraBitrateKbps(quality.bitrateKbps) * 1000;
-      const maxFramerate = kCameraFps;
-      final previous = [
-        for (final e in encodings) (e.maxBitrate, e.maxFramerate),
-      ];
+      final previous = [for (final e in encodings) e.maxBitrate];
       void rollback() {
         for (var i = 0; i < encodings.length; i++) {
-          encodings[i].maxBitrate = previous[i].$1;
-          encodings[i].maxFramerate = previous[i].$2;
+          encodings[i].maxBitrate = previous[i];
         }
       }
 
@@ -135,24 +133,20 @@ class CameraEncodingApplier {
           encoding.maxBitrate = maxBitrate;
           changed = true;
         }
-        if (encoding.maxFramerate != maxFramerate) {
-          encoding.maxFramerate = maxFramerate;
-          changed = true;
-        }
       }
       if (!changed) return true;
       try {
         final result = await sender.setParameters(params);
         if (!result) {
           rollback();
-          log('voice').warning('カメラのビットレート・フレームレートの反映が拒否されました');
+          log('voice').warning('カメラのビットレートの反映が拒否されました');
         }
       } on Object catch (e) {
         rollback();
-        log('voice').warning('カメラのビットレート・フレームレートの反映に失敗しました', e);
+        log('voice').warning('カメラのビットレートの反映に失敗しました', e);
       }
     } on Object catch (e) {
-      log('voice').warning('カメラのビットレート・フレームレートの反映に失敗しました', e);
+      log('voice').warning('カメラのビットレートの反映に失敗しました', e);
     }
     return true;
   }
