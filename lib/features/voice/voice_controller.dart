@@ -756,7 +756,7 @@ class VoiceController {
     _checkGen(gen);
     membership.onMembershipsChanged(session.memberships);
     _encryption?.onMembershipsUpdate();
-    _subscriberSfuManager.sync(gen, session.memberships);
+    _subscriberSfuManager.sync(gen, session.memberships, initialJoin: true);
 
     _emit(
       _state.copyWith(status: VoiceConnectionStatus.connected, error: null),
