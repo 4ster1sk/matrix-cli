@@ -52,7 +52,8 @@ class ImageChannel(messenger: BinaryMessenger) {
                             }
                         }
                     } catch (_: RejectedExecutionException) {
-                        // dispose() 後の shutdown と競合した場合でも Dart 側を待たせない。
+                        // dispose() と競合して実行を拒否された場合、破棄前なら null を返す。
+                        // 破棄後は仕様どおり応答しない。
                         if (!destroyed) result.success(null)
                     }
                 }
@@ -94,9 +95,12 @@ class ImageChannel(messenger: BinaryMessenger) {
             } finally {
                 bitmap.recycle()
             }
-        } catch (e: Throwable) {
-            // OutOfMemoryError 等の Error でもワーカーを落とさず必ず結果を返す。
+        } catch (e: Exception) {
             Log.w("Sardry", "convertHeicToJpeg failed", e)
+            null
+        } catch (e: OutOfMemoryError) {
+            // 超高解像度のデコードでもワーカーを落とさず null を返す。
+            Log.w("Sardry", "convertHeicToJpeg out of memory", e)
             null
         }
     }

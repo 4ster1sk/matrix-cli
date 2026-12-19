@@ -48,9 +48,11 @@ List<_WebpChunk> _parseWebpChunks(Uint8List bytes) {
 Uint8List _sanitizeWebp(Uint8List bytes) {
   final chunks = _parseWebpChunks(bytes);
   int? orientation;
-  var hasVp8x = false;
+  var hasValidVp8x = false;
   for (final chunk in chunks) {
-    if (chunk.fourcc == 'VP8X') hasVp8x = true;
+    if (chunk.fourcc == 'VP8X' && chunk.dataEnd - chunk.dataStart == 10) {
+      hasValidVp8x = true;
+    }
     if (chunk.fourcc == 'EXIF') {
       final payload = Uint8List.sublistView(
         bytes,
@@ -62,8 +64,8 @@ Uint8List _sanitizeWebp(Uint8List bytes) {
     }
   }
   final keepExif = _isRotationOrientation(orientation);
-  // VP8X が無い非標準 WebP には EXIF を付与しない。
-  final writeExif = keepExif && hasVp8x;
+  // VP8X が無い・不正長の非標準 WebP には EXIF を付与しない。
+  final writeExif = keepExif && hasValidVp8x;
 
   final body = BytesBuilder(copy: false)
     ..add(const [0x57, 0x45, 0x42, 0x50]); // 'WEBP'
@@ -73,16 +75,18 @@ Uint8List _sanitizeWebp(Uint8List bytes) {
       final payload = Uint8List.fromList(
         Uint8List.sublistView(bytes, chunk.dataStart, chunk.dataEnd),
       );
-      if (payload.length != 10) {
-        throw const FormatException('invalid VP8X payload length');
+      if (payload.length == 10) {
+        var flags = payload[0] & ~0x04; // XMP フラグをクリア
+        if (writeExif) {
+          flags |= 0x08;
+        } else {
+          flags &= ~0x08;
+        }
+        payload[0] = flags;
+      } else if (payload.isNotEmpty) {
+        // 不正長でもメタデータが残ったと解釈されないよう EXIF/XMP フラグは落とす。
+        payload[0] = payload[0] & ~0x0C;
       }
-      var flags = payload[0] & ~0x04; // XMP フラグをクリア
-      if (writeExif) {
-        flags |= 0x08;
-      } else {
-        flags &= ~0x08;
-      }
-      payload[0] = flags;
       final header = Uint8List(8);
       header.setRange(0, 4, const [0x56, 0x50, 0x38, 0x58]); // VP8X
       _writeU32LE(header, 4, payload.length);

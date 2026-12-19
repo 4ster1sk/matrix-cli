@@ -63,6 +63,14 @@ Uint8List _sanitizeJpeg(Uint8List bytes) {
     }
   }
 
+  // 先頭付近の standalone marker は JFIF APP0 の位置を優先するため一時保留する。
+  final pendingStandalone = BytesBuilder(copy: false);
+  void flushStandalone() {
+    if (pendingStandalone.length > 0) {
+      out.add(pendingStandalone.takeBytes());
+    }
+  }
+
   var pos = 2;
   while (pos < bytes.length) {
     final markerStart = pos;
@@ -74,12 +82,18 @@ Uint8List _sanitizeJpeg(Uint8List bytes) {
     if (marker == 0xD9 || marker == 0xDA) {
       // 保持セグメントが無ければ SOS/EOI の直前に EXIF を挿入する。
       insertExifIfNeeded();
+      flushStandalone();
       out.add(Uint8List.sublistView(bytes, markerStart));
       break;
     }
     if (_isStandaloneJpegMarker(marker)) {
-      insertExifIfNeeded();
-      out.add(Uint8List.sublistView(bytes, markerStart, pos));
+      final standalone = Uint8List.sublistView(bytes, markerStart, pos);
+      if (keepExif && !inserted) {
+        pendingStandalone.add(standalone);
+      } else {
+        flushStandalone();
+        out.add(standalone);
+      }
       continue;
     }
     final segmentLength = _readU16BE(bytes, pos);
@@ -125,11 +139,13 @@ Uint8List _sanitizeJpeg(Uint8List bytes) {
       if (!isJfifApp0) {
         // 最初の保持セグメントが JFIF APP0 でなければその直前に挿入する。
         insertExifIfNeeded();
-      }
-      out.add(Uint8List.sublistView(bytes, markerStart, segmentEnd));
-      if (isJfifApp0) {
+        flushStandalone();
+        out.add(Uint8List.sublistView(bytes, markerStart, segmentEnd));
+      } else {
         // JFIF APP0 は SOI 直後に保ち、その直後に EXIF を挿入する。
+        out.add(Uint8List.sublistView(bytes, markerStart, segmentEnd));
         insertExifIfNeeded();
+        flushStandalone();
       }
     }
     pos = segmentEnd;

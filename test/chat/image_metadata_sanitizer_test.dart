@@ -399,6 +399,68 @@ void main() {
       expect(img.decodeJpgExif(sanitized)?.imageIfd.orientation, 6);
     });
 
+    test('保持セグメントが無い場合は SOS の直前に EXIF を挿入する', () {
+      final exifPayload = [
+        0x45,
+        0x78,
+        0x69,
+        0x66,
+        0,
+        0,
+        ..._tiffOrientation(6),
+      ];
+      final input = Uint8List.fromList([
+        0xFF,
+        0xD8,
+        0xFF,
+        0xE1,
+        ((exifPayload.length + 2) >> 8) & 0xFF,
+        (exifPayload.length + 2) & 0xFF,
+        ...exifPayload,
+        0xFF,
+        0xDA,
+        0x00,
+        0x02,
+        0x11,
+        0x22,
+        0xFF,
+        0xD9,
+      ]);
+      final sanitized = stripImageMetadataKeepingOrientation(input);
+
+      expect(sanitized.sublist(0, 4), [0xFF, 0xD8, 0xFF, 0xE1]);
+      final app1Len = (sanitized[4] << 8) | sanitized[5];
+      final next = 4 + app1Len;
+      expect(sanitized[next], 0xFF);
+      expect(sanitized[next + 1], 0xDA);
+      expect(img.decodeJpgExif(sanitized)?.imageIfd.orientation, 6);
+    });
+
+    test('先頭の standalone marker があっても JFIF APP0 を SOI 直後に保つ', () {
+      final base = _fixture('sample_exif_gps_orient6.jpg');
+      final input = Uint8List.fromList([
+        0xFF,
+        0xD8,
+        0xFF,
+        0x01, // TEM
+        ...base.sublist(2),
+      ]);
+      final sanitized = stripImageMetadataKeepingOrientation(input);
+
+      expect(sanitized[2], 0xFF);
+      expect(sanitized[3], 0xE0);
+      final app0Len = (sanitized[4] << 8) | sanitized[5];
+      final exifStart = 4 + app0Len;
+      expect(sanitized[exifStart], 0xFF);
+      expect(sanitized[exifStart + 1], 0xE1);
+      final exifLen =
+          (sanitized[exifStart + 2] << 8) | sanitized[exifStart + 3];
+      final temStart = exifStart + 2 + exifLen;
+      expect(sanitized[temStart], 0xFF);
+      expect(sanitized[temStart + 1], 0x01);
+      expect(img.decodeJpgExif(sanitized)?.imageIfd.orientation, 6);
+    });
+
     test('複数の EXIF がある場合は先勝ちで Orientation を採用する', () {
       final base = _fixture('sample_exif_gps_orient1.jpg');
       Uint8List exifSegment(int orientation) {
@@ -721,12 +783,29 @@ void main() {
       expect(exif.imageIfd.orientation, 7);
     });
 
-    test('VP8X ペイロード長が 10 バイトでない WebP は元バイトを返す', () {
+    test('VP8X ペイロード長が不正でも EXIF/XMP を除去しメタデータを残さない', () {
       final input = _buildWebp([
-        _WebpChunk('VP8X', Uint8List.fromList([0x08, 0, 0, 0])),
+        _WebpChunk('VP8X', Uint8List.fromList([0x0C, 0, 0, 0])),
         _WebpChunk('VP8 ', Uint8List.fromList([1, 2, 3, 4])),
+        _WebpChunk(
+          'EXIF',
+          Uint8List.fromList([
+            ...ascii.encode('Exif\x00\x00'),
+            ..._tiffOrientation(8),
+            ...ascii.encode('Sardry Secret GPS'),
+          ]),
+        ),
+        _WebpChunk('XMP ', ascii.encode('http://ns.adobe.com/xap/1.0/')),
       ]);
-      expect(stripImageMetadataKeepingOrientation(input), input);
+      final sanitized = stripImageMetadataKeepingOrientation(input);
+      final chunks = _parseWebp(sanitized);
+      expect(chunks.map((c) => c.fourcc), isNot(contains('EXIF')));
+      expect(chunks.map((c) => c.fourcc), isNot(contains('XMP ')));
+      expect(chunks.first.fourcc, 'VP8X');
+      expect(chunks.first.data[0] & 0x0C, 0);
+      final text = latin1.decode(sanitized, allowInvalid: true);
+      expect(text, isNot(contains('Sardry Secret')));
+      expect(text, isNot(contains('adobe.com/xap')));
     });
 
     test('VP8X が無い WebP には EXIF を付与しない', () {

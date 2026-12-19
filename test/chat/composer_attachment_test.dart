@@ -461,13 +461,14 @@ void main() {
     expect(find.byType(AlertDialog), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('キャンセル'));
+    await tester.tap(find.text('そのまま添付'));
     await tester.pumpAndSettle();
     final pending = container
         .read(composerUiProvider('!room:example.org'))
         .pending;
-    expect(pending, isEmpty);
-    expect(pending.where((f) => f.name.endsWith('.jpg')), isEmpty);
+    expect(pending, hasLength(1));
+    expect(pending.single.name, 'sample_with_gps.heic');
+    expect(pending.single.bytes, fixtureBytes('sample_with_gps.heic'));
   });
 
   testWidgets('壊れた画像バイト列を選択してもクラッシュせず添付処理が継続する', (tester) async {
