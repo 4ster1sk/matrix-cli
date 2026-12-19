@@ -175,6 +175,34 @@ void main() {
     expect(existing.entries, isEmpty);
   });
 
+  test('clear 中は元の manager を返し、完了後に新しいマネージャを生成する', () async {
+    final gate = Completer<void>();
+    final first = _SlowEmptyCacheManager(tempDir, gate.future);
+    final second = _FakeCacheManager(tempDir);
+    final managers = <_FakeCacheManager>[first, second];
+    var calls = 0;
+    final cache = CustomEmojiCache(
+      cacheManagerFactory: () => managers[calls++],
+      deleteCacheDirectory: () async {},
+    );
+    expect(cache.manager, same(first));
+
+    final clearing = cache.clear();
+    for (var i = 0; i < 20 && !first.emptyStarted; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(first.emptyStarted, isTrue);
+    expect(calls, 1);
+    expect(cache.manager, same(first));
+    expect(calls, 1);
+
+    gate.complete();
+    await clearing;
+    expect(first.disposed, isTrue);
+    expect(cache.manager, same(second));
+    expect(calls, 2);
+  });
+
   test('clear の並行呼び出しは直列化される', () async {
     final gate = Completer<void>();
     final slow = _SlowEmptyCacheManager(tempDir, gate.future);

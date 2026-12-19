@@ -116,9 +116,7 @@ class MarkdownText extends StatelessWidget {
         !resolvedCatalog.isEmpty || (senderEmotes?.isNotEmpty ?? false);
     return SelectionArea(
       child: MarkdownBody(
-        key: ValueKey(
-          '${resolvedCatalog.signature}|${senderEmotes?.signature ?? ''}',
-        ),
+        key: ValueKey((resolvedCatalog, senderEmotes?.signature ?? '')),
         data: data,
         softLineBreak: true,
         inlineSyntaxes: [

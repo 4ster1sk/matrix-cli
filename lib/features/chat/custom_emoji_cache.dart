@@ -74,7 +74,6 @@ class CustomEmojiCache {
     await _synchronized(() async {
       // 前回起動のディスクキャッシュも消すため、未生成でもマネージャを作る。
       final manager = _manager;
-      _cacheManager = null;
       Object? emptyError;
       StackTrace? emptyStack;
       try {
@@ -89,6 +88,7 @@ class CustomEmojiCache {
       } catch (e, s) {
         log('chat').warning('カスタム絵文字キャッシュを破棄できません', e, s);
       }
+      if (identical(_cacheManager, manager)) _cacheManager = null;
       if (emptyError == null) return;
       try {
         // 管理情報が残っていても画像ファイルごと確実に消す。

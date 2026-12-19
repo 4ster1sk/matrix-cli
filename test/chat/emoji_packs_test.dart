@@ -233,6 +233,25 @@ void main() {
     test('空の formatted_body は空のセット', () {
       expect(parseSenderEmotes(null).isNotEmpty, isFalse);
       expect(parseSenderEmotes('').isNotEmpty, isFalse);
+      expect(parseSenderEmotes('<p>hello</p>').isNotEmpty, isFalse);
+    });
+
+    test('mx-reply の引用内の img[data-mx-emoticon] は無視し、本文側だけを採用する', () {
+      final emotes = parseSenderEmotes(
+        '<mx-reply><blockquote>'
+        '<a href="https://matrix.to/#/!room:example.org/\$quoted">'
+        'In reply to</a>'
+        '<img data-mx-emoticon src="mxc://example.org/quoted" title="wave">'
+        '</blockquote></mx-reply>'
+        '<p>hello <img data-mx-emoticon '
+        'src="mxc://example.org/body" title="wave"></p>',
+      );
+
+      expect(emotes.isNotEmpty, isTrue);
+      final cursor = emotes.cursor();
+      final image = cursor.take('wave')!;
+      expect(image.mxc, Uri.parse('mxc://example.org/body'));
+      expect(cursor.take('wave'), isNull);
     });
   });
 

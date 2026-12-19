@@ -60,8 +60,17 @@ class MessageTile extends ConsumerStatefulWidget {
 
 class _MessageTileState extends ConsumerState<MessageTile> {
   bool _hover = false;
+  String? _senderEmotesText;
+  SenderEmoteSet? _senderEmotes;
 
   Event get event => widget.event;
+
+  SenderEmoteSet _senderEmotesOf(String? formattedText) {
+    final cached = _senderEmotes;
+    if (cached != null && _senderEmotesText == formattedText) return cached;
+    _senderEmotesText = formattedText;
+    return _senderEmotes = parseSenderEmotes(formattedText);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +96,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     );
     final emojiCatalog = ref.watch(emojiCatalogProvider(event.room.id));
     // 送信者が formatted_body の img[data-mx-emoticon] で指定した画像を優先する。
-    final senderEmotes = parseSenderEmotes(display.formattedText);
+    final senderEmotes = _senderEmotesOf(display.formattedText);
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -141,10 +141,15 @@ class SenderEmoteCursor {
 
 /// `formatted_body` から `img[data-mx-emoticon]` を取り出す。
 SenderEmoteSet parseSenderEmotes(String? formattedBody) {
-  if (formattedBody == null || formattedBody.isEmpty) {
+  if (formattedBody == null ||
+      formattedBody.isEmpty ||
+      !formattedBody.contains('data-mx-emoticon')) {
     return SenderEmoteSet.empty;
   }
   final fragment = html_parser.parseFragment(formattedBody);
+  for (final reply in fragment.querySelectorAll('mx-reply')) {
+    reply.remove();
+  }
   final byShortcode = <String, List<EmojiImage>>{};
   for (final img in fragment.querySelectorAll('img')) {
     if (!img.attributes.containsKey('data-mx-emoticon')) continue;
