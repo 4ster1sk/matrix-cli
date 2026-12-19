@@ -979,6 +979,7 @@
   "voiceCameraBitrateTitle": "ビットレート",
   "voiceCameraBitrateValue": "{value} kbps",
   "@voiceCameraBitrateValue": {
+    "description": "ビットレートの表示形式（例: 3000 kbps）",
     "placeholders": {
       "value": {
         "type": "int"

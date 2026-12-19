@@ -1,10 +1,5 @@
 // ローカルカメラ配信（開始・停止・向き切替）の制御。
 
-import 'dart:async';
-import 'dart:io';
-
-import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:livekit_client/livekit_client.dart' as lk;
 
@@ -12,7 +7,11 @@ import '../../../core/logging.dart';
 import '../broadcast_settings.dart';
 import '../voice_error_format.dart';
 import '../voice_models.dart';
+import 'camera_encoding_applier.dart';
+import 'voice_camera_network_monitor.dart';
 import 'voice_track_utils.dart';
+
+export 'voice_camera_network_monitor.dart' show CameraNetworkMonitor;
 
 // コンストラクタの引数名を読みやすい公開名に保つため、private フィールドへの
 // 代入には initializing formal を使わない。
@@ -22,45 +21,6 @@ import 'voice_track_utils.dart';
 typedef CameraTrackFactory = Future<lk.LocalVideoTrack> Function(
   lk.CameraCaptureOptions? options,
 );
-
-/// カメラ配信に使う回線種別の取得・監視（テスト差し替え用）。
-abstract interface class CameraNetworkMonitor {
-  /// 現在の回線種別を取得する。
-  Future<CameraNetworkType> currentNetwork();
-
-  /// 回線種別の変化を通知するストリーム。
-  Stream<CameraNetworkType> get onNetworkChanged;
-}
-
-/// 既定の回線監視（モバイル環境では `connectivity_plus` を使い、それ以外は常に Wi-Fi）。
-class _DefaultCameraNetworkMonitor implements CameraNetworkMonitor {
-  Connectivity? _connectivity;
-
-  bool get _isMobile => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
-
-  Connectivity get _client => _connectivity ??= Connectivity();
-
-  @override
-  Future<CameraNetworkType> currentNetwork() async {
-    if (!_isMobile) return CameraNetworkType.wifi;
-    try {
-      return classifyCameraNetwork(await _client.checkConnectivity());
-    } on Object catch (e) {
-      log('voice').fine('回線種別の取得に失敗したため Wi-Fi 扱いとします', e);
-      return CameraNetworkType.wifi;
-    }
-  }
-
-  @override
-  Stream<CameraNetworkType> get onNetworkChanged {
-    if (!_isMobile) return const Stream.empty();
-    // 一時的な切断（none 等）では現在の回線種別を維持するため、判別できた変化だけ流す。
-    return _client.onConnectivityChanged
-        .map(tryClassifyCameraNetwork)
-        .where((network) => network != null)
-        .cast<CameraNetworkType>();
-  }
-}
 
 /// カメラ操作中の状態変化を通知するコールバック。
 ///
@@ -93,7 +53,7 @@ class VoiceCameraController {
     required void Function(String streamId) onStreamStopped,
     required void Function() onRebuildParticipants,
   }) : _trackFactory = trackFactory,
-       _networkMonitor = networkMonitor ?? _DefaultCameraNetworkMonitor(),
+       _networkMonitor = networkMonitor ?? DefaultCameraNetworkMonitor(),
        _room = room,
        _isConnected = isConnected,
        _generation = generation,
@@ -140,32 +100,19 @@ class VoiceCameraController {
   /// 生成待ちのトラックを破棄すべきか（停止要求・退出・設定による自動停止）。
   bool _stopRequested = false;
 
-  /// カメラ配信に適用中の回線種別。
-  CameraNetworkType _networkType = CameraNetworkType.wifi;
-
-  /// 配信中のみ有効にする回線監視の購読。
-  StreamSubscription<CameraNetworkType>? _networkSub;
-
-  /// `applyEncoding` の並列実行を直列化するためのフラグ。
-  bool _applyingEncoding = false;
-  bool _pendingEncodingApply = false;
-
-  /// `onNetworkChanged` の処理世代。開始直後の再確認が新しいイベントを
-  /// 古い結果で上書きしないために使う。
-  int _networkEventSeq = 0;
-
-  /// `sender` / `encodings` 未確立時に再適用するためのリトライタイマー。
-  Timer? _encodingRetryTimer;
-  int _encodingRetryCount = 0;
-
-  static const int _maxEncodingRetryCount = 8;
-  static const Duration _encodingRetryDelay = Duration(milliseconds: 250);
+  /// 回線監視とエンコーディング反映を担う協調クラス。
+  late final CameraEncodingApplier _encodingApplier = CameraEncodingApplier(
+    networkMonitor: _networkMonitor,
+    broadcastSettings: _broadcastSettings,
+    track: () => _track,
+    generation: _generation,
+  );
 
   /// ローカルカメラを配信しているか。
   bool get isActive => _track != null;
 
   /// カメラ配信に適用中の回線種別。
-  CameraNetworkType get networkType => _networkType;
+  CameraNetworkType get networkType => _encodingApplier.networkType;
 
   /// カメラ操作の処理中か。
   bool get busy => _busy;
@@ -252,8 +199,7 @@ class VoiceCameraController {
     _stopRequested = true;
     _busy = false;
     _startingFacing = null;
-    _cancelNetworkMonitor();
-    _cancelEncodingRetry();
+    _encodingApplier.cancel();
     final track = _track;
     _track = null;
     // 退出時は removePublishedTrack が room の切断と競合するため呼ばず、端末だけ解放する。
@@ -359,10 +305,7 @@ class VoiceCameraController {
     _track = track;
     _publication = publication;
     _facing = facing;
-    _networkType = network;
-    _startNetworkMonitor(gen, track);
-    // 開始待ち（権限ダイアログ〜publish）の間に回線が切り替わっていた場合に追従する。
-    unawaited(_reconcileNetworkAfterStart(gen, track));
+    _encodingApplier.start(network, gen, track);
     final localId = _localStreamId();
     if (localId != null) _onStreamStarted(localId);
     // E2EE ルームでは自分の鍵インデックスを映像の送信側にも適用する。
@@ -371,8 +314,7 @@ class VoiceCameraController {
   }
 
   Future<void> _stopLocalCamera() async {
-    _cancelNetworkMonitor();
-    _cancelEncodingRetry();
+    _encodingApplier.cancel();
     // 先にフィールドを空にし、停止待ちの間に再開始・参照されないようにする。
     final track = _track;
     final publication = track == null
@@ -456,153 +398,8 @@ class VoiceCameraController {
   }
 
   /// 配信中のカメラへ現在の回線種別に応じたビットレート・フレームレートを即時反映する。
-  ///
-  /// 設定変更と回線切替が重なっても `sender.setParameters` とロールバックが
-  /// 競合しないよう、実行を直列化して常に最新の設定・回線種別を適用する。
-  /// simulcast を使わない設定なのでエンコーディングは 1 つ。ネゴシエーション前などで
-  /// `sender` や `encodings` が未確立の場合は短時間リトライして確立後に反映する。
-  Future<void> applyEncoding(BroadcastSettings settings) async {
-    _pendingEncodingApply = true;
-    if (_applyingEncoding) return;
-    _applyingEncoding = true;
-    try {
-      while (_pendingEncodingApply) {
-        _pendingEncodingApply = false;
-        final track = _track;
-        if (track == null) {
-          _cancelEncodingRetry();
-          return;
-        }
-        final ready = await _applyEncodingOnce(_broadcastSettings(), track);
-        if (ready) {
-          _cancelEncodingRetry();
-        } else if (identical(_track, track)) {
-          _scheduleEncodingRetry(_generation(), track);
-        }
-      }
-    } finally {
-      _applyingEncoding = false;
-    }
-  }
-
-  /// `sender` / `encodings` が利用可能なら適用して true、未確立なら false を返す。
-  Future<bool> _applyEncodingOnce(
-    BroadcastSettings settings,
-    lk.LocalVideoTrack track,
-  ) async {
-    final sender = track.sender;
-    if (sender == null) {
-      log('voice').fine('カメラの sender が未確立のため、エンコーディング反映を保留します');
-      return false;
-    }
-    try {
-      final params = sender.parameters;
-      final encodings = params.encodings;
-      if (encodings == null || encodings.isEmpty) {
-        log('voice').fine('カメラのエンコーディングが未確立のため、設定の即時反映を保留します');
-        return false;
-      }
-      final quality = settings.cameraQualityFor(_networkType);
-      final maxBitrate = clampCameraBitrateKbps(quality.bitrateKbps) * 1000;
-      const maxFramerate = kCameraFps;
-      final previous = [
-        for (final e in encodings) (e.maxBitrate, e.maxFramerate),
-      ];
-      void rollback() {
-        for (var i = 0; i < encodings.length; i++) {
-          encodings[i].maxBitrate = previous[i].$1;
-          encodings[i].maxFramerate = previous[i].$2;
-        }
-      }
-
-      var changed = false;
-      for (final encoding in encodings) {
-        if (encoding.maxBitrate != maxBitrate) {
-          encoding.maxBitrate = maxBitrate;
-          changed = true;
-        }
-        if (encoding.maxFramerate != maxFramerate) {
-          encoding.maxFramerate = maxFramerate;
-          changed = true;
-        }
-      }
-      if (!changed) return true;
-      try {
-        final result = await sender.setParameters(params);
-        if (!result) {
-          rollback();
-          log('voice').warning('カメラのビットレート・フレームレートの反映が拒否されました');
-        }
-      } on Object catch (e) {
-        rollback();
-        log('voice').warning('カメラのビットレート・フレームレートの反映に失敗しました', e);
-      }
-    } on Object catch (e) {
-      log('voice').warning('カメラのビットレート・フレームレートの反映に失敗しました', e);
-    }
-    return true;
-  }
-
-  void _scheduleEncodingRetry(int gen, lk.LocalVideoTrack track) {
-    if (_encodingRetryTimer != null) return;
-    if (_encodingRetryCount >= _maxEncodingRetryCount) {
-      log('voice').fine('カメラのエンコーディング未確立リトライ上限に達したため次回開始時に反映します');
-      return;
-    }
-    _encodingRetryCount++;
-    _encodingRetryTimer = Timer(_encodingRetryDelay, () {
-      _encodingRetryTimer = null;
-      if (gen != _generation() || !identical(_track, track)) return;
-      unawaited(applyEncoding(_broadcastSettings()));
-    });
-  }
-
-  void _cancelEncodingRetry() {
-    _encodingRetryTimer?.cancel();
-    _encodingRetryTimer = null;
-    _encodingRetryCount = 0;
-  }
-
-  Future<void> _reconcileNetworkAfterStart(
-    int gen,
-    lk.LocalVideoTrack track,
-  ) async {
-    final seq = _networkEventSeq;
-    CameraNetworkType current;
-    try {
-      current = await _networkMonitor.currentNetwork();
-    } on Object catch (e) {
-      log('voice').fine('カメラ開始後の回線種別再確認に失敗しました', e);
-      return;
-    }
-    if (gen != _generation() || !identical(_track, track)) return;
-    // 待機中に新しい回線イベントが処理済みなら古い再確認結果を破棄する。
-    if (seq != _networkEventSeq) return;
-    if (current == _networkType) return;
-    _networkType = current;
-    await applyEncoding(_broadcastSettings());
-  }
-
-  void _startNetworkMonitor(int gen, lk.LocalVideoTrack track) {
-    _cancelNetworkMonitor();
-    _networkSub = _networkMonitor.onNetworkChanged.listen(
-      (next) {
-        if (gen != _generation() || !identical(_track, track)) return;
-        _networkEventSeq++;
-        if (next == _networkType) return;
-        _networkType = next;
-        unawaited(applyEncoding(_broadcastSettings()));
-      },
-      onError: (Object e, StackTrace s) {
-        log('voice').fine('カメラの回線監視でエラーが発生しました', e, s);
-      },
-    );
-  }
-
-  void _cancelNetworkMonitor() {
-    unawaited(_networkSub?.cancel());
-    _networkSub = null;
-  }
+  Future<void> applyEncoding(BroadcastSettings settings) =>
+      _encodingApplier.applyEncoding(settings);
 
   /// カメラ向きを LiveKit の [lk.CameraPosition] へ変換する。
   static lk.CameraPosition toLivekitCameraPosition(VoiceCameraFacing facing) =>

@@ -2659,7 +2659,7 @@ abstract class AppLocalizations {
   /// **'ビットレート'**
   String get voiceCameraBitrateTitle;
 
-  /// No description provided for @voiceCameraBitrateValue.
+  /// ビットレートの表示形式（例: 3000 kbps）
   ///
   /// In ja, this message translates to:
   /// **'{value} kbps'**
