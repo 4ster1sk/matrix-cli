@@ -226,6 +226,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
+    when(() => controller.state).thenReturn(callState);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -534,7 +535,7 @@ void main() {
   });
 
   group('VoiceChannelView カメラボタン', () {
-    testWidgets('カメラ対応プラットフォームでは参加中に表示し、押下で開始する', (tester) async {
+    testWidgets('カメラ対応プラットフォームでは参加中に表示し、確認ダイアログの確定で開始する', (tester) async {
       await pumpCall(
         tester,
         callState: joinedState(),
@@ -547,11 +548,110 @@ void main() {
 
       await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text(l10n.voiceCameraStartConfirmTitle), findsOneWidget);
+      expect(find.text(l10n.voiceCameraStartConfirmBody), findsOneWidget);
+      expect(find.text(l10n.commonCancel), findsOneWidget);
+      expect(find.text(l10n.voiceCameraStartConfirmAction), findsOneWidget);
+      // 確定前は開始しない。
+      verifyNever(() => controller.setCameraEnabled(any()));
+
+      await tester.tap(find.text(l10n.voiceCameraStartConfirmAction));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(AlertDialog), findsNothing);
       verify(() => controller.setCameraEnabled(true)).called(1);
     });
 
-    testWidgets('再接続中でも配信中ならカメラを OFF にできる', (tester) async {
+    testWidgets('確認ダイアログでキャンセルすると開始しない', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      await tester.tap(find.text(l10n.commonCancel));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(AlertDialog), findsNothing);
+      verifyNever(() => controller.setCameraEnabled(any()));
+    });
+
+    testWidgets('確認ダイアログのバリアタップでは開始しない', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      // ダイアログの外側（左上のバリア）をタップして閉じる。
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(AlertDialog), findsNothing);
+      verifyNever(() => controller.setCameraEnabled(any()));
+    });
+
+    testWidgets('確認ダイアログ表示中に再接続状態になったら開始しない', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      when(() => controller.state)
+          .thenReturn(joinedState(status: VoiceConnectionStatus.reconnecting));
+      await tester.tap(find.text(l10n.voiceCameraStartConfirmAction));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(l10n.voiceCameraNotConnected), findsOneWidget);
+      verifyNever(() => controller.setCameraEnabled(any()));
+    });
+
+    testWidgets('確認ダイアログ表示中に別ルームへ移動したら開始しない', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      when(() => controller.state)
+          .thenReturn(joinedState().copyWith(roomId: '!other:example.org'));
+      await tester.tap(find.text(l10n.voiceCameraStartConfirmAction));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(l10n.voiceCameraNotConnected), findsOneWidget);
+      verifyNever(() => controller.setCameraEnabled(any()));
+    });
+
+    testWidgets('再接続中でも配信中なら確認ダイアログなしでカメラを OFF にできる', (tester) async {
       await pumpCall(
         tester,
         callState: joinedState(
@@ -567,6 +667,7 @@ void main() {
       await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
       await tester.pump();
 
+      expect(find.byType(AlertDialog), findsNothing);
       verify(() => controller.setCameraEnabled(false)).called(1);
     });
 
@@ -649,6 +750,9 @@ void main() {
       );
 
       await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text(l10n.voiceCameraStartConfirmAction));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
