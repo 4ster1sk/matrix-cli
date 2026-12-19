@@ -98,7 +98,8 @@ import 'voice_error_format.dart';
 import 'voice_models.dart';
 import 'voice_sound_effect_player.dart';
 
-export 'controller/voice_camera_controller.dart' show CameraTrackFactory;
+export 'controller/voice_camera_controller.dart'
+    show CameraNetworkMonitor, CameraTrackFactory;
 export 'controller/voice_capture.dart';
 export 'controller/voice_screen_share_controller.dart'
     show
@@ -139,6 +140,7 @@ class VoiceController {
     RemoteAudioVolumeApplier? applyRemoteVolume,
     RemoteAudioNoiseSuppressionApplier? applyRemoteNoiseSuppression,
     CameraTrackFactory? cameraTrackFactory,
+    CameraNetworkMonitor? cameraNetworkMonitor,
     ScreenShareTracksFactory? screenShareTracksFactory,
     DesktopSourcesFetcher? desktopSourcesFetcher,
     VoiceSoundEffectPlayer? soundEffects,
@@ -169,6 +171,7 @@ class VoiceController {
     );
     _camera = VoiceCameraController(
       trackFactory: cameraTrackFactory ?? lk.LocalVideoTrack.createCameraTrack,
+      networkMonitor: cameraNetworkMonitor,
       room: () => _lkRoom,
       isConnected: () => _state.status == VoiceConnectionStatus.connected,
       generation: () => _generation,
@@ -301,6 +304,8 @@ class VoiceController {
       rebuildParticipants: _rebuildParticipants,
       activeOrStartingCameraFacing: () => _camera.activeOrStartingFacing,
       setCameraEnabled: _camera.setEnabled,
+      cameraActive: () => _camera.isActive,
+      applyCameraEncoding: _camera.applyEncoding,
       screenShareSharing: () => _screenShare.isSharing,
       applyScreenShareEncoding: _screenShare.applyEncoding,
     );

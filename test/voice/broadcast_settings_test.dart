@@ -1,9 +1,11 @@
 // 配信設定（カメラの有効な向き・初期カメラ向き・画面共有）のモデルと JSON
 // 後方互換、画面共有のキャプチャ／配信オプション構築のテスト。
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/screen_share_options.dart';
 import 'package:sardry/features/voice/voice_models.dart';
 
 void main() {
@@ -575,6 +577,210 @@ void main() {
         expect(options.videoCodec, codec.name);
         expect(options.backupVideoCodec.enabled, isFalse, reason: codec.name);
       }
+    });
+  });
+
+  group('classifyCameraNetwork', () {
+    test('Wi-Fi や有線を含む場合は Wi-Fi 扱いになる', () {
+      expect(
+        classifyCameraNetwork([ConnectivityResult.wifi]),
+        CameraNetworkType.wifi,
+      );
+      expect(
+        classifyCameraNetwork([ConnectivityResult.ethernet]),
+        CameraNetworkType.wifi,
+      );
+      expect(
+        classifyCameraNetwork([
+          ConnectivityResult.wifi,
+          ConnectivityResult.vpn,
+        ]),
+        CameraNetworkType.wifi,
+      );
+      expect(
+        classifyCameraNetwork([
+          ConnectivityResult.wifi,
+          ConnectivityResult.mobile,
+        ]),
+        CameraNetworkType.wifi,
+      );
+    });
+
+    test('Wi-Fi を含まずモバイル回線を含む場合はモバイル扱いになる', () {
+      expect(
+        classifyCameraNetwork([ConnectivityResult.mobile]),
+        CameraNetworkType.mobile,
+      );
+      expect(
+        classifyCameraNetwork([
+          ConnectivityResult.mobile,
+          ConnectivityResult.vpn,
+        ]),
+        CameraNetworkType.mobile,
+      );
+    });
+
+    test('空や none の場合は tryClassify が null、classify は Wi-Fi にフォールバックする', () {
+      expect(tryClassifyCameraNetwork(const []), isNull);
+      expect(tryClassifyCameraNetwork([ConnectivityResult.none]), isNull);
+      expect(classifyCameraNetwork(const []), CameraNetworkType.wifi);
+      expect(
+        classifyCameraNetwork([ConnectivityResult.none]),
+        CameraNetworkType.wifi,
+      );
+    });
+  });
+
+  group('BroadcastSettings カメラ画質設定', () {
+    test('既定では Wi-Fi 720p/3000kbps、モバイル 720p/1200kbps', () {
+      const s = BroadcastSettings();
+      expect(s.cameraWifiQuality, kDefaultCameraWifiQuality);
+      expect(s.cameraWifiQuality.resolution, CameraResolution.p720);
+      expect(s.cameraWifiQuality.bitrateKbps, 3000);
+
+      expect(s.cameraMobileQuality, kDefaultCameraMobileQuality);
+      expect(s.cameraMobileQuality.resolution, CameraResolution.p720);
+      expect(s.cameraMobileQuality.bitrateKbps, 1200);
+    });
+
+    test('withCameraQuality と copyWith が回線別にクランプして更新する', () {
+      final s = const BroadcastSettings()
+          .withCameraQuality(
+            CameraNetworkType.wifi,
+            const CameraQualityProfile(
+              resolution: CameraResolution.p1080,
+              bitrateKbps: 100,
+            ),
+          )
+          .withCameraQuality(
+            CameraNetworkType.mobile,
+            const CameraQualityProfile(
+              resolution: CameraResolution.p480,
+              bitrateKbps: 20000,
+            ),
+          );
+
+      expect(s.cameraWifiQuality.resolution, CameraResolution.p1080);
+      expect(s.cameraWifiQuality.bitrateKbps, kMinCameraBitrateKbps);
+
+      expect(s.cameraMobileQuality.resolution, CameraResolution.p480);
+      expect(s.cameraMobileQuality.bitrateKbps, kMaxCameraBitrateKbps);
+
+      // モバイル回線でも下限は Wi-Fi と同じ kMinCameraBitrateKbps にクランプされる。
+      final low = const BroadcastSettings().withCameraQuality(
+        CameraNetworkType.mobile,
+        const CameraQualityProfile(bitrateKbps: 100),
+      );
+      expect(low.cameraMobileQuality.bitrateKbps, kMinCameraBitrateKbps);
+      expect(kMinCameraBitrateKbps, 500);
+      expect(kMaxCameraBitrateKbps, 10000);
+    });
+
+    test('JSON 往復と旧 JSON・型不正時のフォールバック', () {
+      final original = const BroadcastSettings()
+          .withCameraQuality(
+            CameraNetworkType.wifi,
+            const CameraQualityProfile(
+              resolution: CameraResolution.p1080,
+              bitrateKbps: 5000,
+            ),
+          )
+          .withCameraQuality(
+            CameraNetworkType.mobile,
+            const CameraQualityProfile(
+              resolution: CameraResolution.p480,
+              bitrateKbps: 800,
+            ),
+          );
+      final restored = BroadcastSettings.fromJson(original.toJson());
+      expect(restored, original);
+      // フレームレートは固定値のためカメラ画質の JSON に含めない。
+      final wifiJson =
+          original.toJson()['cameraWifiQuality'] as Map<String, Object?>;
+      expect(wifiJson.containsKey('fps'), isFalse);
+
+      // 旧 JSON（カメラ画質キーなし）は既定値にフォールバックする。
+      final legacy = BroadcastSettings.fromJson({
+        'backCameraEnabled': true,
+        'frontCameraEnabled': false,
+      });
+      expect(legacy.cameraWifiQuality, kDefaultCameraWifiQuality);
+      expect(legacy.cameraMobileQuality, kDefaultCameraMobileQuality);
+
+      // 型不正・範囲外は安全にフォールバック／クランプする。
+      final broken = BroadcastSettings.fromJson({
+        'cameraWifiQuality': 'invalid',
+        'cameraMobileQuality': {'resolution': 'unknown', 'bitrateKbps': 50},
+      });
+      expect(broken.cameraWifiQuality, kDefaultCameraWifiQuality);
+      expect(broken.cameraMobileQuality.resolution, CameraResolution.p720);
+      expect(broken.cameraMobileQuality.bitrateKbps, kMinCameraBitrateKbps);
+    });
+  });
+
+  group('buildCameraCaptureOptions / buildCameraPublishOptions', () {
+    test('回線種別に応じた解像度・ビットレートと固定 30fps・simulcast:false を組み立てる', () {
+      final settings = const BroadcastSettings()
+          .withCameraQuality(
+            CameraNetworkType.wifi,
+            const CameraQualityProfile(
+              resolution: CameraResolution.p1080,
+              bitrateKbps: 6000,
+            ),
+          )
+          .withCameraQuality(
+            CameraNetworkType.mobile,
+            const CameraQualityProfile(
+              resolution: CameraResolution.p480,
+              bitrateKbps: 900,
+            ),
+          );
+
+      final wifiCapture = buildCameraCaptureOptions(
+        settings,
+        facing: VoiceCameraFacing.front,
+        network: CameraNetworkType.wifi,
+      );
+      expect(wifiCapture.cameraPosition, lk.CameraPosition.front);
+      expect(wifiCapture.maxFrameRate, isNull);
+      expect(
+        wifiCapture.params.dimensions,
+        const lk.VideoDimensions(1920, 1080),
+      );
+      expect(wifiCapture.params.encoding?.maxFramerate, 30);
+      expect(wifiCapture.params.encoding?.maxBitrate, 6000000);
+
+      final wifiPublish = buildCameraPublishOptions(
+        settings,
+        network: CameraNetworkType.wifi,
+      );
+      expect(wifiPublish.simulcast, isFalse);
+      expect(
+        wifiPublish.degradationPreference,
+        lk.DegradationPreference.balanced,
+      );
+      expect(wifiPublish.videoEncoding?.maxBitrate, 6000000);
+      expect(wifiPublish.videoEncoding?.maxFramerate, kCameraFps);
+
+      final mobileCapture = buildCameraCaptureOptions(
+        settings,
+        facing: VoiceCameraFacing.back,
+        network: CameraNetworkType.mobile,
+      );
+      expect(mobileCapture.cameraPosition, lk.CameraPosition.back);
+      expect(
+        mobileCapture.params.dimensions,
+        const lk.VideoDimensions(854, 480),
+      );
+      expect(mobileCapture.params.encoding?.maxFramerate, kCameraFps);
+
+      final mobilePublish = buildCameraPublishOptions(
+        settings,
+        network: CameraNetworkType.mobile,
+      );
+      expect(mobilePublish.simulcast, isFalse);
+      expect(mobilePublish.videoEncoding?.maxBitrate, 900000);
+      expect(mobilePublish.videoEncoding?.maxFramerate, kCameraFps);
     });
   });
 }
