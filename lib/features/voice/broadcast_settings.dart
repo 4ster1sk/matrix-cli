@@ -86,26 +86,17 @@ const List<int> kCameraFpsOptions = [
   kMaxCameraFps,
 ];
 
-/// Wi-Fi 時のカメラ配信ビットレートの最小値（kbps）。
-const int kMinCameraWifiBitrateKbps = 500;
+/// カメラ配信ビットレートの最小値（kbps）。Wi-Fi / モバイル回線で共通。
+const int kMinCameraBitrateKbps = 500;
 
 /// Wi-Fi 時のカメラ配信ビットレートの既定値（kbps）。
 const int kDefaultCameraWifiBitrateKbps = 3000;
 
-/// モバイル回線時のカメラ配信ビットレートの最小値（kbps）。
-const int kMinCameraMobileBitrateKbps = 300;
-
 /// モバイル回線時のカメラ配信ビットレートの既定値（kbps）。
 const int kDefaultCameraMobileBitrateKbps = 1200;
 
-/// カメラ配信ビットレートの最大値（kbps）。
+/// カメラ配信ビットレートの最大値（kbps）。Wi-Fi / モバイル回線で共通。
 const int kMaxCameraBitrateKbps = 10000;
-
-/// 指定回線におけるカメラ配信ビットレートの最小値（kbps）。
-int minCameraBitrateKbps(CameraNetworkType network) => switch (network) {
-  CameraNetworkType.wifi => kMinCameraWifiBitrateKbps,
-  CameraNetworkType.mobile => kMinCameraMobileBitrateKbps,
-};
 
 /// カメラ配信のフレームレートを 5 / 30 / 60 fps のいずれかに正規化する。
 ///
@@ -123,9 +114,9 @@ int clampCameraFps(int fps) {
   return best;
 }
 
-/// カメラ配信のビットレートを回線ごとの許容範囲に丸める。
-int clampCameraBitrateKbps(int kbps, {required CameraNetworkType network}) =>
-    kbps.clamp(minCameraBitrateKbps(network), kMaxCameraBitrateKbps).toInt();
+/// カメラ配信のビットレートを許容範囲に丸める。
+int clampCameraBitrateKbps(int kbps) =>
+    kbps.clamp(kMinCameraBitrateKbps, kMaxCameraBitrateKbps).toInt();
 
 /// 回線種別ごとのカメラ配信画質設定（解像度・フレームレート・ビットレート）。
 @immutable
@@ -144,22 +135,17 @@ class CameraQualityProfile {
     CameraResolution? resolution,
     int? fps,
     int? bitrateKbps,
-    required CameraNetworkType network,
   }) => CameraQualityProfile(
     resolution: resolution ?? this.resolution,
     fps: clampCameraFps(fps ?? this.fps),
-    bitrateKbps: clampCameraBitrateKbps(
-      bitrateKbps ?? this.bitrateKbps,
-      network: network,
-    ),
+    bitrateKbps: clampCameraBitrateKbps(bitrateKbps ?? this.bitrateKbps),
   );
 
-  CameraQualityProfile clamped(CameraNetworkType network) =>
-      CameraQualityProfile(
-        resolution: resolution,
-        fps: clampCameraFps(fps),
-        bitrateKbps: clampCameraBitrateKbps(bitrateKbps, network: network),
-      );
+  CameraQualityProfile clamped() => CameraQualityProfile(
+    resolution: resolution,
+    fps: clampCameraFps(fps),
+    bitrateKbps: clampCameraBitrateKbps(bitrateKbps),
+  );
 
   Map<String, Object?> toJson() => {
     'resolution': resolution.name,
@@ -169,7 +155,6 @@ class CameraQualityProfile {
 
   factory CameraQualityProfile.fromJson(
     Map<String, Object?> json, {
-    required CameraNetworkType network,
     required CameraQualityProfile defaults,
   }) {
     T? field<T>(String key) {
@@ -187,7 +172,6 @@ class CameraQualityProfile {
       fps: clampCameraFps(field<int>('fps') ?? defaults.fps),
       bitrateKbps: clampCameraBitrateKbps(
         field<int>('bitrateKbps') ?? defaults.bitrateKbps,
-        network: network,
       ),
     );
   }
@@ -440,11 +424,10 @@ class BroadcastSettings with _$BroadcastSettings {
       backCameraEnabled: back,
       frontCameraEnabled: front,
       defaultCameraFacing: facing,
-      cameraWifiQuality: (cameraWifiQuality ?? this.cameraWifiQuality).clamped(
-        CameraNetworkType.wifi,
-      ),
+      cameraWifiQuality: (cameraWifiQuality ?? this.cameraWifiQuality)
+          .clamped(),
       cameraMobileQuality: (cameraMobileQuality ?? this.cameraMobileQuality)
-          .clamped(CameraNetworkType.mobile),
+          .clamped(),
       screenShareResolution:
           screenShareResolution ?? this.screenShareResolution,
       screenShareFps: clampScreenShareFps(
@@ -504,7 +487,6 @@ class BroadcastSettings with _$BroadcastSettings {
 
     CameraQualityProfile qualityField(
       String key,
-      CameraNetworkType network,
       CameraQualityProfile defaults,
     ) {
       final v = json[key];
@@ -515,7 +497,6 @@ class BroadcastSettings with _$BroadcastSettings {
       }
       return CameraQualityProfile.fromJson(
         v.cast<String, Object?>(),
-        network: network,
         defaults: defaults,
       );
     }
@@ -536,14 +517,9 @@ class BroadcastSettings with _$BroadcastSettings {
       backCameraEnabled: backCameraEnabled,
       frontCameraEnabled: frontCameraEnabled,
       defaultCameraFacing: defaultCameraFacing,
-      cameraWifiQuality: qualityField(
-        'cameraWifiQuality',
-        CameraNetworkType.wifi,
-        d.cameraWifiQuality,
-      ),
+      cameraWifiQuality: qualityField('cameraWifiQuality', d.cameraWifiQuality),
       cameraMobileQuality: qualityField(
         'cameraMobileQuality',
-        CameraNetworkType.mobile,
         d.cameraMobileQuality,
       ),
       screenShareResolution: ScreenShareResolution.values.firstWhere(
@@ -749,8 +725,7 @@ lk.CameraCaptureOptions buildCameraCaptureOptions(
 }) {
   final quality = settings.cameraQualityFor(network);
   final fps = clampCameraFps(quality.fps);
-  final bitrate =
-      clampCameraBitrateKbps(quality.bitrateKbps, network: network) * 1000;
+  final bitrate = clampCameraBitrateKbps(quality.bitrateKbps) * 1000;
   return lk.CameraCaptureOptions(
     cameraPosition: facing == VoiceCameraFacing.front
         ? lk.CameraPosition.front
@@ -774,8 +749,7 @@ lk.VideoPublishOptions buildCameraPublishOptions(
   return lk.VideoPublishOptions(
     simulcast: false,
     videoEncoding: lk.VideoEncoding(
-      maxBitrate:
-          clampCameraBitrateKbps(quality.bitrateKbps, network: network) * 1000,
+      maxBitrate: clampCameraBitrateKbps(quality.bitrateKbps) * 1000,
       maxFramerate: clampCameraFps(quality.fps),
     ),
     degradationPreference: lk.DegradationPreference.balanced,

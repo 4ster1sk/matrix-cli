@@ -431,7 +431,7 @@ void main() {
       tester.view.physicalSize = const Size(360, 800);
       await tester.pumpAndSettle();
 
-      // Wi-Fi タブのビットレートスライダーは下限 500 kbps。
+      // Wi-Fi タブのビットレートスライダーは下限 500 kbps、上限 10000 kbps。
       final bitrateFinder = find.byKey(
         const Key('cameraSettings.bitrateSlider'),
       );
@@ -441,8 +441,10 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       final wifiSlider = tester.widget<Slider>(bitrateFinder);
-      expect(wifiSlider.min, kMinCameraWifiBitrateKbps.toDouble());
+      expect(wifiSlider.min, kMinCameraBitrateKbps.toDouble());
+      expect(wifiSlider.min, 500);
       expect(wifiSlider.max, kMaxCameraBitrateKbps.toDouble());
+      expect(wifiSlider.max, 10000);
       wifiSlider.onChangeEnd?.call(5000);
       await tester.pumpAndSettle();
 
@@ -453,7 +455,7 @@ void main() {
         kDefaultCameraMobileBitrateKbps,
       );
 
-      // モバイル回線タブへ切り替えると下限 300 kbps になり、独立して更新できる。
+      // モバイル回線タブでも下限 500 kbps / 上限 10000 kbps で、独立して更新できる。
       final mobileTab = find.byKey(
         const Key('cameraSettings.networkTab.mobile'),
       );
@@ -471,12 +473,17 @@ void main() {
         scrollable: find.byType(Scrollable).first,
       );
       final mobileSlider = tester.widget<Slider>(bitrateFinder);
-      expect(mobileSlider.min, kMinCameraMobileBitrateKbps.toDouble());
+      expect(mobileSlider.min, kMinCameraBitrateKbps.toDouble());
+      expect(mobileSlider.min, 500);
+      expect(mobileSlider.max, kMaxCameraBitrateKbps.toDouble());
+      expect(mobileSlider.max, 10000);
+      // 下限未満（400 kbps）を設定しようとしても 500 kbps にクランプされる。
       mobileSlider.onChangeEnd?.call(400);
       await tester.pumpAndSettle();
 
       current = container.read(broadcastSettingsProvider).value!;
-      expect(current.cameraMobileQuality.bitrateKbps, 400);
+      expect(current.cameraMobileQuality.bitrateKbps, kMinCameraBitrateKbps);
+      expect(current.cameraMobileQuality.bitrateKbps, 500);
       expect(current.cameraWifiQuality.bitrateKbps, 5000);
     });
 

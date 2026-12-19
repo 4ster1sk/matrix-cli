@@ -503,9 +503,7 @@ class VoiceCameraController {
         return false;
       }
       final quality = settings.cameraQualityFor(_networkType);
-      final maxBitrate =
-          clampCameraBitrateKbps(quality.bitrateKbps, network: _networkType) *
-          1000;
+      final maxBitrate = clampCameraBitrateKbps(quality.bitrateKbps) * 1000;
       final maxFramerate = clampCameraFps(quality.fps);
       final previous = [
         for (final e in encodings) (e.maxBitrate, e.maxFramerate),

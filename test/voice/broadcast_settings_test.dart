@@ -665,11 +665,20 @@ void main() {
 
       expect(s.cameraWifiQuality.resolution, CameraResolution.p1080);
       expect(s.cameraWifiQuality.fps, kMaxCameraFps);
-      expect(s.cameraWifiQuality.bitrateKbps, kMinCameraWifiBitrateKbps);
+      expect(s.cameraWifiQuality.bitrateKbps, kMinCameraBitrateKbps);
 
       expect(s.cameraMobileQuality.resolution, CameraResolution.p480);
       expect(s.cameraMobileQuality.fps, kMinCameraFps);
       expect(s.cameraMobileQuality.bitrateKbps, kMaxCameraBitrateKbps);
+
+      // モバイル回線でも下限は Wi-Fi と同じ kMinCameraBitrateKbps にクランプされる。
+      final low = const BroadcastSettings().withCameraQuality(
+        CameraNetworkType.mobile,
+        const CameraQualityProfile(bitrateKbps: 100),
+      );
+      expect(low.cameraMobileQuality.bitrateKbps, kMinCameraBitrateKbps);
+      expect(kMinCameraBitrateKbps, 500);
+      expect(kMaxCameraBitrateKbps, 10000);
     });
 
     test('fps は 5 / 30 / 60 のうち最も近い値へ正規化し、同距離なら小さい方', () {
@@ -726,10 +735,7 @@ void main() {
       expect(broken.cameraWifiQuality, kDefaultCameraWifiQuality);
       expect(broken.cameraMobileQuality.resolution, CameraResolution.p720);
       expect(broken.cameraMobileQuality.fps, kMinCameraFps);
-      expect(
-        broken.cameraMobileQuality.bitrateKbps,
-        kMinCameraMobileBitrateKbps,
-      );
+      expect(broken.cameraMobileQuality.bitrateKbps, kMinCameraBitrateKbps);
     });
   });
 

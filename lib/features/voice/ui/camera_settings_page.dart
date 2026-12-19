@@ -55,9 +55,8 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
     // モバイル以外では回線種別の切替 UI を出さないため、常に Wi-Fi 側を使う。
     final network = isMobile ? _selectedNetwork : CameraNetworkType.wifi;
     final quality = settings.cameraQualityFor(network);
-    final minBitrate = minCameraBitrateKbps(network);
     final bitrate = (_draggingBitrate ?? quality.bitrateKbps.toDouble()).clamp(
-      minBitrate.toDouble(),
+      kMinCameraBitrateKbps.toDouble(),
       kMaxCameraBitrateKbps.toDouble(),
     );
 
@@ -161,7 +160,7 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
                         network,
                         s
                             .cameraQualityFor(network)
-                            .copyWith(resolution: resolution, network: network),
+                            .copyWith(resolution: resolution),
                       ),
                     ),
                   ),
@@ -183,9 +182,7 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
                     onChanged: (next) => _update(
                       (s) => s.withCameraQuality(
                         network,
-                        s
-                            .cameraQualityFor(network)
-                            .copyWith(fps: next, network: network),
+                        s.cameraQualityFor(network).copyWith(fps: next),
                       ),
                     ),
                   ),
@@ -198,22 +195,20 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
                   sliderKey: const Key('cameraSettings.bitrateSlider'),
                   title: l10n.voiceCameraBitrateTitle,
                   formatValue: l10n.voiceCameraBitrateValue,
-                  min: minBitrate,
+                  min: kMinCameraBitrateKbps,
                   max: kMaxCameraBitrateKbps,
                   // 100 kbps 刻み。
-                  divisions: (kMaxCameraBitrateKbps - minBitrate) ~/ 100,
+                  divisions:
+                      (kMaxCameraBitrateKbps - kMinCameraBitrateKbps) ~/ 100,
                   value: bitrate,
-                  clampValue: (v) =>
-                      clampCameraBitrateKbps(v, network: network),
+                  clampValue: clampCameraBitrateKbps,
                   onChanged: (v) => setState(() => _draggingBitrate = v),
                   onChangeEnd: (next) {
                     setState(() => _draggingBitrate = null);
                     _update(
                       (s) => s.withCameraQuality(
                         network,
-                        s
-                            .cameraQualityFor(network)
-                            .copyWith(bitrateKbps: next, network: network),
+                        s.cameraQualityFor(network).copyWith(bitrateKbps: next),
                       ),
                     );
                   },
