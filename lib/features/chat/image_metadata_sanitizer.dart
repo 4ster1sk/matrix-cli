@@ -107,7 +107,8 @@ bool? _isHeicFtyp(Uint8List bytes) {
     return null;
   }
   final boxSize = _readU32BE(bytes, 0);
-  final end = boxSize >= 16 && boxSize <= bytes.length ? boxSize : bytes.length;
+  if (boxSize != 0 && boxSize < 16) return null;
+  final end = boxSize == 0 || boxSize > bytes.length ? bytes.length : boxSize;
   final major = _ascii(bytes, 8, 12);
   if (major == null) return null;
   if (_heicBrands.contains(major)) return true;

@@ -17,6 +17,9 @@ class MainActivity : FlutterActivity() {
     private val imageExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    @Volatile
+    private var destroyed = false
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.tomadoi.app.sardry/audio")
@@ -46,8 +49,11 @@ class MainActivity : FlutterActivity() {
                         }
                         // デコードと JPEG 圧縮は重いので UI スレッドで行わない。
                         imageExecutor.execute {
+                            if (destroyed) return@execute
                             val jpeg = convertHeicToJpeg(bytes, quality)
-                            mainHandler.post { result.success(jpeg) }
+                            if (!destroyed) {
+                                mainHandler.post { if (!destroyed) result.success(jpeg) }
+                            }
                         }
                     }
                     else -> result.notImplemented()
@@ -56,8 +62,9 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         audioExecutor.shutdown()
-        imageExecutor.shutdown()
+        imageExecutor.shutdownNow()
         super.onDestroy()
     }
 

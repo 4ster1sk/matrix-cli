@@ -93,7 +93,7 @@ Future<List<PreparedAttachment>> prepareAttachmentsForComposer(
     if (isHeicBytes(file.bytes, fileName: file.name)) {
       final converted = await _convertHeic(file, heicConverter);
       if (converted != null) {
-        final sanitized = await sanitizeImageMetadata(converted);
+        final sanitized = await _sanitizeOrOriginal(converted, file.name);
         prepared[i] = PreparedAttachment(
           replaceExtensionWithJpg(file.name),
           sanitized,
@@ -102,7 +102,7 @@ Future<List<PreparedAttachment>> prepareAttachmentsForComposer(
         unconverted[i] = file;
       }
     } else {
-      final sanitized = await sanitizeImageMetadata(file.bytes);
+      final sanitized = await _sanitizeOrOriginal(file.bytes, file.name);
       prepared[i] = PreparedAttachment(file.name, sanitized);
     }
   }
@@ -124,6 +124,15 @@ Future<List<PreparedAttachment>> prepareAttachmentsForComposer(
   }
 
   return [for (final file in prepared) ?file];
+}
+
+Future<Uint8List> _sanitizeOrOriginal(Uint8List bytes, String name) async {
+  try {
+    return await sanitizeImageMetadata(bytes);
+  } on Object catch (e, s) {
+    log('chat').warning('画像メタデータを除去できませんでした: $name', e, s);
+    return bytes;
+  }
 }
 
 Future<Uint8List?> _convertHeic(

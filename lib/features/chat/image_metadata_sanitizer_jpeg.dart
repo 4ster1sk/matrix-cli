@@ -53,15 +53,24 @@ Uint8List _sanitizeJpeg(Uint8List bytes) {
   final keepExif = _isRotationOrientation(orientation);
 
   final out = BytesBuilder(copy: false)..add(const [0xFF, 0xD8]);
-  // APP0 が先頭セグメントならその直後、なければ SOI 直後に挿入する。
-  var firstMarker = 0;
+  // JFIF APP0 が先頭セグメントならその直後、なければ SOI 直後に挿入する。
+  var firstIsJfif = false;
   var probe = 2;
   while (probe < bytes.length && bytes[probe] == 0xFF) {
     probe++;
   }
-  if (probe < bytes.length) firstMarker = bytes[probe];
+  if (probe + 3 <= bytes.length && bytes[probe] == 0xE0) {
+    final segmentLength = _readU16BE(bytes, probe + 1);
+    final payloadStart = probe + 3;
+    if (segmentLength >= 7 && payloadStart + 5 <= bytes.length) {
+      firstIsJfif = _startsWith(
+        Uint8List.sublistView(bytes, payloadStart, payloadStart + 5),
+        const [0x4A, 0x46, 0x49, 0x46, 0x00],
+      );
+    }
+  }
   var inserted = false;
-  if (keepExif && firstMarker != 0xE0) {
+  if (keepExif && !firstIsJfif) {
     out.add(_minimalJpegExifSegment(orientation!));
     inserted = true;
   }
@@ -93,8 +102,8 @@ Uint8List _sanitizeJpeg(Uint8List bytes) {
 
     var keep = true;
     switch (marker) {
-      case 0xE0: // APP0 (JFIF)
-        keep = true;
+      case 0xE0: // APP0 (JFIF のみ保持)
+        keep = _startsWith(payload, const [0x4A, 0x46, 0x49, 0x46, 0x00]);
       case 0xE1: // APP1 (Exif / XMP 等)
         keep = false;
       case 0xE2: // APP2 (ICC_PROFILE のみ保持)
@@ -114,8 +123,8 @@ Uint8List _sanitizeJpeg(Uint8List bytes) {
         ]);
       case >= 0xE3 && <= 0xED:
         keep = false;
-      case 0xEE: // APP14 (Adobe)
-        keep = true;
+      case 0xEE: // APP14 (Adobe のみ保持)
+        keep = _startsWith(payload, const [0x41, 0x64, 0x6F, 0x62, 0x65]);
       case 0xEF: // APP15
         keep = false;
       case 0xFE: // COM

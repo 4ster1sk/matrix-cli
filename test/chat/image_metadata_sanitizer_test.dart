@@ -302,6 +302,33 @@ void main() {
       expect(exif.imageIfd.keys.toList(), [0x0112]);
     });
 
+    test('JFIF 以外の APP0 と Adobe 以外の APP14 は削除する', () {
+      final base = _fixture('sample_exif_gps_orient6.jpg');
+      Uint8List segment(int marker, List<int> payload) => Uint8List.fromList([
+        0xFF,
+        marker,
+        ((payload.length + 2) >> 8) & 0xFF,
+        (payload.length + 2) & 0xFF,
+        ...payload,
+      ]);
+      final input = Uint8List.fromList([
+        0xFF,
+        0xD8,
+        ...segment(0xE0, ascii.encode('JFXX\x00thumbnail')),
+        ...segment(0xEE, ascii.encode('NotAdobe!')),
+        ...base.sublist(2),
+      ]);
+      final sanitized = stripImageMetadataKeepingOrientation(input);
+
+      expect(img.decodeJpg(sanitized), isNotNull);
+      expect(img.decodeJpgExif(sanitized)?.imageIfd.orientation, 6);
+      final text = latin1.decode(sanitized, allowInvalid: true);
+      expect(text, isNot(contains('JFXX')));
+      expect(text, isNot(contains('NotAdobe')));
+      expect(text, contains('JFIF'));
+      expect(text, contains('ICC_PROFILE'));
+    });
+
     test('壊れた EXIF（不正マジック/範囲外オフセット/巨大エントリ数/範囲外値）で落ちない', () {
       final base = _fixture('sample_exif_gps_orient1.jpg');
       final brokenTiffs = <List<int>>[
