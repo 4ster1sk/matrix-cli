@@ -196,6 +196,76 @@ void main() {
       expect(await platform.onConnectivityChanged.toList(), isEmpty);
       expect(platform.isUsingFallback, isTrue);
     });
+
+    test('checkConnectivity 失敗でフォールバックへ切り替わると既存の購読も閉じられる', () async {
+      final fake = _FakeConnectivityPlatform(
+        checkError: StateError('ServiceUnknown'),
+      );
+      addTearDown(fake.dispose);
+
+      final platform = LinuxSafeConnectivityPlatform(
+        fake,
+        networkManagerAvailable: true,
+      );
+
+      final events = <List<ConnectivityResult>>[];
+      final done = Completer<void>();
+      final sub = platform.onConnectivityChanged.listen(
+        events.add,
+        onDone: done.complete,
+      );
+      addTearDown(sub.cancel);
+
+      fake.emit(const [ConnectivityResult.wifi]);
+      await Future<void>.delayed(Duration.zero);
+      expect(events, [
+        [ConnectivityResult.wifi],
+      ]);
+
+      // checkConnectivity 失敗でフォールバックへ遷移すると既存ストリームが閉じられる。
+      expect(await platform.checkConnectivity(), [ConnectivityResult.other]);
+      await done.future;
+
+      // 切り替え後の delegate イベントは流れない。
+      fake.emit(const [ConnectivityResult.none]);
+      await Future<void>.delayed(Duration.zero);
+      expect(events, [
+        [ConnectivityResult.wifi],
+      ]);
+    });
+  });
+
+  group('isNetworkManagerAvailableOnBus', () {
+    test('nameHasOwner が true なら listActivatableNames を呼ばず true を返す', () async {
+      var listCalls = 0;
+      final available = await isNetworkManagerAvailableOnBus(
+        nameHasOwner: (name) async => name == 'org.freedesktop.NetworkManager',
+        listActivatableNames: () async {
+          listCalls++;
+          return const [];
+        },
+      );
+      expect(available, isTrue);
+      expect(listCalls, 0);
+    });
+
+    test('nameHasOwner が false でもアクティベート可能なら true を返す', () async {
+      final available = await isNetworkManagerAvailableOnBus(
+        nameHasOwner: (_) async => false,
+        listActivatableNames: () async => const [
+          'org.freedesktop.NetworkManager',
+        ],
+      );
+      expect(available, isTrue);
+    });
+
+    test('所有者もアクティベート候補も無ければ false を返す', () async {
+      final available = await isNetworkManagerAvailableOnBus(
+        nameHasOwner: (_) async => false,
+        listActivatableNames: () async => const ['org.freedesktop.resolve1'],
+      );
+      expect(available, isFalse);
+    });
   });
 
   group('installLinuxConnectivityFallback', () {

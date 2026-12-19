@@ -33,6 +33,7 @@ class LinuxSafeConnectivityPlatform extends ConnectivityPlatform {
   final ConnectivityPlatform _delegate;
   bool _isUsingFallback;
   bool _warnedFallback = false;
+  final Set<void Function()> _activeStreamClosers = <void Function()>{};
 
   /// フォールバックモードに入っているかどうか。
   @visibleForTesting
@@ -73,38 +74,47 @@ class LinuxSafeConnectivityPlatform extends ConnectivityPlatform {
       }
     }
 
-    void handleError(Object error, StackTrace stackTrace) {
-      _switchToFallback(error);
+    late final void Function() closeStream;
+    closeStream = () {
+      _activeStreamClosers.remove(closeStream);
       cancelSubscription();
       if (!controller.isClosed) {
         unawaited(controller.close());
       }
+    };
+
+    void handleError(Object error, StackTrace stackTrace) {
+      _switchToFallback(error);
+      closeStream();
     }
 
     controller = StreamController<List<ConnectivityResult>>.broadcast(
       onListen: () {
         if (_isUsingFallback) {
-          unawaited(controller.close());
+          closeStream();
           return;
         }
+        _activeStreamClosers.add(closeStream);
         runZonedGuarded(() {
           subscription = _delegate.onConnectivityChanged.listen(
             (event) {
+              if (_isUsingFallback) {
+                closeStream();
+                return;
+              }
               if (!controller.isClosed) {
                 controller.add(event);
               }
             },
             onError: handleError,
-            onDone: () {
-              subscription = null;
-              if (!controller.isClosed) {
-                unawaited(controller.close());
-              }
-            },
+            onDone: closeStream,
           );
         }, handleError);
       },
-      onCancel: cancelSubscription,
+      onCancel: () {
+        _activeStreamClosers.remove(closeStream);
+        cancelSubscription();
+      },
     );
 
     return controller.stream;
@@ -112,6 +122,11 @@ class LinuxSafeConnectivityPlatform extends ConnectivityPlatform {
 
   void _switchToFallback(Object error) {
     _isUsingFallback = true;
+    final closers = _activeStreamClosers.toList(growable: false);
+    _activeStreamClosers.clear();
+    for (final close in closers) {
+      close();
+    }
     if (_warnedFallback) return;
     _warnedFallback = true;
     log('platform')
@@ -119,14 +134,27 @@ class LinuxSafeConnectivityPlatform extends ConnectivityPlatform {
   }
 }
 
+/// D-Bus 上で NetworkManager が稼働中またはアクティベート可能かを判定する。
+@visibleForTesting
+Future<bool> isNetworkManagerAvailableOnBus({
+  required Future<bool> Function(String name) nameHasOwner,
+  required Future<List<String>> Function() listActivatableNames,
+}) async {
+  if (await nameHasOwner(_networkManagerBusName)) return true;
+  final activatable = await listActivatableNames();
+  return activatable.contains(_networkManagerBusName);
+}
+
 /// Linux のシステム D-Bus に NetworkManager が登録されているかを確認する。
 Future<bool> _probeNetworkManagerAvailable() async {
   DBusClient? bus;
   try {
-    bus = DBusClient.system();
-    return await bus
-        .nameHasOwner(_networkManagerBusName)
-        .timeout(_probeTimeout);
+    final client = DBusClient.system();
+    bus = client;
+    return await isNetworkManagerAvailableOnBus(
+      nameHasOwner: client.nameHasOwner,
+      listActivatableNames: client.listActivatableNames,
+    ).timeout(_probeTimeout);
   } on Object catch (e) {
     log('platform').fine('NetworkManager の D-Bus 確認に失敗しました', e);
     return false;
