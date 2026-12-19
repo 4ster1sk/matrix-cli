@@ -21,34 +21,38 @@ import java.util.concurrent.Executors
 class ImageChannel(messenger: BinaryMessenger) {
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val channel = MethodChannel(messenger, "com.tomadoi.app.sardry/image")
 
     @Volatile
     private var destroyed = false
 
     init {
-        MethodChannel(messenger, "com.tomadoi.app.sardry/image")
-            .setMethodCallHandler { call, result ->
-                when (call.method) {
-                    "convertHeicToJpeg" -> {
-                        val bytes = call.argument<ByteArray>("bytes")
-                        val quality = (call.argument<Number>("quality")?.toInt() ?: 90)
-                            .coerceIn(1, 100)
-                        if (bytes == null) {
-                            result.success(null)
-                            return@setMethodCallHandler
-                        }
-                        // デコードと JPEG 圧縮は重いので UI スレッドで行わない。
-                        executor.execute {
-                            if (destroyed) return@execute
-                            val jpeg = convertHeicToJpeg(bytes, quality)
-                            if (!destroyed) {
-                                mainHandler.post { if (!destroyed) result.success(jpeg) }
-                            }
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "convertHeicToJpeg" -> {
+                    if (destroyed) {
+                        result.success(null)
+                        return@setMethodCallHandler
+                    }
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val quality = (call.argument<Number>("quality")?.toInt() ?: 90)
+                        .coerceIn(1, 100)
+                    if (bytes == null) {
+                        result.success(null)
+                        return@setMethodCallHandler
+                    }
+                    // デコードと JPEG 圧縮は重いので UI スレッドで行わない。
+                    executor.execute {
+                        if (destroyed) return@execute
+                        val jpeg = convertHeicToJpeg(bytes, quality)
+                        if (!destroyed) {
+                            mainHandler.post { if (!destroyed) result.success(jpeg) }
                         }
                     }
-                    else -> result.notImplemented()
                 }
+                else -> result.notImplemented()
             }
+        }
     }
 
     /**
@@ -56,6 +60,8 @@ class ImageChannel(messenger: BinaryMessenger) {
      */
     fun dispose() {
         destroyed = true
+        channel.setMethodCallHandler(null)
+        mainHandler.removeCallbacksAndMessages(null)
         executor.shutdownNow()
     }
 

@@ -29,6 +29,7 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        imageChannel?.dispose()
         imageChannel = ImageChannel(flutterEngine.dartExecutor.binaryMessenger)
     }
 
