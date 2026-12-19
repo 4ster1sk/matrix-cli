@@ -65,8 +65,8 @@ android {
         manifestPlaceholders["appLabel"] = "Sardry"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        // livekit_client / flutter_webrtc の要件
-        minSdk = maxOf(flutter.minSdkVersion, 24)
+        // Android 11 (API 30) 以上を必須とする
+        minSdk = maxOf(flutter.minSdkVersion, 30)
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
