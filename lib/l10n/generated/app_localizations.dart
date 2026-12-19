@@ -2653,18 +2653,6 @@ abstract class AppLocalizations {
   /// **'1080p'**
   String get voiceCameraResolution1080;
 
-  /// No description provided for @voiceCameraFpsTitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'フレームレート'**
-  String get voiceCameraFpsTitle;
-
-  /// No description provided for @voiceCameraFpsValue.
-  ///
-  /// In ja, this message translates to:
-  /// **'{value} fps'**
-  String voiceCameraFpsValue(int value);
-
   /// No description provided for @voiceCameraBitrateTitle.
   ///
   /// In ja, this message translates to:
@@ -2692,13 +2680,13 @@ abstract class AppLocalizations {
   /// No description provided for @voiceCameraQualityApplyNote.
   ///
   /// In ja, this message translates to:
-  /// **'接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートとフレームレート（引き下げ）は配信中も即時反映されます。解像度やフレームレートの引き上げは次回カメラ開始時から有効になります。'**
+  /// **'接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。'**
   String get voiceCameraQualityApplyNote;
 
   /// No description provided for @voiceCameraQualityApplyNoteWifiOnly.
   ///
   /// In ja, this message translates to:
-  /// **'ビットレートとフレームレート（引き下げ）は配信中も即時反映されます。解像度やフレームレートの引き上げは次回カメラ開始時から有効になります。'**
+  /// **'ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。'**
   String get voiceCameraQualityApplyNoteWifiOnly;
 
   /// No description provided for @voiceCameraBackgroundNote.

@@ -169,28 +169,6 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
                   padding: EdgeInsets.symmetric(vertical: 10),
                   child: Divider(height: 1, color: MvColors.border),
                 ),
-                Text(
-                  l10n.voiceCameraFpsTitle,
-                  style: const TextStyle(fontSize: 13),
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: CameraFpsChips(
-                    keyPrefix: 'cameraSettings',
-                    value: quality.fps,
-                    onChanged: (next) => _update(
-                      (s) => s.withCameraQuality(
-                        network,
-                        s.cameraQualityFor(network).copyWith(fps: next),
-                      ),
-                    ),
-                  ),
-                ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 10),
-                  child: Divider(height: 1, color: MvColors.border),
-                ),
                 ScreenShareSettingSlider(
                   sliderKey: const Key('cameraSettings.bitrateSlider'),
                   title: l10n.voiceCameraBitrateTitle,

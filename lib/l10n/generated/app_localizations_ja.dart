@@ -1440,14 +1440,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceCameraResolution1080 => '1080p';
 
   @override
-  String get voiceCameraFpsTitle => 'フレームレート';
-
-  @override
-  String voiceCameraFpsValue(int value) {
-    return '$value fps';
-  }
-
-  @override
   String get voiceCameraBitrateTitle => 'ビットレート';
 
   @override
@@ -1463,11 +1455,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceCameraQualityApplyNote =>
-      '接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートとフレームレート（引き下げ）は配信中も即時反映されます。解像度やフレームレートの引き上げは次回カメラ開始時から有効になります。';
+      '接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。';
 
   @override
   String get voiceCameraQualityApplyNoteWifiOnly =>
-      'ビットレートとフレームレート（引き下げ）は配信中も即時反映されます。解像度やフレームレートの引き上げは次回カメラ開始時から有効になります。';
+      'ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。';
 
   @override
   String get voiceCameraBackgroundNote => 'バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。';

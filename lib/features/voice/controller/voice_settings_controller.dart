@@ -232,13 +232,11 @@ class VoiceSettingsController {
         }),
       );
     }
-    // カメラ配信中に画質設定（FPS・ビットレート）が変わったら、現在の回線に
-    // 対応する送信エンコーディングへ即時反映する（解像度と FPS の引き上げは次回開始時）。
+    // カメラ配信中にビットレート設定が変わったら、現在の回線に対応する
+    // 送信エンコーディングへ即時反映する（解像度の変更は次回開始時）。
     if (_cameraActive() &&
-        (prev.cameraWifiQuality.fps != next.cameraWifiQuality.fps ||
-            prev.cameraWifiQuality.bitrateKbps !=
+        (prev.cameraWifiQuality.bitrateKbps !=
                 next.cameraWifiQuality.bitrateKbps ||
-            prev.cameraMobileQuality.fps != next.cameraMobileQuality.fps ||
             prev.cameraMobileQuality.bitrateKbps !=
                 next.cameraMobileQuality.bitrateKbps)) {
       await _applyCameraEncoding(next);

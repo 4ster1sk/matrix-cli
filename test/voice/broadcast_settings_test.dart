@@ -631,16 +631,14 @@ void main() {
   });
 
   group('BroadcastSettings カメラ画質設定', () {
-    test('既定では Wi-Fi 720p/30fps/3000kbps、モバイル 720p/30fps/1200kbps', () {
+    test('既定では Wi-Fi 720p/3000kbps、モバイル 720p/1200kbps', () {
       const s = BroadcastSettings();
       expect(s.cameraWifiQuality, kDefaultCameraWifiQuality);
       expect(s.cameraWifiQuality.resolution, CameraResolution.p720);
-      expect(s.cameraWifiQuality.fps, 30);
       expect(s.cameraWifiQuality.bitrateKbps, 3000);
 
       expect(s.cameraMobileQuality, kDefaultCameraMobileQuality);
       expect(s.cameraMobileQuality.resolution, CameraResolution.p720);
-      expect(s.cameraMobileQuality.fps, 30);
       expect(s.cameraMobileQuality.bitrateKbps, 1200);
     });
 
@@ -650,7 +648,6 @@ void main() {
             CameraNetworkType.wifi,
             const CameraQualityProfile(
               resolution: CameraResolution.p1080,
-              fps: 99,
               bitrateKbps: 100,
             ),
           )
@@ -658,17 +655,14 @@ void main() {
             CameraNetworkType.mobile,
             const CameraQualityProfile(
               resolution: CameraResolution.p480,
-              fps: 5,
               bitrateKbps: 20000,
             ),
           );
 
       expect(s.cameraWifiQuality.resolution, CameraResolution.p1080);
-      expect(s.cameraWifiQuality.fps, kMaxCameraFps);
       expect(s.cameraWifiQuality.bitrateKbps, kMinCameraBitrateKbps);
 
       expect(s.cameraMobileQuality.resolution, CameraResolution.p480);
-      expect(s.cameraMobileQuality.fps, kMinCameraFps);
       expect(s.cameraMobileQuality.bitrateKbps, kMaxCameraBitrateKbps);
 
       // モバイル回線でも下限は Wi-Fi と同じ kMinCameraBitrateKbps にクランプされる。
@@ -681,17 +675,8 @@ void main() {
       expect(kMaxCameraBitrateKbps, 10000);
     });
 
-    test('fps は 5 / 30 / 60 のうち最も近い値へ正規化し、同距離なら小さい方', () {
-      expect(kCameraFpsOptions, [5, 30, 60]);
-      expect(clampCameraFps(0), 5);
-      expect(clampCameraFps(5), 5);
-      expect(clampCameraFps(17), 5);
-      expect(clampCameraFps(18), 30);
-      expect(clampCameraFps(30), 30);
-      expect(clampCameraFps(45), 30);
-      expect(clampCameraFps(46), 60);
-      expect(clampCameraFps(60), 60);
-      expect(clampCameraFps(120), 60);
+    test('カメラのフレームレートは 30fps 固定', () {
+      expect(kCameraFps, 30);
     });
 
     test('JSON 往復と旧 JSON・型不正時のフォールバック', () {
@@ -700,7 +685,6 @@ void main() {
             CameraNetworkType.wifi,
             const CameraQualityProfile(
               resolution: CameraResolution.p1080,
-              fps: 60,
               bitrateKbps: 5000,
             ),
           )
@@ -708,12 +692,15 @@ void main() {
             CameraNetworkType.mobile,
             const CameraQualityProfile(
               resolution: CameraResolution.p480,
-              fps: 5,
               bitrateKbps: 800,
             ),
           );
       final restored = BroadcastSettings.fromJson(original.toJson());
       expect(restored, original);
+      // フレームレートは固定値のためカメラ画質の JSON に含めない。
+      final wifiJson =
+          original.toJson()['cameraWifiQuality'] as Map<String, Object?>;
+      expect(wifiJson.containsKey('fps'), isFalse);
 
       // 旧 JSON（カメラ画質キーなし）は既定値にフォールバックする。
       final legacy = BroadcastSettings.fromJson({
@@ -726,27 +713,21 @@ void main() {
       // 型不正・範囲外は安全にフォールバック／クランプする。
       final broken = BroadcastSettings.fromJson({
         'cameraWifiQuality': 'invalid',
-        'cameraMobileQuality': {
-          'resolution': 'unknown',
-          'fps': 1,
-          'bitrateKbps': 50,
-        },
+        'cameraMobileQuality': {'resolution': 'unknown', 'bitrateKbps': 50},
       });
       expect(broken.cameraWifiQuality, kDefaultCameraWifiQuality);
       expect(broken.cameraMobileQuality.resolution, CameraResolution.p720);
-      expect(broken.cameraMobileQuality.fps, kMinCameraFps);
       expect(broken.cameraMobileQuality.bitrateKbps, kMinCameraBitrateKbps);
     });
   });
 
   group('buildCameraCaptureOptions / buildCameraPublishOptions', () {
-    test('回線種別に応じた解像度・FPS・ビットレートと simulcast:false を組み立てる', () {
+    test('回線種別に応じた解像度・ビットレートと固定 30fps・simulcast:false を組み立てる', () {
       final settings = const BroadcastSettings()
           .withCameraQuality(
             CameraNetworkType.wifi,
             const CameraQualityProfile(
               resolution: CameraResolution.p1080,
-              fps: 60,
               bitrateKbps: 6000,
             ),
           )
@@ -754,7 +735,6 @@ void main() {
             CameraNetworkType.mobile,
             const CameraQualityProfile(
               resolution: CameraResolution.p480,
-              fps: 5,
               bitrateKbps: 900,
             ),
           );
@@ -770,7 +750,8 @@ void main() {
         wifiCapture.params.dimensions,
         const lk.VideoDimensions(1920, 1080),
       );
-      expect(wifiCapture.params.encoding?.maxFramerate, 60);
+      expect(wifiCapture.params.encoding?.maxFramerate, kCameraFps);
+      expect(wifiCapture.params.encoding?.maxFramerate, 30);
       expect(wifiCapture.params.encoding?.maxBitrate, 6000000);
 
       final wifiPublish = buildCameraPublishOptions(
@@ -783,7 +764,7 @@ void main() {
         lk.DegradationPreference.balanced,
       );
       expect(wifiPublish.videoEncoding?.maxBitrate, 6000000);
-      expect(wifiPublish.videoEncoding?.maxFramerate, 60);
+      expect(wifiPublish.videoEncoding?.maxFramerate, kCameraFps);
 
       final mobileCapture = buildCameraCaptureOptions(
         settings,
@@ -795,7 +776,7 @@ void main() {
         mobileCapture.params.dimensions,
         const lk.VideoDimensions(854, 480),
       );
-      expect(mobileCapture.params.encoding?.maxFramerate, 5);
+      expect(mobileCapture.params.encoding?.maxFramerate, kCameraFps);
 
       final mobilePublish = buildCameraPublishOptions(
         settings,
@@ -803,7 +784,7 @@ void main() {
       );
       expect(mobilePublish.simulcast, isFalse);
       expect(mobilePublish.videoEncoding?.maxBitrate, 900000);
-      expect(mobilePublish.videoEncoding?.maxFramerate, 5);
+      expect(mobilePublish.videoEncoding?.maxFramerate, kCameraFps);
     });
   });
 }

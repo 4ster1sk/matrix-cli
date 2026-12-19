@@ -70,21 +70,11 @@ CameraNetworkType? tryClassifyCameraNetwork(List<ConnectivityResult> results) {
 CameraNetworkType classifyCameraNetwork(List<ConnectivityResult> results) =>
     tryClassifyCameraNetwork(results) ?? CameraNetworkType.wifi;
 
-/// カメラ配信のフレームレートの最小値。
-const int kMinCameraFps = 5;
-
-/// カメラ配信のフレームレートの既定値。
-const int kDefaultCameraFps = 30;
-
-/// カメラ配信のフレームレートの最大値。
-const int kMaxCameraFps = 60;
-
-/// カメラ配信で選べるフレームレート。5 / 30 / 60 fps のみ。
-const List<int> kCameraFpsOptions = [
-  kMinCameraFps,
-  kDefaultCameraFps,
-  kMaxCameraFps,
-];
+/// カメラ配信のフレームレート（固定）。
+///
+/// `livekit_client` の `VideoEncoding.maxFramerate` は `int` 型のため 29.97 は
+/// 指定できない。30 を指定しても実際のカメラ出力は 29.97fps になることが多い。
+const int kCameraFps = 30;
 
 /// カメラ配信ビットレートの最小値（kbps）。Wi-Fi / モバイル回線で共通。
 const int kMinCameraBitrateKbps = 500;
@@ -98,58 +88,36 @@ const int kDefaultCameraMobileBitrateKbps = 1200;
 /// カメラ配信ビットレートの最大値（kbps）。Wi-Fi / モバイル回線で共通。
 const int kMaxCameraBitrateKbps = 10000;
 
-/// カメラ配信のフレームレートを 5 / 30 / 60 fps のいずれかに正規化する。
-///
-/// 最も近い値へ丸め、距離が同じときは小さい方を選ぶ。
-int clampCameraFps(int fps) {
-  var best = kCameraFpsOptions.first;
-  var bestDistance = (fps - best).abs();
-  for (final option in kCameraFpsOptions.skip(1)) {
-    final distance = (fps - option).abs();
-    if (distance < bestDistance) {
-      best = option;
-      bestDistance = distance;
-    }
-  }
-  return best;
-}
-
 /// カメラ配信のビットレートを許容範囲に丸める。
 int clampCameraBitrateKbps(int kbps) =>
     kbps.clamp(kMinCameraBitrateKbps, kMaxCameraBitrateKbps).toInt();
 
-/// 回線種別ごとのカメラ配信画質設定（解像度・フレームレート・ビットレート）。
+/// 回線種別ごとのカメラ配信画質設定（解像度・ビットレート）。
 @immutable
 class CameraQualityProfile {
   const CameraQualityProfile({
     this.resolution = CameraResolution.p720,
-    this.fps = kDefaultCameraFps,
     this.bitrateKbps = kDefaultCameraWifiBitrateKbps,
   });
 
   final CameraResolution resolution;
-  final int fps;
   final int bitrateKbps;
 
   CameraQualityProfile copyWith({
     CameraResolution? resolution,
-    int? fps,
     int? bitrateKbps,
   }) => CameraQualityProfile(
     resolution: resolution ?? this.resolution,
-    fps: clampCameraFps(fps ?? this.fps),
     bitrateKbps: clampCameraBitrateKbps(bitrateKbps ?? this.bitrateKbps),
   );
 
   CameraQualityProfile clamped() => CameraQualityProfile(
     resolution: resolution,
-    fps: clampCameraFps(fps),
     bitrateKbps: clampCameraBitrateKbps(bitrateKbps),
   );
 
   Map<String, Object?> toJson() => {
     'resolution': resolution.name,
-    'fps': fps,
     'bitrateKbps': bitrateKbps,
   };
 
@@ -169,7 +137,6 @@ class CameraQualityProfile {
         (r) => r.name == json['resolution'],
         orElse: () => defaults.resolution,
       ),
-      fps: clampCameraFps(field<int>('fps') ?? defaults.fps),
       bitrateKbps: clampCameraBitrateKbps(
         field<int>('bitrateKbps') ?? defaults.bitrateKbps,
       ),
@@ -180,29 +147,26 @@ class CameraQualityProfile {
   bool operator ==(Object other) =>
       other is CameraQualityProfile &&
       other.resolution == resolution &&
-      other.fps == fps &&
       other.bitrateKbps == bitrateKbps;
 
   @override
-  int get hashCode => Object.hash(resolution, fps, bitrateKbps);
+  int get hashCode => Object.hash(resolution, bitrateKbps);
 
   @override
   String toString() =>
-      'CameraQualityProfile(resolution: $resolution, fps: $fps, '
+      'CameraQualityProfile(resolution: $resolution, '
       'bitrateKbps: $bitrateKbps)';
 }
 
 /// Wi-Fi 時の既定カメラ画質。
 const CameraQualityProfile kDefaultCameraWifiQuality = CameraQualityProfile(
   resolution: CameraResolution.p720,
-  fps: kDefaultCameraFps,
   bitrateKbps: kDefaultCameraWifiBitrateKbps,
 );
 
 /// モバイル回線時の既定カメラ画質。
 const CameraQualityProfile kDefaultCameraMobileQuality = CameraQualityProfile(
   resolution: CameraResolution.p720,
-  fps: kDefaultCameraFps,
   bitrateKbps: kDefaultCameraMobileBitrateKbps,
 );
 
@@ -724,7 +688,6 @@ lk.CameraCaptureOptions buildCameraCaptureOptions(
   CameraNetworkType network = CameraNetworkType.wifi,
 }) {
   final quality = settings.cameraQualityFor(network);
-  final fps = clampCameraFps(quality.fps);
   final bitrate = clampCameraBitrateKbps(quality.bitrateKbps) * 1000;
   return lk.CameraCaptureOptions(
     cameraPosition: facing == VoiceCameraFacing.front
@@ -732,7 +695,7 @@ lk.CameraCaptureOptions buildCameraCaptureOptions(
         : lk.CameraPosition.back,
     params: lk.VideoParameters(
       dimensions: quality.resolution.dimensions,
-      encoding: lk.VideoEncoding(maxBitrate: bitrate, maxFramerate: fps),
+      encoding: lk.VideoEncoding(maxBitrate: bitrate, maxFramerate: kCameraFps),
     ),
   );
 }
@@ -750,7 +713,7 @@ lk.VideoPublishOptions buildCameraPublishOptions(
     simulcast: false,
     videoEncoding: lk.VideoEncoding(
       maxBitrate: clampCameraBitrateKbps(quality.bitrateKbps) * 1000,
-      maxFramerate: clampCameraFps(quality.fps),
+      maxFramerate: kCameraFps,
     ),
     degradationPreference: lk.DegradationPreference.balanced,
   );
