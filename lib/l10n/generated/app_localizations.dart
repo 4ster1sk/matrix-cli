@@ -2620,7 +2620,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceCameraNetworkWifi.
   ///
   /// In ja, this message translates to:
-  /// **'Wi-Fi'**
+  /// **'Wi-Fi（有線を含む）'**
   String get voiceCameraNetworkWifi;
 
   /// No description provided for @voiceCameraNetworkMobile.
@@ -2680,7 +2680,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceCameraWifiHint.
   ///
   /// In ja, this message translates to:
-  /// **'Wi-Fi 接続時の配信に適用されます'**
+  /// **'Wi-Fi（有線を含む）接続時の配信に適用されます'**
   String get voiceCameraWifiHint;
 
   /// No description provided for @voiceCameraMobileHint.
@@ -2694,6 +2694,12 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートとフレームレート（引き下げ）は配信中も即時反映されます。解像度やフレームレートの引き上げは次回カメラ開始時から有効になります。'**
   String get voiceCameraQualityApplyNote;
+
+  /// No description provided for @voiceCameraQualityApplyNoteWifiOnly.
+  ///
+  /// In ja, this message translates to:
+  /// **'ビットレートとフレームレート（引き下げ）は配信中も即時反映されます。解像度やフレームレートの引き上げは次回カメラ開始時から有効になります。'**
+  String get voiceCameraQualityApplyNoteWifiOnly;
 
   /// No description provided for @voiceCameraBackgroundNote.
   ///

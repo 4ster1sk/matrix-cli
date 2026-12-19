@@ -1,7 +1,8 @@
 // カメラ設定（配信に使うリア／フロントカメラ・初期の向き・回線別画質）。
 //
-// Android / iOS で意味がある設定だが、表示制御は SettingsPage 側で行い、
-// このウィジェット自体はプラットフォーム分岐を持たない。
+// Android / iOS で意味がある設定だが、表示制御は SettingsPage 側で行う。
+// このウィジェットでは isMobilePlatformProvider で回線別タブの表示を分岐し、
+// モバイル以外では Wi-Fi 側の画質設定だけを表示する。
 
 import 'dart:async';
 
@@ -9,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/l10n.dart';
+import '../../../app/responsive.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
 import '../broadcast_settings.dart';
@@ -47,9 +49,11 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final isMobile = ref.watch(isMobilePlatformProvider);
     final settings =
         ref.watch(broadcastSettingsProvider).value ?? const BroadcastSettings();
-    final network = _selectedNetwork;
+    // モバイル以外では回線種別の切替 UI を出さないため、常に Wi-Fi 側を使う。
+    final network = isMobile ? _selectedNetwork : CameraNetworkType.wifi;
     final quality = settings.cameraQualityFor(network);
     final minBitrate = minCameraBitrateKbps(network);
     final bitrate = (_draggingBitrate ?? quality.bitrateKbps.toDouble()).clamp(
@@ -113,7 +117,23 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
         const SizedBox(height: 20),
         Text(l10n.voiceCameraQualitySectionTitle, style: MvText.section),
         const SizedBox(height: 8),
-        _CameraNetworkTabBar(value: network, onChanged: _selectNetwork),
+        if (isMobile)
+          _CameraNetworkTabBar(value: network, onChanged: _selectNetwork)
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Semantics(
+              header: true,
+              child: Text(
+                l10n.voiceCameraNetworkWifi,
+                key: const Key('cameraSettings.networkHeading'),
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
         const SizedBox(height: 10),
         MvCard(
           shadow: false,
@@ -218,7 +238,9 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                l10n.voiceCameraQualityApplyNote,
+                isMobile
+                    ? l10n.voiceCameraQualityApplyNote
+                    : l10n.voiceCameraQualityApplyNoteWifiOnly,
                 style: const TextStyle(fontSize: 11, color: MvColors.textMuted),
               ),
               const SizedBox(height: 6),

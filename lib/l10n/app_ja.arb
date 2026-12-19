@@ -970,7 +970,7 @@
   "voiceCameraFacingFront": "フロント",
   "voiceCameraAllDisabledHint": "すべてのカメラが無効のため配信できません",
   "voiceCameraQualitySectionTitle": "配信画質",
-  "voiceCameraNetworkWifi": "Wi-Fi",
+  "voiceCameraNetworkWifi": "Wi-Fi（有線を含む）",
   "voiceCameraNetworkMobile": "モバイル回線",
   "voiceCameraResolutionTitle": "解像度",
   "voiceCameraResolution480": "480p",
@@ -994,9 +994,10 @@
       }
     }
   },
-  "voiceCameraWifiHint": "Wi-Fi 接続時の配信に適用されます",
+  "voiceCameraWifiHint": "Wi-Fi（有線を含む）接続時の配信に適用されます",
   "voiceCameraMobileHint": "モバイル回線（4G / 5G 等）での配信に適用されます",
   "voiceCameraQualityApplyNote": "接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートとフレームレート（引き下げ）は配信中も即時反映されます。解像度やフレームレートの引き上げは次回カメラ開始時から有効になります。",
+  "voiceCameraQualityApplyNoteWifiOnly": "ビットレートとフレームレート（引き下げ）は配信中も即時反映されます。解像度やフレームレートの引き上げは次回カメラ開始時から有効になります。",
   "voiceCameraBackgroundNote": "バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。",
   "voiceErrorCameraDisabled": "設定でカメラが無効になっています",
   "voiceErrorCameraPermissionDenied": "カメラの権限が許可されていません",
