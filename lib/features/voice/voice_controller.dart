@@ -71,6 +71,7 @@ import 'audio_backend.dart';
 import 'audio_settings.dart';
 import 'broadcast_settings.dart';
 import 'controller/voice_audio_control_controller.dart';
+import 'controller/voice_audio_output_controller.dart';
 import 'controller/voice_audio_preferences.dart';
 import 'controller/voice_camera_controller.dart';
 import 'controller/voice_capture.dart';
@@ -142,6 +143,7 @@ class VoiceController {
     DesktopSourcesFetcher? desktopSourcesFetcher,
     VoiceSoundEffectPlayer? soundEffects,
     AppLocalizations Function()? l10n,
+    VoiceAudioOutputController? audioOutput,
   }) : _settings = settings,
        // 公開引数名を broadcastSettings に保つため、フィールドは非公開のまま初期化する。
        // ignore: prefer_initializing_formals
@@ -156,6 +158,8 @@ class VoiceController {
        sessions = sessionManager ?? MatrixRtcSessionManager(client),
        _ownsSessions = sessionManager == null {
     _state = VoiceCallState(inputMode: settings.inputMode);
+    _audioOutput =
+        audioOutput ?? VoiceAudioOutputController(findDevice: _findDevice);
     _participantBuilder = const VoiceParticipantBuilder();
     _subscriptions = voice_track_subscriptions.VoiceTrackSubscriptionController(
       allRooms: () => _allLkRooms,
@@ -223,7 +227,7 @@ class VoiceController {
       ownDeviceId: () => client.deviceID,
       encryption: () => _encryption,
       outputDeviceId: () => _settings.outputDeviceId,
-      findDevice: _findDevice,
+      audioOutput: _audioOutput,
       applyRemoteAudio: (identity, track, {required source}) =>
           _audioControl.applyRemoteAudio(identity, track, source: source),
       forgetPendingSid: (pub) => _subscriptions.forgetPendingSid(pub.sid),
@@ -300,6 +304,7 @@ class VoiceController {
       setCameraEnabled: _camera.setEnabled,
       screenShareSharing: () => _screenShare.isSharing,
       applyScreenShareEncoding: _screenShare.applyEncoding,
+      audioOutput: _audioOutput,
     );
     _participants = VoiceParticipantSyncController(
       builder: _participantBuilder,
@@ -444,6 +449,9 @@ class VoiceController {
   /// ローカルカメラ配信の配信 ID（ログイン情報が無ければ null）。
   String? get _localCameraStreamId =>
       _localStreamIdFor(VoiceVideoSource.camera);
+
+  // ---- 出力デバイス ----
+  late final VoiceAudioOutputController _audioOutput;
 
   // ---- ローカル画面共有 ----
   late final VoiceScreenShareController _screenShare;
@@ -647,11 +655,12 @@ class VoiceController {
     }
     _syncTrackSubscriptions();
     _checkGen(gen);
-    final outputId = _settings.outputDeviceId;
-    if (outputId != null) {
-      final out = await _findDevice(outputId, input: false);
-      if (out != null) await lkRoom.setAudioOutputDevice(out);
-    }
+    await _audioOutput.applyToRoom(
+      lkRoom,
+      _settings.outputDeviceId,
+      isCancelled: () => gen != _generation,
+    );
+    _checkGen(gen);
     await _audioControl.publishDeafenedAttribute();
 
     // 4. メンバーシップの監視と E2EE の準備

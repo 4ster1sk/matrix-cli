@@ -11,6 +11,7 @@ import '../rtc/call_membership.dart';
 import '../rtc/key_transport.dart';
 import '../rtc/livekit_token.dart';
 import '../rtc/matrix_key_provider.dart';
+import 'voice_audio_output_controller.dart';
 import 'voice_track_utils.dart';
 
 // コンストラクタの引数名を読みやすい公開名に保つため、private フィールドへの
@@ -41,8 +42,7 @@ class VoiceSubscriberSfuManager {
     required String? Function() ownDeviceId,
     required RtcEncryptionManager? Function() encryption,
     required String? Function() outputDeviceId,
-    required Future<lk.MediaDevice?> Function(String id, {required bool input})
-    findDevice,
+    required VoiceAudioOutputController audioOutput,
     required Future<void> Function(
       String identity,
       lk.RemoteAudioTrack track, {
@@ -69,7 +69,7 @@ class VoiceSubscriberSfuManager {
        _ownDeviceId = ownDeviceId,
        _encryption = encryption,
        _outputDeviceId = outputDeviceId,
-       _findDevice = findDevice,
+       _audioOutput = audioOutput,
        _applyRemoteAudio = applyRemoteAudio,
        _forgetPendingSid = forgetPendingSid,
        _clearPendingForRoom = clearPendingForRoom,
@@ -86,8 +86,7 @@ class VoiceSubscriberSfuManager {
   final String? Function() _ownDeviceId;
   final RtcEncryptionManager? Function() _encryption;
   final String? Function() _outputDeviceId;
-  final Future<lk.MediaDevice?> Function(String id, {required bool input})
-  _findDevice;
+  final VoiceAudioOutputController _audioOutput;
   final Future<void> Function(
     String identity,
     lk.RemoteAudioTrack track, {
@@ -322,14 +321,11 @@ class VoiceSubscriberSfuManager {
       }
       _syncAllSubscriptions();
       if (gen != _generation() || sub.disposed) return;
-      final outputId = _outputDeviceId();
-      if (outputId != null) {
-        final out = await _findDevice(outputId, input: false);
-        if (gen != _generation() || sub.disposed) return;
-        if (out != null) {
-          await lkRoom.setAudioOutputDevice(out);
-        }
-      }
+      await _audioOutput.applyToRoom(
+        lkRoom,
+        _outputDeviceId(),
+        isCancelled: () => gen != _generation() || sub.disposed,
+      );
       if (gen != _generation() || sub.disposed) return;
       log('voice').info('リモート SFU にサブスクライブ接続完了: ${sub.key}');
       _rebuildParticipants();
