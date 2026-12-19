@@ -12,7 +12,7 @@ import '../../core/client_manager.dart';
 
 const _maxThumbCacheEntries = 500;
 final _thumbCache = <String, Future<Uri>>{};
-final _inFlightEvictions = <String, Future<void>>{};
+final _inFlightEvictions = <Object, Future<void>>{};
 
 /// サムネイル URI キャッシュをクリアする（ログアウト時やテスト用）。
 void clearMxcThumbCache() {
@@ -77,9 +77,11 @@ Future<Uri> _thumbnailUri(
 Future<void> _dedupedEvict({
   required String url,
   required String? cacheKey,
+  required BaseCacheManager? cacheManager,
   required Future<void> Function(String url, {String? cacheKey}) evict,
 }) {
-  final k = cacheKey ?? url;
+  // 同じ cacheKey でもマネージャが違えば別の eviction として扱う。
+  final k = (cacheManager, cacheKey ?? url);
   final inFlight = _inFlightEvictions[k];
   if (inFlight != null) return inFlight;
   final future = evict(url, cacheKey: cacheKey)
@@ -203,18 +205,17 @@ class _MxcImageState extends ConsumerState<MxcImage> {
           final cacheManager = widget.cacheManager;
           final evict =
               widget.evictCache ??
-              (cacheManager != null
-                  ? (String url, {String? cacheKey}) async {
-                      await cacheManager.removeFile(cacheKey ?? url);
-                    }
-                  : (String url, {String? cacheKey}) =>
-                        CachedNetworkImage.evictFromCache(
-                          url,
-                          cacheKey: cacheKey,
-                        ));
+              (String url, {String? cacheKey}) async {
+                await CachedNetworkImage.evictFromCache(
+                  url,
+                  cacheKey: cacheKey,
+                  cacheManager: cacheManager,
+                );
+              };
           await _dedupedEvict(
             url: evictUrl,
             cacheKey: evictCacheKey,
+            cacheManager: cacheManager,
             evict: evict,
           );
         } on Object {

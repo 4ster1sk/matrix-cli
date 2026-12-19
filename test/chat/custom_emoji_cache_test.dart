@@ -1,5 +1,6 @@
 // カスタム絵文字画像キャッシュのテスト。
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -72,6 +73,20 @@ class _FakeCacheManager extends Fake implements BaseCacheManager {
   }
 }
 
+class _SlowEmptyCacheManager extends _FakeCacheManager {
+  _SlowEmptyCacheManager(super.directory, this.gate);
+
+  final Future<void> gate;
+  bool emptyStarted = false;
+
+  @override
+  Future<void> emptyCache() async {
+    emptyStarted = true;
+    await gate;
+    await super.emptyCache();
+  }
+}
+
 void main() {
   late Directory tempDir;
 
@@ -135,18 +150,58 @@ void main() {
     expect(managers, hasLength(2));
   });
 
-  test('manager 未生成の clear はマネージャを作らない', () async {
+  test('manager 未生成の clear でもマネージャを作ってキャッシュを空にする', () async {
+    final existing = _FakeCacheManager(tempDir);
+    await existing.putFile(
+      'mxc://example.org/emoji',
+      Uint8List.fromList([1, 2, 3]),
+      key: 'emoji',
+    );
+    expect(existing.entries, isNotEmpty);
     var calls = 0;
     final cache = CustomEmojiCache(
       cacheManagerFactory: () {
         calls++;
-        return _FakeCacheManager(tempDir);
+        return existing;
       },
       deleteCacheDirectory: () async {},
     );
 
-    await cache.clear();
     expect(calls, 0);
+    await cache.clear();
+    expect(calls, 1);
+    expect(existing.emptyCacheCalls, 1);
+    expect(existing.disposed, isTrue);
+    expect(existing.entries, isEmpty);
+  });
+
+  test('clear の並行呼び出しは直列化される', () async {
+    final gate = Completer<void>();
+    final slow = _SlowEmptyCacheManager(tempDir, gate.future);
+    final second = _FakeCacheManager(tempDir);
+    final managers = <_FakeCacheManager>[slow, second];
+    var calls = 0;
+    final cache = CustomEmojiCache(
+      cacheManagerFactory: () => managers[calls++],
+      deleteCacheDirectory: () async {},
+    );
+    expect(cache.manager, same(slow));
+
+    final first = cache.clear();
+    final secondClear = cache.clear();
+    for (var i = 0; i < 20 && !slow.emptyStarted; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(slow.emptyStarted, isTrue);
+    expect(calls, 1);
+    expect(second.emptyCacheCalls, 0);
+
+    gate.complete();
+    await Future.wait([first, secondClear]);
+    expect(slow.emptyCacheCalls, 1);
+    expect(second.emptyCacheCalls, 1);
+    expect(slow.disposed, isTrue);
+    expect(second.disposed, isTrue);
   });
 
   test('emptyCache 失敗時は破棄とディレクトリ削除を行い、例外を投げない', () async {
@@ -180,6 +235,31 @@ void main() {
     expect(managers, hasLength(2));
   });
 
+  test('emptyCache とディレクトリ削除の両方が失敗したら元の emptyCache 例外を投げる', () async {
+    final manager = _FakeCacheManager(tempDir);
+    manager.emptyCacheError = Exception('db error');
+    final cache = CustomEmojiCache(
+      cacheManagerFactory: () => manager,
+      deleteCacheDirectory: () async {
+        throw const FileSystemException('delete failed');
+      },
+    );
+    expect(cache.manager, same(manager));
+
+    await expectLater(
+      cache.clear(),
+      throwsA(
+        isA<Exception>().having(
+          (e) => e.toString(),
+          'message',
+          contains('db error'),
+        ),
+      ),
+    );
+    expect(manager.emptyCacheCalls, 1);
+    expect(manager.disposed, isTrue);
+  });
+
   test('resetSessionProviders でカスタム絵文字キャッシュが消去される', () async {
     SharedPreferences.setMockInitialValues({});
     useFakeAttachmentCache();
@@ -204,5 +284,40 @@ void main() {
     expect(manager.emptyCacheCalls, 1);
     expect(manager.disposed, isTrue);
     expect(manager.entries, isEmpty);
+  });
+
+  test('resetSessionProviders は添付キャッシュの消去が失敗してもカスタム絵文字キャッシュを消去する', () async {
+    SharedPreferences.setMockInitialValues({});
+    final attachmentManager = _FakeCacheManager(tempDir);
+    attachmentManager.emptyCacheError = Exception('attachment db error');
+    AttachmentCache.instance = AttachmentCache(
+      cacheManagerFactory: () => attachmentManager,
+      deleteCacheDirectory: () async {
+        throw const FileSystemException('attachment delete failed');
+      },
+    );
+    final emojiManager = _FakeCacheManager(tempDir);
+    final emojiCache = CustomEmojiCache(
+      cacheManagerFactory: () => emojiManager,
+      deleteCacheDirectory: () async {},
+    );
+    CustomEmojiCache.instance = emojiCache;
+    expect(emojiCache.manager, same(emojiManager));
+    await emojiManager.putFile(
+      'mxc://example.org/emoji',
+      Uint8List.fromList([1, 2, 3]),
+      key: 'emoji',
+    );
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await expectLater(
+      resetSessionProviders(container),
+      throwsA(isA<Exception>()),
+    );
+
+    expect(emojiManager.emptyCacheCalls, 1);
+    expect(emojiManager.disposed, isTrue);
+    expect(emojiManager.entries, isEmpty);
   });
 }

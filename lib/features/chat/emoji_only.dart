@@ -36,6 +36,7 @@ int? emojiOnlyCount(
   SenderEmoteSet? senderEmotes,
 }) {
   var count = 0;
+  final senderCursor = senderEmotes?.cursor();
   // カスタム絵文字のトークンを 1 つ読んだら、その範囲の書記素クラスタを飛ばす。
   var skipUntil = 0;
   var offset = 0;
@@ -44,13 +45,15 @@ int? emojiOnlyCount(
     offset += cluster.length;
     if (start < skipUntil) continue;
 
-    if (catalog != null && cluster == ':') {
+    if ((catalog != null || senderCursor != null) && cluster == ':') {
       final custom = customEmotePattern.matchAsPrefix(body, start);
       if (custom != null) {
         final pack = custom[1];
         final shortcode = custom[2]!;
-        if ((senderEmotes?.has(shortcode) ?? false) ||
-            catalog.resolve(shortcode, pack: pack) != null) {
+        final image =
+            senderCursor?.take(shortcode) ??
+            catalog?.resolve(shortcode, pack: pack);
+        if (image != null) {
           count++;
           skipUntil = start + custom[0]!.length;
           continue;

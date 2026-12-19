@@ -35,17 +35,25 @@ final emojiCatalogProvider = Provider.autoDispose.family<EmojiCatalog, String>((
 ///
 /// `syncTickProvider` は presence や他ルームのメッセージでも毎回増えるため、
 /// パックの再解析・Markdown の再パースを避ける。
-final emojiPackRevisionProvider = StreamProvider<int>((ref) {
+final emojiPackRevisionProvider = StreamProvider.autoDispose<int>((ref) {
   final client = ref.watch(clientProvider);
   var revision = 0;
+  var disposed = false;
   final controller = StreamController<int>();
+  void emit() {
+    if (!disposed && !controller.isClosed) {
+      controller.add(++revision);
+    }
+  }
+
   controller.add(revision);
   final sub = client.onSync.stream.listen((update) {
     if (touchesEmojiPacks(update, userId: client.userID)) {
-      controller.add(++revision);
+      emit();
     }
-  });
+  }, onError: (Object _) {});
   ref.onDispose(() {
+    disposed = true;
     unawaited(sub.cancel());
     unawaited(controller.close());
   });
@@ -110,11 +118,12 @@ bool touchesEmojiPacks(SyncUpdate update, {String? userId}) {
 }
 
 /// 子ルーム ID -> 親スペース ID の索引。パック関連の変更時にだけ構築する。
-final _spaceParentIndexProvider = Provider<Map<String, List<String>>>((ref) {
-  final client = ref.watch(clientProvider);
-  ref.watch(emojiPackRevisionProvider);
-  return _buildSpaceParentIndex(client);
-});
+final _spaceParentIndexProvider =
+    Provider.autoDispose<Map<String, List<String>>>((ref) {
+      final client = ref.watch(clientProvider);
+      ref.watch(emojiPackRevisionProvider);
+      return _buildSpaceParentIndex(client);
+    });
 
 EmojiCatalog _collectCatalog(
   Client client,

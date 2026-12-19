@@ -379,6 +379,50 @@ void main() {
       expect(manager.removed.single, contains('mxc://example.org/cached@'));
       expect(find.textContaining('LOADED:'), findsOneWidget);
     });
+
+    testWidgets('同じ cacheKey でも別の cacheManager なら重複排除しない', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+      final firstManager = _RecordingCacheManager();
+      final secondManager = _RecordingCacheManager();
+      final errored = <_RecordingCacheManager>{};
+
+      Widget image(_RecordingCacheManager manager) => MxcImage(
+        uri: Uri.parse('mxc://example.org/shared-evict'),
+        size: 40,
+        cacheManager: manager,
+        placeholder: const Text('FALLBACK'),
+        retryDelay: (_) => const Duration(milliseconds: 50),
+        resolveUri: (_, _, _) async =>
+            Uri.parse('https://example.org/media/shared-evict'),
+        imageBuilder: (_, url, cacheKey, _, fallback, onError) {
+          if (errored.add(manager)) onError();
+          return fallback;
+        },
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [image(firstManager), image(secondManager)],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pump();
+
+      expect(firstManager.removed, hasLength(1));
+      expect(secondManager.removed, hasLength(1));
+      expect(firstManager.removed.single, secondManager.removed.single);
+    });
   });
 
   group('userAvatarFallbackProvider / MvAvatar', () {

@@ -1,5 +1,6 @@
 // カスタム絵文字画像のディスクキャッシュ。
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -46,37 +47,57 @@ class CustomEmojiCache {
   final Future<void> Function() _deleteCacheDirectory;
 
   BaseCacheManager? _cacheManager;
-  BaseCacheManager get manager => _cacheManager ??= _cacheManagerFactory();
+  BaseCacheManager get _manager => _cacheManager ??= _cacheManagerFactory();
+  BaseCacheManager get manager => _manager;
+
+  Future<void>? _serial;
+
+  /// キャッシュ管理インスタンスへの操作を直列化する。
+  Future<T> _synchronized<T>(Future<T> Function() action) {
+    final previous = _serial;
+    final completer = Completer<T>();
+    Future<void> run() async {
+      if (previous != null) await previous;
+      try {
+        completer.complete(await action());
+      } catch (e, s) {
+        completer.completeError(e, s);
+      }
+    }
+
+    _serial = run();
+    return completer.future;
+  }
 
   /// キャッシュを空にしてマネージャを破棄する（ログアウト時など）。
   Future<void> clear() async {
-    final manager = _cacheManager;
-    if (manager == null) return;
-    _cacheManager = null;
-
-    try {
-      await manager.emptyCache();
-    } catch (e, s) {
-      log('chat').warning('カスタム絵文字キャッシュの管理情報を消去できません', e, s);
+    await _synchronized(() async {
+      // 前回起動のディスクキャッシュも消すため、未生成でもマネージャを作る。
+      final manager = _manager;
+      _cacheManager = null;
+      Object? emptyError;
+      StackTrace? emptyStack;
+      try {
+        await manager.emptyCache();
+      } catch (e, s) {
+        emptyError = e;
+        emptyStack = s;
+        log('chat').warning('カスタム絵文字キャッシュの管理情報を消去できません', e, s);
+      }
       try {
         await manager.dispose();
       } catch (e, s) {
         log('chat').warning('カスタム絵文字キャッシュを破棄できません', e, s);
       }
+      if (emptyError == null) return;
       try {
         // 管理情報が残っていても画像ファイルごと確実に消す。
         await _deleteCacheDirectory();
       } catch (e, s) {
         log('chat').warning('カスタム絵文字キャッシュのディレクトリを消去できません', e, s);
+        Error.throwWithStackTrace(emptyError, emptyStack!);
       }
-      return;
-    }
-
-    try {
-      await manager.dispose();
-    } catch (e, s) {
-      log('chat').warning('カスタム絵文字キャッシュを破棄できません', e, s);
-    }
+    });
   }
 }
 

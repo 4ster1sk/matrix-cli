@@ -131,5 +131,49 @@ void main() {
         isFalse,
       );
     });
+
+    test('catalog がなくても senderEmotes だけで shortcode を数える', () {
+      final sender = parseSenderEmotes(
+        '<img data-mx-emoticon src="mxc://example.org/sender-wave" '
+        'title="wave">'
+        '<img data-mx-emoticon src="mxc://example.org/sender-party" '
+        'title="party">',
+      );
+      expect(emojiOnlyCount(':wave:', senderEmotes: sender), 1);
+      expect(emojiOnlyCount(':wave: :party:', senderEmotes: sender), 2);
+      expect(emojiOnlyCount(':unknown:', senderEmotes: sender), isNull);
+      expect(
+        emojiOnlyCount(':wave:', senderEmotes: SenderEmoteSet.empty),
+        isNull,
+      );
+    });
+
+    test('senderEmotes の重複 shortcode は出現ごとに消費し、尽きたら catalog へフォールバックする', () {
+      final c = catalog();
+      final sender = parseSenderEmotes(
+        '<img data-mx-emoticon src="mxc://example.org/sender-1" '
+        'title="wave">'
+        '<img data-mx-emoticon src="mxc://example.org/sender-2" '
+        'title="wave">',
+      );
+      expect(emojiOnlyCount(':wave:', senderEmotes: sender), 1);
+      expect(emojiOnlyCount(':wave: :wave:', senderEmotes: sender), 2);
+      expect(
+        emojiOnlyCount(
+          ':wave: :wave: :wave:',
+          catalog: c,
+          senderEmotes: sender,
+        ),
+        3,
+      );
+      expect(
+        emojiOnlyCount(':wave: :wave: :wave:', senderEmotes: sender),
+        isNull,
+      );
+      expect(
+        isJumboEmoji(':wave: :wave: :wave:', catalog: c, senderEmotes: sender),
+        isTrue,
+      );
+    });
   });
 }

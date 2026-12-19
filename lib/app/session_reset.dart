@@ -76,8 +76,7 @@ Future<void> _resetSessionProviders(ProviderContainer container) async {
     ..invalidate(composerUiProvider)
     ..invalidate(userAvatarFallbackProvider)
     ..invalidate(voiceControllerProvider);
-  await clearAttachmentCache();
-  await clearCustomEmojiCache();
+  await Future.wait([clearAttachmentCache(), clearCustomEmojiCache()]);
 }
 
 /// ログイン状態リスナー経由のリセット。失敗してもアプリを落とさずログに残す。
