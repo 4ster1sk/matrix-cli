@@ -182,6 +182,35 @@ class CameraResolutionChips extends StatelessWidget {
   }
 }
 
+/// カメラ配信のフレームレート選択肢（5 / 30 / 60 fps）のチップ一覧。
+///
+/// テスト用キーは `'$keyPrefix.fps.5'` / `'.30'` / `'.60'`。
+class CameraFpsChips extends StatelessWidget {
+  const CameraFpsChips({
+    super.key,
+    required this.keyPrefix,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String keyPrefix;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return VoiceChoiceChips<int>(
+      keyPrefix: '$keyPrefix.fps',
+      values: kCameraFpsOptions,
+      value: value,
+      labelOf: l10n.voiceCameraFpsValue,
+      keyOf: (fps) => '$fps',
+      onChanged: onChanged,
+    );
+  }
+}
+
 /// 画面共有のフレームレート選択肢（5 / 30 / 60 fps）のチップ一覧。
 ///
 /// ピッカーと設定画面で共用する。

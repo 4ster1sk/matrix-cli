@@ -71,13 +71,20 @@ CameraNetworkType classifyCameraNetwork(List<ConnectivityResult> results) =>
     tryClassifyCameraNetwork(results) ?? CameraNetworkType.wifi;
 
 /// カメラ配信のフレームレートの最小値。
-const int kMinCameraFps = 15;
+const int kMinCameraFps = 5;
 
 /// カメラ配信のフレームレートの既定値。
 const int kDefaultCameraFps = 30;
 
 /// カメラ配信のフレームレートの最大値。
 const int kMaxCameraFps = 60;
+
+/// カメラ配信で選べるフレームレート。5 / 30 / 60 fps のみ。
+const List<int> kCameraFpsOptions = [
+  kMinCameraFps,
+  kDefaultCameraFps,
+  kMaxCameraFps,
+];
 
 /// Wi-Fi 時のカメラ配信ビットレートの最小値（kbps）。
 const int kMinCameraWifiBitrateKbps = 500;
@@ -100,8 +107,21 @@ int minCameraBitrateKbps(CameraNetworkType network) => switch (network) {
   CameraNetworkType.mobile => kMinCameraMobileBitrateKbps,
 };
 
-/// カメラ配信のフレームレートを許容範囲（15〜60 fps）に丸める。
-int clampCameraFps(int fps) => fps.clamp(kMinCameraFps, kMaxCameraFps).toInt();
+/// カメラ配信のフレームレートを 5 / 30 / 60 fps のいずれかに正規化する。
+///
+/// 最も近い値へ丸め、距離が同じときは小さい方を選ぶ。
+int clampCameraFps(int fps) {
+  var best = kCameraFpsOptions.first;
+  var bestDistance = (fps - best).abs();
+  for (final option in kCameraFpsOptions.skip(1)) {
+    final distance = (fps - option).abs();
+    if (distance < bestDistance) {
+      best = option;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
 
 /// カメラ配信のビットレートを回線ごとの許容範囲に丸める。
 int clampCameraBitrateKbps(int kbps, {required CameraNetworkType network}) =>

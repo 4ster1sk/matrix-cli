@@ -372,7 +372,7 @@ void main() {
       expect(find.text(l10n.voiceCameraWifiHint), findsOneWidget);
       expect(find.text(l10n.voiceCameraBitrateValue(3000)), findsOneWidget);
 
-      // Wi-Fi の解像度を 1080p に変更する。
+      // Wi-Fi の解像度を 1080p、FPS を 60 fps に変更する。
       final p1080 = find.byKey(const Key('cameraSettings.resolution.p1080'));
       await tester.scrollUntilVisible(
         p1080,
@@ -382,9 +382,15 @@ void main() {
       await tester.tap(p1080);
       await tester.pumpAndSettle();
 
+      final fps60 = find.byKey(const Key('cameraSettings.fps.60'));
+      await tester.tap(fps60);
+      await tester.pumpAndSettle();
+
       var current = container.read(broadcastSettingsProvider).value!;
       expect(current.cameraWifiQuality.resolution, CameraResolution.p1080);
+      expect(current.cameraWifiQuality.fps, 60);
       expect(current.cameraMobileQuality.resolution, CameraResolution.p720);
+      expect(current.cameraMobileQuality.fps, 30);
 
       // モバイル回線タブへ切り替える。
       final mobileTab = find.byKey(
@@ -396,14 +402,20 @@ void main() {
       expect(find.text(l10n.voiceCameraMobileHint), findsOneWidget);
       expect(find.text(l10n.voiceCameraBitrateValue(1200)), findsOneWidget);
 
-      // モバイル回線の解像度を 480p に変更する。
+      // モバイル回線の解像度を 480p、FPS を 5 fps に変更する。
       final p480 = find.byKey(const Key('cameraSettings.resolution.p480'));
       await tester.tap(p480);
       await tester.pumpAndSettle();
 
+      final fps5 = find.byKey(const Key('cameraSettings.fps.5'));
+      await tester.tap(fps5);
+      await tester.pumpAndSettle();
+
       current = container.read(broadcastSettingsProvider).value!;
       expect(current.cameraMobileQuality.resolution, CameraResolution.p480);
+      expect(current.cameraMobileQuality.fps, 5);
       expect(current.cameraWifiQuality.resolution, CameraResolution.p1080);
+      expect(current.cameraWifiQuality.fps, 60);
     });
 
     testWidgets('狭幅画面でも回線タブごとの FPS・ビットレートスライダーの下限と操作が機能する', (tester) async {

@@ -672,6 +672,19 @@ void main() {
       expect(s.cameraMobileQuality.bitrateKbps, kMaxCameraBitrateKbps);
     });
 
+    test('fps は 5 / 30 / 60 のうち最も近い値へ正規化し、同距離なら小さい方', () {
+      expect(kCameraFpsOptions, [5, 30, 60]);
+      expect(clampCameraFps(0), 5);
+      expect(clampCameraFps(5), 5);
+      expect(clampCameraFps(17), 5);
+      expect(clampCameraFps(18), 30);
+      expect(clampCameraFps(30), 30);
+      expect(clampCameraFps(45), 30);
+      expect(clampCameraFps(46), 60);
+      expect(clampCameraFps(60), 60);
+      expect(clampCameraFps(120), 60);
+    });
+
     test('JSON 往復と旧 JSON・型不正時のフォールバック', () {
       final original = const BroadcastSettings()
           .withCameraQuality(
@@ -686,7 +699,7 @@ void main() {
             CameraNetworkType.mobile,
             const CameraQualityProfile(
               resolution: CameraResolution.p480,
-              fps: 24,
+              fps: 5,
               bitrateKbps: 800,
             ),
           );
@@ -735,7 +748,7 @@ void main() {
             CameraNetworkType.mobile,
             const CameraQualityProfile(
               resolution: CameraResolution.p480,
-              fps: 24,
+              fps: 5,
               bitrateKbps: 900,
             ),
           );
@@ -776,7 +789,7 @@ void main() {
         mobileCapture.params.dimensions,
         const lk.VideoDimensions(854, 480),
       );
-      expect(mobileCapture.params.encoding?.maxFramerate, 24);
+      expect(mobileCapture.params.encoding?.maxFramerate, 5);
 
       final mobilePublish = buildCameraPublishOptions(
         settings,
@@ -784,7 +797,7 @@ void main() {
       );
       expect(mobilePublish.simulcast, isFalse);
       expect(mobilePublish.videoEncoding?.maxBitrate, 900000);
-      expect(mobilePublish.videoEncoding?.maxFramerate, 24);
+      expect(mobilePublish.videoEncoding?.maxFramerate, 5);
     });
   });
 }

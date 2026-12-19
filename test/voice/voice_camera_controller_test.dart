@@ -819,7 +819,7 @@ void main() {
           CameraNetworkType.mobile,
           const CameraQualityProfile(
             resolution: CameraResolution.p480,
-            fps: 24,
+            fps: 5,
             bitrateKbps: 900,
           ),
         ),
@@ -844,7 +844,7 @@ void main() {
         capturedOptions!.params.dimensions,
         const lk.VideoDimensions(854, 480),
       );
-      expect(capturedOptions!.params.encoding?.maxFramerate, 24);
+      expect(capturedOptions!.params.encoding?.maxFramerate, 5);
       final captured = verify(
         () => participant.publishVideoTrack(
           any(),
@@ -854,7 +854,7 @@ void main() {
       final pubOpts = captured.single as lk.VideoPublishOptions;
       expect(pubOpts.simulcast, isFalse);
       expect(pubOpts.videoEncoding?.maxBitrate, 900000);
-      expect(pubOpts.videoEncoding?.maxFramerate, 24);
+      expect(pubOpts.videoEncoding?.maxFramerate, 5);
       expect(monitor.hasListener, isTrue);
 
       await vc.setCameraEnabled(false);
@@ -882,7 +882,7 @@ void main() {
           CameraNetworkType.mobile,
           const CameraQualityProfile(
             resolution: CameraResolution.p720,
-            fps: 20,
+            fps: 5,
             bitrateKbps: 1100,
           ),
         ),
@@ -903,7 +903,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(encoding.maxBitrate, 1100000);
-      expect(encoding.maxFramerate, 20);
+      expect(encoding.maxFramerate, 5);
       verify(() => sender.setParameters(params)).called(1);
 
       // Wi-Fi に戻すと Wi-Fi 設定へ復帰する。
@@ -959,11 +959,11 @@ void main() {
       await vc.updateBroadcastSettings(
         const BroadcastSettings().withCameraQuality(
           CameraNetworkType.wifi,
-          const CameraQualityProfile(fps: 24, bitrateKbps: 4500),
+          const CameraQualityProfile(fps: 5, bitrateKbps: 4500),
         ),
       );
       expect(encoding.maxBitrate, 4500000);
-      expect(encoding.maxFramerate, 24);
+      expect(encoding.maxFramerate, 5);
       verify(() => sender.setParameters(params)).called(1);
 
       // setParameters が false を返したら直前の値へロールバックする。
@@ -975,7 +975,7 @@ void main() {
         ),
       );
       expect(encoding.maxBitrate, 4500000);
-      expect(encoding.maxFramerate, 24);
+      expect(encoding.maxFramerate, 5);
 
       // setParameters が例外を投げた場合も直前の値へロールバックする。
       when(() => sender.setParameters(any()))
@@ -983,11 +983,11 @@ void main() {
       await vc.updateBroadcastSettings(
         const BroadcastSettings().withCameraQuality(
           CameraNetworkType.wifi,
-          const CameraQualityProfile(fps: 50, bitrateKbps: 7000),
+          const CameraQualityProfile(fps: 60, bitrateKbps: 7000),
         ),
       );
       expect(encoding.maxBitrate, 4500000);
-      expect(encoding.maxFramerate, 24);
+      expect(encoding.maxFramerate, 5);
     });
 
     test('currentNetwork 例外時は Wi-Fi にフォールバックし、leave で回線監視を解除する', () async {
@@ -1076,7 +1076,7 @@ void main() {
       final updating = vc.updateBroadcastSettings(
         const BroadcastSettings().withCameraQuality(
           CameraNetworkType.mobile,
-          const CameraQualityProfile(fps: 20, bitrateKbps: 900),
+          const CameraQualityProfile(fps: 5, bitrateKbps: 900),
         ),
       );
       await Future<void>.delayed(Duration.zero);
@@ -1089,7 +1089,7 @@ void main() {
 
       expect(callCount, 2);
       expect(encoding.maxBitrate, 900000);
-      expect(encoding.maxFramerate, 20);
+      expect(encoding.maxFramerate, 5);
     });
 
     test('開始直後の回線再確認は、待機中に届いた新しい回線イベントを上書きしない', () async {
@@ -1121,7 +1121,7 @@ void main() {
       final vc = createController(
         broadcastSettings: const BroadcastSettings().withCameraQuality(
           CameraNetworkType.mobile,
-          const CameraQualityProfile(fps: 20, bitrateKbps: 1100),
+          const CameraQualityProfile(fps: 5, bitrateKbps: 1100),
         ),
         factory: (options) => defaultFactory(options, track: track),
         networkMonitor: monitor,
@@ -1142,13 +1142,13 @@ void main() {
       monitor.emit(CameraNetworkType.mobile);
       await Future<void>.delayed(Duration.zero);
       expect(encoding.maxBitrate, 1100000);
-      expect(encoding.maxFramerate, 20);
+      expect(encoding.maxFramerate, 5);
 
       // 古い Wi-Fi 結果が遅れて返っても、新しいモバイル設定を上書きしない。
       reconcileGate.complete(CameraNetworkType.wifi);
       await Future<void>.delayed(Duration.zero);
       expect(encoding.maxBitrate, 1100000);
-      expect(encoding.maxFramerate, 20);
+      expect(encoding.maxFramerate, 5);
       verify(() => sender.setParameters(params)).called(1);
     });
 
@@ -1174,7 +1174,7 @@ void main() {
       final vc = createController(
         broadcastSettings: const BroadcastSettings().withCameraQuality(
           CameraNetworkType.mobile,
-          const CameraQualityProfile(fps: 24, bitrateKbps: 900),
+          const CameraQualityProfile(fps: 5, bitrateKbps: 900),
         ),
         factory: (options) => defaultFactory(options, track: track),
         networkMonitor: monitor,
@@ -1199,7 +1199,7 @@ void main() {
       ready = true;
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(encoding.maxBitrate, 900000);
-      expect(encoding.maxFramerate, 24);
+      expect(encoding.maxFramerate, 5);
       verify(() => sender.setParameters(readyParams)).called(1);
     });
   });

@@ -30,7 +30,6 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
   CameraNetworkType _selectedNetwork = CameraNetworkType.wifi;
 
   /// スライダーのドラッグ中だけ使う表示用の値。null なら保存値を表示する。
-  double? _draggingFps;
   double? _draggingBitrate;
 
   void _update(BroadcastSettings Function(BroadcastSettings) f) {
@@ -41,7 +40,6 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
     if (_selectedNetwork == network) return;
     setState(() {
       _selectedNetwork = network;
-      _draggingFps = null;
       _draggingBitrate = null;
     });
   }
@@ -54,10 +52,6 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
     final network = _selectedNetwork;
     final quality = settings.cameraQualityFor(network);
     final minBitrate = minCameraBitrateKbps(network);
-    final fps = (_draggingFps ?? quality.fps.toDouble()).clamp(
-      kMinCameraFps.toDouble(),
-      kMaxCameraFps.toDouble(),
-    );
     final bitrate = (_draggingBitrate ?? quality.bitrateKbps.toDouble()).clamp(
       minBitrate.toDouble(),
       kMaxCameraBitrateKbps.toDouble(),
@@ -156,30 +150,28 @@ class _CameraSettingsPageState extends ConsumerState<CameraSettingsPage> {
                   padding: EdgeInsets.symmetric(vertical: 10),
                   child: Divider(height: 1, color: MvColors.border),
                 ),
-                ScreenShareSettingSlider(
-                  sliderKey: const Key('cameraSettings.fpsSlider'),
-                  title: l10n.voiceCameraFpsTitle,
-                  formatValue: l10n.voiceCameraFpsValue,
-                  min: kMinCameraFps,
-                  max: kMaxCameraFps,
-                  divisions: kMaxCameraFps - kMinCameraFps,
-                  value: fps,
-                  clampValue: clampCameraFps,
-                  onChanged: (v) => setState(() => _draggingFps = v),
-                  onChangeEnd: (next) {
-                    setState(() => _draggingFps = null);
-                    _update(
+                Text(
+                  l10n.voiceCameraFpsTitle,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: CameraFpsChips(
+                    keyPrefix: 'cameraSettings',
+                    value: quality.fps,
+                    onChanged: (next) => _update(
                       (s) => s.withCameraQuality(
                         network,
                         s
                             .cameraQualityFor(network)
                             .copyWith(fps: next, network: network),
                       ),
-                    );
-                  },
+                    ),
+                  ),
                 ),
                 const Padding(
-                  padding: EdgeInsets.only(top: 4, bottom: 10),
+                  padding: EdgeInsets.symmetric(vertical: 10),
                   child: Divider(height: 1, color: MvColors.border),
                 ),
                 ScreenShareSettingSlider(
