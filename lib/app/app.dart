@@ -2,6 +2,8 @@
 
 import 'dart:async';
 
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as legacy_l10n;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -40,7 +42,12 @@ class SardryApp extends ConsumerWidget {
       themeMode: ThemeMode.dark,
       locale: locale,
       supportedLocales: AppLocalizations.supportedLocales,
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      localizationsDelegates: const [
+        ...AppLocalizations.localizationsDelegates,
+        // emoji_picker_flutter など package:flutter/material.dart 依存パッケージ向け。
+        // ignore: deprecated_member_use
+        legacy_l10n.GlobalMaterialLocalizations.delegate,
+      ],
       navigatorKey: rootNavigatorKey,
       scaffoldMessengerKey: rootMessengerKey,
       home: const _AuthGate(),

@@ -749,6 +749,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatEmoji => '絵文字';
 
   @override
+  String get chatEmojiNoRecents => '最近使った絵文字はありません';
+
+  @override
   String get chatSend => '送信';
 
   @override

@@ -472,7 +472,7 @@ class _ComposerState extends ConsumerState<Composer> {
                   onPressed: canSend
                       ? () async {
                           final emoji = await pickEmoji(context);
-                          if (emoji == null) return;
+                          if (!mounted || emoji == null) return;
                           final sel = _controller.selection;
                           final pos = sel.isValid
                               ? sel.start
