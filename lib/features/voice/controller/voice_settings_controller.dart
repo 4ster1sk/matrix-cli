@@ -229,7 +229,8 @@ class VoiceSettingsController {
     // 画面共有中にフレームレート・ビットレートが変わったら、次回の開始を待たずに
     // 送信エンコーディングへ即時反映する。ただしネイティブのキャプチャ FPS は
     // 開始時に固定されるため、フレームレートは開始時の値以下への引き下げのみ効く。
-    // 解像度・システム音声の有無・カーソル表示・FPS の引き上げは次回開始時に反映される。
+    // 解像度・システム音声の有無・カーソル表示・コーデック・FPS の引き上げは
+    // 次回開始時に反映される。
     if (_screenShareSharing() &&
         (prev.screenShareFps != next.screenShareFps ||
             prev.screenShareBitrateKbps != next.screenShareBitrateKbps)) {
