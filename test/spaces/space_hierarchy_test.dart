@@ -1,5 +1,7 @@
 // スペース階層 API のページング（Issue #22）のテスト。
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
@@ -139,7 +141,59 @@ void main() {
     expect(pageCount, 3);
   });
 
-  test('プロバイダーは途中ページのエラーで空の結果を返す', () async {
+  test('途中ページのエラーで取得済みの結果を返す', () async {
+    when(
+      () => client.getSpaceHierarchy(
+        any(),
+        maxDepth: any(named: 'maxDepth'),
+        limit: any(named: 'limit'),
+        from: any(named: 'from'),
+      ),
+    ).thenAnswer((inv) async {
+      final from = inv.namedArguments[#from] as String?;
+      if (from == null) {
+        return GetSpaceHierarchyResponse(
+          nextBatch: 'page2',
+          rooms: [_room('!a:example.org')],
+        );
+      }
+      throw Exception('server error');
+    });
+
+    final result = await fetchSpaceHierarchy(client, _spaceId);
+
+    expect(result.keys, {'!a:example.org'});
+  });
+
+  test('shouldContinue が false を返したら次のページを取得しない', () async {
+    var requests = 0;
+    when(
+      () => client.getSpaceHierarchy(
+        any(),
+        maxDepth: any(named: 'maxDepth'),
+        limit: any(named: 'limit'),
+        from: any(named: 'from'),
+      ),
+    ).thenAnswer((inv) async {
+      requests++;
+      return GetSpaceHierarchyResponse(
+        nextBatch: 'page${requests + 1}',
+        rooms: [_room('!page$requests:example.org')],
+      );
+    });
+
+    var checks = 0;
+    final result = await fetchSpaceHierarchy(
+      client,
+      _spaceId,
+      shouldContinue: () => checks++ == 0,
+    );
+
+    expect(requests, 1);
+    expect(result.keys, {'!page1:example.org'});
+  });
+
+  test('プロバイダーは途中ページのエラーでも取得済みの結果を返す', () async {
     when(
       () => client.getSpaceHierarchy(
         any(),
@@ -166,6 +220,42 @@ void main() {
       spaceHierarchyProvider(_spaceId).future,
     );
 
-    expect(result, isEmpty);
+    expect(result.keys, {'!a:example.org'});
+  });
+
+  test('プロバイダーが破棄されたら次のページを取得しない', () async {
+    final firstPage = Completer<GetSpaceHierarchyResponse>();
+    var requests = 0;
+    when(
+      () => client.getSpaceHierarchy(
+        any(),
+        maxDepth: any(named: 'maxDepth'),
+        limit: any(named: 'limit'),
+        from: any(named: 'from'),
+      ),
+    ).thenAnswer((inv) async {
+      requests++;
+      final from = inv.namedArguments[#from] as String?;
+      if (from == null) return firstPage.future;
+      return GetSpaceHierarchyResponse(rooms: [_room('!b:example.org')]);
+    });
+    final container = ProviderContainer(
+      overrides: [clientProvider.overrideWithValue(client)],
+    );
+    final sub = container.listen(spaceHierarchyProvider(_spaceId), (_, _) {});
+    await Future<void>.delayed(Duration.zero);
+    expect(requests, 1);
+
+    sub.close();
+    container.dispose();
+    firstPage.complete(
+      GetSpaceHierarchyResponse(
+        nextBatch: 'page2',
+        rooms: [_room('!a:example.org')],
+      ),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+
+    expect(requests, 1);
   });
 }

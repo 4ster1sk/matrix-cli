@@ -236,22 +236,34 @@ const spaceHierarchyMaxPages = 50;
 ///
 /// サーバーが同じトークンを返した場合やページ数が [maxPages] に達した場合は、
 /// 取得済みの結果を返して打ち切る。
+///
+/// 途中ページの取得に失敗した場合も、それまでに取得できた結果を返す。
+/// [shouldContinue] が false を返した場合は、次のページを取得せずに打ち切る
+/// （autoDispose されたプロバイダーが残りのページを取得し続けないため）。
 Future<Map<String, SpaceRoomInfo>> fetchSpaceHierarchy(
   Client client,
   String spaceId, {
   int limit = spaceHierarchyPageLimit,
   int maxPages = spaceHierarchyMaxPages,
+  bool Function()? shouldContinue,
 }) async {
   final rooms = <String, SpaceRoomInfo>{};
   final seenTokens = <String>{};
   String? from;
   for (var page = 0; page < maxPages; page++) {
-    final res = await client.getSpaceHierarchy(
-      RoomId(spaceId),
-      maxDepth: 2,
-      limit: limit,
-      from: from,
-    );
+    if (shouldContinue != null && !shouldContinue()) return rooms;
+    final GetSpaceHierarchyResponse res;
+    try {
+      res = await client.getSpaceHierarchy(
+        RoomId(spaceId),
+        maxDepth: 2,
+        limit: limit,
+        from: from,
+      );
+    } catch (e, s) {
+      log('spaces').warning('スペース $spaceId の階層取得に失敗したため中断します', e, s);
+      return rooms;
+    }
     for (final r in res.rooms) {
       rooms.putIfAbsent(r.roomId, () => hierarchyChunkToInfo(r));
     }
@@ -271,9 +283,9 @@ Future<Map<String, SpaceRoomInfo>> fetchSpaceHierarchy(
 final spaceHierarchyProvider = FutureProvider.autoDispose
     .family<Map<String, SpaceRoomInfo>, String>((ref, spaceId) async {
       final client = ref.watch(clientProvider);
-      try {
-        return await fetchSpaceHierarchy(client, spaceId);
-      } catch (_) {
-        return const {};
-      }
+      return fetchSpaceHierarchy(
+        client,
+        spaceId,
+        shouldContinue: () => ref.mounted,
+      );
     });
