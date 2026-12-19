@@ -13,15 +13,9 @@ import '../spaces/space_tree.dart';
 import 'members_toggle.dart';
 
 class ChatHeader extends ConsumerWidget {
-  const ChatHeader({
-    super.key,
-    required this.room,
-    this.onOpenDrawer,
-    this.onOpenMembers,
-  });
+  const ChatHeader({super.key, required this.room, this.onOpenDrawer});
   final Room room;
   final VoidCallback? onOpenDrawer;
-  final VoidCallback? onOpenMembers;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,30 +53,35 @@ class ChatHeader extends ConsumerWidget {
                 ),
               ),
             const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                title,
-                overflow: TextOverflow.ellipsis,
-                style: MvText.header.copyWith(fontSize: 16),
+            Expanded(
+              child: Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      title,
+                      overflow: TextOverflow.ellipsis,
+                      style: MvText.header.copyWith(fontSize: 16),
+                    ),
+                  ),
+                  if (room.encrypted) ...[
+                    const SizedBox(width: 8),
+                    const MvTag('E2EE', icon: Icons.lock_outline),
+                  ],
+                  if (!compact && room.topic.isNotEmpty) ...[
+                    const SizedBox(width: 12),
+                    Flexible(
+                      flex: 2,
+                      child: Text(
+                        room.topic,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: MvText.dim.copyWith(fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            if (room.encrypted) ...[
-              const SizedBox(width: 8),
-              const MvTag('E2EE', icon: Icons.lock_outline),
-            ],
-            if (!compact && room.topic.isNotEmpty) ...[
-              const SizedBox(width: 12),
-              Flexible(
-                flex: 2,
-                child: Text(
-                  room.topic,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: MvText.dim.copyWith(fontSize: 12),
-                ),
-              ),
-            ],
-            const Spacer(),
             if (voice)
               MvRoundButton(
                 icon: Icons.graphic_eq,
@@ -90,20 +89,10 @@ class ChatHeader extends ConsumerWidget {
                 onPressed: () =>
                     ref.read(navProvider.notifier).setMainView(MainView.voice),
               ),
-            const SizedBox(width: 6),
-            MvRoundButton(
-              icon: Icons.forum_outlined,
-              tooltip: context.l10n.chatThreads,
-              active: false,
-              foreground: nav.rightPanel == RightPanel.thread
-                  ? MvColors.accentBright
-                  : MvColors.text,
-              onPressed: () => ref
-                  .read(navProvider.notifier)
-                  .setRightPanel(RightPanel.thread),
-            ),
-            const SizedBox(width: 6),
-            MembersToggle(onOpenMembers: onOpenMembers),
+            if (!compact && !nav.showRightPanel) ...[
+              if (voice) const SizedBox(width: 6),
+              const MembersToggle(),
+            ],
           ],
         ),
       ),

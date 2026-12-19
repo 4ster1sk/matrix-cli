@@ -228,8 +228,6 @@
   "shellNoDms": "まだ DM はありません",
   "shellOtherRooms": "▼ その他のルーム",
   "shellMembersTab": "メンバー",
-  "shellThreadsTab": "スレッド",
-  "shellThreadHint": "メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。",
   "shellSelf": "{name} (自分)",
   "@shellSelf": {
     "description": "メンバー一覧で自分の表示名に付ける印",

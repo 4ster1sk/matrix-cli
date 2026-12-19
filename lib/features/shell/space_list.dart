@@ -8,7 +8,6 @@ import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../app/ui_action.dart';
-import '../../app/widgets/mv_card.dart';
 import '../../core/client_manager.dart';
 import '../spaces/space_actions.dart';
 import '../spaces/space_tree.dart';
@@ -140,18 +139,10 @@ class SpaceHeader extends ConsumerWidget {
           child: Row(
             children: [
               Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        space.getLocalizedDisplayname(),
-                        overflow: TextOverflow.ellipsis,
-                        style: MvText.header.copyWith(fontSize: 15),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const MvTag('m.space', mono: true),
-                  ],
+                child: Text(
+                  space.getLocalizedDisplayname(),
+                  overflow: TextOverflow.ellipsis,
+                  style: MvText.header.copyWith(fontSize: 15),
                 ),
               ),
               const Icon(

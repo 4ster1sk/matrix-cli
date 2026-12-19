@@ -320,8 +320,18 @@ class NavController extends Notifier<NavState> {
     rightPanel: RightPanel.members,
   );
 
-  void setRightPanel(RightPanel panel) =>
-      state = state.copyWith(rightPanel: panel, showRightPanel: true);
+  void setRightPanel(RightPanel panel) {
+    // スレッドのルートが無い状態でスレッドパネルを開こうとしても意味がないため、
+    // メンバー一覧として扱う。
+    final next = panel == RightPanel.thread && state.threadRootId == null
+        ? RightPanel.members
+        : panel;
+    state = state.copyWith(
+      rightPanel: next,
+      showRightPanel: true,
+      threadRootId: next == RightPanel.members ? null : state.threadRootId,
+    );
+  }
 
   void toggleRightPanel() =>
       state = state.copyWith(showRightPanel: !state.showRightPanel);
