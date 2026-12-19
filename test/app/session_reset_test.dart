@@ -21,10 +21,12 @@ import 'package:sardry/features/voice/voice_models.dart';
 import 'package:sardry/features/voice/voice_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../chat/attachment_cache_test_helpers.dart';
 import 'auth_gate_test_helpers.dart';
 
 void main() {
   setUpAll(registerAuthGateFallbacks);
+  setUp(useFakeAttachmentCache);
 
   test('resetSessionProviders が E2EE スキップ・ナビ・コンポーザ・暗号化情報・VoiceController をすべて初期化する', () async {
     var cryptoLoads = 0;
@@ -78,7 +80,7 @@ void main() {
     expect(voiceCreated, 1);
 
     // リセット実行
-    resetSessionProviders(container);
+    await resetSessionProviders(container);
 
     expect(container.read(e2eeSetupSkippedProvider), isFalse);
     final nav = container.read(navProvider);
@@ -119,7 +121,7 @@ void main() {
     await store.idle;
     expect(await store.load(), isNotNull);
 
-    resetSessionProviders(container);
+    await resetSessionProviders(container);
     // リセット後も画面は navProvider を読む。ここで空の位置が保存されないこと。
     expect(container.read(navProvider).roomId, isNull);
     await store.idle;

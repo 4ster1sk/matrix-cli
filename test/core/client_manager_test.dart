@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:matrix/matrix.dart';
@@ -15,6 +16,8 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 class _MockClient extends Mock implements Client {}
 
 class _MockDatabase extends Mock implements DatabaseApi {}
+
+class _FakeDb extends Fake implements DatabaseApi {}
 
 void main() {
   setUpAll(() {
@@ -183,5 +186,58 @@ void main() {
     final deleted = await sdkDb.deleteFile(uri);
     expect(deleted, isTrue);
     expect(await sdkDb.getFile(uri), isNull);
+  });
+
+  test('syncTickProvider は roomsLoading 完了と onSync の両方で tick を進める', () async {
+    final client = _MockClient();
+    final realClient = Client('test_sync_tick', database: _FakeDb());
+    final roomsLoading = Completer<void>();
+
+    when(() => client.onSync).thenReturn(realClient.onSync);
+    when(() => client.roomsLoading).thenAnswer((_) => roomsLoading.future);
+
+    final container = ProviderContainer(
+      overrides: [clientProvider.overrideWithValue(client)],
+    );
+    addTearDown(container.dispose);
+
+    final ticks = <int>[];
+    final sub = container.listen(syncTickProvider, (_, next) {
+      final v = next.value;
+      if (v != null) ticks.add(v);
+    }, fireImmediately: true);
+    addTearDown(sub.close);
+
+    await Future<void>.delayed(Duration.zero);
+    expect(ticks, [0]);
+
+    roomsLoading.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(ticks, [0, 1]);
+
+    realClient.onSync.add(SyncUpdate(nextBatch: 's1'));
+    await Future<void>.delayed(Duration.zero);
+    expect(ticks, [0, 1, 2]);
+  });
+
+  test('syncTickProvider は roomsLoading エラーや完了前 dispose でも例外を出さない', () async {
+    final client = _MockClient();
+    final realClient = Client('test_sync_tick_edge', database: _FakeDb());
+    final roomsLoading = Completer<void>();
+
+    when(() => client.onSync).thenReturn(realClient.onSync);
+    when(() => client.roomsLoading).thenAnswer((_) => roomsLoading.future);
+
+    final container = ProviderContainer(
+      overrides: [clientProvider.overrideWithValue(client)],
+    );
+    final sub = container.listen(syncTickProvider, (_, _) {});
+    await Future<void>.delayed(Duration.zero);
+
+    // 完了前に dispose されても後から完了した roomsLoading で落ちない。
+    sub.close();
+    container.dispose();
+    roomsLoading.completeError(Exception('db error'));
+    await Future<void>.delayed(Duration.zero);
   });
 }

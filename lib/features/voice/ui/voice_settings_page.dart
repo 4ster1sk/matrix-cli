@@ -22,6 +22,7 @@ import 'voice_mode_switch.dart';
 import 'voice_noise_suppression_switch.dart';
 import 'voice_ptt_key_box.dart';
 import 'voice_settings_widgets.dart';
+import 'voice_sound_effect_volume_card.dart';
 import 'voice_vad_meter.dart';
 
 Future<void> openVoiceSettings(BuildContext context) =>
@@ -303,6 +304,18 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
           ),
           onChangeEnd: (v) =>
               unawaited(_update((s) => s.copyWith(inputGainDb: v))),
+        ),
+        const SizedBox(height: 16),
+        KeyedSubtree(
+          key: const Key('voiceSettings.soundEffectVolume'),
+          child: VoiceSoundEffectVolumeCard(
+            volume: settings.soundEffectVolume,
+            onChanged: (v) => unawaited(
+              _update((s) => s.copyWith(soundEffectVolume: v), persist: false),
+            ),
+            onChangeEnd: (v) =>
+                unawaited(_update((s) => s.copyWith(soundEffectVolume: v))),
+          ),
         ),
         const SizedBox(height: 16),
         LayoutBuilder(

@@ -705,6 +705,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get chatAttachmentLoadFailed => '画像を読み込めませんでした';
+
+  @override
+  String get chatAttachmentRetry => '再試行';
+
+  @override
   String get chatEncrypted => '暗号化';
 
   @override
@@ -977,6 +983,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get e2eeVerifyWaitingBody => 'もう一方のデバイスで検証を受け入れてください。';
+
+  @override
+  String get e2eeVerifyWaitingStartBody => 'もう一方のデバイスが検証を開始するのを待っています。';
 
   @override
   String get e2eeUiaCanceled => 'キャンセルしました';
@@ -1319,6 +1328,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceMicGain => 'マイク入力ゲイン';
+
+  @override
+  String get voiceSoundEffectVolume => '効果音の音量';
 
   @override
   String get voiceResetGain => '0.0 dB にリセット';

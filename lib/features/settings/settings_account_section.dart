@@ -45,11 +45,7 @@ Future<void> confirmLogout(BuildContext context, Client client) async {
   if (!context.mounted) return;
   final container = ProviderScope.containerOf(context, listen: false);
   try {
-    await performLogout(
-      container: container,
-      client: client,
-      resetProviders: false,
-    );
+    await performLogout(container: container, client: client);
     if (!client.isLogged()) {
       rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
     }

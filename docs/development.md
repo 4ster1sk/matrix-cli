@@ -21,13 +21,13 @@ flutter run -d linux --dart-define=MV_BUILD_CHANNEL=debug "--dart-define=MV_APP_
 
 表示名・アプリ ID・成果物名はビルドチャンネルごとに分かれています。デスクトップでは環境変数 `SARDRY_CHANNEL`（`release` / `nightly` / `debug`）でネイティブ側の表示名とアプリ ID を切り替え、Dart 側には `--dart-define=MV_BUILD_CHANNEL=...` を渡します（表示名は `MV_BUILD_CHANNEL` から決まりますが、`--dart-define=MV_APP_NAME=...` で上書きもできます）。未指定の場合は Linux では `CMAKE_BUILD_TYPE` が `Debug` なら `debug`、それ以外は `release` です。Windows のマルチ構成ジェネレーターでは未指定時にビルド構成が `Debug` なら debug、それ以外は release になります。
 
-| チャンネル | 表示名 | アプリ ID | 成果物名 |
-| --- | --- | --- | --- |
-| release | `Sardry` | `com.tomadoi.app.sardry` | `sardry` |
-| nightly | `Sardry Nightly` | `com.tomadoi.app.sardry.nightly` | `sardry-nightly-*` |
-| debug | `Sardry Debug` | `com.tomadoi.app.sardry.debug` | `sardry-pr-*` |
+| チャンネル | 表示名 | アプリ ID | 成果物名 | Debian パッケージ | コマンド |
+| --- | --- | --- | --- | --- | --- |
+| release | `Sardry` | `com.tomadoi.app.sardry` | `sardry` | `sardry` | `/usr/bin/sardry` |
+| nightly | `Sardry Nightly` | `com.tomadoi.app.sardry.nightly` | `sardry-nightly-*` | `sardry-nightly` | `/usr/bin/sardry-nightly` |
+| debug | `Sardry Debug` | `com.tomadoi.app.sardry.debug` | `sardry-pr-*` | `sardry-debug` | `/usr/bin/sardry-debug` |
 
-Linux / Windows の実行ファイル名は Flutter ツールとの互換性のため全チャンネル `sardry`（Windows は `sardry.exe`）で固定です。チャンネルの区別はアプリ ID・表示名・成果物名で行います。
+Linux / Windows の実行ファイル名は Flutter ツールとの互換性のため全チャンネル `sardry`（Windows は `sardry.exe`）で固定です。チャンネルの区別はアプリ ID・表示名・成果物名で行います。Debian パッケージではバンドルを `/usr/lib/<パッケージ>/` に置き、`/usr/bin/<コマンド>` から相対シンボリックリンクを張ります。
 
 ## Linux
 
@@ -49,6 +49,31 @@ SARDRY_CHANNEL=nightly flutter build linux --release \
 ```
 
 `cannot copy file to /usr/local/...` と出てビルドが失敗するときは、`build/linux` を消してからビルドし直してください。
+
+### Debian パッケージ (.deb)
+
+`linux/packaging/build-deb.sh` を使うと、Flutter の Linux バンドルから `.deb` を作れます。`dpkg-dev`（`dpkg-shlibdeps`）と `dpkg`（`dpkg-deb`）が必要です。依存パッケージはビルド環境の `dpkg-shlibdeps` で計算するため、Debian 12（bookworm）のコンテナでビルドしたバイナリと合わせて使います。
+
+```sh
+linux/packaging/build-deb.sh \
+  --channel debug \
+  --version 1.0.0+1 \
+  --bundle build/linux/x64/release/bundle \
+  --output .
+# → ./sardry-debug_1.0.0+1-1_amd64.deb
+```
+
+引数は `--channel`（`release` / `nightly` / `debug`、環境変数 `SARDRY_CHANNEL`）、`--version`（`MV_BUILD_VERSION_NAME`）、`--bundle`（`SARDRY_BUNDLE_DIR`）、`--arch`（`DEB_ARCH`、既定は `dpkg --print-architecture`）、`--output`（`SARDRY_OUTPUT_DIR`、既定はリポジトリルート）です。Debian バージョンは `<version>-1`、ファイル名は `<パッケージ>_<version>-1_<arch>.deb` になります。`Architecture` は `amd64` または `arm64` です。
+
+パッケージには次のものを含めます。
+
+- バンドル一式（`sardry`、`data/`、`lib/`）を `/usr/lib/<パッケージ>/` に配置
+- `/usr/bin/<コマンド>` から `../lib/<パッケージ>/sardry` への相対シンボリックリンク
+- デスクトップエントリ `/usr/share/applications/<アプリ ID>.desktop`（`Name` / `Exec` / `Icon` / `StartupWMClass` はチャンネルごと）
+- アイコン `/usr/share/icons/hicolor/256x256/apps/<アプリ ID>.png`
+- `copyright`（AGPL-3.0、`/usr/share/common-licenses/AGPL-3` を参照）と `changelog.Debian.gz`
+
+チャンネルごとにパッケージ名・コマンド・インストール先・アプリ ID が異なるため、release / nightly / debug を同じ環境に並べてインストールできます。データディレクトリも GApplication のアプリ ID ごとに分かれます。
 
 セッション D-Bus がある環境では、2 個目の起動は既存インスタンスのウィンドウを前面化して終了します（同じ DB を二重に開きません）。D-Bus がない環境では単一化されません。`flutter run -d linux` する前に、起動中のインスタンスを終了してください。
 
@@ -90,7 +115,8 @@ flutter build apk --release --flavor nightly --split-per-abi \
 CI では成果物のファイル名にバージョンを含めます。
 
 - Android APK: `sardry-v<version>-<abi>.apk`（ABI 分割なしは `sardry-v<version>.apk`）。例: `sardry-v2026.12.17+123-arm64-v8a.apk`、ABI 分割なしは `sardry-v1.0.0+1.apk`
-- Linux: `sardry-v<version>-linux-x64.tar.gz`。例: `sardry-v2026.12.17+123-linux-x64.tar.gz`
+- Linux: `sardry-v<version>-linux-x64.tar.gz` と `sardry-v<version>-linux-arm64.tar.gz`。例: `sardry-v2026.12.17+123-linux-x64.tar.gz`
+- Debian: `<パッケージ>_<version>-1_<arch>.deb`（`arch` は `amd64` または `arm64`、パッケージは release が `sardry`、nightly が `sardry-nightly`、debug が `sardry-debug`）。例: `sardry-nightly_2026.12.17+123-1_amd64.deb`、`sardry-debug_1.0.0+1-1_arm64.deb`
 - Windows: `sardry-v<version>-windows-x64.zip`。例: `sardry-v2026.12.17+123-windows-x64.zip`
 
 ### リリース署名
@@ -160,18 +186,21 @@ GitHub Actions のワークフローは用途別に 3 つあります。
 ### PR ビルド（build-pr.yaml）
 
 - `analyze-test` で `dart format` の整形チェック・`flutter analyze`・`flutter test`・統合テスト（xvfb）を実行します。
-- `build-linux`・`build-android`・`build-windows` がそれぞれ `--release` でビルドします。PR ビルドはデバッグモードではなく、デバッグチャンネルの識別情報（表示名 `Sardry Debug`、アプリ ID `com.tomadoi.app.sardry.debug`）を持つリリースビルドです。Android は `pr` フレーバーのリリースビルドをデバッグ鍵で署名します。リリース鍵は使いません。
-- Artifact 名は Linux が `sardry-pr-linux-x64`、Android が `sardry-pr-android`、Windows が `sardry-pr-windows-x64` です（Nightly の `sardry-nightly-*` と区別しています）。中身のファイル名にはバージョンが入ります（Linux は `sardry-v<version>-linux-x64.tar.gz`、Android は `sardry-v<version>-<abi>.apk`、Windows は `sardry-v<version>-windows-x64.zip`）。
+- `build-linux` は `ubuntu-24.04`（x64）と `ubuntu-24.04-arm`（arm64）のマトリクスで、どちらも `debian:bookworm` コンテナ内でビルドします。Debian 12 の glibc 2.36 を対象にした tar.gz と `.deb` を作ります。x64 の Flutter SDK は `subosito/flutter-action@v2`、arm64 は公式の Linux SDK が x64 向けのみのため、`.fvmrc` のタグを git clone して `bin/flutter` をブートストラップし、`actions/cache` でキャッシュします。
+- `verify-deb` は `build-linux` の成果物を使い、Debian `bookworm` / `trixie` × `x64` / `arm64` のマトリクスで `.deb` を `apt-get install` して依存解決を確認します。`ldd` で実行ファイルと同梱ライブラリに未解決の依存がないこと、デスクトップエントリ（`desktop-file-validate`）・シンボリックリンク・アイコン・`copyright` を検証します。
+- `build-android`・`build-windows` はそれぞれ `--release` でビルドします。PR ビルドはデバッグモードではなく、デバッグチャンネルの識別情報（表示名 `Sardry Debug`、アプリ ID `com.tomadoi.app.sardry.debug`）を持つリリースビルドです。Android は `pr` フレーバーのリリースビルドをデバッグ鍵で署名します。リリース鍵は使いません。
+- Artifact 名は Linux が `sardry-pr-linux-x64` と `sardry-pr-linux-arm64`、Android が `sardry-pr-android`、Windows が `sardry-pr-windows-x64` です（Nightly の `sardry-nightly-*` と区別しています）。Linux の各 Artifact には `sardry-v<version>-linux-<arch>.tar.gz` と `sardry-debug_<version>-1_<debarch>.deb` が入ります。Android は `sardry-v<version>-<abi>.apk`、Windows は `sardry-v<version>-windows-x64.zip` です。
 - Android は `--flavor pr --split-per-abi` のリリースビルドで、`SARDRY_CHANNEL=debug` によりリリース鍵が存在しても常にデバッグ鍵で署名します。APK は `sardry-v<version>-<abi>.apk` にリネームしてアップロードします。
 - コミット数を数えず、バージョンは `pubspec.yaml` の値（現在 `1.0.0+1`）をそのまま使います。`--build-name` / `--build-number` は渡さず、表示用に `pubspec.yaml` の値を `MV_BUILD_VERSION_NAME` として埋め込みます。
 - `MV_BUILD_CHANNEL=debug`・`MV_APP_NAME=Sardry Debug` を渡すため、PR ビルドは更新の確認も通知もしません。
 
 ### Nightly ビルド（build-nightly.yaml）
 
-- `main` に push されるたびに、Linux・Android・Windows 向けに Nightly をビルドし、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）を差し替えます。ダウンロードに GitHub のログインは要りません。
+- `main` に push されるたびに、Linux・Android・Windows 向けに Nightly をビルドし、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）を差し替えます。ダウンロードに GitHub のログインは要りません。Linux は PR ビルドと同じく `debian:bookworm` コンテナ内で x64 / arm64 をビルドし、tar.gz と `.deb` を作ります。
 - `analyze-test` の内容は PR ビルドと同じです。それが通ると各ビルドジョブが並行して動き、最後に `publish-nightly` が成果物を集めて `nightly` リリースを差し替えます。
 - `publish-nightly` が `nightly` を公開したあと、`publish-fdroid` が arm64-v8a の APK だけを使って F-Droid リポジトリを更新し、GitHub Pages に公開します。詳しい仕組みと初回設定は [F-Droid リポジトリの設定](fdroid-repo.md) を参照してください。
-- Artifact 名は Linux が `sardry-nightly-linux-x64`、Android が `sardry-nightly-android`、Windows が `sardry-nightly-windows-x64` です。Android は `--flavor nightly --split-per-abi` のリリースビルドで、既存のリリース鍵で署名・検証します。中身のファイル名にはバージョンが入ります（Linux は `sardry-v<version>-linux-x64.tar.gz`、Android は `sardry-v<version>-<abi>.apk`、Windows は `sardry-v<version>-windows-x64.zip`）。
+- Artifact 名は Linux が `sardry-nightly-linux-x64` と `sardry-nightly-linux-arm64`、Android が `sardry-nightly-android`、Windows が `sardry-nightly-windows-x64` です。Linux の各 Artifact には `sardry-v<version>-linux-<arch>.tar.gz` と `sardry-nightly_<version>-1_<debarch>.deb` が入ります。`publish-nightly` は全 Artifact を `dist/` にまとめて `dist/*` をリリースに添付するため、`.deb` もそのまま公開されます。Android は `--flavor nightly --split-per-abi` のリリースビルドで、既存のリリース鍵で署名・検証します。APK は `sardry-v<version>-<abi>.apk`、Windows は `sardry-v<version>-windows-x64.zip` です。
+- `.deb` のインストール検証は PR ビルドの `verify-deb` で行います。
 
 ### バージョンとビルド番号
 

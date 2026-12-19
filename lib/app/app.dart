@@ -57,8 +57,9 @@ class _AuthGate extends ConsumerWidget {
       final action = loginStateAction(prev?.value, next.value);
       if (action == LoginStateAction.resetSession) {
         rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
-        resetSessionProviders(ref.container);
+        unawaited(resetSessionForLoginState(ref.container));
       } else if (action == LoginStateAction.refreshCryptoSetup) {
+        markSessionActive(ref.container);
         ref.invalidate(cryptoSetupInfoProvider);
       }
     });
@@ -85,15 +86,20 @@ class _E2eeGate extends ConsumerWidget {
     final skipped = ref.watch(e2eeSetupSkippedProvider);
     if (skipped) return const ResponsiveShell();
     final info = ref.watch(cryptoSetupInfoProvider);
-    return switch (info) {
-      AsyncData(value: final s)
-          when s.status == CryptoSetupStatus.ready ||
-              s.status == CryptoSetupStatus.unavailable =>
-        const ResponsiveShell(),
-      AsyncData(value: final s) => BootstrapWizard(info: s),
+    if (info.hasError && !info.hasValue) {
       // 状態の取得に失敗してもチャットは使えるようにする。
-      AsyncError() => const ResponsiveShell(),
-      _ => _Splash(label: context.l10n.appSyncing),
+      return const ResponsiveShell();
+    }
+    // invalidate 後の再取得中も直前の状態（value）を維持し、スプラッシュへ戻さない。
+    final value = info.value;
+    if (value == null) {
+      return _Splash(label: context.l10n.appSyncing);
+    }
+    return switch (value.status) {
+      CryptoSetupStatus.ready ||
+      CryptoSetupStatus.unavailable => const ResponsiveShell(),
+      CryptoSetupStatus.notInitialized ||
+      CryptoSetupStatus.needsRestore => BootstrapWizard(info: value),
     };
   }
 }

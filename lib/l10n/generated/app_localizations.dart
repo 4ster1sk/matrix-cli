@@ -1309,6 +1309,18 @@ abstract class AppLocalizations {
   /// **'保存できませんでした: {error}'**
   String chatSaveFileFailed(String error);
 
+  /// No description provided for @chatAttachmentLoadFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像を読み込めませんでした'**
+  String get chatAttachmentLoadFailed;
+
+  /// No description provided for @chatAttachmentRetry.
+  ///
+  /// In ja, this message translates to:
+  /// **'再試行'**
+  String get chatAttachmentRetry;
+
   /// No description provided for @chatEncrypted.
   ///
   /// In ja, this message translates to:
@@ -1806,6 +1818,12 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'もう一方のデバイスで検証を受け入れてください。'**
   String get e2eeVerifyWaitingBody;
+
+  /// No description provided for @e2eeVerifyWaitingStartBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一方のデバイスが検証を開始するのを待っています。'**
+  String get e2eeVerifyWaitingStartBody;
 
   /// No description provided for @e2eeUiaCanceled.
   ///
@@ -2424,6 +2442,12 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'マイク入力ゲイン'**
   String get voiceMicGain;
+
+  /// No description provided for @voiceSoundEffectVolume.
+  ///
+  /// In ja, this message translates to:
+  /// **'効果音の音量'**
+  String get voiceSoundEffectVolume;
 
   /// No description provided for @voiceResetGain.
   ///
