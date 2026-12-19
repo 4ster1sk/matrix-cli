@@ -9,11 +9,11 @@ import 'package:matrix/matrix.dart';
 import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
+import '../../settings/settings_page.dart';
 import '../broadcast_settings.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
 import 'screen_share_picker_dialog.dart';
-import 'voice_settings_page.dart';
 import 'voice_stream_feedback.dart';
 
 class Controls extends ConsumerStatefulWidget {
@@ -234,7 +234,9 @@ class ControlsState extends ConsumerState<Controls> {
             tooltip: context.l10n.voiceSettings,
             size: 48,
             iconSize: 22,
-            onPressed: () => unawaited(openVoiceSettings(context)),
+            onPressed: () => unawaited(
+              openSettings(context, section: SettingsSection.voice),
+            ),
           ),
           const SizedBox(width: 14),
           MvRoundButton(

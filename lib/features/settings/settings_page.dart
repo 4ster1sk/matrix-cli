@@ -1,4 +1,4 @@
-// 設定画面（アカウント・暗号化・チャット・言語・音声・カメラ・画面共有・通知・ログアウト）。
+// 設定画面（一般・アカウント・暗号化・チャット・言語・音声・カメラ・画面共有・通知・ログアウト）。
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,15 +14,20 @@ import '../voice/voice_providers.dart';
 import 'settings_about_section.dart';
 import 'settings_account_section.dart';
 import 'settings_chat_section.dart';
+import 'settings_general_section.dart';
 import 'settings_notification_section.dart';
 
 export 'settings_account_section.dart' show confirmLogout;
 
-Future<void> openSettings(BuildContext context) =>
-    Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+Future<void> openSettings(BuildContext context, {SettingsSection? section}) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsPage(initialSection: section),
+      ),
+    );
 
-enum _Section {
+enum SettingsSection {
+  general,
   account,
   security,
   chat,
@@ -35,14 +40,31 @@ enum _Section {
 }
 
 class SettingsPage extends ConsumerStatefulWidget {
-  const SettingsPage({super.key});
+  const SettingsPage({super.key, this.initialSection});
+  final SettingsSection? initialSection;
 
   @override
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  _Section _section = _Section.account;
+  SettingsSection _section = SettingsSection.general;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialSection;
+    if (initial != null) _section = initial;
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final initial = widget.initialSection;
+    if (initial != null && initial != oldWidget.initialSection) {
+      _section = initial;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,17 +74,38 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     // 非対応プラットフォームでは節ごと隠す。
     final showCamera = ref.watch(voiceCameraUiSupportedProvider);
     final showScreenShare = ref.watch(voiceScreenShareUiSupportedProvider);
-    bool isSupported(_Section s) => switch (s) {
-      _Section.camera => showCamera,
-      _Section.screenShare => showScreenShare,
+    bool isSupported(SettingsSection s) => switch (s) {
+      SettingsSection.camera => showCamera,
+      SettingsSection.screenShare => showScreenShare,
       _ => true,
     };
     final sections = [
-      for (final s in _Section.values)
+      for (final s in SettingsSection.values)
         if (isSupported(s)) s,
     ];
+    final initialSection = widget.initialSection;
+    // 非対応プラットフォームのセクションが指定された場合は直接表示せず、
+    // 狭い画面ではメニュー一覧、広い画面では一般節へフォールバックする。
+    if (!wide && initialSection != null && isSupported(initialSection)) {
+      // 狭い画面でセクション指定がある場合は、設定メニュー一覧を挟まず
+      // 詳細ページを直接表示する（戻るボタンで呼び出し元へ戻る）。
+      return Scaffold(
+        backgroundColor: MvColors.base,
+        appBar: AppBar(
+          title: Text(_titleOf(l10n, initialSection)),
+          backgroundColor: MvColors.base,
+        ),
+        // AppBar が status bar 分を処理するので上は詰めない。
+        // 各セクションの ListView は明示 padding を使うため、
+        // ナビゲーションバーの下に隠れないようここで一括して回避する。
+        body: SafeArea(top: false, child: _content(initialSection)),
+      );
+    }
+    final selected = sections.contains(_section)
+        ? _section
+        : SettingsSection.general;
     final nav = _Nav(
-      selected: _section,
+      selected: selected,
       sections: sections,
       onSelect: (s) {
         setState(() => _section = s);
@@ -105,7 +148,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     const SizedBox(width: MvSize.gap),
                     Expanded(
-                      child: MvCard(shadow: false, child: _content(_section)),
+                      child: MvCard(shadow: false, child: _content(selected)),
                     ),
                   ],
                 ),
@@ -115,29 +158,33 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  Widget _content(_Section s) => switch (s) {
-    _Section.account => const SettingsAccountSection(),
-    _Section.security => const SettingsSecuritySection(),
-    _Section.chat => const SettingsChatSection(),
-    _Section.language => const SettingsLanguageSection(),
-    _Section.voice => const VoiceSettingsPage(embedded: true),
-    _Section.camera => const CameraSettingsPage(embedded: true),
-    _Section.screenShare => const ScreenShareSettingsPage(embedded: true),
-    _Section.notifications => const SettingsNotificationSection(),
-    _Section.about => const SettingsAboutSection(),
+  Widget _content(SettingsSection s) => switch (s) {
+    SettingsSection.general => const SettingsGeneralSection(),
+    SettingsSection.account => const SettingsAccountSection(),
+    SettingsSection.security => const SettingsSecuritySection(),
+    SettingsSection.chat => const SettingsChatSection(),
+    SettingsSection.language => const SettingsLanguageSection(),
+    SettingsSection.voice => const VoiceSettingsPage(embedded: true),
+    SettingsSection.camera => const CameraSettingsPage(embedded: true),
+    SettingsSection.screenShare => const ScreenShareSettingsPage(
+      embedded: true,
+    ),
+    SettingsSection.notifications => const SettingsNotificationSection(),
+    SettingsSection.about => const SettingsAboutSection(),
   };
 }
 
-String _titleOf(AppLocalizations l10n, _Section s) => switch (s) {
-  _Section.account => l10n.settingsSectionAccount,
-  _Section.security => l10n.settingsSectionSecurity,
-  _Section.chat => l10n.settingsSectionChat,
-  _Section.language => l10n.settingsSectionLanguage,
-  _Section.voice => l10n.settingsSectionVoice,
-  _Section.camera => l10n.settingsSectionCamera,
-  _Section.screenShare => l10n.settingsSectionScreenShare,
-  _Section.notifications => l10n.settingsSectionNotifications,
-  _Section.about => l10n.settingsSectionAbout,
+String _titleOf(AppLocalizations l10n, SettingsSection s) => switch (s) {
+  SettingsSection.general => l10n.settingsSectionGeneral,
+  SettingsSection.account => l10n.settingsSectionAccount,
+  SettingsSection.security => l10n.settingsSectionSecurity,
+  SettingsSection.chat => l10n.settingsSectionChat,
+  SettingsSection.language => l10n.settingsSectionLanguage,
+  SettingsSection.voice => l10n.settingsSectionVoice,
+  SettingsSection.camera => l10n.settingsSectionCamera,
+  SettingsSection.screenShare => l10n.settingsSectionScreenShare,
+  SettingsSection.notifications => l10n.settingsSectionNotifications,
+  SettingsSection.about => l10n.settingsSectionAbout,
 };
 
 class _Nav extends StatelessWidget {
@@ -146,25 +193,26 @@ class _Nav extends StatelessWidget {
     required this.sections,
     required this.onSelect,
   });
-  final _Section selected;
+  final SettingsSection selected;
 
   /// 表示するセクション（非対応プラットフォームの節は含まれない）。
-  final List<_Section> sections;
-  final ValueChanged<_Section> onSelect;
+  final List<SettingsSection> sections;
+  final ValueChanged<SettingsSection> onSelect;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     const icons = {
-      _Section.account: Icons.person_outline,
-      _Section.security: Icons.lock_outline,
-      _Section.chat: Icons.chat_bubble_outline,
-      _Section.language: Icons.language,
-      _Section.voice: Icons.mic_none,
-      _Section.camera: Icons.videocam_outlined,
-      _Section.screenShare: Icons.screen_share_outlined,
-      _Section.notifications: Icons.notifications_none,
-      _Section.about: Icons.info_outline,
+      SettingsSection.general: Icons.tune,
+      SettingsSection.account: Icons.person_outline,
+      SettingsSection.security: Icons.lock_outline,
+      SettingsSection.chat: Icons.chat_bubble_outline,
+      SettingsSection.language: Icons.language,
+      SettingsSection.voice: Icons.mic_none,
+      SettingsSection.camera: Icons.videocam_outlined,
+      SettingsSection.screenShare: Icons.screen_share_outlined,
+      SettingsSection.notifications: Icons.notifications_none,
+      SettingsSection.about: Icons.info_outline,
     };
     return Material(
       type: MaterialType.transparency,

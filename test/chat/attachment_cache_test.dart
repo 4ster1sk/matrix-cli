@@ -16,8 +16,11 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/session_reset.dart';
 import 'package:sardry/features/chat/attachment_cache.dart';
 import 'package:sardry/features/chat/attachments.dart';
+import 'package:sardry/features/chat/custom_emoji_cache.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'attachment_cache_test_helpers.dart';
 
 class _MockEvent extends Mock implements Event {}
 
@@ -149,13 +152,16 @@ void main() {
   late AttachmentCache cache;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     tempDir = Directory.systemTemp.createTempSync('sardry_attachment_test_');
     manager = _FakeCacheManager(tempDir);
     cache = AttachmentCache(cacheManagerFactory: () => manager);
+    useFakeCustomEmojiCache();
   });
 
   tearDown(() {
     resetAttachmentCacheForTest();
+    resetCustomEmojiCacheForTest();
     if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
   });
 
@@ -530,11 +536,13 @@ void main() {
 
     final l10n = lookupAppLocalizations(const Locale('ja'));
     await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('ja'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: AttachmentView(event: event)),
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: AttachmentView(event: event)),
+        ),
       ),
     );
     await _pumpUntil(tester, () => find.byType(Image).evaluate().isNotEmpty);
@@ -582,11 +590,13 @@ void main() {
         );
 
     await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('ja'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: AttachmentView(event: event)),
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: AttachmentView(event: event)),
+        ),
       ),
     );
     for (var i = 0; i < 50; i++) {
@@ -624,11 +634,13 @@ void main() {
 
     final l10n = lookupAppLocalizations(const Locale('ja'));
     await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('ja'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: AttachmentView(event: event)),
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: AttachmentView(event: event)),
+        ),
       ),
     );
     await _pumpUntil(tester, () => find.byType(Image).evaluate().isNotEmpty);
@@ -660,5 +672,47 @@ void main() {
     expect(manager.removed, contains(_key(r'$decode', 'full')));
     expect(find.text(l10n.chatAttachmentLoadFailed), findsNothing);
     expect(find.byIcon(Icons.close), findsOneWidget);
+  });
+
+  test('getCachedFile はダウンロードせずに有効なキャッシュだけ返す', () async {
+    var clock = DateTime.now();
+    final timedCache = AttachmentCache(
+      cacheManagerFactory: () => manager,
+      now: () => clock,
+    );
+    final event = _event(r'$cachedOnly');
+    when(() => event.downloadAndDecryptAttachment(getThumbnail: true))
+        .thenAnswer((_) async => _image('thumb.png'));
+
+    // 未キャッシュ時は null を返し、ダウンロードは走らない。
+    expect(await timedCache.getCachedFile(event, thumbnail: true), isNull);
+    verifyNever(() => event.downloadAndDecryptAttachment(getThumbnail: true));
+
+    // 一度 load でキャッシュした後は通信なしで取得できる。
+    final loaded = await timedCache.load(event, thumbnail: true);
+    final cached = await timedCache.getCachedFile(event, thumbnail: true);
+    expect(cached?.path, loaded.path);
+    verify(() => event.downloadAndDecryptAttachment(getThumbnail: true))
+        .called(1);
+
+    // 期限切れ後は null を返す。
+    clock = clock.add(const Duration(days: 8));
+    expect(await timedCache.getCachedFile(event, thumbnail: true), isNull);
+  });
+
+  test('clear 失敗でキャッシュ無効化状態のとき getCachedFile は null を返す', () async {
+    final failingCache = AttachmentCache(
+      cacheManagerFactory: () => manager,
+      deleteCacheDirectory: () async => throw Exception('delete failed'),
+    );
+    final event = _event(r'$invalidated');
+    when(() => event.downloadAndDecryptAttachment(getThumbnail: true))
+        .thenAnswer((_) async => _image('thumb.png'));
+
+    await failingCache.load(event, thumbnail: true);
+    manager.emptyCacheError = Exception('empty failed');
+    await expectLater(failingCache.clear(), throwsA(isA<Exception>()));
+
+    expect(await failingCache.getCachedFile(event, thumbnail: true), isNull);
   });
 }
