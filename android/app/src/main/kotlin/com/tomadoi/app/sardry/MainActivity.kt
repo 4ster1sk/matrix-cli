@@ -11,7 +11,6 @@ import java.util.concurrent.Executors
 class MainActivity : FlutterActivity() {
     private val audioExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var imageChannel: ImageChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -29,12 +28,9 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
-        imageChannel?.dispose()
-        imageChannel = ImageChannel(flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onDestroy() {
-        imageChannel?.dispose()
         audioExecutor.shutdown()
         super.onDestroy()
     }
