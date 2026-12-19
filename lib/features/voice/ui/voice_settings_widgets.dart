@@ -114,6 +114,63 @@ class ScreenShareResolutionChips extends StatelessWidget {
   }
 }
 
+/// カメラ配信の解像度選択肢（480p / 720p / 1080p）のチップ一覧。
+///
+/// テスト用キーは `'$keyPrefix.resolution.${r.name}'`。
+class CameraResolutionChips extends StatelessWidget {
+  const CameraResolutionChips({
+    super.key,
+    required this.keyPrefix,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String keyPrefix;
+  final CameraResolution value;
+  final ValueChanged<CameraResolution> onChanged;
+
+  static String labelOf(AppLocalizations l10n, CameraResolution resolution) =>
+      switch (resolution) {
+        CameraResolution.p480 => l10n.voiceCameraResolution480,
+        CameraResolution.p720 => l10n.voiceCameraResolution720,
+        CameraResolution.p1080 => l10n.voiceCameraResolution1080,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final resolution in CameraResolution.values)
+          _chip(l10n, resolution),
+      ],
+    );
+  }
+
+  Widget _chip(AppLocalizations l10n, CameraResolution resolution) {
+    final selected = value == resolution;
+    return ChoiceChip(
+      key: Key('$keyPrefix.resolution.${resolution.name}'),
+      label: Text(labelOf(l10n, resolution)),
+      selected: selected,
+      showCheckmark: false,
+      onSelected: (_) => onChanged(resolution),
+      backgroundColor: MvColors.input,
+      selectedColor: MvColors.accentSurface,
+      side: BorderSide(color: selected ? MvColors.accent : MvColors.border),
+      shape: const RoundedRectangleBorder(borderRadius: MvRadius.brPill),
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        color: selected ? MvColors.accentText : MvColors.textMuted,
+      ),
+      visualDensity: VisualDensity.compact,
+    );
+  }
+}
+
 /// 画面共有の数値設定（フレームレート・ビットレート）の見出し＋スライダー。
 ///
 /// ピッカーと設定画面で共用し、刻み幅やフォーマットのズレを防ぐ。
