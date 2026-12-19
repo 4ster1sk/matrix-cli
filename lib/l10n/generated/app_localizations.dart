@@ -1381,6 +1381,12 @@ abstract class AppLocalizations {
   /// **'絵文字'**
   String get chatEmoji;
 
+  /// No description provided for @chatEmojiNoRecents.
+  ///
+  /// In ja, this message translates to:
+  /// **'最近使った絵文字はありません'**
+  String get chatEmojiNoRecents;
+
   /// No description provided for @chatSend.
   ///
   /// In ja, this message translates to:

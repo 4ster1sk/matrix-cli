@@ -606,6 +606,7 @@
   "chatCannotPost": "このチャンネルには投稿できません",
   "chatAttachFile": "ファイルを添付",
   "chatEmoji": "絵文字",
+  "chatEmojiNoRecents": "最近使った絵文字はありません",
   "chatSend": "送信",
   "chatSendWithShortcut": "送信 ({shortcut})",
   "@chatSendWithShortcut": {

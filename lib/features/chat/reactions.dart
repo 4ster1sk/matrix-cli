@@ -3,6 +3,11 @@
 import 'dart:async';
 
 import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+// emoji_picker_flutter 4.x が package:flutter/material.dart の Theme / Localizations を参照するため。
+// ignore: deprecated_member_use
+import 'package:flutter/material.dart' as legacy_material;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    as legacy_l10n;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -179,40 +184,80 @@ class _AddReactionPill extends StatelessWidget {
 
 /// 絵文字を選ぶポップアップ。選ばれた絵文字を返す。
 Future<String?> pickEmoji(BuildContext context) {
+  final locale = Localizations.maybeLocaleOf(context) ?? const Locale('ja');
+  final noRecentsLabel = context.l10n.chatEmojiNoRecents;
   return showDialog<String>(
     context: context,
-    builder: (context) => Dialog(
-      backgroundColor: MvColors.card,
-      child: SizedBox(
-        width: 360,
-        height: 400,
-        child: ClipRRect(
-          borderRadius: MvRadius.brCard,
-          child: EmojiPicker(
-            onEmojiSelected: (_, emoji) => Navigator.pop(context, emoji.emoji),
-            config: const Config(
-              height: 400,
-              emojiViewConfig: EmojiViewConfig(
-                backgroundColor: MvColors.card,
-                columns: 8,
-                emojiSizeMax: 26,
-              ),
-              categoryViewConfig: CategoryViewConfig(
-                backgroundColor: MvColors.cardRaised,
-                indicatorColor: MvColors.accentBright,
-                iconColorSelected: MvColors.accentBright,
-                iconColor: MvColors.textDim,
-              ),
-              bottomActionBarConfig: BottomActionBarConfig(enabled: false),
-              searchViewConfig: SearchViewConfig(
-                backgroundColor: MvColors.cardRaised,
-              ),
-              skinToneConfig: SkinToneConfig(enabled: false),
-            ),
+    builder: (context) {
+      final hasLegacyMaterialLocalizations =
+          Localizations.of<legacy_material.MaterialLocalizations>(
+            context,
+            legacy_material.MaterialLocalizations,
+          ) !=
+          null;
+      Widget picker = legacy_material.Theme(
+        data: legacy_material.ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          fontFamily: MvFonts.sans,
+          fontFamilyFallback: MvFonts.sansFallback,
+          colorScheme: const legacy_material.ColorScheme.dark(
+            primary: MvColors.accentBright,
+            surface: MvColors.card,
+            onSurface: MvColors.text,
+            outlineVariant: MvColors.border,
           ),
         ),
-      ),
-    ),
+        child: EmojiPicker(
+          onEmojiSelected: (_, emoji) => Navigator.pop(context, emoji.emoji),
+          config: Config(
+            height: 400,
+            locale: locale,
+            emojiViewConfig: EmojiViewConfig(
+              backgroundColor: MvColors.card,
+              columns: 8,
+              emojiSizeMax: 26,
+              noRecents: Text(
+                noRecentsLabel,
+                style: MvText.dim,
+                textAlign: TextAlign.center,
+              ),
+            ),
+            categoryViewConfig: const CategoryViewConfig(
+              initCategory: Category.SMILEYS,
+              backgroundColor: MvColors.cardRaised,
+              indicatorColor: MvColors.accentBright,
+              iconColorSelected: MvColors.accentBright,
+              iconColor: MvColors.textDim,
+              dividerColor: MvColors.border,
+            ),
+            bottomActionBarConfig: const BottomActionBarConfig(enabled: false),
+            searchViewConfig: const SearchViewConfig(
+              backgroundColor: MvColors.cardRaised,
+            ),
+            skinToneConfig: const SkinToneConfig(enabled: false),
+          ),
+        ),
+      );
+      if (!hasLegacyMaterialLocalizations) {
+        picker = Localizations.override(
+          context: context,
+          delegates: const [
+            // ignore: deprecated_member_use
+            legacy_l10n.GlobalMaterialLocalizations.delegate,
+          ],
+          child: picker,
+        );
+      }
+      return Dialog(
+        backgroundColor: MvColors.card,
+        child: SizedBox(
+          width: 360,
+          height: 400,
+          child: ClipRRect(borderRadius: MvRadius.brCard, child: picker),
+        ),
+      );
+    },
   );
 }
 
