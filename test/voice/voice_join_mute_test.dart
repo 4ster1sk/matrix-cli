@@ -231,6 +231,23 @@ void main() {
       }
     });
 
+    test('参加時に Bluetooth 権限を要求し、拒否されても参加処理を続ける', () async {
+      var requested = 0;
+      final vc = VoiceController(
+        client,
+        requestBluetoothPermission: () async {
+          requested++;
+          return false;
+        },
+        httpClient: MockClient((_) async => http.Response('', 500)),
+      );
+      addTearDown(vc.dispose);
+
+      await vc.join(room);
+      expect(requested, 1);
+      expect(vc.state.status, VoiceConnectionStatus.failed);
+    });
+
     test('手動でミュート解除したあと再入室すると設定の初期状態に戻り、設定変更は次の参加から反映される', () async {
       final vc = VoiceController(
         client,

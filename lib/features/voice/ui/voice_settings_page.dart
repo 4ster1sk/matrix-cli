@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
+import '../../../platform/android_bluetooth_permission.dart';
 import '../../../platform/android_call_service.dart';
 import '../audio_backend.dart';
 import '../audio_settings.dart';
@@ -47,13 +48,27 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
     super.initState();
     _controller = ref.read(voiceControllerProvider);
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_loadDevices());
     _devSub = _controller.audioDevicesChanged.listen(
       (_) => unawaited(_loadDevices()),
     );
-    // 設定画面を開いている間はマイクのレベルを測る（通話中でなくても使える）。
-    unawaited(_controller.startMicTest());
     if (Platform.isAndroid) unawaited(_loadBatteryOptimizations());
+    unawaited(_startInitialLoad());
+  }
+
+  /// 初回の権限要求・デバイス読み込み・マイクテスト開始を直列化する。
+  ///
+  /// Android は実行時権限ダイアログを同時に 1 つしか表示できないため、
+  /// デバイス列挙（BLUETOOTH_CONNECT）の要求が終わってから
+  /// マイクテスト（RECORD_AUDIO）を開始する。
+  Future<void> _startInitialLoad() async {
+    if (Platform.isAndroid) {
+      await androidBluetoothPermission.request();
+      if (!mounted) return;
+    }
+    await _loadDevices();
+    if (!mounted) return;
+    // 設定画面を開いている間はマイクのレベルを測る（通話中でなくても使える）。
+    await _controller.startMicTest();
   }
 
   @override

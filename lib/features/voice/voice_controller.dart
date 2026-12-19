@@ -67,6 +67,7 @@ import 'package:meta/meta.dart';
 
 import '../../core/logging.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../platform/android_bluetooth_permission.dart';
 import 'audio_backend.dart';
 import 'audio_settings.dart';
 import 'broadcast_settings.dart';
@@ -142,6 +143,7 @@ class VoiceController {
     DesktopSourcesFetcher? desktopSourcesFetcher,
     VoiceSoundEffectPlayer? soundEffects,
     AppLocalizations Function()? l10n,
+    Future<bool> Function()? requestBluetoothPermission,
   }) : _settings = settings,
        // 公開引数名を broadcastSettings に保つため、フィールドは非公開のまま初期化する。
        // ignore: prefer_initializing_formals
@@ -153,6 +155,8 @@ class VoiceController {
        _applyRemoteNoiseSuppression =
            applyRemoteNoiseSuppression ??
            rtc.Helper.setRemoteAudioNoiseSuppression,
+       _requestBluetoothPermission =
+           requestBluetoothPermission ?? androidBluetoothPermission.request,
        sessions = sessionManager ?? MatrixRtcSessionManager(client),
        _ownsSessions = sessionManager == null {
     _state = VoiceCallState(inputMode: settings.inputMode);
@@ -382,6 +386,7 @@ class VoiceController {
   final bool _ownsHttp;
   final RemoteAudioVolumeApplier _applyRemoteVolume;
   final RemoteAudioNoiseSuppressionApplier _applyRemoteNoiseSuppression;
+  final Future<bool> Function() _requestBluetoothPermission;
 
   AudioSettings _settings;
   AudioSettings get settings => _settings;
@@ -545,6 +550,13 @@ class VoiceController {
   }
 
   Future<void> _connect(int gen, Room room) async {
+    // Android 12+ では BLUETOOTH_CONNECT がないと Bluetooth ヘッドセットを
+    // 列挙できず、SCO も開始できない。拒否されても Bluetooth なしで続行する。
+    final bluetoothGranted = await _requestBluetoothPermission();
+    _checkGen(gen);
+    if (!bluetoothGranted) {
+      log('voice').info('BLUETOOTH_CONNECT が許可されていません。Bluetooth なしで続行します');
+    }
     if (!audioBackendAvailable) throw const NoAudioBackendException();
     final userId = client.userID;
     final deviceId = client.deviceID;
