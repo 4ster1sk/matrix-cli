@@ -161,6 +161,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'モバイル回線では画像を自動で読み込まず、ボタンから表示します';
 
   @override
+  String get imageAutoLoadWifiOnlyMobileOnly =>
+      'モバイル端末（Android / iOS）でのみ選択できます';
+
+  @override
   String get imageAutoLoadNeverLabel => '自動で読み込まない';
 
   @override

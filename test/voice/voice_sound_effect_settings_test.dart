@@ -1,4 +1,4 @@
-// 音声設定の効果音音量スライダーと永続化の Widget テスト。
+// 効果音音量設定（一般設定へ移動済み）の Widget テスト。
 
 import 'dart:convert';
 
@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/theme.dart';
+import 'package:sardry/features/settings/settings_general_section.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/ui/voice_settings_page.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
@@ -39,7 +40,7 @@ void main() {
     when(() => vc.updateSettings(any())).thenAnswer((_) async {});
   });
 
-  Future<void> pumpSettingsPage(WidgetTester tester) async {
+  Future<void> pumpVoiceSettingsPage(WidgetTester tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [voiceControllerProvider.overrideWithValue(vc)],
@@ -55,10 +56,61 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('効果音音量スライダーを動かすと AudioSettings が更新され、100% に戻せる', (tester) async {
-    await pumpSettingsPage(tester);
+  Future<ProviderContainer> pumpGeneralSection(WidgetTester tester) async {
+    final container = ProviderContainer(
+      overrides: [voiceControllerProvider.overrideWithValue(vc)],
+    );
+    addTearDown(container.dispose);
+    await container.read(audioSettingsProvider.future);
 
-    final cardFinder = find.byKey(const Key('voiceSettings.soundEffectVolume'));
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildMvTheme(),
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: SettingsGeneralSection()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  testWidgets('音声設定ページには効果音音量カードが表示されない', (tester) async {
+    await pumpVoiceSettingsPage(tester);
+
+    // 最下部までスクロールして、効果音音量カードが存在しないことを確認する。
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('voiceSettings.joinMuteMode')),
+      300,
+    );
+    expect(
+      find.byKey(const Key('settings.general.soundEffectVolume')),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const Key('voiceSettings.soundEffectVolume')),
+      findsNothing,
+    );
+    expect(
+      find.text(
+        lookupAppLocalizations(const Locale('ja')).voiceSoundEffectVolume,
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('一般セクションの効果音音量スライダーを動かすと AudioSettings が更新され、100% に戻せる', (
+    tester,
+  ) async {
+    final container = await pumpGeneralSection(tester);
+
+    final cardFinder = find.byKey(
+      const Key('settings.general.soundEffectVolume'),
+    );
     await tester.scrollUntilVisible(cardFinder, 200);
     expect(cardFinder, findsOneWidget);
 
@@ -88,6 +140,15 @@ void main() {
     slider.onChangeEnd!(0.3);
     await tester.pumpAndSettle();
 
+    expect(
+      container.read(audioSettingsProvider).value?.soundEffectVolume,
+      closeTo(0.3, 1e-9),
+    );
+    final prefs = await SharedPreferences.getInstance();
+    expect(
+      prefs.getString('audio_settings.v1'),
+      contains('"soundEffectVolume":0.3'),
+    );
     verify(
       () => vc.updateSettings(
         any(
@@ -109,6 +170,7 @@ void main() {
       find.descendant(of: cardFinder, matching: find.text('100%')),
       findsWidgets,
     );
+    expect(container.read(audioSettingsProvider).value?.soundEffectVolume, 1.0);
     verify(
       () => vc.updateSettings(
         any(
@@ -123,9 +185,11 @@ void main() {
   });
 
   testWidgets('0% まで下げるとスライダーと表示が 0% になる', (tester) async {
-    await pumpSettingsPage(tester);
+    await pumpGeneralSection(tester);
 
-    final cardFinder = find.byKey(const Key('voiceSettings.soundEffectVolume'));
+    final cardFinder = find.byKey(
+      const Key('settings.general.soundEffectVolume'),
+    );
     await tester.scrollUntilVisible(cardFinder, 200);
     final slider = tester.widget<Slider>(
       find.byKey(const Key('voiceSoundEffectVolume.slider')),
