@@ -4,14 +4,18 @@ Sardry Third-Party Notices
 Sardry is licensed under the GNU Affero General Public License v3.0
 (see LICENSE). Portions of the MatrixRTC implementation are derived from
 matrix-js-sdk, which is licensed under the Apache License, Version 2.0.
-The full Apache License 2.0 text is provided in LICENSES/Apache-2.0.txt.
+The full Apache License 2.0 text is provided in LICENSES/Apache-2.0.txt
+in the source tree and bundled app archives. In the .deb package and
+Nightly release assets it is installed alongside this NOTICE as
+Apache-2.0.txt.
 
 matrix-js-sdk
 -------------
 
 Project: matrix-js-sdk
 Source:  https://github.com/matrix-org/matrix-js-sdk
-License: Apache License, Version 2.0 (LICENSES/Apache-2.0.txt)
+License: Apache License, Version 2.0 (LICENSES/Apache-2.0.txt; also
+         Apache-2.0.txt alongside this NOTICE in .deb / Nightly release)
 Author:  matrix.org (package.json)
 
 Copyright notices from the upstream source files used:
@@ -78,10 +82,13 @@ Copyright notices from the upstream source files used:
     (sdk/src/media-backend/livekit/MatrixKeyProvider.ts,
      sdk/src/media-backend/livekit/auth/openID.ts)
   Copyright 2026 Element Creations Ltd.
-    (sdk/src/media-backend/livekit/auth/openID.ts, csApi.ts)
+    (sdk/src/media-backend/livekit/auth/openID.ts, csApi.ts,
+     sdk/src/matrixrtc/TransportAutoDiscovery.ts)
 
 Files in this repository based on Element Call:
   lib/features/voice/rtc/matrix_key_provider.dart
     (sdk/src/media-backend/livekit/MatrixKeyProvider.ts)
   lib/features/voice/rtc/livekit_token.dart
     (sdk/src/media-backend/livekit/auth/openID.ts, csApi.ts)
+  lib/features/voice/rtc/transport_discovery.dart
+    (sdk/src/matrixrtc/TransportAutoDiscovery.ts)
