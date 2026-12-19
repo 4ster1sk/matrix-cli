@@ -144,6 +144,7 @@ class VoiceController {
     VoiceSoundEffectPlayer? soundEffects,
     AppLocalizations Function()? l10n,
     Future<bool> Function()? requestBluetoothPermission,
+    bool Function()? isAudioBackendAvailable,
   }) : _settings = settings,
        // 公開引数名を broadcastSettings に保つため、フィールドは非公開のまま初期化する。
        // ignore: prefer_initializing_formals
@@ -157,6 +158,8 @@ class VoiceController {
            rtc.Helper.setRemoteAudioNoiseSuppression,
        _requestBluetoothPermission =
            requestBluetoothPermission ?? androidBluetoothPermission.request,
+       _isAudioBackendAvailable =
+           isAudioBackendAvailable ?? (() => audioBackendAvailable),
        sessions = sessionManager ?? MatrixRtcSessionManager(client),
        _ownsSessions = sessionManager == null {
     _state = VoiceCallState(inputMode: settings.inputMode);
@@ -304,6 +307,7 @@ class VoiceController {
       setCameraEnabled: _camera.setEnabled,
       screenShareSharing: () => _screenShare.isSharing,
       applyScreenShareEncoding: _screenShare.applyEncoding,
+      isAudioBackendAvailable: _isAudioBackendAvailable,
     );
     _participants = VoiceParticipantSyncController(
       builder: _participantBuilder,
@@ -387,6 +391,7 @@ class VoiceController {
   final RemoteAudioVolumeApplier _applyRemoteVolume;
   final RemoteAudioNoiseSuppressionApplier _applyRemoteNoiseSuppression;
   final Future<bool> Function() _requestBluetoothPermission;
+  final bool Function() _isAudioBackendAvailable;
 
   AudioSettings _settings;
   AudioSettings get settings => _settings;
@@ -557,7 +562,7 @@ class VoiceController {
     if (!bluetoothGranted) {
       log('voice').info('BLUETOOTH_CONNECT が許可されていません。Bluetooth なしで続行します');
     }
-    if (!audioBackendAvailable) throw const NoAudioBackendException();
+    if (!_isAudioBackendAvailable()) throw const NoAudioBackendException();
     final userId = client.userID;
     final deviceId = client.deviceID;
     final homeserver = client.homeserver;

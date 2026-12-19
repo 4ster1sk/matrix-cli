@@ -1,7 +1,6 @@
 // 音声設定（入出力デバイス・VAD 入力感度・プッシュトゥトーク・ノイズ抑制・入力ゲイン）。
 
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_card.dart';
-import '../../../platform/android_bluetooth_permission.dart';
 import '../../../platform/android_call_service.dart';
 import '../audio_backend.dart';
 import '../audio_settings.dart';
@@ -51,7 +49,9 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
     _devSub = _controller.audioDevicesChanged.listen(
       (_) => unawaited(_loadDevices()),
     );
-    if (Platform.isAndroid) unawaited(_loadBatteryOptimizations());
+    if (ref.read(voiceSettingsAndroidProvider)) {
+      unawaited(_loadBatteryOptimizations());
+    }
     unawaited(_startInitialLoad());
   }
 
@@ -61,8 +61,8 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
   /// デバイス列挙（BLUETOOTH_CONNECT）の要求が終わってから
   /// マイクテスト（RECORD_AUDIO）を開始する。
   Future<void> _startInitialLoad() async {
-    if (Platform.isAndroid) {
-      await androidBluetoothPermission.request();
+    if (ref.read(voiceSettingsAndroidProvider)) {
+      await ref.read(voiceBluetoothPermissionRequestProvider)();
       if (!mounted) return;
     }
     await _loadDevices();
@@ -82,7 +82,8 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // OS の設定画面から戻ったときに除外状態を読み直す。
-    if (state == AppLifecycleState.resumed && Platform.isAndroid) {
+    if (state == AppLifecycleState.resumed &&
+        ref.read(voiceSettingsAndroidProvider)) {
       unawaited(_loadBatteryOptimizations());
     }
   }
@@ -419,7 +420,7 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
             },
           ),
         ),
-        if (Platform.isAndroid) ...[
+        if (ref.watch(voiceSettingsAndroidProvider)) ...[
           const SizedBox(height: 24),
           Text(
             context.l10n.voiceSettingsBackgroundCallTitle,
