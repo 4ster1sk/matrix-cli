@@ -16,6 +16,7 @@ import '../features/e2ee/verification_dialog.dart';
 import '../features/voice/voice_providers.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'l10n.dart';
+import 'login_state.dart';
 import 'responsive_shell.dart';
 import 'session_reset.dart';
 import 'theme.dart';
@@ -23,8 +24,8 @@ import 'theme.dart';
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
-class MatrixVoiceApp extends ConsumerWidget {
-  const MatrixVoiceApp({super.key});
+class SardryApp extends ConsumerWidget {
+  const SardryApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,23 +54,23 @@ class _AuthGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(loginStateProvider, (prev, next) {
-      final wasLoggedIn = prev?.value == LoginState.loggedIn;
-      final nextState = next.value;
-      if (wasLoggedIn && nextState == LoginState.loggedOut) {
+      final action = loginStateAction(prev?.value, next.value);
+      if (action == LoginStateAction.resetSession) {
         rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
-        resetSessionProviders(ref.container);
-      } else if (!wasLoggedIn && nextState == LoginState.loggedIn) {
+        unawaited(resetSessionForLoginState(ref.container));
+      } else if (action == LoginStateAction.refreshCryptoSetup) {
+        markSessionActive(ref.container);
         ref.invalidate(cryptoSetupInfoProvider);
       }
     });
     final login = ref.watch(loginStateProvider);
     return switch (login) {
-      AsyncData(value: LoginState.loggedIn) => const _ClientListeners(child: _E2eeGate()),
-      AsyncData() => const LoginPage(),
+      // ソフトログアウト中のトークン更新では画面を切り替えず、シェルを維持する。
+      AsyncData(value: final state) when isLoggedInState(state) =>
+        const _ClientListeners(child: _E2eeGate()),
+      AsyncData(value: LoginState.loggedOut) => const LoginPage(),
       AsyncError(:final error) => Scaffold(
-        body: SafeArea(
-          child: Center(child: Text('$error')),
-        ),
+        body: SafeArea(child: Center(child: Text('$error'))),
       ),
       _ => const _Splash(),
     };
@@ -85,15 +86,20 @@ class _E2eeGate extends ConsumerWidget {
     final skipped = ref.watch(e2eeSetupSkippedProvider);
     if (skipped) return const ResponsiveShell();
     final info = ref.watch(cryptoSetupInfoProvider);
-    return switch (info) {
-      AsyncData(value: final s)
-          when s.status == CryptoSetupStatus.ready ||
-              s.status == CryptoSetupStatus.unavailable =>
-        const ResponsiveShell(),
-      AsyncData(value: final s) => BootstrapWizard(info: s),
+    if (info.hasError && !info.hasValue) {
       // 状態の取得に失敗してもチャットは使えるようにする。
-      AsyncError() => const ResponsiveShell(),
-      _ => _Splash(label: context.l10n.appSyncing),
+      return const ResponsiveShell();
+    }
+    // invalidate 後の再取得中も直前の状態（value）を維持し、スプラッシュへ戻さない。
+    final value = info.value;
+    if (value == null) {
+      return _Splash(label: context.l10n.appSyncing);
+    }
+    return switch (value.status) {
+      CryptoSetupStatus.ready ||
+      CryptoSetupStatus.unavailable => const ResponsiveShell(),
+      CryptoSetupStatus.notInitialized ||
+      CryptoSetupStatus.needsRestore => BootstrapWizard(info: value),
     };
   }
 }
@@ -138,30 +144,40 @@ class _ClientListenersState extends ConsumerState<_ClientListeners> {
   void initState() {
     super.initState();
     final client = ref.read(clientProvider);
-    _subs.add(client.onUiaRequest.stream.listen((uia) {
-      final ctx = rootNavigatorKey.currentContext;
-      if (ctx != null && ctx.mounted) unawaited(handleUiaRequest(ctx, client, uia));
-    }));
-    _subs.add(client.onKeyVerificationRequest.stream.listen((request) {
-      final ctx = rootNavigatorKey.currentContext;
-      if (ctx == null || !ctx.mounted) return;
-      unawaited(showVerificationDialog(ctx, request).then((ok) {
-        if (!ok) return;
-        ref.invalidate(cryptoSetupInfoProvider);
-        final keyManager = client.encryption?.keyManager;
-        if (keyManager != null) {
-          unawaited(keyManager.loadAllKeys().catchError((Object _) {}));
+    _subs.add(
+      client.onUiaRequest.stream.listen((uia) {
+        final ctx = rootNavigatorKey.currentContext;
+        if (ctx != null && ctx.mounted) {
+          unawaited(handleUiaRequest(ctx, client, uia));
         }
-      }));
-    }));
-    _subs.add(cryptoStateChanges(client).listen((change) {
-      final current = ref.read(cryptoSetupInfoProvider).value?.status;
-      if (shouldRefreshCryptoState(change, current)) {
-        _scheduleCryptoRefresh();
-      } else {
-        unawaited(_maybeLoadBackupKeys(client));
-      }
-    }));
+      }),
+    );
+    _subs.add(
+      client.onKeyVerificationRequest.stream.listen((request) {
+        final ctx = rootNavigatorKey.currentContext;
+        if (ctx == null || !ctx.mounted) return;
+        unawaited(
+          showVerificationDialog(ctx, request).then((ok) {
+            if (!ok) return;
+            ref.invalidate(cryptoSetupInfoProvider);
+            final keyManager = client.encryption?.keyManager;
+            if (keyManager != null) {
+              unawaited(keyManager.loadAllKeys().catchError((Object _) {}));
+            }
+          }),
+        );
+      }),
+    );
+    _subs.add(
+      cryptoStateChanges(client).listen((change) {
+        final current = ref.read(cryptoSetupInfoProvider).value?.status;
+        if (shouldRefreshCryptoState(change, current)) {
+          _scheduleCryptoRefresh();
+        } else {
+          unawaited(_maybeLoadBackupKeys(client));
+        }
+      }),
+    );
   }
 
   @override
@@ -175,7 +191,7 @@ class _ClientListenersState extends ConsumerState<_ClientListeners> {
 
   @override
   Widget build(BuildContext context) {
-    // 音声設定の読み込みと PTT の登録を常駐させる。
+    // 音声・配信設定の読み込みと PTT の登録を常駐させる。
     ref.watch(voiceRuntimeProvider);
     return widget.child;
   }
@@ -187,22 +203,24 @@ class _Splash extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: MvColors.background,
-        // AppBar がないため status bar / ナビゲーションバーの両方を避ける。
-        body: SafeArea(
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox.square(
-                    dimension: 28, child: CircularProgressIndicator(strokeWidth: 3)),
-                if (label != null) ...[
-                  const SizedBox(height: 14),
-                  Text(label!, style: MvText.dim),
-                ],
-              ],
+    backgroundColor: MvColors.background,
+    // AppBar がないため status bar / ナビゲーションバーの両方を避ける。
+    body: SafeArea(
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox.square(
+              dimension: 28,
+              child: CircularProgressIndicator(strokeWidth: 3),
             ),
-          ),
+            if (label != null) ...[
+              const SizedBox(height: 14),
+              Text(label!, style: MvText.dim),
+            ],
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }

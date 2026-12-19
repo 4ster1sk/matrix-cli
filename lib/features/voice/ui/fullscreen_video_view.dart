@@ -32,7 +32,7 @@ class FullscreenVideoView extends StatefulWidget {
     required this.hasAudio,
     required this.isAudioMuted,
     required this.onToggleAudioMute,
-    required this.onOpenAudioMenu,
+    this.onOpenAudioMenu,
     required this.onExit,
   });
 
@@ -41,7 +41,9 @@ class FullscreenVideoView extends StatefulWidget {
   final bool hasAudio;
   final bool isAudioMuted;
   final VoidCallback onToggleAudioMute;
-  final ValueChanged<Offset> onOpenAudioMenu;
+
+  /// 右クリック／長押しで音量メニューを開く。null なら開かない（ローカル配信など）。
+  final ValueChanged<Offset>? onOpenAudioMenu;
   final VoidCallback onExit;
 
   @override
@@ -66,8 +68,12 @@ class _FullscreenVideoViewState extends State<FullscreenVideoView> {
           color: Colors.black,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onSecondaryTapDown: (d) => widget.onOpenAudioMenu(d.globalPosition),
-            onLongPressStart: (d) => widget.onOpenAudioMenu(d.globalPosition),
+            onSecondaryTapDown: widget.onOpenAudioMenu == null
+                ? null
+                : (d) => widget.onOpenAudioMenu!(d.globalPosition),
+            onLongPressStart: widget.onOpenAudioMenu == null
+                ? null
+                : (d) => widget.onOpenAudioMenu!(d.globalPosition),
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -240,11 +246,7 @@ class _ZoomResetPill extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 4),
-              const Icon(
-                Icons.refresh,
-                size: 14,
-                color: MvColors.accentText,
-              ),
+              const Icon(Icons.refresh, size: 14, color: MvColors.accentText),
             ],
           ),
         ),
@@ -266,7 +268,8 @@ class FullscreenVideoPage extends ConsumerStatefulWidget {
   final String streamId;
 
   @override
-  ConsumerState<FullscreenVideoPage> createState() => _FullscreenVideoPageState();
+  ConsumerState<FullscreenVideoPage> createState() =>
+      _FullscreenVideoPageState();
 }
 
 class _FullscreenVideoPageState extends ConsumerState<FullscreenVideoPage> {
@@ -290,9 +293,7 @@ class _FullscreenVideoPageState extends ConsumerState<FullscreenVideoPage> {
 
   Widget _buildWaiting() {
     return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): _close,
-      },
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
       child: Focus(
         autofocus: true,
         child: Material(
@@ -346,18 +347,20 @@ class _FullscreenVideoPageState extends ConsumerState<FullscreenVideoPage> {
       onToggleAudioMute: () => unawaited(
         controller.setStreamAudioMuted(stream.streamId, !stream.isAudioMuted),
       ),
-      onOpenAudioMenu: (position) => unawaited(
-        openStreamAudioMenu(
-          context,
-          controller,
-          stream,
-          position,
-          isFullscreen: true,
-          onFullscreenChanged: (value) {
-            if (!value) _close();
-          },
-        ),
-      ),
+      onOpenAudioMenu: stream.isLocal
+          ? null
+          : (position) => unawaited(
+              openStreamAudioMenu(
+                context,
+                controller,
+                stream,
+                position,
+                isFullscreen: true,
+                onFullscreenChanged: (value) {
+                  if (!value) _close();
+                },
+              ),
+            ),
       onExit: _close,
     );
   }
@@ -371,15 +374,14 @@ Future<void> openFullscreenVideo(
   BuildContext context, {
   required String roomId,
   required String streamId,
-  @visibleForTesting
-  Future<VideoFullscreenSession> Function()? enterFullscreen,
+  @visibleForTesting Future<VideoFullscreenSession> Function()? enterFullscreen,
 }) async {
   final navigator = Navigator.of(context, rootNavigator: true);
   final route = ModalRoute.of(context);
   if (route == null || !route.isCurrent) return;
 
   final session = await (enterFullscreen ?? enterVideoFullscreen)();
-  // 呼び出し元のウィジェットは setFocusedStream などで差し替わる場合があるため、
+  // 呼び出し元のウィジェットは watchStream などで再構築される場合があるため、
   // context ではなく開始時に取得したルート／Navigator の状態で安全に判定する。
   // await 中に別ルートが開いた／戻る操作が始まった場合は起動しない。
   if (!route.isActive || !route.isCurrent) {

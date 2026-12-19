@@ -5,7 +5,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:matrix_voice/features/voice/rtc/livekit_token.dart';
+import 'package:sardry/features/voice/rtc/livekit_token.dart';
 
 String fakeJwt({
   String sub = '@alice:matrix.org:ABCDEF',
@@ -161,11 +161,7 @@ void main() {
         isA<LivekitTokenException>()
             .having((e) => e.statusCode, 'statusCode', 502)
             .having((e) => e.errcode, 'errcode', 'M_UNKNOWN')
-            .having(
-              (e) => e.code,
-              'code',
-              LivekitTokenErrorCode.httpError,
-            )
+            .having((e) => e.code, 'code', LivekitTokenErrorCode.httpError)
             .having((e) => e.message, 'message', contains('/get_token')),
       ),
     );

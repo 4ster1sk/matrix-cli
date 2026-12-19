@@ -38,19 +38,19 @@ Future<T> _withProfileFetchSlot<T>(Future<T> Function() action) async {
 /// - 同時実行数を制限し、大人数ルームでのレート制限（429）を防ぐ。
 /// - 取得成功時のみキャッシュを保持し、未設定（null）の場合は 5 分で TTL 失効させる。
 /// - 失敗時は保持せず次回再表示で再試行できるようにする。
-final userAvatarFallbackProvider =
-    FutureProvider.autoDispose.family<Uri?, String>((ref, userId) async {
-  final client = ref.watch(clientProvider);
-  final profile = await _withProfileFetchSlot(
-    () => client.getProfileFromUserId(UserId(userId)),
-  );
-  final link = ref.keepAlive();
-  if (profile.avatarUrl == null) {
-    final timer = Timer(_nullAvatarCacheTtl, link.close);
-    ref.onDispose(timer.cancel);
-  }
-  return profile.avatarUrl;
-});
+final userAvatarFallbackProvider = FutureProvider.autoDispose
+    .family<Uri?, String>((ref, userId) async {
+      final client = ref.watch(clientProvider);
+      final profile = await _withProfileFetchSlot(
+        () => client.getProfileFromUserId(UserId(userId)),
+      );
+      final link = ref.keepAlive();
+      if (profile.avatarUrl == null) {
+        final timer = Timer(_nullAvatarCacheTtl, link.close);
+        ref.onDispose(timer.cancel);
+      }
+      return profile.avatarUrl;
+    });
 
 bool _isMatrixUserId(String value) =>
     value.startsWith('@') && value.contains(':');
@@ -99,7 +99,9 @@ class MvAvatar extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = MvColors.avatarColorFor(seed);
     final shape = square
-        ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(size * 0.3))
+        ? RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(size * 0.3),
+          )
         : const CircleBorder();
     final fallback = Container(
       color: color,
@@ -120,28 +122,51 @@ class MvAvatar extends StatelessWidget {
         child: mxc != null
             ? MxcImage(uri: mxc!, size: size, placeholder: fallback)
             : _isMatrixUserId(seed)
-                ? _ProfileAvatarFallback(
-                    userId: seed,
-                    size: size,
-                    fallback: fallback,
-                  )
-                : fallback,
+            ? _ProfileAvatarFallback(
+                userId: seed,
+                size: size,
+                fallback: fallback,
+              )
+            : fallback,
       ),
     );
     if (dim) avatar = Opacity(opacity: 0.45, child: avatar);
 
+    // リングはレイアウトサイズを変えずに外側へ重ねて描く。
+    // アバターとの間に 2px の隙間を空けるため、外周は 4px 外側に取る。
+    const ringOutset = 4.0;
     if (speaking) {
-      avatar = Container(
-        padding: const EdgeInsets.all(2),
-        decoration: ShapeDecoration(
-          shape: square
-              ? RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(size * 0.34),
-                  side: const BorderSide(color: MvColors.accentBright, width: 2))
-              : const CircleBorder(
-                  side: BorderSide(color: MvColors.accentBright, width: 2)),
-        ),
-        child: avatar,
+      avatar = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          avatar,
+          Positioned(
+            left: -ringOutset,
+            top: -ringOutset,
+            right: -ringOutset,
+            bottom: -ringOutset,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: ShapeDecoration(
+                  shape: square
+                      ? RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(size * 0.34),
+                          side: const BorderSide(
+                            color: MvColors.accentBright,
+                            width: 2,
+                          ),
+                        )
+                      : const CircleBorder(
+                          side: BorderSide(
+                            color: MvColors.accentBright,
+                            width: 2,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
       );
     }
 
@@ -152,13 +177,15 @@ class MvAvatar extends StatelessWidget {
       _ => MvColors.textDim,
     };
     final dot = size * 0.32;
+    // 発話中リングがあるときは、その外周に合わせてドットの位置を保つ。
+    final dotOutset = speaking ? ringOutset + 1 : 1.0;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         avatar,
         Positioned(
-          right: -1,
-          bottom: -1,
+          right: -dotOutset,
+          bottom: -dotOutset,
           child: Container(
             width: dot,
             height: dot,

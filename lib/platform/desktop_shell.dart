@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:ui' show Locale, Size;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -17,6 +18,9 @@ import '../core/logging.dart';
 import '../l10n/generated/app_localizations.dart';
 
 final _log = log('desktop');
+
+/// ネイティブ側（Linux / Windows）に終了開始を伝えるチャネル。
+const _lifecycleChannel = MethodChannel('com.tomadoi.app.sardry/lifecycle');
 
 bool get isDesktop => !kIsWeb && (Platform.isLinux || Platform.isWindows);
 
@@ -29,7 +33,10 @@ class TrayCallState {
 
   @override
   bool operator ==(Object other) =>
-      other is TrayCallState && other.inCall == inCall && other.muted == muted && other.roomName == roomName;
+      other is TrayCallState &&
+      other.inCall == inCall &&
+      other.muted == muted &&
+      other.roomName == roomName;
 
   @override
   int get hashCode => Object.hash(inCall, muted, roomName);
@@ -113,7 +120,8 @@ class DesktopShell {
     }
   }
 
-  String _iconPath({required bool muted}) => muted ? 'assets/icons/tray_muted.png' : 'assets/icons/tray.png';
+  String _iconPath({required bool muted}) =>
+      muted ? 'assets/icons/tray_muted.png' : 'assets/icons/tray.png';
 
   String _tooltipFor(TrayCallState state) => state.inCall
       ? _l10n().trayTooltipInCall(AppConfig.appName, state.roomName ?? '')
@@ -121,12 +129,17 @@ class DesktopShell {
 
   Future<void> updateCall(TrayCallState state) async {
     if (state == _call) return;
-    final iconChanged = state.muted != _call.muted || state.inCall != _call.inCall;
+    final iconChanged =
+        state.muted != _call.muted || state.inCall != _call.inCall;
     _call = state;
     final tray = _tray;
     if (tray == null) return;
     try {
-      if (iconChanged) tray.icon = ImageAsset.fromAsset(_iconPath(muted: state.inCall && state.muted));
+      if (iconChanged) {
+        tray.icon = ImageAsset.fromAsset(
+          _iconPath(muted: state.inCall && state.muted),
+        );
+      }
       tray.setTooltip(_tooltipFor(state));
       _rebuildMenu();
     } on Object catch (e) {
@@ -161,7 +174,9 @@ class DesktopShell {
       final i = MenuItem.createWithLabelAndType(label, type);
       if (i == null) return;
       i.isEnabled = enabled;
-      if (checked != null) i.state = checked ? MenuItemState.checked : MenuItemState.unchecked;
+      if (checked != null) {
+        i.state = checked ? MenuItemState.checked : MenuItemState.unchecked;
+      }
       i.addListener((event) {
         if (event is MenuItemClickedEvent) onClick();
       });
@@ -172,7 +187,12 @@ class DesktopShell {
     menu.addSeparator();
     if (_call.inCall) {
       item(l10n.trayInCall(_call.roomName ?? ''), () {}, enabled: false);
-      item(l10n.trayMuteMic, onToggleMute, type: MenuItemType.checkbox, checked: _call.muted);
+      item(
+        l10n.trayMuteMic,
+        onToggleMute,
+        type: MenuItemType.checkbox,
+        checked: _call.muted,
+      );
       item(l10n.trayDisconnect, onDisconnect);
       menu.addSeparator();
     }
@@ -185,6 +205,8 @@ class DesktopShell {
   }
 
   Future<void> showWindow() async {
+    // 終了中は隠したウィンドウを再表示しない（トレイクリック等）。
+    if (_quitting) return;
     _window
       ?..show()
       ..focus();
@@ -194,6 +216,9 @@ class DesktopShell {
     if (_quitting) return;
     _quitting = true;
     try {
+      // ネイティブ側の quitting フラグが立ってからウィンドウを隠す。終了待ちの
+      // 間に2個目が起動しても、ネイティブ側は activate を無視する。
+      await _notifyNativeQuitting();
       try {
         _window?.hide();
       } on Object catch (e) {
@@ -207,6 +232,18 @@ class DesktopShell {
     } finally {
       _cleanupNativeResources();
       _exit(0);
+    }
+  }
+
+  /// ネイティブ側に「終了中」を伝える。テスト環境などプラグインが無い場合は
+  /// 失敗するが、終了処理そのものは続ける。
+  Future<void> _notifyNativeQuitting() async {
+    try {
+      await _lifecycleChannel
+          .invokeMethod<void>('setQuitting')
+          .timeout(const Duration(milliseconds: 500));
+    } on Object catch (e) {
+      _log.fine('終了中の通知に失敗: $e');
     }
   }
 

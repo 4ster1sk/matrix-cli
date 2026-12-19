@@ -62,6 +62,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSectionVoice => '音声';
 
   @override
+  String get settingsSectionCamera => 'カメラ';
+
+  @override
+  String get settingsSectionScreenShare => '画面共有';
+
+  @override
   String get settingsSectionNotifications => '通知';
 
   @override
@@ -401,9 +407,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get shellSpeaking => '発話中';
-
-  @override
   String get shellHome => 'ホーム';
 
   @override
@@ -422,12 +425,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get shellMembersTab => 'メンバー';
-
-  @override
-  String get shellThreadsTab => 'スレッド';
-
-  @override
-  String get shellThreadHint => 'メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。';
 
   @override
   String shellSelf(String name) {
@@ -708,6 +705,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get chatAttachmentLoadFailed => '画像を読み込めませんでした';
+
+  @override
+  String get chatAttachmentRetry => '再試行';
+
+  @override
   String get chatEncrypted => '暗号化';
 
   @override
@@ -982,6 +985,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get e2eeVerifyWaitingBody => 'もう一方のデバイスで検証を受け入れてください。';
 
   @override
+  String get e2eeVerifyWaitingStartBody => 'もう一方のデバイスが検証を開始するのを待っています。';
+
+  @override
   String get e2eeUiaCanceled => 'キャンセルしました';
 
   @override
@@ -1058,6 +1064,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceSourceCamera => 'カメラ';
 
   @override
+  String get voiceCameraStart => 'カメラをオン';
+
+  @override
+  String get voiceCameraStop => 'カメラをオフ';
+
+  @override
+  String get voiceCameraSwitch => 'カメラを切り替え';
+
+  @override
+  String get voiceCameraSwitchConfirmTitle => 'カメラを切り替えますか？';
+
+  @override
+  String get voiceCameraSwitchConfirmToFront => '配信中の映像がフロントカメラに切り替わります。';
+
+  @override
+  String get voiceCameraSwitchConfirmToBack => '配信中の映像がリアカメラに切り替わります。';
+
+  @override
+  String get voiceCameraSwitchConfirmAction => '切り替える';
+
+  @override
+  String get voiceCameraDisabledTooltip => '設定でカメラが無効になっています';
+
+  @override
   String get voiceStatusConnected => '接続済み';
 
   @override
@@ -1107,9 +1137,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceZoomHint => 'ドラッグで移動 ・ ダブルタップでリセット';
-
-  @override
-  String get voiceCloseFocusedStream => '配信の拡大表示を閉じる';
 
   @override
   String get voiceChatTooltip => 'この通話ルームのチャット';
@@ -1303,11 +1330,187 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceMicGain => 'マイク入力ゲイン';
 
   @override
+  String get voiceSoundEffectVolume => '効果音の音量';
+
+  @override
   String get voiceResetGain => '0.0 dB にリセット';
 
   @override
   String get voiceMicGainUnsupported =>
       '※ マイク入力ゲインは現在 Linux / Windows のみ対応しています';
+
+  @override
+  String get voiceCameraSettingsTitle => 'カメラ設定';
+
+  @override
+  String get voiceCameraSettingsDescription => 'カメラ配信に使用するカメラと初期の向きを設定します。';
+
+  @override
+  String get voiceCameraBackTitle => 'リアカメラ';
+
+  @override
+  String get voiceCameraBackSub => '背面カメラでの配信を有効にする';
+
+  @override
+  String get voiceCameraFrontTitle => 'フロントカメラ';
+
+  @override
+  String get voiceCameraFrontSub => '前面カメラでの配信を有効にする';
+
+  @override
+  String get voiceCameraDefaultFacingTitle => '初期カメラの向き';
+
+  @override
+  String get voiceCameraFacingBack => 'リア';
+
+  @override
+  String get voiceCameraFacingFront => 'フロント';
+
+  @override
+  String get voiceCameraAllDisabledHint => 'すべてのカメラが無効のため配信できません';
+
+  @override
+  String get voiceCameraBackgroundNote => 'バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。';
+
+  @override
+  String get voiceErrorCameraDisabled => '設定でカメラが無効になっています';
+
+  @override
+  String get voiceErrorCameraPermissionDenied => 'カメラの権限が許可されていません';
+
+  @override
+  String get voiceErrorCameraUnavailable => '利用可能なカメラが見つかりません';
+
+  @override
+  String get voiceErrorCameraPublishFailed => 'カメラ配信の開始に失敗しました';
+
+  @override
+  String get voiceErrorCameraSwitchFailed => 'カメラの切り替えに失敗しました';
+
+  @override
+  String get voiceErrorScreenShareCancelled => '画面共有がキャンセルされました';
+
+  @override
+  String get voiceErrorScreenSharePermissionDenied => '画面共有の権限が許可されていません';
+
+  @override
+  String get voiceErrorScreenShareSourceNotFound => '共有する画面が見つかりません';
+
+  @override
+  String get voiceErrorScreenShareUnavailable => '画面共有を開始できません';
+
+  @override
+  String get voiceErrorScreenSharePublishFailed => '画面共有の配信に失敗しました';
+
+  @override
+  String get voiceScreenSharePickerTitle => '画面を共有';
+
+  @override
+  String get voiceScreenShareStart => '画面共有を開始';
+
+  @override
+  String get voiceScreenShareStop => '画面共有を停止';
+
+  @override
+  String voiceScreenShareStopWithSource(String source) {
+    return '画面共有を停止（$source）';
+  }
+
+  @override
+  String get voiceScreenShareNotConnected => '通話に接続していないため画面共有を開始できません';
+
+  @override
+  String get voiceScreenShareSettingsTitle => '画面共有設定';
+
+  @override
+  String get voiceScreenShareSettingsDescription => '共有する画面の解像度や画質を設定します';
+
+  @override
+  String get voiceScreenShareTabScreens => '画面';
+
+  @override
+  String get voiceScreenShareTabWindows => 'ウィンドウ';
+
+  @override
+  String get voiceScreenShareReload => 'キャプチャ元を再読み込み';
+
+  @override
+  String get voiceScreenShareEmptyScreens => '共有できる画面が見つかりません';
+
+  @override
+  String get voiceScreenShareEmptyWindows => '共有できるウィンドウが見つかりません';
+
+  @override
+  String get voiceScreenShareNativePickerHint =>
+      '「共有する画面を選択」を押してシステムのダイアログから画面やウィンドウを選んでください';
+
+  @override
+  String get voiceScreenShareSelectNativeAction => '共有する画面を選択';
+
+  @override
+  String get voiceScreenShareReselectNativeAction => '画面を選び直す';
+
+  @override
+  String get voiceScreenShareNativeSelected => '共有する画面を選択済みです';
+
+  @override
+  String get voiceScreenShareSourcesError => '共有できる画面を取得できません';
+
+  @override
+  String get voiceScreenShareStartAction => '共有を開始';
+
+  @override
+  String get voiceScreenShareRetry => '再試行';
+
+  @override
+  String get voiceScreenShareQuickSettingsTitle => '開始前の設定';
+
+  @override
+  String get voiceScreenShareResolutionTitle => '解像度';
+
+  @override
+  String get voiceScreenShareResolutionSource => '元の解像度';
+
+  @override
+  String get voiceScreenShareResolution720 => '720p';
+
+  @override
+  String get voiceScreenShareResolution1080 => '1080p';
+
+  @override
+  String get voiceScreenShareResolution1440 => '1440p';
+
+  @override
+  String get voiceScreenShareFpsTitle => 'フレームレート';
+
+  @override
+  String voiceScreenShareFpsValue(int value) {
+    return '$value fps';
+  }
+
+  @override
+  String get voiceScreenShareBitrateTitle => 'ビットレート';
+
+  @override
+  String voiceScreenShareBitrateValue(int value) {
+    return '$value kbps';
+  }
+
+  @override
+  String get voiceScreenShareAudioTitle => 'システム音声を共有';
+
+  @override
+  String get voiceScreenShareAudioSub => 'PC で再生している音も一緒に配信します';
+
+  @override
+  String get voiceScreenShareCursorTitle => 'カーソルを表示';
+
+  @override
+  String get voiceScreenShareCursorSub => '共有映像にマウスカーソルを含めます';
+
+  @override
+  String get voiceScreenShareApplyNote =>
+      '解像度・システム音声・カーソルとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます';
 
   @override
   String get voicePttShortcut => 'PTT ショートカット';
@@ -1461,7 +1664,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'GitHub Releases の Nightly ビルドを確かめて、新しければ知らせます';
 
   @override
-  String get settingsUpdateStatusDevBuild => '手元でビルドしたアプリなので、新しいビルドは確かめません。';
+  String get settingsUpdateStatusDevBuild => 'Nightly ビルドではないため、新しいビルドは確かめません。';
 
   @override
   String get settingsUpdateStatusDisabled => '新しいビルドを確かめない設定になっています。';

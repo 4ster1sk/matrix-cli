@@ -12,14 +12,17 @@ import 'package:flutter/services.dart';
 
 import '../../core/logging.dart';
 
-const _channel = MethodChannel('dev.ast.matrixvoice/audio');
+const _channel = MethodChannel('com.tomadoi.app.sardry/audio');
 
 /// 録音を続けるよう要求する（[keep] が false なら要求を取り下げる）。
 /// Android 以外では何もしない。要求できたら true を返す。
 Future<bool> setAndroidKeepRecording(bool keep) async {
   if (!Platform.isAndroid) return false;
   try {
-    return await _channel.invokeMethod<bool>('setKeepRecording', {'enabled': keep}) ?? false;
+    return await _channel.invokeMethod<bool>('setKeepRecording', {
+          'enabled': keep,
+        }) ??
+        false;
   } on Object catch (e, s) {
     log('voice').warning('録音の継続を要求できません（keep=$keep）', e, s);
     return false;

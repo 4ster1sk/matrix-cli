@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/features/voice/vad_gate.dart';
+import 'package:sardry/features/voice/vad_gate.dart';
 
 void main() {
   group('VadGate', () {
@@ -65,8 +65,14 @@ void main() {
     });
 
     test('最後のフレームからタイムアウト以上空いたら途絶え', () {
-      expect(meterStalled(lastFrameMs: 1000, nowMs: 1000 + kMeterStallTimeoutMs - 1), isFalse);
-      expect(meterStalled(lastFrameMs: 1000, nowMs: 1000 + kMeterStallTimeoutMs), isTrue);
+      expect(
+        meterStalled(lastFrameMs: 1000, nowMs: 1000 + kMeterStallTimeoutMs - 1),
+        isFalse,
+      );
+      expect(
+        meterStalled(lastFrameMs: 1000, nowMs: 1000 + kMeterStallTimeoutMs),
+        isTrue,
+      );
     });
 
     test('タイムアウトを指定できる', () {

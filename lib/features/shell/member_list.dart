@@ -15,15 +15,21 @@ import '../spaces/space_tree.dart';
 import '../voice/voice_models.dart';
 import '../voice/voice_providers.dart';
 
+/// ルーム ID からサーバー名を取り出す。
+///
+/// `split(':')` ではポート付きドメインや IPv6 リテラルが途中で切れてしまうため、
+/// SDK の [RoomId.domain] を使う（Issue #25）。
+String roomServerName(String roomId) => RoomId(roomId).domain ?? '';
+
 /// メンバーの一覧（サーバーから全員分を取得する）。
-final roomMembersProvider =
-    FutureProvider.autoDispose.family<List<User>, String>((ref, roomId) async {
-  final client = ref.watch(clientProvider);
-  ref.watch(syncTickProvider);
-  final room = client.getRoomById(RoomId(roomId));
-  if (room == null) return const [];
-  return room.requestParticipants(const [Membership.join], true);
-});
+final roomMembersProvider = FutureProvider.autoDispose
+    .family<List<User>, String>((ref, roomId) async {
+      final client = ref.watch(clientProvider);
+      ref.watch(syncTickProvider);
+      final room = client.getRoomById(RoomId(roomId));
+      if (room == null) return const [];
+      return room.requestParticipants(const [Membership.join], true);
+    });
 
 class RightColumn extends ConsumerWidget {
   const RightColumn({super.key, required this.roomId});
@@ -31,92 +37,75 @@ class RightColumn extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final nav = ref.watch(navProvider);
-    final threadOpen = nav.rightPanel == RightPanel.thread;
+    final threadRootId = nav.threadRootId;
+    final threadOpen =
+        nav.rightPanel == RightPanel.thread && threadRootId != null;
     return SizedBox(
       width: threadOpen ? 380 : MvSize.memberList,
-      child: Column(children: [
-        Expanded(
-          child: MvCard(
-            shadow: false,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(
-                padding: const EdgeInsets.all(10),
-                child: _Tabs(selected: nav.rightPanel),
-              ),
-              Expanded(
-                child: threadOpen
-                    ? (nav.threadRootId == null
-                        ? _ThreadHint(roomId: roomId)
-                        : ThreadPanel(
-                            key: ValueKey(nav.threadRootId),
+      child: Column(
+        children: [
+          Expanded(
+            child: MvCard(
+              shadow: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: 56,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      child: Row(
+                        children: [
+                          if (threadOpen) ...[
+                            MvRoundButton(
+                              icon: Icons.close,
+                              tooltip: l10n.commonClose,
+                              size: 32,
+                              iconSize: 16,
+                              onPressed: () =>
+                                  ref.read(navProvider.notifier).closeThread(),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
+                          Expanded(
+                            child: Text(
+                              threadOpen
+                                  ? l10n.chatThreads
+                                  : l10n.shellMembersTab,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: MvText.header,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Divider(),
+                  Expanded(
+                    child: threadOpen
+                        ? ThreadPanel(
+                            key: ValueKey(threadRootId),
                             roomId: roomId,
-                            rootId: nav.threadRootId!,
-                          ))
-                    : MemberList(roomId: roomId),
-              ),
-            ]),
-          ),
-        ),
-        if (!threadOpen) ...[
-          const SizedBox(height: MvSize.gap),
-          RoomInfoWidget(roomId: roomId),
-        ],
-      ]),
-    );
-  }
-}
-
-class _Tabs extends ConsumerWidget {
-  const _Tabs({required this.selected});
-  final RightPanel selected;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    Widget tab(String label, RightPanel p) {
-      final on = selected == p;
-      return Expanded(
-        child: Material(
-          color: on ? MvColors.accentSurface : Colors.transparent,
-          shape: StadiumBorder(side: BorderSide(color: on ? MvColors.accentBright : Colors.transparent, width: 1.3)),
-          child: InkWell(
-            customBorder: const StadiumBorder(),
-            onTap: () => ref.read(navProvider.notifier).setRightPanel(p),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Center(
-                child: Text(label,
-                    style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: on ? MvColors.accentText : MvColors.textMuted)),
+                            rootId: threadRootId,
+                            showHeader: false,
+                          )
+                        : MemberList(roomId: roomId),
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: const BoxDecoration(color: MvColors.background, borderRadius: MvRadius.brPill),
-      child: Row(children: [
-        tab(context.l10n.shellMembersTab, RightPanel.members),
-        tab(context.l10n.shellThreadsTab, RightPanel.thread),
-      ]),
+          if (!threadOpen) ...[
+            const SizedBox(height: MvSize.gap),
+            RoomInfoWidget(roomId: roomId),
+          ],
+        ],
+      ),
     );
   }
-}
-
-class _ThreadHint extends StatelessWidget {
-  const _ThreadHint({required this.roomId});
-  final String roomId;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.all(20),
-        child: Text(context.l10n.shellThreadHint, style: MvText.dim),
-      );
 }
 
 class MemberList extends ConsumerWidget {
@@ -135,7 +124,9 @@ class MemberList extends ConsumerWidget {
     final muted = <String>{};
     for (final r in client.rooms) {
       if (r.membership != Membership.join) continue;
-      final ps = ref.watch(roomVoiceParticipantsProvider(r.id)).value ?? const <VoiceParticipant>[];
+      final ps =
+          ref.watch(roomVoiceParticipantsProvider(r.id)).value ??
+          const <VoiceParticipant>[];
       for (final p in ps) {
         inCall[p.userId] = r.getLocalizedDisplayname();
         if (p.isMuted || p.isDeafened) muted.add(p.userId);
@@ -157,37 +148,59 @@ class MemberList extends ConsumerWidget {
       final call = inCall[u.id];
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Row(children: [
-          MvAvatar(
-            name: name,
-            seed: u.id,
-            mxc: u.avatarUrl,
-            size: 32,
-            dim: !on,
-            presence: on ? PresenceDot.online : PresenceDot.none,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(u.id == client.userID ? l10n.shellSelf(name) : name,
-                  overflow: TextOverflow.ellipsis,
-                  style: on ? MvText.user : MvText.user.copyWith(color: MvColors.textDim, fontWeight: FontWeight.w500)),
-              if (call != null)
-                Row(children: [
-                  const Icon(Icons.volume_up, size: 11, color: MvColors.accentText),
-                  const SizedBox(width: 3),
-                  Flexible(
-                    child: Text(
-                        muted.contains(u.id)
-                            ? l10n.shellInCallMuted(call)
-                            : l10n.shellInCall(call),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 10.5, color: MvColors.accentText)),
+        child: Row(
+          children: [
+            MvAvatar(
+              name: name,
+              seed: u.id,
+              mxc: u.avatarUrl,
+              size: 32,
+              dim: !on,
+              presence: on ? PresenceDot.online : PresenceDot.none,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    u.id == client.userID ? l10n.shellSelf(name) : name,
+                    overflow: TextOverflow.ellipsis,
+                    style: on
+                        ? MvText.user
+                        : MvText.user.copyWith(
+                            color: MvColors.textDim,
+                            fontWeight: FontWeight.w500,
+                          ),
                   ),
-                ]),
-            ]),
-          ),
-        ]),
+                  if (call != null)
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.volume_up,
+                          size: 11,
+                          color: MvColors.accentText,
+                        ),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            muted.contains(u.id)
+                                ? l10n.shellInCallMuted(call)
+                                : l10n.shellInCall(call),
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 10.5,
+                              color: MvColors.accentText,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -195,28 +208,35 @@ class MemberList extends ConsumerWidget {
       padding: const EdgeInsets.only(bottom: 12),
       children: [
         if (members.isLoading && users.isEmpty)
-          const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+          const Padding(
+            padding: EdgeInsets.all(20),
+            child: Center(child: CircularProgressIndicator()),
+          ),
         if (online.isNotEmpty) ...[
           _header(l10n.shellOnlineSection(online.length)),
           for (final u in online) tile(u, on: true),
         ],
         if (offline.isNotEmpty) ...[
-          _header(online.isEmpty
-              ? l10n.shellMembersSection(offline.length)
-              : l10n.shellOfflineSection(offline.length)),
+          _header(
+            online.isEmpty
+                ? l10n.shellMembersSection(offline.length)
+                : l10n.shellOfflineSection(offline.length),
+          ),
           for (final u in offline) tile(u, on: online.isEmpty),
         ],
       ],
     );
   }
 
-  static int _byName(User a, User b) =>
-      a.calcDisplayname().toLowerCase().compareTo(b.calcDisplayname().toLowerCase());
+  static int _byName(User a, User b) => a
+      .calcDisplayname()
+      .toLowerCase()
+      .compareTo(b.calcDisplayname().toLowerCase());
 
   Widget _header(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
-        child: Text(t, style: MvText.category),
-      );
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+    child: Text(t, style: MvText.category),
+  );
 }
 
 /// ルーム情報ウィジェット（暗号化・RTC SFU・サーバー）。
@@ -230,33 +250,62 @@ class RoomInfoWidget extends ConsumerWidget {
     final client = ref.watch(clientProvider);
     final room = client.getRoomById(RoomId(roomId));
     if (room == null) return const SizedBox.shrink();
-    final server = room.id.contains(':') ? room.id.split(':').last : '';
+    final server = roomServerName(room.id);
     final call = ref.watch(voiceCallStateProvider).value;
     final inThis = call?.roomId == roomId && (call?.isActive ?? false);
 
     Widget row(String k, String v) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(children: [
-            Text(k, style: MvText.dim),
-            const Spacer(),
-            Flexible(child: Text(v, overflow: TextOverflow.ellipsis, style: MvText.code)),
-          ]),
-        );
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Text(k, style: MvText.dim),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              v,
+              maxLines: 1,
+              textAlign: TextAlign.right,
+              overflow: TextOverflow.ellipsis,
+              style: MvText.code,
+            ),
+          ),
+        ],
+      ),
+    );
 
     return MvCard(
       shadow: false,
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(l10n.shellRoomInfo, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: MvColors.accentText)),
-        const SizedBox(height: 6),
-        const Divider(),
-        const SizedBox(height: 4),
-        row(l10n.shellEncryption,
-            room.encrypted ? l10n.shellEncryptionMegolm : l10n.shellEncryptionNone),
-        if (isVoiceRoom(room) || inThis)
-          row('RTC SFU', inThis ? 'LiveKit${call!.e2ee ? '（E2EE）' : ''}' : 'LiveKit (MSC4143)'),
-        row(l10n.shellServer, server),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            l10n.shellRoomInfo,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: MvColors.accentText,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Divider(),
+          const SizedBox(height: 4),
+          row(
+            l10n.shellEncryption,
+            room.encrypted
+                ? l10n.shellEncryptionMegolm
+                : l10n.shellEncryptionNone,
+          ),
+          if (isVoiceRoom(room) || inThis)
+            row(
+              'RTC SFU',
+              inThis
+                  ? 'LiveKit${call!.e2ee ? '（E2EE）' : ''}'
+                  : 'LiveKit (MSC4143)',
+            ),
+          row(l10n.shellServer, server),
+        ],
+      ),
     );
   }
 }

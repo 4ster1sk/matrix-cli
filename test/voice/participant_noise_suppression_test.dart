@@ -7,18 +7,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/app/theme.dart';
-import 'package:matrix_voice/features/voice/audio_settings.dart';
-import 'package:matrix_voice/features/voice/participant_audio_settings.dart';
-import 'package:matrix_voice/features/voice/rtc/call_membership.dart';
-import 'package:matrix_voice/features/voice/rtc/matrix_rtc_session.dart';
-import 'package:matrix_voice/features/voice/ui/participant_tile.dart';
-import 'package:matrix_voice/features/voice/ui/voice_settings_page.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
-import 'package:matrix_voice/features/voice/voice_models.dart';
-import 'package:matrix_voice/features/voice/voice_providers.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/theme.dart';
+import 'package:sardry/features/voice/audio_settings.dart';
+import 'package:sardry/features/voice/participant_audio_settings.dart';
+import 'package:sardry/features/voice/rtc/call_membership.dart';
+import 'package:sardry/features/voice/rtc/matrix_rtc_session.dart';
+import 'package:sardry/features/voice/ui/participant_tile.dart';
+import 'package:sardry/features/voice/ui/voice_settings_page.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
+import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -107,10 +107,7 @@ void main() {
       const store = ParticipantNoiseSuppressionStore();
       expect(await store.load(), isEmpty);
 
-      await store.save({
-        '@alice:example.org': true,
-        '@bob:example.org': false,
-      });
+      await store.save({'@alice:example.org': true, '@bob:example.org': false});
       expect(await store.load(), {
         '@alice:example.org': true,
         '@bob:example.org': false,
@@ -125,8 +122,7 @@ void main() {
       expect(await store.load(), isEmpty);
 
       SharedPreferences.setMockInitialValues({
-        'voice_participant_ns.v1':
-            '{"users":{"@alice:example.org":true,"@bad:example.org":"on","":true}}',
+        'voice_participant_ns.v1': '{"users":{"@alice:example.org":true,"@bad:example.org":"on","":true}}',
       });
       expect(await store.load(), {'@alice:example.org': true});
     });
@@ -199,7 +195,11 @@ void main() {
       );
 
       // Alice だけ ON にすると Alice の全デバイスが ON、Bob は OFF。
-      await vc.setParticipantNoiseSuppression('@alice:example.org', 'AAA', true);
+      await vc.setParticipantNoiseSuppression(
+        '@alice:example.org',
+        'AAA',
+        true,
+      );
       final afterAliceOn = vc.roomParticipants(room);
       expect(
         afterAliceOn
@@ -226,7 +226,8 @@ void main() {
       // 既定値 ON の状態で Bob だけ OFF に上書きできる。
       await vc.setParticipantNoiseSuppression('@bob:example.org', 'BBB', false);
       expect(
-        vc.roomParticipants(room)
+        vc
+            .roomParticipants(room)
             .singleWhere((p) => p.userId == '@bob:example.org')
             .noiseSuppression,
         isFalse,
@@ -241,8 +242,14 @@ void main() {
       addTearDown(vc2.dispose);
       await vc2.restoreParticipantNoiseSuppressionPreferences();
 
-      expect(vc2.effectiveParticipantNoiseSuppression('@alice:example.org'), isTrue);
-      expect(vc2.effectiveParticipantNoiseSuppression('@bob:example.org'), isFalse);
+      expect(
+        vc2.effectiveParticipantNoiseSuppression('@alice:example.org'),
+        isTrue,
+      );
+      expect(
+        vc2.effectiveParticipantNoiseSuppression('@bob:example.org'),
+        isFalse,
+      );
     });
   });
 
@@ -251,17 +258,13 @@ void main() {
 
     setUp(() {
       vc = _MockVoiceController();
-      when(
-        () => vc.setParticipantVolume(any(), any(), any()),
-      ).thenAnswer((_) async {});
-      when(
-        () => vc.setParticipantNoiseSuppression(any(), any(), any()),
-      ).thenAnswer((_) async {});
+      when(() => vc.setParticipantVolume(any(), any(), any()))
+          .thenAnswer((_) async {});
+      when(() => vc.setParticipantNoiseSuppression(any(), any(), any()))
+          .thenAnswer((_) async {});
     });
 
-    testWidgets('右クリックからノイズ除去を ON/OFF でき、タイル本体にはアイコンを出さない', (
-      tester,
-    ) async {
+    testWidgets('右クリックからノイズ除去を ON/OFF でき、タイル本体にはアイコンを出さない', (tester) async {
       const participant = VoiceParticipant(
         userId: '@bob:example.org',
         deviceId: 'BBB',
@@ -293,7 +296,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       verify(
-        () => vc.setParticipantNoiseSuppression('@bob:example.org', 'BBB', false),
+        () =>
+            vc.setParticipantNoiseSuppression('@bob:example.org', 'BBB', false),
       ).called(1);
 
       await tester.tap(
@@ -301,7 +305,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       verify(
-        () => vc.setParticipantNoiseSuppression('@bob:example.org', 'BBB', true),
+        () =>
+            vc.setParticipantNoiseSuppression('@bob:example.org', 'BBB', true),
       ).called(1);
     });
   });
@@ -312,7 +317,8 @@ void main() {
     setUp(() {
       vc = _MockVoiceController();
       when(() => vc.settings).thenReturn(const AudioSettings());
-      when(() => vc.audioDevicesChanged).thenAnswer((_) => const Stream.empty());
+      when(() => vc.audioDevicesChanged)
+          .thenAnswer((_) => const Stream.empty());
       when(() => vc.inputLevelDb).thenAnswer((_) => const Stream.empty());
       when(() => vc.listAudioDevices()).thenAnswer((_) async => const []);
       when(() => vc.startMicTest()).thenAnswer((_) async {});

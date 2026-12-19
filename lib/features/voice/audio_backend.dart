@@ -17,7 +17,9 @@ bool _probe() {
   if ((env['PULSE_SERVER'] ?? '').isNotEmpty) return true;
   final runtime = env['XDG_RUNTIME_DIR'] ?? '/run/user/${_uid()}';
   for (final p in ['$runtime/pulse/native', '$runtime/pipewire-0']) {
-    if (FileSystemEntity.typeSync(p) != FileSystemEntityType.notFound) return true;
+    if (FileSystemEntity.typeSync(p) != FileSystemEntityType.notFound) {
+      return true;
+    }
   }
   // サウンドサーバーなしで ALSA を直接使う場合
   try {
@@ -31,7 +33,10 @@ bool _probe() {
 String _uid() {
   try {
     final status = File('/proc/self/status').readAsLinesSync();
-    final line = status.firstWhere((l) => l.startsWith('Uid:'), orElse: () => '');
+    final line = status.firstWhere(
+      (l) => l.startsWith('Uid:'),
+      orElse: () => '',
+    );
     return line.split(RegExp(r'\s+')).elementAtOrNull(1) ?? '1000';
   } on FileSystemException {
     return '1000';

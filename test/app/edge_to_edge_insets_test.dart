@@ -7,13 +7,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:matrix_voice/features/settings/settings_page.dart';
-import 'package:matrix_voice/features/voice/audio_settings.dart';
-import 'package:matrix_voice/features/voice/ui/voice_settings_page.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
-import 'package:matrix_voice/features/voice/voice_providers.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/features/settings/settings_page.dart';
+import 'package:sardry/features/voice/audio_settings.dart';
+import 'package:sardry/features/voice/ui/voice_settings_page.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockVoiceController extends Mock implements VoiceController {}
@@ -68,9 +68,7 @@ void main() {
 
   ProviderContainer useContainer() {
     final container = ProviderContainer(
-      overrides: [
-        voiceControllerProvider.overrideWithValue(mockController),
-      ],
+      overrides: [voiceControllerProvider.overrideWithValue(mockController)],
     );
     addTearDown(container.dispose);
     return container;
@@ -94,8 +92,15 @@ void main() {
       matching: find.byType(Scrollable),
     );
 
-    await tester.drag(scrollable, const Offset(0, -4000));
-    await tester.pumpAndSettle();
+    // ListView は未構築の項目の高さを概算するため、1 回の大きなドラッグでは
+    // 最大スクロール量が後から伸びて途中で止まることがある。末端に達するまで
+    // ドラッグを繰り返す。
+    for (var i = 0; i < 20; i++) {
+      final position = bodyScrollPosition(tester);
+      if ((position.maxScrollExtent - position.pixels).abs() <= 0.5) break;
+      await tester.drag(scrollable, const Offset(0, -400));
+      await tester.pumpAndSettle();
+    }
 
     // 末端まで到達していること（途中で止まったまま判定しない）。
     final position = bodyScrollPosition(tester);
@@ -127,8 +132,7 @@ void main() {
     );
   }
 
-  testWidgets('openVoiceSettings で開いた音声設定の最下部がナビゲーションバーに隠れない',
-      (tester) async {
+  testWidgets('openVoiceSettings で開いた音声設定の最下部がナビゲーションバーに隠れない', (tester) async {
     useInsetViewport(tester);
     final container = useContainer();
 
@@ -162,8 +166,7 @@ void main() {
     await expectJoinMuteAboveInset(tester);
   });
 
-  testWidgets('狭い画面の設定から開いた音声ページでも最下部がナビゲーションバーに隠れない',
-      (tester) async {
+  testWidgets('狭い画面の設定から開いた音声ページでも最下部がナビゲーションバーに隠れない', (tester) async {
     useInsetViewport(tester);
     final container = useContainer();
 

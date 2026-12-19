@@ -4,8 +4,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/features/chat/message_tile.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/features/chat/message_tile.dart';
 
 class _MockTimeline extends Mock implements Timeline {}
 
@@ -38,14 +38,14 @@ void main() {
   });
 
   Widget wrap(String eventId, {int generation = 0}) => MaterialApp(
-        home: Scaffold(
-          body: TimelineEventBuilder(
-            timeline: timeline,
-            eventId: EventId(eventId),
-            builder: (context, e) => Text('$generation:${e?.body ?? '…'}'),
-          ),
-        ),
-      );
+    home: Scaffold(
+      body: TimelineEventBuilder(
+        timeline: timeline,
+        eventId: EventId(eventId),
+        builder: (context, e) => Text('$generation:${e?.body ?? '…'}'),
+      ),
+    ),
+  );
 
   testWidgets('再描画しても getEventById は 1 回だけ', (tester) async {
     remote[r'$a'] = _event(r'$a', 'A');

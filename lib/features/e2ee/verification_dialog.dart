@@ -9,6 +9,7 @@ import 'package:matrix/matrix.dart';
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
+import 'verification_methods.dart';
 
 /// 自分の他のデバイスに検証を要求する。
 Future<bool> startSelfVerification(BuildContext context, Client client) async {
@@ -35,7 +36,9 @@ Future<bool> startSelfVerification(BuildContext context, Client client) async {
 }
 
 Future<bool> showVerificationDialog(
-    BuildContext context, KeyVerification verification) async {
+  BuildContext context,
+  KeyVerification verification,
+) async {
   final result = await showDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -101,8 +104,10 @@ class _VerificationDialogState extends State<VerificationDialog> {
             body,
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!,
-                  style: const TextStyle(color: MvColors.danger, fontSize: 12)),
+              Text(
+                _error!,
+                style: const TextStyle(color: MvColors.danger, fontSize: 12),
+              ),
             ],
           ],
         ),
@@ -114,14 +119,14 @@ class _VerificationDialogState extends State<VerificationDialog> {
   (String, Widget, List<Widget>) _content(BuildContext context) {
     final l10n = context.l10n;
     Widget cancel([String? label]) => TextButton(
-          onPressed: _busy
-              ? null
-              : () async {
-                  await v.cancel('m.user');
-                  if (context.mounted) Navigator.pop(context, false);
-                },
-          child: Text(label ?? l10n.commonCancel),
-        );
+      onPressed: _busy
+          ? null
+          : () async {
+              await v.cancel('m.user');
+              if (context.mounted) Navigator.pop(context, false);
+            },
+      child: Text(label ?? l10n.commonCancel),
+    );
 
     if (v.canceled) {
       final reason =
@@ -131,8 +136,9 @@ class _VerificationDialogState extends State<VerificationDialog> {
         Text(l10n.e2eeVerifyCanceledReason(reason), style: MvText.dim),
         [
           TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(l10n.commonClose))
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.commonClose),
+          ),
         ],
       );
     }
@@ -141,33 +147,69 @@ class _VerificationDialogState extends State<VerificationDialog> {
       case KeyVerificationState.askAccept:
         return (
           l10n.e2eeVerifyRequestTitle,
-          Text(l10n.e2eeVerifyRequestBody(
-              '${v.userId}', v.deviceId ?? l10n.e2eeVerifyNewDevice)),
+          Text(
+            l10n.e2eeVerifyRequestBody(
+              '${v.userId}',
+              v.deviceId ?? l10n.e2eeVerifyNewDevice,
+            ),
+          ),
           [
             TextButton(
-                onPressed: _busy
-                    ? null
-                    : () async {
-                        await v.rejectVerification();
-                        if (context.mounted) Navigator.pop(context, false);
-                      },
-                child: Text(l10n.e2eeVerifyReject)),
+              onPressed: _busy
+                  ? null
+                  : () async {
+                      await v.rejectVerification();
+                      if (context.mounted) Navigator.pop(context, false);
+                    },
+              child: Text(l10n.e2eeVerifyReject),
+            ),
             FilledButton(
-                onPressed: _busy ? null : () => _act(v.acceptVerification),
-                child: Text(l10n.e2eeVerifyAccept)),
+              onPressed: _busy ? null : () => _act(v.acceptVerification),
+              child: Text(l10n.e2eeVerifyAccept),
+            ),
           ],
         );
       case KeyVerificationState.askChoice:
+        if (!v.startedVerification &&
+            isSasOnlyVerification(v.possibleMethods)) {
+          // QR 非対応で SAS のみ選択可能な場合、承諾側から start を送ると
+          // 開始側と同時に start を送る glare になり、SAS 入力の順序が
+          // 食い違うことがある。承諾側は開始側からの start 到着を待つ。
+          return (
+            l10n.e2eeVerifyWaitingTitle,
+            Row(
+              children: [
+                const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Text(l10n.e2eeVerifyWaitingStartBody)),
+              ],
+            ),
+            [cancel()],
+          );
+        }
         return (
           l10n.e2eeVerifyChooseMethodTitle,
           Text(l10n.e2eeVerifyEmojiChoiceBody),
           [
             cancel(),
             FilledButton(
-                onPressed: _busy
-                    ? null
-                    : () => _act(() => v.continueVerification(EventTypes.Sas)),
-                child: Text(l10n.e2eeVerifyEmojiAction)),
+              onPressed: _busy
+                  ? null
+                  : () => _act(() {
+                      // matrix Dart SDK 20.0.0 の makeSas() は SAS 入力の
+                      // ユーザー/デバイス情報の連結順を startedVerification で
+                      // 決めるが、仕様上は start を送った側が先であるべき。
+                      // 承諾側から continueVerification で start を送る場合に
+                      // SDK がこのフラグを立てないため、公開フィールドを直接
+                      // 更新して開始側として扱わせる回避策。
+                      v.startedVerification = true;
+                      return v.continueVerification(EventTypes.Sas);
+                    }),
+              child: Text(l10n.e2eeVerifyEmojiAction),
+            ),
           ],
         );
       case KeyVerificationState.askSSSS:
@@ -177,10 +219,7 @@ class _VerificationDialogState extends State<VerificationDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                l10n.e2eeVerifyRecoveryKeyBody,
-                style: MvText.dim,
-              ),
+              Text(l10n.e2eeVerifyRecoveryKeyBody, style: MvText.dim),
               const SizedBox(height: 12),
               TextField(
                 controller: _ssssInput,
@@ -195,21 +234,25 @@ class _VerificationDialogState extends State<VerificationDialog> {
           [
             cancel(),
             TextButton(
-              onPressed: _busy ? null : () => _act(() => v.openSSSS(skip: true)),
+              onPressed: _busy
+                  ? null
+                  : () => _act(() => v.openSSSS(skip: true)),
               child: Text(l10n.e2eeVerifySkip),
             ),
             FilledButton(
               onPressed: _busy
                   ? null
-                  : () => _act(() => v.openSSSS(
-                        keyOrPassphrase: _ssssInput.text.trim(),
-                      )),
+                  : () => _act(
+                      () => v.openSSSS(keyOrPassphrase: _ssssInput.text.trim()),
+                    ),
               child: Text(l10n.e2eeVerifyUnlock),
             ),
           ],
         );
       case KeyVerificationState.askSas:
-        final emojis = v.sasTypes.contains('emoji') ? v.sasEmojis : const <KeyVerificationEmoji>[];
+        final emojis = v.sasTypes.contains('emoji')
+            ? v.sasEmojis
+            : const <KeyVerificationEmoji>[];
         return (
           l10n.e2eeVerifyEmojiTitle,
           Column(
@@ -226,40 +269,56 @@ class _VerificationDialogState extends State<VerificationDialog> {
                     for (final e in emojis)
                       SizedBox(
                         width: 72,
-                        child: Column(children: [
-                          Text(e.emoji, style: const TextStyle(fontSize: 34)),
-                          const SizedBox(height: 4),
-                          Text(e.name, style: MvText.dim, textAlign: TextAlign.center),
-                        ]),
+                        child: Column(
+                          children: [
+                            Text(e.emoji, style: const TextStyle(fontSize: 34)),
+                            const SizedBox(height: 4),
+                            Text(
+                              e.name,
+                              style: MvText.dim,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       ),
                   ],
                 )
               else
-                Text(v.sasNumbers.join('  '),
-                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+                Text(
+                  v.sasNumbers.join('  '),
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
             ],
           ),
           [
             TextButton(
-                onPressed: _busy ? null : () => _act(v.rejectSas),
-                child: Text(l10n.e2eeVerifyMismatch)),
+              onPressed: _busy ? null : () => _act(v.rejectSas),
+              child: Text(l10n.e2eeVerifyMismatch),
+            ),
             FilledButton(
-                onPressed: _busy ? null : () => _act(v.acceptSas),
-                child: Text(l10n.e2eeVerifyMatch)),
+              onPressed: _busy ? null : () => _act(v.acceptSas),
+              child: Text(l10n.e2eeVerifyMatch),
+            ),
           ],
         );
       case KeyVerificationState.done:
         return (
           l10n.e2eeVerifyDoneTitle,
-          Row(children: [
-            const Icon(Icons.verified_user, color: MvColors.accentBright),
-            const SizedBox(width: 10),
-            Expanded(child: Text(l10n.e2eeVerifyDoneBody)),
-          ]),
+          Row(
+            children: [
+              const Icon(Icons.verified_user, color: MvColors.accentBright),
+              const SizedBox(width: 10),
+              Expanded(child: Text(l10n.e2eeVerifyDoneBody)),
+            ],
+          ),
           [
             FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(l10n.commonDone))
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l10n.commonDone),
+            ),
           ],
         );
       case KeyVerificationState.error:
@@ -268,8 +327,9 @@ class _VerificationDialogState extends State<VerificationDialog> {
           Text(l10n.e2eeVerifyFailedBody),
           [
             TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.commonClose))
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l10n.commonClose),
+            ),
           ],
         );
       case KeyVerificationState.waitingAccept:
@@ -278,13 +338,16 @@ class _VerificationDialogState extends State<VerificationDialog> {
       case KeyVerificationState.confirmQRScan:
         return (
           l10n.e2eeVerifyWaitingTitle,
-          Row(children: [
-            const SizedBox.square(
+          Row(
+            children: [
+              const SizedBox.square(
                 dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2)),
-            const SizedBox(width: 12),
-            Expanded(child: Text(l10n.e2eeVerifyWaitingBody)),
-          ]),
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Text(l10n.e2eeVerifyWaitingBody)),
+            ],
+          ),
           [cancel()],
         );
     }

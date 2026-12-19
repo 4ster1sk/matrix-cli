@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/platform/notification_settings.dart';
-import 'package:matrix_voice/platform/notifications.dart';
+import 'package:sardry/platform/notification_settings.dart';
+import 'package:sardry/platform/notifications.dart';
 
 void main() {
   bool check(
@@ -9,14 +9,13 @@ void main() {
     bool dm = false,
     bool highlight = false,
     bool visible = false,
-  }) =>
-      shouldNotify(
-        settings: s,
-        fromSelf: self,
-        isDirect: dm,
-        isHighlight: highlight,
-        roomIsOpenAndFocused: visible,
-      );
+  }) => shouldNotify(
+    settings: s,
+    fromSelf: self,
+    isDirect: dm,
+    isHighlight: highlight,
+    roomIsOpenAndFocused: visible,
+  );
 
   test('既定: DM とメンションだけ通知する', () {
     const s = NotificationSettings();
@@ -29,17 +28,31 @@ void main() {
     const s = NotificationSettings();
     expect(check(s, dm: true, self: true), isFalse);
     expect(check(s, dm: true, visible: true), isFalse);
-    expect(check(const NotificationSettings(enabled: false), dm: true), isFalse);
+    expect(
+      check(const NotificationSettings(enabled: false), dm: true),
+      isFalse,
+    );
   });
 
   test('すべて通知する設定ではグループの発言も通知する', () {
-    expect(check(const NotificationSettings(mentionsAndDmsOnly: false)), isTrue);
+    expect(
+      check(const NotificationSettings(mentionsAndDmsOnly: false)),
+      isTrue,
+    );
   });
 
   test('設定は JSON で往復できる', () {
-    const s = NotificationSettings(enabled: false, mentionsAndDmsOnly: false, playSound: false, closeToTray: false);
+    const s = NotificationSettings(
+      enabled: false,
+      mentionsAndDmsOnly: false,
+      playSound: false,
+      closeToTray: false,
+    );
     final r = NotificationSettings.fromJson(s.toJson());
-    expect([r.enabled, r.mentionsAndDmsOnly, r.playSound, r.closeToTray], [false, false, false, false]);
+    expect(
+      [r.enabled, r.mentionsAndDmsOnly, r.playSound, r.closeToTray],
+      [false, false, false, false],
+    );
     expect(NotificationSettings.fromJson(const {}).enabled, isTrue);
   });
 }

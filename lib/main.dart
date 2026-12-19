@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart' show Client;
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 import 'app/app.dart';
+import 'app/nav_restore.dart';
+import 'app/navigation.dart';
 import 'core/client_manager.dart';
 import 'core/logging.dart';
 import 'platform/platform_init.dart';
@@ -24,8 +28,34 @@ Future<void> main() async {
   await initPlatformBeforeRun();
   final manager = await ClientManager.create();
 
-  runApp(ProviderScope(
+  final container = ProviderContainer(
     overrides: [clientProvider.overrideWithValue(manager.client)],
-    child: const PlatformIntegration(child: MatrixVoiceApp()),
-  ));
+  );
+
+  runApp(
+    UncontrolledProviderScope(
+      container: container,
+      child: const PlatformIntegration(child: SardryApp()),
+    ),
+  );
+
+  // 前回開いていた場所の復元は、初回フレームを妨げないよう非同期で行う。
+  // ルーム一覧の読み込みが遅いアカウントでも、起動後に復元できる。
+  unawaited(_restoreStartupNavLocation(container, manager.client));
+}
+
+Future<void> _restoreStartupNavLocation(
+  ProviderContainer container,
+  Client client,
+) async {
+  try {
+    final startup = await loadStartupNavLocation(
+      client,
+      container.read(navLocationStoreProvider),
+    );
+    if (startup == null || !client.isLogged()) return;
+    container.read(navProvider.notifier).restore(startup);
+  } catch (e, s) {
+    log('navigation').warning('起動時の前回の場所の復元に失敗しました', e, s);
+  }
 }

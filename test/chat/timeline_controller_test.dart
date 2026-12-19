@@ -6,14 +6,14 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/core/client_manager.dart';
-import 'package:matrix_voice/features/chat/call_presence.dart';
-import 'package:matrix_voice/features/chat/message_grouping.dart';
-import 'package:matrix_voice/features/chat/thread_panel.dart';
-import 'package:matrix_voice/features/chat/timeline_controller.dart';
-import 'package:matrix_voice/features/e2ee/key_backup.dart';
-import 'package:matrix_voice/features/voice/rtc/call_membership.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/chat/call_presence.dart';
+import 'package:sardry/features/chat/message_grouping.dart';
+import 'package:sardry/features/chat/thread_panel.dart';
+import 'package:sardry/features/chat/timeline_controller.dart';
+import 'package:sardry/features/e2ee/key_backup.dart';
+import 'package:sardry/features/voice/rtc/call_membership.dart';
 
 class _MockClient extends Mock implements Client {}
 
@@ -34,13 +34,14 @@ void main() {
   void Function()? onUpdate;
 
   ProviderContainer makeContainer() => ProviderContainer.test(
-        overrides: [
-          clientProvider.overrideWithValue(client),
-          // 鍵の状態は今回のテストに関係ないので、決して完了しない Future にしておく。
-          cryptoSetupInfoProvider
-              .overrideWith((ref) => Completer<CryptoSetupInfo>().future),
-        ],
-      );
+    overrides: [
+      clientProvider.overrideWithValue(client),
+      // 鍵の状態は今回のテストに関係ないので、決して完了しない Future にしておく。
+      cryptoSetupInfoProvider.overrideWith(
+        (ref) => Completer<CryptoSetupInfo>().future,
+      ),
+    ],
+  );
 
   setUp(() {
     client = _MockClient();
@@ -53,9 +54,9 @@ void main() {
     when(() => room.client).thenReturn(client);
     when(() => room.getTimeline(onUpdate: any(named: 'onUpdate')))
         .thenAnswer((inv) async {
-      onUpdate = inv.namedArguments[#onUpdate] as void Function()?;
-      return timeline;
-    });
+          onUpdate = inv.namedArguments[#onUpdate] as void Function()?;
+          return timeline;
+        });
     when(() => timeline.room).thenReturn(room);
     when(() => timeline.events).thenReturn(<Event>[]);
     when(() => timeline.canRequestHistory).thenReturn(false);
@@ -67,14 +68,16 @@ void main() {
   group('threadHistoryProvider', () {
     test('タイムラインが更新されてもスレッド履歴を取り直さない', () async {
       var fetches = 0;
-      when(() => client.getRelatingEventsWithRelType(
-            any(),
-            any(),
-            any(),
-            from: any(named: 'from'),
-            limit: any(named: 'limit'),
-            dir: any(named: 'dir'),
-          )).thenAnswer((_) async {
+      when(
+        () => client.getRelatingEventsWithRelType(
+          any(),
+          any(),
+          any(),
+          from: any(named: 'from'),
+          limit: any(named: 'limit'),
+          dir: any(named: 'dir'),
+        ),
+      ).thenAnswer((_) async {
         fetches++;
         return GetRelatingEventsWithRelTypeResponse(chunk: []);
       });
@@ -104,8 +107,9 @@ void main() {
     test('過去の読み込み中に破棄されても例外にならない', () async {
       final history = Completer<void>();
       when(() => timeline.canRequestHistory).thenReturn(true);
-      when(() => timeline.requestHistory(historyCount: any(named: 'historyCount')))
-          .thenAnswer((_) => history.future);
+      when(
+        () => timeline.requestHistory(historyCount: any(named: 'historyCount')),
+      ).thenAnswer((_) => history.future);
 
       final container = makeContainer();
       final sub = container.listen(timelineProvider(_roomId), (_, _) {});
@@ -151,8 +155,11 @@ void main() {
       }, (e, _) => errors.add(e));
       expect(errors, isEmpty);
       verify(() => timeline.cancelSubscriptions()).called(1);
-      verifyNever(() => timeline.requestKeys(
-          onlineKeyBackupOnly: any(named: 'onlineKeyBackupOnly')));
+      verifyNever(
+        () => timeline.requestKeys(
+          onlineKeyBackupOnly: any(named: 'onlineKeyBackupOnly'),
+        ),
+      );
     });
   });
 
@@ -165,19 +172,15 @@ void main() {
       Map<String, Object?>? prev,
       Map<String, Object?>? redactedBecause,
       int ts = 1000,
-    }) =>
-        Event.fromJson({
-          'event_id': id,
-          'type': type,
-          'content': content,
-          'sender': '@alice:example.org',
-          'origin_server_ts': ts,
-          'state_key': ?stateKey,
-          'unsigned': {
-            'prev_content': ?prev,
-            'redacted_because': ?redactedBecause,
-          },
-        }, room);
+    }) => Event.fromJson({
+      'event_id': id,
+      'type': type,
+      'content': content,
+      'sender': '@alice:example.org',
+      'origin_server_ts': ts,
+      'state_key': ?stateKey,
+      'unsigned': {'prev_content': ?prev, 'redacted_because': ?redactedBecause},
+    }, room);
 
     final join = buildSessionMembershipContent(
       userId: '@alice:example.org',
@@ -193,23 +196,41 @@ void main() {
     test('参加・退出は行に出し、送り直しと取り消し済みは出さない', () {
       // timeline.events は新しい順。
       final events = [
-        ev(r'$redacted', kCallMemberEventType, {},
-            stateKey: key,
-            prev: join,
-            redactedBecause: {
-              'event_id': r'$r',
-              'type': 'm.room.redaction',
-              'sender': '@alice:example.org',
-              'origin_server_ts': 6000,
-              'content': {},
-            },
-            ts: 5000),
-        ev(r'$leave', kCallMemberEventType, {},
-            stateKey: key, prev: refresh, ts: 4000),
-        ev(r'$msg', EventTypes.Message, {'msgtype': 'm.text', 'body': 'hi'},
-            ts: 3000),
-        ev(r'$refresh', kCallMemberEventType, refresh,
-            stateKey: key, prev: join, ts: 2000),
+        ev(
+          r'$redacted',
+          kCallMemberEventType,
+          {},
+          stateKey: key,
+          prev: join,
+          redactedBecause: {
+            'event_id': r'$r',
+            'type': 'm.room.redaction',
+            'sender': '@alice:example.org',
+            'origin_server_ts': 6000,
+            'content': {},
+          },
+          ts: 5000,
+        ),
+        ev(
+          r'$leave',
+          kCallMemberEventType,
+          {},
+          stateKey: key,
+          prev: refresh,
+          ts: 4000,
+        ),
+        ev(r'$msg', EventTypes.Message, {
+          'msgtype': 'm.text',
+          'body': 'hi',
+        }, ts: 3000),
+        ev(
+          r'$refresh',
+          kCallMemberEventType,
+          refresh,
+          stateKey: key,
+          prev: join,
+          ts: 2000,
+        ),
         ev(r'$join', kCallMemberEventType, join, stateKey: key, ts: 1000),
       ];
       when(() => timeline.events).thenReturn(events);

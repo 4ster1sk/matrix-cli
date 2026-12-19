@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/app/l10n.dart';
-import 'package:matrix_voice/core/client_manager.dart';
-import 'package:matrix_voice/features/settings/settings_page.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/l10n.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/settings/settings_page.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockClient extends Mock implements Client {}
@@ -23,13 +24,19 @@ void main() {
     when(() => client.deviceName).thenReturn('device');
     when(() => client.deviceID).thenReturn(const DeviceId('DEV1'));
     when(() => client.fetchOwnProfile()).thenAnswer(
-      (_) async => Profile(userId: const UserId('@me:example.org'), displayName: 'Me'),
+      (_) async =>
+          Profile(userId: const UserId('@me:example.org'), displayName: 'Me'),
     );
   });
 
   Future<ProviderContainer> pumpSettings(WidgetTester tester) async {
     final container = ProviderContainer(
-      overrides: [clientProvider.overrideWithValue(client)],
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        // このファイルは言語節のテストなので、ホスト OS によって画面共有の
+        // 節が増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
+      ],
     );
     addTearDown(container.dispose);
     // 初回のロケール設定読み込みを待ってから描画する。
@@ -93,7 +100,11 @@ void main() {
 
   testWidgets('狭い画面でも言語サブページを開いて選択を切り替えられる', (tester) async {
     final container = ProviderContainer(
-      overrides: [clientProvider.overrideWithValue(client)],
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        // ホスト OS によって画面共有の節が増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
+      ],
     );
     addTearDown(container.dispose);
     await container.read(localeSettingsProvider.future);

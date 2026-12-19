@@ -59,15 +59,17 @@ class NotificationService {
       _ready =
           await _plugin.initialize(
             settings: InitializationSettings(
-              android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+              android: const AndroidInitializationSettings(
+                '@mipmap/ic_launcher',
+              ),
               linux: LinuxInitializationSettings(
                 defaultActionName: _l10n().notificationLinuxOpenAction,
                 defaultIcon: AssetsLinuxIcon('assets/icons/app_icon.png'),
               ),
-              windows: const WindowsInitializationSettings(
+              windows: WindowsInitializationSettings(
                 appName: AppConfig.appName,
-                appUserModelId: AppConfig.packageId,
-                guid: 'b5d0a7e4-3c1f-4f7e-9a51-6d2a0c8e7f13',
+                appUserModelId: AppConfig.channelPackageId,
+                guid: AppConfig.windowsNotificationGuid,
               ),
             ),
             onDidReceiveNotificationResponse: (r) {
@@ -78,7 +80,9 @@ class NotificationService {
           false;
       if (Platform.isAndroid) {
         await _plugin
-            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >()
             ?.requestNotificationsPermission();
       }
     } on Object catch (e, s) {
@@ -105,10 +109,16 @@ class NotificationService {
     final sender = event.senderFromMemoryOrFallback.calcDisplayname();
     final roomName = room.getLocalizedDisplayname();
     final l10n = _l10n();
-    final title = room.isDirectChat ? sender : l10n.notificationGroupTitle(sender, roomName);
+    final title = room.isDirectChat
+        ? sender
+        : l10n.notificationGroupTitle(sender, roomName);
     final body = event.type == EventTypes.Encrypted
         ? l10n.notificationEncryptedBody
-        : event.calcLocalizedBody(const MatrixDefaultLocalizations(), hideReply: true, plaintextBody: true);
+        : event.calcLocalizedBody(
+            const MatrixDefaultLocalizations(),
+            hideReply: true,
+            plaintextBody: true,
+          );
     final sound = settings().playSound;
 
     try {
@@ -120,14 +130,21 @@ class NotificationService {
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             room.isDirectChat ? 'dm' : 'messages',
-            room.isDirectChat ? l10n.notificationChannelDirect : l10n.notificationChannelMessages,
+            room.isDirectChat
+                ? l10n.notificationChannelDirect
+                : l10n.notificationChannelMessages,
             importance: Importance.high,
             priority: Priority.high,
             playSound: sound,
             category: AndroidNotificationCategory.message,
           ),
-          linux: LinuxNotificationDetails(category: LinuxNotificationCategory.imReceived, suppressSound: !sound),
-          windows: WindowsNotificationDetails(audio: sound ? null : WindowsNotificationAudio.silent()),
+          linux: LinuxNotificationDetails(
+            category: LinuxNotificationCategory.imReceived,
+            suppressSound: !sound,
+          ),
+          windows: WindowsNotificationDetails(
+            audio: sound ? null : WindowsNotificationAudio.silent(),
+          ),
         ),
       );
     } on Object catch (e, s) {

@@ -6,10 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/core/client_manager.dart';
-import 'package:matrix_voice/features/chat/custom_emoji_view.dart';
-import 'package:matrix_voice/features/chat/emoji_packs.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/chat/custom_emoji_view.dart';
+import 'package:sardry/features/chat/emoji_packs.dart';
 
 class _MockClient extends Mock implements Client {}
 

@@ -3,6 +3,7 @@
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
+#include "single_instance.h"
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -27,8 +28,36 @@ bool FlutterWindow::OnCreate() {
   RegisterPlugins(flutter_controller_->engine());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
+  // The Dart side reports the start of shutdown through this channel so that a
+  // second launch does not show the window again while the app is quitting.
+  lifecycle_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "com.tomadoi.app.sardry/lifecycle",
+          &flutter::StandardMethodCodec::GetInstance());
+  lifecycle_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+             result) {
+        if (call.method_name() == "setQuitting") {
+          SetSingleInstanceQuitting(true);
+          result->Success();
+        } else {
+          result->NotImplemented();
+        }
+      });
+
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
+    // Shutdown may have started before the first frame; do not show the window
+    // again in that case.
+    if (IsSingleInstanceQuitting()) {
+      return;
+    }
     this->Show();
+    // Register the main window only after it is shown so a second launch cannot
+    // make it appear before the first frame. Activates that arrive earlier are
+    // kept pending in g_activation_pending.
+    SetSingleInstanceMainWindow(GetHandle());
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -40,6 +69,8 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  // Unregister the handler before the engine that backs the channel goes away.
+  lifecycle_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

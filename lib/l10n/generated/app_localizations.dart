@@ -193,6 +193,18 @@ abstract class AppLocalizations {
   /// **'音声'**
   String get settingsSectionVoice;
 
+  /// No description provided for @settingsSectionCamera.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラ'**
+  String get settingsSectionCamera;
+
+  /// No description provided for @settingsSectionScreenShare.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面共有'**
+  String get settingsSectionScreenShare;
+
   /// No description provided for @settingsSectionNotifications.
   ///
   /// In ja, this message translates to:
@@ -817,12 +829,6 @@ abstract class AppLocalizations {
   /// **'{count}人'**
   String shellParticipantCount(int count);
 
-  /// No description provided for @shellSpeaking.
-  ///
-  /// In ja, this message translates to:
-  /// **'発話中'**
-  String get shellSpeaking;
-
   /// No description provided for @shellHome.
   ///
   /// In ja, this message translates to:
@@ -858,18 +864,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'メンバー'**
   String get shellMembersTab;
-
-  /// No description provided for @shellThreadsTab.
-  ///
-  /// In ja, this message translates to:
-  /// **'スレッド'**
-  String get shellThreadsTab;
-
-  /// No description provided for @shellThreadHint.
-  ///
-  /// In ja, this message translates to:
-  /// **'メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。'**
-  String get shellThreadHint;
 
   /// メンバー一覧で自分の表示名に付ける印
   ///
@@ -1314,6 +1308,18 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'保存できませんでした: {error}'**
   String chatSaveFileFailed(String error);
+
+  /// No description provided for @chatAttachmentLoadFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像を読み込めませんでした'**
+  String get chatAttachmentLoadFailed;
+
+  /// No description provided for @chatAttachmentRetry.
+  ///
+  /// In ja, this message translates to:
+  /// **'再試行'**
+  String get chatAttachmentRetry;
 
   /// No description provided for @chatEncrypted.
   ///
@@ -1813,6 +1819,12 @@ abstract class AppLocalizations {
   /// **'もう一方のデバイスで検証を受け入れてください。'**
   String get e2eeVerifyWaitingBody;
 
+  /// No description provided for @e2eeVerifyWaitingStartBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一方のデバイスが検証を開始するのを待っています。'**
+  String get e2eeVerifyWaitingStartBody;
+
   /// No description provided for @e2eeUiaCanceled.
   ///
   /// In ja, this message translates to:
@@ -1945,6 +1957,54 @@ abstract class AppLocalizations {
   /// **'カメラ'**
   String get voiceSourceCamera;
 
+  /// No description provided for @voiceCameraStart.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラをオン'**
+  String get voiceCameraStart;
+
+  /// No description provided for @voiceCameraStop.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラをオフ'**
+  String get voiceCameraStop;
+
+  /// No description provided for @voiceCameraSwitch.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラを切り替え'**
+  String get voiceCameraSwitch;
+
+  /// No description provided for @voiceCameraSwitchConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラを切り替えますか？'**
+  String get voiceCameraSwitchConfirmTitle;
+
+  /// No description provided for @voiceCameraSwitchConfirmToFront.
+  ///
+  /// In ja, this message translates to:
+  /// **'配信中の映像がフロントカメラに切り替わります。'**
+  String get voiceCameraSwitchConfirmToFront;
+
+  /// No description provided for @voiceCameraSwitchConfirmToBack.
+  ///
+  /// In ja, this message translates to:
+  /// **'配信中の映像がリアカメラに切り替わります。'**
+  String get voiceCameraSwitchConfirmToBack;
+
+  /// No description provided for @voiceCameraSwitchConfirmAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'切り替える'**
+  String get voiceCameraSwitchConfirmAction;
+
+  /// No description provided for @voiceCameraDisabledTooltip.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定でカメラが無効になっています'**
+  String get voiceCameraDisabledTooltip;
+
   /// No description provided for @voiceStatusConnected.
   ///
   /// In ja, this message translates to:
@@ -2022,12 +2082,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'ドラッグで移動 ・ ダブルタップでリセット'**
   String get voiceZoomHint;
-
-  /// No description provided for @voiceCloseFocusedStream.
-  ///
-  /// In ja, this message translates to:
-  /// **'配信の拡大表示を閉じる'**
-  String get voiceCloseFocusedStream;
 
   /// No description provided for @voiceChatTooltip.
   ///
@@ -2389,6 +2443,12 @@ abstract class AppLocalizations {
   /// **'マイク入力ゲイン'**
   String get voiceMicGain;
 
+  /// No description provided for @voiceSoundEffectVolume.
+  ///
+  /// In ja, this message translates to:
+  /// **'効果音の音量'**
+  String get voiceSoundEffectVolume;
+
   /// No description provided for @voiceResetGain.
   ///
   /// In ja, this message translates to:
@@ -2400,6 +2460,336 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'※ マイク入力ゲインは現在 Linux / Windows のみ対応しています'**
   String get voiceMicGainUnsupported;
+
+  /// No description provided for @voiceCameraSettingsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラ設定'**
+  String get voiceCameraSettingsTitle;
+
+  /// No description provided for @voiceCameraSettingsDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラ配信に使用するカメラと初期の向きを設定します。'**
+  String get voiceCameraSettingsDescription;
+
+  /// No description provided for @voiceCameraBackTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'リアカメラ'**
+  String get voiceCameraBackTitle;
+
+  /// No description provided for @voiceCameraBackSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'背面カメラでの配信を有効にする'**
+  String get voiceCameraBackSub;
+
+  /// No description provided for @voiceCameraFrontTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'フロントカメラ'**
+  String get voiceCameraFrontTitle;
+
+  /// No description provided for @voiceCameraFrontSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'前面カメラでの配信を有効にする'**
+  String get voiceCameraFrontSub;
+
+  /// No description provided for @voiceCameraDefaultFacingTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'初期カメラの向き'**
+  String get voiceCameraDefaultFacingTitle;
+
+  /// No description provided for @voiceCameraFacingBack.
+  ///
+  /// In ja, this message translates to:
+  /// **'リア'**
+  String get voiceCameraFacingBack;
+
+  /// No description provided for @voiceCameraFacingFront.
+  ///
+  /// In ja, this message translates to:
+  /// **'フロント'**
+  String get voiceCameraFacingFront;
+
+  /// No description provided for @voiceCameraAllDisabledHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'すべてのカメラが無効のため配信できません'**
+  String get voiceCameraAllDisabledHint;
+
+  /// No description provided for @voiceCameraBackgroundNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。'**
+  String get voiceCameraBackgroundNote;
+
+  /// No description provided for @voiceErrorCameraDisabled.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定でカメラが無効になっています'**
+  String get voiceErrorCameraDisabled;
+
+  /// No description provided for @voiceErrorCameraPermissionDenied.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラの権限が許可されていません'**
+  String get voiceErrorCameraPermissionDenied;
+
+  /// No description provided for @voiceErrorCameraUnavailable.
+  ///
+  /// In ja, this message translates to:
+  /// **'利用可能なカメラが見つかりません'**
+  String get voiceErrorCameraUnavailable;
+
+  /// No description provided for @voiceErrorCameraPublishFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラ配信の開始に失敗しました'**
+  String get voiceErrorCameraPublishFailed;
+
+  /// No description provided for @voiceErrorCameraSwitchFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラの切り替えに失敗しました'**
+  String get voiceErrorCameraSwitchFailed;
+
+  /// No description provided for @voiceErrorScreenShareCancelled.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面共有がキャンセルされました'**
+  String get voiceErrorScreenShareCancelled;
+
+  /// No description provided for @voiceErrorScreenSharePermissionDenied.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面共有の権限が許可されていません'**
+  String get voiceErrorScreenSharePermissionDenied;
+
+  /// No description provided for @voiceErrorScreenShareSourceNotFound.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有する画面が見つかりません'**
+  String get voiceErrorScreenShareSourceNotFound;
+
+  /// No description provided for @voiceErrorScreenShareUnavailable.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面共有を開始できません'**
+  String get voiceErrorScreenShareUnavailable;
+
+  /// No description provided for @voiceErrorScreenSharePublishFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面共有の配信に失敗しました'**
+  String get voiceErrorScreenSharePublishFailed;
+
+  /// No description provided for @voiceScreenSharePickerTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面を共有'**
+  String get voiceScreenSharePickerTitle;
+
+  /// No description provided for @voiceScreenShareStart.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面共有を開始'**
+  String get voiceScreenShareStart;
+
+  /// No description provided for @voiceScreenShareStop.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面共有を停止'**
+  String get voiceScreenShareStop;
+
+  /// 共有中のソース名を含む画面共有停止ボタンのツールチップ
+  ///
+  /// In ja, this message translates to:
+  /// **'画面共有を停止（{source}）'**
+  String voiceScreenShareStopWithSource(String source);
+
+  /// No description provided for @voiceScreenShareNotConnected.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話に接続していないため画面共有を開始できません'**
+  String get voiceScreenShareNotConnected;
+
+  /// No description provided for @voiceScreenShareSettingsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面共有設定'**
+  String get voiceScreenShareSettingsTitle;
+
+  /// No description provided for @voiceScreenShareSettingsDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有する画面の解像度や画質を設定します'**
+  String get voiceScreenShareSettingsDescription;
+
+  /// No description provided for @voiceScreenShareTabScreens.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面'**
+  String get voiceScreenShareTabScreens;
+
+  /// No description provided for @voiceScreenShareTabWindows.
+  ///
+  /// In ja, this message translates to:
+  /// **'ウィンドウ'**
+  String get voiceScreenShareTabWindows;
+
+  /// No description provided for @voiceScreenShareReload.
+  ///
+  /// In ja, this message translates to:
+  /// **'キャプチャ元を再読み込み'**
+  String get voiceScreenShareReload;
+
+  /// No description provided for @voiceScreenShareEmptyScreens.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有できる画面が見つかりません'**
+  String get voiceScreenShareEmptyScreens;
+
+  /// No description provided for @voiceScreenShareEmptyWindows.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有できるウィンドウが見つかりません'**
+  String get voiceScreenShareEmptyWindows;
+
+  /// No description provided for @voiceScreenShareNativePickerHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'「共有する画面を選択」を押してシステムのダイアログから画面やウィンドウを選んでください'**
+  String get voiceScreenShareNativePickerHint;
+
+  /// No description provided for @voiceScreenShareSelectNativeAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有する画面を選択'**
+  String get voiceScreenShareSelectNativeAction;
+
+  /// No description provided for @voiceScreenShareReselectNativeAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'画面を選び直す'**
+  String get voiceScreenShareReselectNativeAction;
+
+  /// No description provided for @voiceScreenShareNativeSelected.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有する画面を選択済みです'**
+  String get voiceScreenShareNativeSelected;
+
+  /// No description provided for @voiceScreenShareSourcesError.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有できる画面を取得できません'**
+  String get voiceScreenShareSourcesError;
+
+  /// No description provided for @voiceScreenShareStartAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有を開始'**
+  String get voiceScreenShareStartAction;
+
+  /// No description provided for @voiceScreenShareRetry.
+  ///
+  /// In ja, this message translates to:
+  /// **'再試行'**
+  String get voiceScreenShareRetry;
+
+  /// No description provided for @voiceScreenShareQuickSettingsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'開始前の設定'**
+  String get voiceScreenShareQuickSettingsTitle;
+
+  /// No description provided for @voiceScreenShareResolutionTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'解像度'**
+  String get voiceScreenShareResolutionTitle;
+
+  /// No description provided for @voiceScreenShareResolutionSource.
+  ///
+  /// In ja, this message translates to:
+  /// **'元の解像度'**
+  String get voiceScreenShareResolutionSource;
+
+  /// No description provided for @voiceScreenShareResolution720.
+  ///
+  /// In ja, this message translates to:
+  /// **'720p'**
+  String get voiceScreenShareResolution720;
+
+  /// No description provided for @voiceScreenShareResolution1080.
+  ///
+  /// In ja, this message translates to:
+  /// **'1080p'**
+  String get voiceScreenShareResolution1080;
+
+  /// No description provided for @voiceScreenShareResolution1440.
+  ///
+  /// In ja, this message translates to:
+  /// **'1440p'**
+  String get voiceScreenShareResolution1440;
+
+  /// No description provided for @voiceScreenShareFpsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'フレームレート'**
+  String get voiceScreenShareFpsTitle;
+
+  /// 画面共有のフレームレートの現在値（ピッカー・設定画面）
+  ///
+  /// In ja, this message translates to:
+  /// **'{value} fps'**
+  String voiceScreenShareFpsValue(int value);
+
+  /// No description provided for @voiceScreenShareBitrateTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ビットレート'**
+  String get voiceScreenShareBitrateTitle;
+
+  /// 画面共有のビットレートの現在値（ピッカー・設定画面）
+  ///
+  /// In ja, this message translates to:
+  /// **'{value} kbps'**
+  String voiceScreenShareBitrateValue(int value);
+
+  /// No description provided for @voiceScreenShareAudioTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'システム音声を共有'**
+  String get voiceScreenShareAudioTitle;
+
+  /// No description provided for @voiceScreenShareAudioSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'PC で再生している音も一緒に配信します'**
+  String get voiceScreenShareAudioSub;
+
+  /// No description provided for @voiceScreenShareCursorTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'カーソルを表示'**
+  String get voiceScreenShareCursorTitle;
+
+  /// No description provided for @voiceScreenShareCursorSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'共有映像にマウスカーソルを含めます'**
+  String get voiceScreenShareCursorSub;
+
+  /// No description provided for @voiceScreenShareApplyNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'解像度・システム音声・カーソルとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます'**
+  String get voiceScreenShareApplyNote;
 
   /// No description provided for @voicePttShortcut.
   ///
@@ -2650,7 +3040,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsUpdateStatusDevBuild.
   ///
   /// In ja, this message translates to:
-  /// **'手元でビルドしたアプリなので、新しいビルドは確かめません。'**
+  /// **'Nightly ビルドではないため、新しいビルドは確かめません。'**
   String get settingsUpdateStatusDevBuild;
 
   /// No description provided for @settingsUpdateStatusDisabled.

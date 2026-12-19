@@ -14,10 +14,10 @@ import 'logging.dart';
 
 class SecureStore {
   SecureStore([FlutterSecureStorage? storage])
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _storage;
-  static const _prefix = 'matrix_voice.';
+  static const _prefix = 'sardry.';
 
   /// Linux で Secret Service（GNOME Keyring / KWallet など）が使えるか。
   /// 使えない環境で libsecret を呼ぶとネイティブ側で異常終了するため、先に確認する。
@@ -27,8 +27,7 @@ class SecureStore {
     if (!Platform.isLinux) return;
     _available = await _linuxSecretServiceAvailable();
     if (!_available) {
-      log('secure_store').warning(
-          'Secret Service が見つかりません。トークンは DB にだけ保存します');
+      log('secure_store').warning('Secret Service が見つかりません。トークンは DB にだけ保存します');
     }
   }
 
@@ -84,8 +83,7 @@ class SecureStore {
   void _warn(String op, Object e) {
     if (_warned) return;
     _warned = true;
-    log('secure_store').warning(
-        'OS のキーストアが使えません（$op）。トークンは DB にだけ保存します', e);
+    log('secure_store').warning('OS のキーストアが使えません（$op）。トークンは DB にだけ保存します', e);
   }
 
   /// SDK の MatrixSdkDatabase.init(secureStorage:) に渡すレコード。
@@ -93,7 +91,8 @@ class SecureStore {
     Future<String?> Function(String key) read,
     Future<void> Function(String key, String value) write,
     Future<void> Function(String key) delete,
-  }) get forSdk => (read: read, write: write, delete: delete);
+  })
+  get forSdk => (read: read, write: write, delete: delete);
 
   @visibleForTesting
   FlutterSecureStorage get raw => _storage;

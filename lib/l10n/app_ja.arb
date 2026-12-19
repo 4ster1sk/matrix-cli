@@ -17,6 +17,8 @@
   "settingsSectionChat": "チャット",
   "settingsSectionLanguage": "言語",
   "settingsSectionVoice": "音声",
+  "settingsSectionCamera": "カメラ",
+  "settingsSectionScreenShare": "画面共有",
   "settingsSectionNotifications": "通知",
   "settingsSectionAbout": "このアプリについて",
   "settingsLogoutConfirmTitle": "ログアウトしますか？",
@@ -212,7 +214,6 @@
       }
     }
   },
-  "shellSpeaking": "発話中",
   "shellHome": "ホーム",
   "shellInviteSection": "招待 — {count}",
   "@shellInviteSection": {
@@ -227,8 +228,6 @@
   "shellNoDms": "まだ DM はありません",
   "shellOtherRooms": "▼ その他のルーム",
   "shellMembersTab": "メンバー",
-  "shellThreadsTab": "スレッド",
-  "shellThreadHint": "メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。",
   "shellSelf": "{name} (自分)",
   "@shellSelf": {
     "description": "メンバー一覧で自分の表示名に付ける印",
@@ -560,6 +559,8 @@
       }
     }
   },
+  "chatAttachmentLoadFailed": "画像を読み込めませんでした",
+  "chatAttachmentRetry": "再試行",
   "chatEncrypted": "暗号化",
   "chatChooseAttachFile": "添付するファイルを選択",
   "chatFileReadFailed": "ファイルを読み込めませんでした ({name}): {error}",
@@ -721,6 +722,7 @@
   "e2eeVerifyFailedBody": "もう一度やり直してください。",
   "e2eeVerifyWaitingTitle": "相手の操作を待っています",
   "e2eeVerifyWaitingBody": "もう一方のデバイスで検証を受け入れてください。",
+  "e2eeVerifyWaitingStartBody": "もう一方のデバイスが検証を開始するのを待っています。",
   "e2eeUiaCanceled": "キャンセルしました",
   "e2eeUiaUnsupportedStage": "この認証方式には対応していません: {stage}",
   "@e2eeUiaUnsupportedStage": {
@@ -775,6 +777,14 @@
   },
   "voiceSourceScreenShare": "画面共有",
   "voiceSourceCamera": "カメラ",
+  "voiceCameraStart": "カメラをオン",
+  "voiceCameraStop": "カメラをオフ",
+  "voiceCameraSwitch": "カメラを切り替え",
+  "voiceCameraSwitchConfirmTitle": "カメラを切り替えますか？",
+  "voiceCameraSwitchConfirmToFront": "配信中の映像がフロントカメラに切り替わります。",
+  "voiceCameraSwitchConfirmToBack": "配信中の映像がリアカメラに切り替わります。",
+  "voiceCameraSwitchConfirmAction": "切り替える",
+  "voiceCameraDisabledTooltip": "設定でカメラが無効になっています",
   "voiceStatusConnected": "接続済み",
   "voiceStatusReconnecting": "再接続中",
   "voiceStatusConnecting": "接続中",
@@ -839,7 +849,6 @@
   },
   "voiceZoomReset": "ズームを等倍にリセット",
   "voiceZoomHint": "ドラッグで移動 ・ ダブルタップでリセット",
-  "voiceCloseFocusedStream": "配信の拡大表示を閉じる",
   "voiceChatTooltip": "この通話ルームのチャット",
   "voiceChatSidePaneClose": "チャットサイドペインを閉じる",
   "voiceChatSidePaneOpen": "チャットサイドペインを開く",
@@ -924,8 +933,88 @@
   "voiceOff": "オフ",
   "voiceNoiseSuppressionWebrtc": "ノイズ抑制 (WebRTC)",
   "voiceMicGain": "マイク入力ゲイン",
+  "voiceSoundEffectVolume": "効果音の音量",
   "voiceResetGain": "0.0 dB にリセット",
   "voiceMicGainUnsupported": "※ マイク入力ゲインは現在 Linux / Windows のみ対応しています",
+  "voiceCameraSettingsTitle": "カメラ設定",
+  "voiceCameraSettingsDescription": "カメラ配信に使用するカメラと初期の向きを設定します。",
+  "voiceCameraBackTitle": "リアカメラ",
+  "voiceCameraBackSub": "背面カメラでの配信を有効にする",
+  "voiceCameraFrontTitle": "フロントカメラ",
+  "voiceCameraFrontSub": "前面カメラでの配信を有効にする",
+  "voiceCameraDefaultFacingTitle": "初期カメラの向き",
+  "voiceCameraFacingBack": "リア",
+  "voiceCameraFacingFront": "フロント",
+  "voiceCameraAllDisabledHint": "すべてのカメラが無効のため配信できません",
+  "voiceCameraBackgroundNote": "バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。",
+  "voiceErrorCameraDisabled": "設定でカメラが無効になっています",
+  "voiceErrorCameraPermissionDenied": "カメラの権限が許可されていません",
+  "voiceErrorCameraUnavailable": "利用可能なカメラが見つかりません",
+  "voiceErrorCameraPublishFailed": "カメラ配信の開始に失敗しました",
+  "voiceErrorCameraSwitchFailed": "カメラの切り替えに失敗しました",
+  "voiceErrorScreenShareCancelled": "画面共有がキャンセルされました",
+  "voiceErrorScreenSharePermissionDenied": "画面共有の権限が許可されていません",
+  "voiceErrorScreenShareSourceNotFound": "共有する画面が見つかりません",
+  "voiceErrorScreenShareUnavailable": "画面共有を開始できません",
+  "voiceErrorScreenSharePublishFailed": "画面共有の配信に失敗しました",
+  "voiceScreenSharePickerTitle": "画面を共有",
+  "voiceScreenShareStart": "画面共有を開始",
+  "voiceScreenShareStop": "画面共有を停止",
+  "voiceScreenShareStopWithSource": "画面共有を停止（{source}）",
+  "@voiceScreenShareStopWithSource": {
+    "description": "共有中のソース名を含む画面共有停止ボタンのツールチップ",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceScreenShareNotConnected": "通話に接続していないため画面共有を開始できません",
+  "voiceScreenShareSettingsTitle": "画面共有設定",
+  "voiceScreenShareSettingsDescription": "共有する画面の解像度や画質を設定します",
+  "voiceScreenShareTabScreens": "画面",
+  "voiceScreenShareTabWindows": "ウィンドウ",
+  "voiceScreenShareReload": "キャプチャ元を再読み込み",
+  "voiceScreenShareEmptyScreens": "共有できる画面が見つかりません",
+  "voiceScreenShareEmptyWindows": "共有できるウィンドウが見つかりません",
+  "voiceScreenShareNativePickerHint": "「共有する画面を選択」を押してシステムのダイアログから画面やウィンドウを選んでください",
+  "voiceScreenShareSelectNativeAction": "共有する画面を選択",
+  "voiceScreenShareReselectNativeAction": "画面を選び直す",
+  "voiceScreenShareNativeSelected": "共有する画面を選択済みです",
+  "voiceScreenShareSourcesError": "共有できる画面を取得できません",
+  "voiceScreenShareStartAction": "共有を開始",
+  "voiceScreenShareRetry": "再試行",
+  "voiceScreenShareQuickSettingsTitle": "開始前の設定",
+  "voiceScreenShareResolutionTitle": "解像度",
+  "voiceScreenShareResolutionSource": "元の解像度",
+  "voiceScreenShareResolution720": "720p",
+  "voiceScreenShareResolution1080": "1080p",
+  "voiceScreenShareResolution1440": "1440p",
+  "voiceScreenShareFpsTitle": "フレームレート",
+  "voiceScreenShareFpsValue": "{value} fps",
+  "@voiceScreenShareFpsValue": {
+    "description": "画面共有のフレームレートの現在値（ピッカー・設定画面）",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceScreenShareBitrateTitle": "ビットレート",
+  "voiceScreenShareBitrateValue": "{value} kbps",
+  "@voiceScreenShareBitrateValue": {
+    "description": "画面共有のビットレートの現在値（ピッカー・設定画面）",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceScreenShareAudioTitle": "システム音声を共有",
+  "voiceScreenShareAudioSub": "PC で再生している音も一緒に配信します",
+  "voiceScreenShareCursorTitle": "カーソルを表示",
+  "voiceScreenShareCursorSub": "共有映像にマウスカーソルを含めます",
+  "voiceScreenShareApplyNote": "解像度・システム音声・カーソルとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます",
   "voicePttShortcut": "PTT ショートカット",
   "voicePttPressKey": "キーを押してください…",
   "voicePttAndroidNote": "※ Android では通話画面の PTT ボタンを使います",
@@ -1101,7 +1190,7 @@
   "updateOpenDownloadPage": "ダウンロードページを開く",
   "updateBannerDismissTooltip": "このビルドの通知を閉じる",
   "settingsUpdateDescription": "GitHub Releases の Nightly ビルドを確かめて、新しければ知らせます",
-  "settingsUpdateStatusDevBuild": "手元でビルドしたアプリなので、新しいビルドは確かめません。",
+  "settingsUpdateStatusDevBuild": "Nightly ビルドではないため、新しいビルドは確かめません。",
   "settingsUpdateStatusDisabled": "新しいビルドを確かめない設定になっています。",
   "settingsUpdateStatusChecking": "確かめています…",
   "settingsUpdateStatusFailed": "確かめられませんでした: {error}",

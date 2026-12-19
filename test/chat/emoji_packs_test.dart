@@ -3,11 +3,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/core/app_config.dart';
-import 'package:matrix_voice/core/client_manager.dart';
-import 'package:matrix_voice/features/chat/emoji_packs.dart';
-import 'package:matrix_voice/features/chat/emoji_packs_provider.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/core/app_config.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/chat/emoji_packs.dart';
+import 'package:sardry/features/chat/emoji_packs_provider.dart';
 
 class _MockClient extends Mock implements Client {}
 

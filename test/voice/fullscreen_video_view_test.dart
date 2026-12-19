@@ -7,13 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/features/voice/ui/fullscreen_video_view.dart';
-import 'package:matrix_voice/features/voice/ui/zoomable_video_viewport.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
-import 'package:matrix_voice/features/voice/voice_models.dart';
-import 'package:matrix_voice/features/voice/voice_providers.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations.dart';
-import 'package:matrix_voice/platform/video_fullscreen.dart';
+import 'package:sardry/features/voice/ui/fullscreen_video_view.dart';
+import 'package:sardry/features/voice/ui/zoomable_video_viewport.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
+import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
+import 'package:sardry/platform/video_fullscreen.dart';
 
 const _stream = VoiceVideoStream(
   streamId: '@alice:example.org|DEV1|screenShare',
@@ -22,6 +22,16 @@ const _stream = VoiceVideoStream(
   displayName: 'Alice',
   source: VoiceVideoSource.screenShare,
   hasAudio: true,
+);
+
+const _localCameraStream = VoiceVideoStream(
+  streamId: '@me:example.org|DEV0|camera',
+  userId: '@me:example.org',
+  deviceId: 'DEV0',
+  displayName: '自分',
+  source: VoiceVideoSource.camera,
+  isLocal: true,
+  cameraFacing: VoiceCameraFacing.back,
 );
 
 Widget _buildView({required VoidCallback onExit}) => MaterialApp(
@@ -119,10 +129,70 @@ void main() {
     });
   });
 
+  group('FullscreenVideoPage 音量メニュー', () {
+    Future<void> openPage(WidgetTester tester, VoiceVideoStream stream) async {
+      final controller = VoiceController(
+        Client(
+          'sardry_fullscreen_menu_${stream.streamId.hashCode}',
+          database: _FakeDb(),
+        ),
+      );
+      addTearDown(controller.dispose);
+      const roomId = '!room:example.org';
+      final call = VoiceCallState(
+        roomId: roomId,
+        status: VoiceConnectionStatus.connected,
+        videoStreams: [stream],
+      );
+
+      await tester.pumpWidget(
+        _buildOpenApp(
+          controller: controller,
+          states: Stream.value(call),
+          onOpen: (context) => unawaited(
+            openFullscreenVideo(
+              context,
+              roomId: roomId,
+              streamId: stream.streamId,
+              enterFullscreen: () async => _FakeFullscreenSession(() {}),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(FullscreenVideoView), findsOneWidget);
+    }
+
+    testWidgets('ローカル配信では長押ししても音量メニューを開かない', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      await openPage(tester, _localCameraStream);
+
+      await tester.longPress(find.byType(ZoomableVideoViewport));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(l10n.voiceStreamVolume('自分')), findsNothing);
+      expect(find.byType(FullscreenVideoView), findsOneWidget);
+    });
+
+    testWidgets('リモート配信では長押しで音量メニューを開く', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      await openPage(tester, _stream);
+
+      await tester.longPress(find.byType(ZoomableVideoViewport));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(l10n.voiceStreamVolume('Alice')), findsOneWidget);
+    });
+  });
+
   group('openFullscreenVideo', () {
     testWidgets('フルスクリーンルートを開き、終了ボタンで閉じてウィンドウ状態を戻す', (tester) async {
       final controller = VoiceController(
-        Client('matrix_voice_fullscreen_test', database: _FakeDb()),
+        Client('sardry_fullscreen_test', database: _FakeDb()),
       );
       addTearDown(controller.dispose);
 
@@ -180,7 +250,7 @@ void main() {
 
     testWidgets('対象の配信が終了したら自動で閉じる', (tester) async {
       final controller = VoiceController(
-        Client('matrix_voice_fullscreen_auto_close', database: _FakeDb()),
+        Client('sardry_fullscreen_auto_close', database: _FakeDb()),
       );
       addTearDown(controller.dispose);
       final calls = StreamController<VoiceCallState>();
@@ -240,7 +310,7 @@ void main() {
 
     testWidgets('通話から退出したら自動で閉じる', (tester) async {
       final controller = VoiceController(
-        Client('matrix_voice_fullscreen_call_end', database: _FakeDb()),
+        Client('sardry_fullscreen_call_end', database: _FakeDb()),
       );
       addTearDown(controller.dispose);
       final calls = StreamController<VoiceCallState>();
@@ -286,7 +356,7 @@ void main() {
 
     testWidgets('別ルームへ移動したら自動で閉じる', (tester) async {
       final controller = VoiceController(
-        Client('matrix_voice_fullscreen_room_change', database: _FakeDb()),
+        Client('sardry_fullscreen_room_change', database: _FakeDb()),
       );
       addTearDown(controller.dispose);
       final calls = StreamController<VoiceCallState>();
@@ -332,7 +402,7 @@ void main() {
 
     testWidgets('戻る操作の途中で配信が終了しても下のルートを閉じない', (tester) async {
       final controller = VoiceController(
-        Client('matrix_voice_fullscreen_pop_race', database: _FakeDb()),
+        Client('sardry_fullscreen_pop_race', database: _FakeDb()),
       );
       addTearDown(controller.dispose);
       final calls = StreamController<VoiceCallState>();
@@ -382,7 +452,7 @@ void main() {
 
     testWidgets('読み込み中でも終了ボタンで閉じられる', (tester) async {
       final controller = VoiceController(
-        Client('matrix_voice_fullscreen_loading', database: _FakeDb()),
+        Client('sardry_fullscreen_loading', database: _FakeDb()),
       );
       addTearDown(controller.dispose);
       final calls = StreamController<VoiceCallState>();

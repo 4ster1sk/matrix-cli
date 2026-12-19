@@ -10,6 +10,17 @@ import '../voice_controller.dart';
 import '../voice_models.dart';
 import 'video_stream_tile.dart';
 
+/// 配信のミラー表示を決める。
+///
+/// ローカルカメラのフロント（自撮り）だけ左右反転し、背面カメラとリモート配信、
+/// 画面共有は正像のまま表示する。
+lk.VideoViewMirrorMode resolveVideoMirrorMode(VoiceVideoStream stream) =>
+    stream.isLocal &&
+        stream.source == VoiceVideoSource.camera &&
+        stream.cameraFacing == VoiceCameraFacing.front
+    ? lk.VideoViewMirrorMode.mirror
+    : lk.VideoViewMirrorMode.off;
+
 /// 配信の LiveKit 映像トラックを描画する。購読完了前はローディングを表示する。
 Widget buildLivekitVideo(VoiceController controller, VoiceVideoStream stream) {
   final track = controller.videoTrackFor(stream.streamId);
@@ -29,7 +40,7 @@ Widget buildLivekitVideo(VoiceController controller, VoiceVideoStream stream) {
     track,
     key: ValueKey('${stream.streamId}:${track.sid ?? track.hashCode}'),
     fit: lk.VideoViewFit.contain,
-    mirrorMode: lk.VideoViewMirrorMode.off,
+    mirrorMode: resolveVideoMirrorMode(stream),
   );
 }
 

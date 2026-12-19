@@ -5,12 +5,12 @@ import 'dart:async';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/features/voice/ptt_service.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
-import 'package:matrix_voice/platform/desktop_shell.dart';
-import 'package:matrix_voice/platform/notifications.dart';
-import 'package:matrix_voice/platform/platform_init.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/features/voice/ptt_service.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
+import 'package:sardry/platform/desktop_shell.dart';
+import 'package:sardry/platform/notifications.dart';
+import 'package:sardry/platform/platform_init.dart';
 
 class _MockVoiceController extends Mock implements VoiceController {}
 
@@ -103,8 +103,7 @@ void main() {
   });
 
   group('performDesktopShutdown', () {
-    test('voice.dispose → ptt/notifications.dispose → client.dispose(closeDatabase: true) の順で実行される',
-        () async {
+    test('voice.dispose → ptt/notifications.dispose → client.dispose(closeDatabase: true) の順で実行される', () async {
       final order = <String>[];
       final voice = _MockVoiceController();
       final client = _MockClient();
@@ -128,8 +127,7 @@ void main() {
       expect(order, ['voice', 'ptt', 'notifications', 'db']);
     });
 
-    test('voice.dispose や ptt.dispose が失敗しても client.dispose(closeDatabase: true) が必ず呼ばれる',
-        () async {
+    test('voice.dispose や ptt.dispose が失敗しても client.dispose(closeDatabase: true) が必ず呼ばれる', () async {
       final voice = _MockVoiceController();
       final client = _MockClient();
       final ptt = _MockPttService();
@@ -167,10 +165,8 @@ void main() {
           closeToTray: () => true,
           onToggleMute: () {},
           onDisconnect: () {},
-          beforeQuit: () => performDesktopShutdown(
-            voice: voice,
-            client: client,
-          ),
+          beforeQuit: () =>
+              performDesktopShutdown(voice: voice, client: client),
           exitFn: exitCodes.add,
         );
 

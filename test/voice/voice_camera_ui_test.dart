@@ -1,0 +1,613 @@
+// Android カメラ配信 UI（設定画面のカメラ欄・通話画面のカメラ操作）のウィジェットテスト。
+
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/theme.dart';
+import 'package:sardry/app/widgets/mv_card.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/voice/audio_settings.dart';
+import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/ui/camera_settings_page.dart';
+import 'package:sardry/features/voice/ui/stream_stage_tile.dart';
+import 'package:sardry/features/voice/ui/video_stream_tile.dart';
+import 'package:sardry/features/voice/ui/voice_channel_view.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
+import 'package:sardry/features/voice/voice_error_format.dart';
+import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _MockClient extends Mock implements Client {}
+
+class _MockRoom extends Mock implements Room {}
+
+class _MockVoiceController extends Mock implements VoiceController {}
+
+class _FixedAudioSettingsNotifier extends AudioSettingsNotifier {
+  _FixedAudioSettingsNotifier(this.initial);
+
+  final AudioSettings initial;
+
+  @override
+  Future<AudioSettings> build() async => initial;
+}
+
+class _FixedBroadcastSettingsNotifier extends BroadcastSettingsNotifier {
+  _FixedBroadcastSettingsNotifier(this.initial);
+
+  final BroadcastSettings initial;
+
+  @override
+  Future<BroadcastSettings> build() async => initial;
+}
+
+void main() {
+  const roomId = '!voice:example.org';
+  const me = '@me:example.org';
+  const myDevice = 'DEV0';
+  const localStreamId = '$me|$myDevice|camera';
+  const alice = VoiceParticipant(
+    userId: '@alice:example.org',
+    deviceId: 'DEV1',
+    displayName: 'Alice',
+  );
+  final l10n = lookupAppLocalizations(const Locale('ja'));
+
+  late _MockClient client;
+  late _MockRoom room;
+  late _MockVoiceController controller;
+
+  setUpAll(() {
+    registerFallbackValue(const RoomId(roomId));
+    registerFallbackValue(_MockRoom());
+    registerFallbackValue(const AudioSettings());
+    registerFallbackValue(const BroadcastSettings());
+  });
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    client = _MockClient();
+    room = _MockRoom();
+    controller = _MockVoiceController();
+
+    when(() => room.id).thenReturn(const RoomId(roomId));
+    when(() => room.getLocalizedDisplayname()).thenReturn('雑談ボイス');
+    when(() => room.isUnread).thenReturn(false);
+    when(() => room.hasNewMessages).thenReturn(false);
+    when(() => room.notificationCount).thenReturn(0);
+    when(() => room.isDirectChat).thenReturn(false);
+    when(() => room.highlightCount).thenReturn(0);
+
+    when(() => client.getRoomById(const RoomId(roomId))).thenReturn(room);
+
+    when(() => controller.audioDevicesChanged)
+        .thenAnswer((_) => const Stream<void>.empty());
+    when(() => controller.inputLevelDb)
+        .thenAnswer((_) => const Stream<double>.empty());
+    when(() => controller.listAudioDevices()).thenAnswer((_) async => const []);
+    when(() => controller.startMicTest()).thenAnswer((_) async {});
+    when(() => controller.stopMicTest()).thenAnswer((_) async {});
+    when(() => controller.updateSettings(any())).thenAnswer((_) async {});
+    when(() => controller.updateBroadcastSettings(any()))
+        .thenAnswer((_) async {});
+    when(() => controller.setCameraEnabled(any())).thenAnswer((_) async {});
+    when(() => controller.switchCamera()).thenAnswer((_) async {});
+    when(() => controller.videoTrackFor(any())).thenReturn(null);
+    when(() => controller.watchStream(any())).thenAnswer((_) {});
+    when(() => controller.unwatchStream(any())).thenAnswer((_) {});
+    when(() => controller.leave()).thenAnswer((_) async {});
+    when(() => controller.join(any())).thenAnswer((_) async {});
+    when(() => controller.setMuted(any())).thenAnswer((_) async {});
+    when(() => controller.setDeafened(any())).thenAnswer((_) async {});
+  });
+
+  VoiceVideoStream localCamera({
+    VoiceCameraFacing facing = VoiceCameraFacing.back,
+  }) => VoiceVideoStream(
+    streamId: localStreamId,
+    userId: me,
+    deviceId: myDevice,
+    displayName: '自分',
+    source: VoiceVideoSource.camera,
+    trackId: 'TR_local',
+    isLocal: true,
+    cameraFacing: facing,
+  );
+
+  VoiceCallState joinedState({
+    bool cameraEnabled = false,
+    bool cameraBusy = false,
+    VoiceCameraFacing cameraFacing = VoiceCameraFacing.back,
+    List<VoiceVideoStream> streams = const [],
+    Set<String> watched = const {},
+    VoiceConnectionStatus status = VoiceConnectionStatus.connected,
+  }) => VoiceCallState(
+    roomId: roomId,
+    status: status,
+    participants: const [alice],
+    videoStreams: streams,
+    watchedStreamIds: watched,
+    cameraEnabled: cameraEnabled,
+    cameraBusy: cameraBusy,
+    cameraFacing: cameraFacing,
+  );
+
+  Future<ProviderContainer> pumpSettingsPage(
+    WidgetTester tester,
+    Widget page, {
+    BroadcastSettings broadcastSettings = const BroadcastSettings(),
+  }) async {
+    tester.view.physicalSize = const Size(900, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = ProviderContainer(
+      overrides: [
+        voiceControllerProvider.overrideWithValue(controller),
+        audioSettingsProvider.overrideWith(
+          () => _FixedAudioSettingsNotifier(const AudioSettings()),
+        ),
+        broadcastSettingsProvider.overrideWith(
+          () => _FixedBroadcastSettingsNotifier(broadcastSettings),
+        ),
+        voiceCameraUiSupportedProvider.overrideWithValue(true),
+        // このファイルはカメラ UI のテストなので、ホスト OS によって
+        // 画面共有ボタンが増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: page),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    return container;
+  }
+
+  Future<ProviderContainer> pumpCameraSettings(
+    WidgetTester tester, {
+    required BroadcastSettings initial,
+  }) => pumpSettingsPage(
+    tester,
+    const CameraSettingsPage(),
+    broadcastSettings: initial,
+  );
+
+  Future<ProviderContainer> pumpCall(
+    WidgetTester tester, {
+    required VoiceCallState callState,
+    BroadcastSettings broadcastSettings = const BroadcastSettings(),
+    bool cameraUiSupported = true,
+  }) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = ProviderContainer(
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        syncTickProvider.overrideWith((ref) => const Stream<int>.empty()),
+        voiceControllerProvider.overrideWithValue(controller),
+        voiceCallStateProvider.overrideWith((ref) => Stream.value(callState)),
+        roomVoiceParticipantsProvider(roomId)
+            .overrideWith((ref) => Stream.value(callState.participants)),
+        audioSettingsProvider.overrideWith(
+          () => _FixedAudioSettingsNotifier(const AudioSettings()),
+        ),
+        broadcastSettingsProvider.overrideWith(
+          () => _FixedBroadcastSettingsNotifier(broadcastSettings),
+        ),
+        voiceCameraUiSupportedProvider.overrideWithValue(cameraUiSupported),
+        // このファイルはカメラ UI のテストなので、ホスト OS によって
+        // 画面共有ボタンが増えないよう明示的に無効にする。
+        voiceScreenShareUiSupportedProvider.overrideWithValue(false),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildMvTheme(),
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: VoiceChannelView(roomId: roomId)),
+        ),
+      ),
+    );
+    // ローカルカメラのプレビューは購読前ローディング（無限アニメーション）を
+    // 表示するため pumpAndSettle は使わない。
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    return container;
+  }
+
+  MvRoundButton cameraButton(WidgetTester tester) =>
+      tester.widget<MvRoundButton>(
+        find.byKey(const Key('voiceChannelView.cameraButton')),
+      );
+
+  group('CameraSettingsPage カメラ', () {
+    testWidgets('カメラセクションが表示され、トグルで設定が変わる', (tester) async {
+      final container = await pumpCameraSettings(
+        tester,
+        initial: const BroadcastSettings(),
+      );
+
+      final backToggle = find.byKey(
+        const Key('voiceSettings.backCameraEnabled'),
+      );
+      await tester.scrollUntilVisible(
+        backToggle,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(backToggle, findsOneWidget);
+      expect(find.text(l10n.voiceCameraSettingsTitle), findsOneWidget);
+      expect(find.text(l10n.voiceCameraSettingsDescription), findsOneWidget);
+
+      await tester.tap(
+        find.descendant(of: backToggle, matching: find.byType(Switch)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(broadcastSettingsProvider).value?.backCameraEnabled,
+        isFalse,
+      );
+      // フロントのみ有効になったため、初期向きはフロントへフォールバックする。
+      expect(
+        container.read(broadcastSettingsProvider).value?.defaultCameraFacing,
+        VoiceCameraFacing.front,
+      );
+      verify(() => controller.updateBroadcastSettings(any()))
+          .called(greaterThan(0));
+    });
+
+    testWidgets('無効にしたカメラは初期カメラ向きで選べない', (tester) async {
+      final container = await pumpCameraSettings(
+        tester,
+        initial: const BroadcastSettings(frontCameraEnabled: false),
+      );
+
+      final facingSwitch = find.byKey(
+        const Key('voiceSettings.defaultCameraFacing'),
+      );
+      await tester.scrollUntilVisible(
+        facingSwitch,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      final frontSeg = find.byKey(
+        const Key('voiceSettings.defaultCameraFacing.front'),
+      );
+      expect(
+        find.descendant(
+          of: frontSeg,
+          matching: find.byIcon(Icons.lock_outline),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(frontSeg);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.defaultCameraFacing,
+        VoiceCameraFacing.back,
+      );
+
+      // 無効な向きを選ぼうとしても設定変更が発生しない。
+      verifyNever(
+        () => controller.updateBroadcastSettings(
+          any(
+            that: isA<BroadcastSettings>().having(
+              (s) => s.defaultCameraFacing,
+              'defaultCameraFacing',
+              VoiceCameraFacing.front,
+            ),
+          ),
+        ),
+      );
+    });
+
+    testWidgets('両方無効のときは警告を表示し、向きを選べない', (tester) async {
+      final container = await pumpCameraSettings(
+        tester,
+        initial: const BroadcastSettings(
+          backCameraEnabled: false,
+          frontCameraEnabled: false,
+        ),
+      );
+
+      final facingSwitch = find.byKey(
+        const Key('voiceSettings.defaultCameraFacing'),
+      );
+      await tester.scrollUntilVisible(
+        facingSwitch,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+
+      expect(find.text(l10n.voiceCameraAllDisabledHint), findsOneWidget);
+
+      final backSeg = find.byKey(
+        const Key('voiceSettings.defaultCameraFacing.back'),
+      );
+      await tester.tap(backSeg);
+      await tester.pumpAndSettle();
+      // タップしても変更されない（初期値のまま）。
+      expect(
+        container.read(broadcastSettingsProvider).value?.backCameraEnabled,
+        isFalse,
+      );
+    });
+  });
+
+  group('VoiceChannelView カメラボタン', () {
+    testWidgets('カメラ対応プラットフォームでは参加中に表示し、押下で開始する', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      final button = cameraButton(tester);
+      expect(button.onPressed, isNotNull);
+      expect(button.icon, Icons.videocam_off_outlined);
+
+      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.pump();
+
+      verify(() => controller.setCameraEnabled(true)).called(1);
+    });
+
+    testWidgets('再接続中でも配信中ならカメラを OFF にできる', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(
+          cameraEnabled: true,
+          status: VoiceConnectionStatus.reconnecting,
+        ),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      final button = cameraButton(tester);
+      expect(button.onPressed, isNotNull);
+
+      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.pump();
+
+      verify(() => controller.setCameraEnabled(false)).called(1);
+    });
+
+    testWidgets('非対応プラットフォームではカメラボタンを出さない', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(),
+        broadcastSettings: const BroadcastSettings(),
+        cameraUiSupported: false,
+      );
+
+      expect(
+        find.byKey(const Key('voiceChannelView.cameraButton')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('両方のカメラが無効ならグレーアウトして押せない', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(),
+        broadcastSettings: const BroadcastSettings(
+          backCameraEnabled: false,
+          frontCameraEnabled: false,
+        ),
+      );
+
+      final button = cameraButton(tester);
+      expect(button.onPressed, isNull);
+      expect(find.byTooltip(l10n.voiceCameraDisabledTooltip), findsOneWidget);
+
+      final opacities = tester
+          .widgetList<Opacity>(
+            find.ancestor(
+              of: find.byKey(const Key('voiceChannelView.cameraButton')),
+              matching: find.byType(Opacity),
+            ),
+          )
+          .map((o) => o.opacity);
+      expect(opacities, contains(0.4));
+
+      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.pump();
+      verifyNever(() => controller.setCameraEnabled(any()));
+    });
+
+    testWidgets('配信中はアイコンと強調色が切り替わる', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(cameraEnabled: true),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      final button = cameraButton(tester);
+      expect(button.icon, Icons.videocam);
+      expect(button.background, MvColors.accentSurface);
+      expect(button.foreground, MvColors.accentText);
+      expect(button.onPressed, isNotNull);
+    });
+
+    testWidgets('処理中（busy）は押せない', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(cameraBusy: true),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      final button = cameraButton(tester);
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('権限拒否で開始に失敗したら SnackBar を出し、通話画面は残る', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(),
+        broadcastSettings: const BroadcastSettings(),
+      );
+      when(() => controller.setCameraEnabled(any())).thenThrow(
+        const VoiceCameraException(VoiceCameraErrorCode.permissionDenied),
+      );
+
+      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(l10n.voiceErrorCameraPermissionDenied), findsOneWidget);
+      expect(find.byType(VoiceChannelView), findsOneWidget);
+    });
+  });
+
+  group('VoiceChannelView カメラ切替', () {
+    testWidgets('片方のカメラが無効なら切替ボタンを出さない', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(
+          cameraEnabled: true,
+          streams: [localCamera()],
+          watched: {localStreamId},
+        ),
+        broadcastSettings: const BroadcastSettings(frontCameraEnabled: false),
+      );
+
+      expect(
+        find.byKey(const Key('voiceChannelView.switchCameraButton')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('再接続中は切替ボタンを出さない（押しても何も起きない状態を防ぐ）', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(
+          cameraEnabled: true,
+          status: VoiceConnectionStatus.reconnecting,
+          streams: [localCamera()],
+          watched: {localStreamId},
+        ),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      expect(
+        find.byKey(const Key('voiceChannelView.switchCameraButton')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('両方有効なら切替ボタンを出し、確認ダイアログの確定でのみ切り替える', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(
+          cameraEnabled: true,
+          streams: [localCamera()],
+          watched: {localStreamId},
+        ),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      final switchButton = find.byKey(
+        const Key('voiceChannelView.switchCameraButton'),
+      );
+      expect(switchButton, findsOneWidget);
+
+      // キャンセルでは切り替えない。
+      await tester.tap(switchButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text(l10n.voiceCameraSwitchConfirmTitle), findsOneWidget);
+      expect(find.text(l10n.voiceCameraSwitchConfirmToFront), findsOneWidget);
+      await tester.tap(find.text(l10n.commonCancel));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      verifyNever(() => controller.switchCamera());
+
+      // 確定では切り替える。
+      await tester.tap(switchButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text(l10n.voiceCameraSwitchConfirmAction));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      verify(() => controller.switchCamera()).called(1);
+    });
+
+    testWidgets('切替に失敗したら SnackBar で理由を表示する', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(
+          cameraEnabled: true,
+          streams: [localCamera()],
+          watched: {localStreamId},
+        ),
+        broadcastSettings: const BroadcastSettings(),
+      );
+      when(() => controller.switchCamera()).thenThrow(
+        const VoiceCameraException(VoiceCameraErrorCode.switchFailed),
+      );
+
+      await tester.tap(
+        find.byKey(const Key('voiceChannelView.switchCameraButton')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text(l10n.voiceCameraSwitchConfirmAction));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(l10n.voiceErrorCameraSwitchFailed), findsOneWidget);
+    });
+
+    testWidgets('ローカル配信タイルの停止ボタンはカメラをオフにする', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(
+          cameraEnabled: true,
+          streams: [localCamera()],
+          watched: {localStreamId},
+        ),
+        broadcastSettings: const BroadcastSettings(),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byType(StreamStageTile),
+          matching: find.byTooltip(l10n.voiceCameraStop),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byType(StreamStopWatchingButton));
+      await tester.pump();
+
+      verify(() => controller.setCameraEnabled(false)).called(1);
+    });
+  });
+}

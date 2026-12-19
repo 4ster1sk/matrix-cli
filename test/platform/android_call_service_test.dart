@@ -4,10 +4,10 @@ import 'dart:async';
 
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/features/voice/voice_models.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations_ja.dart';
-import 'package:matrix_voice/platform/android_call_service.dart';
+import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
+import 'package:sardry/l10n/generated/app_localizations_ja.dart';
+import 'package:sardry/platform/android_call_service.dart';
 
 class _FakeEnLocalizations extends AppLocalizationsJa {
   _FakeEnLocalizations() : super('en');
@@ -34,7 +34,10 @@ class _FakeBackend implements CallServiceBackend {
       results.isEmpty ? const ServiceRequestSuccess() : results.removeAt(0);
 
   @override
-  Future<ServiceRequestResult> start({required String text, required List<NotificationButton> buttons}) async {
+  Future<ServiceRequestResult> start({
+    required String text,
+    required List<NotificationButton> buttons,
+  }) async {
     calls.add('start');
     texts.add(text);
     lastButtons = buttons;
@@ -43,7 +46,10 @@ class _FakeBackend implements CallServiceBackend {
   }
 
   @override
-  Future<ServiceRequestResult> update({required String text, required List<NotificationButton> buttons}) async {
+  Future<ServiceRequestResult> update({
+    required String text,
+    required List<NotificationButton> buttons,
+  }) async {
     calls.add('update');
     texts.add(text);
     lastButtons = buttons;
@@ -71,11 +77,17 @@ void main() {
 
   setUp(() {
     backend = _FakeBackend();
-    service = AndroidCallService(onToggleMute: () {}, onDisconnect: () {}, backend: backend);
+    service = AndroidCallService(
+      onToggleMute: () {},
+      onDisconnect: () {},
+      backend: backend,
+    );
   });
 
   test('開始に失敗したら稼働扱いにせず、次の更新で開始を再試行する', () async {
-    backend.startResults.add(ServiceRequestFailure(error: ServiceTimeoutException()));
+    backend.startResults.add(
+      ServiceRequestFailure(error: ServiceTimeoutException()),
+    );
 
     await service.update(inCall: true, muted: false, roomName: 'a');
     expect(service.isRunning, isFalse);
@@ -86,7 +98,9 @@ void main() {
   });
 
   test('開始失敗後に通話を抜けると、遅れて起動した場合に備えて停止を呼ぶ', () async {
-    backend.startResults.add(ServiceRequestFailure(error: ServiceTimeoutException()));
+    backend.startResults.add(
+      ServiceRequestFailure(error: ServiceTimeoutException()),
+    );
 
     await service.update(inCall: true, muted: false, roomName: 'a');
     expect(service.isRunning, isFalse);
@@ -119,7 +133,9 @@ void main() {
 
   test('更新時にサービスが止まっていたら開始からやり直す', () async {
     await service.update(inCall: true, muted: false, roomName: 'a');
-    backend.updateResults.add(ServiceRequestFailure(error: ServiceNotStartedException()));
+    backend.updateResults.add(
+      ServiceRequestFailure(error: ServiceNotStartedException()),
+    );
 
     await service.update(inCall: true, muted: true, roomName: 'a');
     expect(backend.calls, ['start', 'update', 'start']);
@@ -129,8 +145,12 @@ void main() {
 
   test('更新時に止まっていて再開始も失敗したら、次回また開始を試みる', () async {
     await service.update(inCall: true, muted: false, roomName: 'a');
-    backend.updateResults.add(ServiceRequestFailure(error: ServiceNotStartedException()));
-    backend.startResults.add(ServiceRequestFailure(error: ServiceTimeoutException()));
+    backend.updateResults.add(
+      ServiceRequestFailure(error: ServiceNotStartedException()),
+    );
+    backend.startResults.add(
+      ServiceRequestFailure(error: ServiceTimeoutException()),
+    );
 
     await service.update(inCall: true, muted: true, roomName: 'a');
     expect(service.isRunning, isFalse);
@@ -152,7 +172,9 @@ void main() {
 
   test('停止に失敗したら稼働扱いのまま、次回の停止で再試行する', () async {
     await service.update(inCall: true, muted: false, roomName: 'a');
-    backend.stopResults.add(ServiceRequestFailure(error: ServiceTimeoutException()));
+    backend.stopResults.add(
+      ServiceRequestFailure(error: ServiceTimeoutException()),
+    );
 
     await service.update(inCall: false, muted: false);
     expect(service.isRunning, isTrue);
@@ -164,7 +186,9 @@ void main() {
 
   test('停止時に既に止まっていれば停止済みとして扱う', () async {
     await service.update(inCall: true, muted: false, roomName: 'a');
-    backend.stopResults.add(ServiceRequestFailure(error: ServiceNotStartedException()));
+    backend.stopResults.add(
+      ServiceRequestFailure(error: ServiceNotStartedException()),
+    );
 
     await service.update(inCall: false, muted: false);
     expect(service.isRunning, isFalse);
@@ -223,7 +247,9 @@ void main() {
   });
 
   test('syncIfInCall: タイムアウト後でも実際に稼働していれば稼働扱いにして通知を更新する', () async {
-    backend.startResults.add(ServiceRequestFailure(error: ServiceTimeoutException()));
+    backend.startResults.add(
+      ServiceRequestFailure(error: ServiceTimeoutException()),
+    );
 
     await service.update(inCall: true, muted: false, roomName: 'a');
     expect(service.isRunning, isFalse);
@@ -261,7 +287,10 @@ void main() {
     current = _FakeEnLocalizations();
     await localizedService.update(inCall: true, muted: false, roomName: 'a');
     expect(backend.calls, ['start', 'update']);
-    expect(backend.lastButtons.map((b) => b.text).toList(), ['Mute', 'Disconnect']);
+    expect(backend.lastButtons.map((b) => b.text).toList(), [
+      'Mute',
+      'Disconnect',
+    ]);
 
     // 同じロケール・同じ本文なら余計な update はしない。
     await localizedService.update(inCall: true, muted: false, roomName: 'a');
@@ -269,7 +298,8 @@ void main() {
   });
 
   test('shouldRunAndroidCallService は接続確立後だけ true', () {
-    bool run(VoiceConnectionStatus status) => shouldRunAndroidCallService(VoiceCallState(status: status));
+    bool run(VoiceConnectionStatus status) =>
+        shouldRunAndroidCallService(VoiceCallState(status: status));
 
     expect(run(VoiceConnectionStatus.disconnected), isFalse);
     expect(run(VoiceConnectionStatus.connecting), isFalse);

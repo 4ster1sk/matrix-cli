@@ -3,11 +3,11 @@
 import 'dart:ui' show Locale;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/features/voice/audio_backend.dart';
-import 'package:matrix_voice/features/voice/rtc/livekit_token.dart';
-import 'package:matrix_voice/features/voice/rtc/transport_discovery.dart';
-import 'package:matrix_voice/features/voice/voice_error_format.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations.dart';
+import 'package:sardry/features/voice/audio_backend.dart';
+import 'package:sardry/features/voice/rtc/livekit_token.dart';
+import 'package:sardry/features/voice/rtc/transport_discovery.dart';
+import 'package:sardry/features/voice/voice_error_format.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
@@ -15,18 +15,34 @@ void main() {
   test('LivekitTokenErrorCode をすべて文言へ変換する', () {
     String format(LivekitTokenErrorCode code, {int? statusCode}) =>
         formatVoiceError(
-          LivekitTokenException('diagnostic', code: code, statusCode: statusCode),
+          LivekitTokenException(
+            'diagnostic',
+            code: code,
+            statusCode: statusCode,
+          ),
           l10n,
         );
 
-    expect(format(LivekitTokenErrorCode.openIdFailed), l10n.voiceErrorOpenIdFailed);
-    expect(format(LivekitTokenErrorCode.jwtUnavailable), l10n.voiceErrorJwtUnavailable);
+    expect(
+      format(LivekitTokenErrorCode.openIdFailed),
+      l10n.voiceErrorOpenIdFailed,
+    );
+    expect(
+      format(LivekitTokenErrorCode.jwtUnavailable),
+      l10n.voiceErrorJwtUnavailable,
+    );
     expect(
       format(LivekitTokenErrorCode.homeserverUrlMissing),
       l10n.voiceErrorHomeserverUrlMissing,
     );
-    expect(format(LivekitTokenErrorCode.invalidResponse), l10n.voiceErrorInvalidResponse);
-    expect(format(LivekitTokenErrorCode.requestFailed), l10n.voiceErrorRequestFailed);
+    expect(
+      format(LivekitTokenErrorCode.invalidResponse),
+      l10n.voiceErrorInvalidResponse,
+    );
+    expect(
+      format(LivekitTokenErrorCode.requestFailed),
+      l10n.voiceErrorRequestFailed,
+    );
     expect(
       format(LivekitTokenErrorCode.endpointUnsupported),
       l10n.voiceErrorEndpointUnsupported,
@@ -63,5 +79,47 @@ void main() {
 
   test('未知の例外は文字列化して返す', () {
     expect(formatVoiceError(StateError('boom'), l10n), 'Bad state: boom');
+  });
+
+  test('画面共有のエラーコードをすべて文言へ変換する', () {
+    String format(VoiceScreenShareErrorCode code) => formatVoiceError(
+      VoiceScreenShareException(code, StateError('diagnostic')),
+      l10n,
+    );
+
+    expect(
+      format(VoiceScreenShareErrorCode.cancelled),
+      l10n.voiceErrorScreenShareCancelled,
+    );
+    expect(
+      format(VoiceScreenShareErrorCode.permissionDenied),
+      l10n.voiceErrorScreenSharePermissionDenied,
+    );
+    expect(
+      format(VoiceScreenShareErrorCode.sourceNotFound),
+      l10n.voiceErrorScreenShareSourceNotFound,
+    );
+    expect(
+      format(VoiceScreenShareErrorCode.unavailable),
+      l10n.voiceErrorScreenShareUnavailable,
+    );
+    expect(
+      format(VoiceScreenShareErrorCode.publishFailed),
+      l10n.voiceErrorScreenSharePublishFailed,
+    );
+  });
+
+  test('画面共有のエラーは詳細を含む文字列として診断できる', () {
+    const error = VoiceScreenShareException(
+      VoiceScreenShareErrorCode.unavailable,
+    );
+    expect(error.toString(), 'VoiceScreenShareException(unavailable)');
+    expect(
+      VoiceScreenShareException(
+        VoiceScreenShareErrorCode.publishFailed,
+        StateError('boom'),
+      ).toString(),
+      contains('publishFailed'),
+    );
   });
 }

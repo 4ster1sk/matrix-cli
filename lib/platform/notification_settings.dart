@@ -3,11 +3,15 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/logging.dart';
 
-class NotificationSettings {
+part 'notification_settings.freezed.dart';
+
+@freezed
+class NotificationSettings with _$NotificationSettings {
   const NotificationSettings({
     this.enabled = true,
     this.mentionsAndDmsOnly = true,
@@ -20,7 +24,10 @@ class NotificationSettings {
     bool flag(String key) {
       final v = j[key];
       if (v is bool) return v;
-      if (v != null) log('notifications').fine('通知設定の $key の型が不正なため既定値を使います: ${v.runtimeType}');
+      if (v != null) {
+        log('notifications')
+            .fine('通知設定の $key の型が不正なため既定値を使います: ${v.runtimeType}');
+      }
       return true;
     }
 
@@ -41,14 +48,6 @@ class NotificationSettings {
 
   /// デスクトップ: ウィンドウを閉じてもトレイに残る。
   final bool closeToTray;
-
-  NotificationSettings copyWith({bool? enabled, bool? mentionsAndDmsOnly, bool? playSound, bool? closeToTray}) =>
-      NotificationSettings(
-        enabled: enabled ?? this.enabled,
-        mentionsAndDmsOnly: mentionsAndDmsOnly ?? this.mentionsAndDmsOnly,
-        playSound: playSound ?? this.playSound,
-        closeToTray: closeToTray ?? this.closeToTray,
-      );
 
   Map<String, Object?> toJson() => {
     'enabled': enabled,
@@ -79,7 +78,9 @@ class NotificationSettingsNotifier extends AsyncNotifier<NotificationSettings> {
     }
   }
 
-  Future<void> change(NotificationSettings Function(NotificationSettings) f) async {
+  Future<void> change(
+    NotificationSettings Function(NotificationSettings) f,
+  ) async {
     final next = f(state.value ?? const NotificationSettings());
     state = AsyncData(next);
     final prefs = await SharedPreferences.getInstance();
@@ -87,6 +88,7 @@ class NotificationSettingsNotifier extends AsyncNotifier<NotificationSettings> {
   }
 }
 
-final notificationSettingsProvider = AsyncNotifierProvider<NotificationSettingsNotifier, NotificationSettings>(
-  NotificationSettingsNotifier.new,
-);
+final notificationSettingsProvider =
+    AsyncNotifierProvider<NotificationSettingsNotifier, NotificationSettings>(
+      NotificationSettingsNotifier.new,
+    );

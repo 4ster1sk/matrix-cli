@@ -2,8 +2,8 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/app/navigation.dart';
-import 'package:matrix_voice/app/theme.dart';
+import 'package:sardry/app/navigation.dart';
+import 'package:sardry/app/theme.dart';
 
 void main() {
   group('clampVoiceChatPaneWidth', () {
@@ -15,18 +15,12 @@ void main() {
     });
 
     test('利用可能幅が狭い場合は maxAvailable で上限が制限され最小幅を下回らない', () {
-      expect(
-        clampVoiceChatPaneWidth(450, maxAvailable: 340),
-        340.0,
-      );
+      expect(clampVoiceChatPaneWidth(450, maxAvailable: 340), 340.0);
       expect(
         clampVoiceChatPaneWidth(450, maxAvailable: 200),
         MvSize.voiceChatPaneMin,
       );
-      expect(
-        clampVoiceChatPaneWidth(double.nan, maxAvailable: 310),
-        310.0,
-      );
+      expect(clampVoiceChatPaneWidth(double.nan, maxAvailable: 310), 310.0);
     });
   });
 
