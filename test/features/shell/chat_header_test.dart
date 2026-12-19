@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
+import 'package:sardry/app/responsive.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/features/chat/chat_header.dart';
 import 'package:sardry/features/chat/members_toggle.dart';
@@ -29,8 +30,12 @@ Future<ProviderContainer> _pumpChatHeader(
   required Room room,
   required Size size,
   bool showRightPanel = true,
+  bool isDesktop = true,
+  VoidCallback? onOpenMembers,
 }) async {
-  final container = ProviderContainer();
+  final container = ProviderContainer(
+    overrides: [isDesktopPlatformProvider.overrideWithValue(isDesktop)],
+  );
   addTearDown(container.dispose);
   if (!showRightPanel) {
     container.read(navProvider.notifier).toggleRightPanel();
@@ -49,7 +54,9 @@ Future<ProviderContainer> _pumpChatHeader(
         locale: const Locale('ja'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: ChatHeader(room: room)),
+        home: Scaffold(
+          body: ChatHeader(room: room, onOpenMembers: onOpenMembers),
+        ),
       ),
     ),
   );
@@ -102,12 +109,32 @@ void main() {
     expect(find.byType(MembersToggle), findsNothing);
   });
 
-  testWidgets('コンパクトレイアウトではメンバーボタンを表示しない', (tester) async {
+  testWidgets('デスクトップのコンパクトレイアウトではメンバーボタンを右端に表示しドロワーを開く', (tester) async {
+    var opened = false;
     await _pumpChatHeader(
       tester,
       room: _room(),
       size: const Size(800, 700),
-      showRightPanel: false,
+      showRightPanel: true,
+      onOpenMembers: () => opened = true,
+    );
+
+    expect(find.byType(MembersToggle), findsOneWidget);
+    final headerRect = tester.getRect(find.byType(ChatHeader));
+    final toggleRect = tester.getRect(find.byType(MembersToggle));
+    expect(headerRect.right - toggleRect.right, closeTo(12, 0.1));
+
+    await tester.tap(find.byType(MembersToggle));
+    expect(opened, isTrue);
+  });
+
+  testWidgets('モバイルではコンパクトレイアウトでメンバーボタンを表示しない', (tester) async {
+    await _pumpChatHeader(
+      tester,
+      room: _room(),
+      size: const Size(800, 700),
+      showRightPanel: true,
+      isDesktop: false,
     );
 
     expect(find.byType(MembersToggle), findsNothing);

@@ -8,12 +8,16 @@ import '../../app/navigation.dart';
 import '../../app/theme.dart';
 
 class MembersToggle extends ConsumerWidget {
-  const MembersToggle({super.key});
+  const MembersToggle({super.key, this.onOpenMembers});
+  final VoidCallback? onOpenMembers;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nav = ref.watch(navProvider);
-    final on = nav.showRightPanel && nav.rightPanel == RightPanel.members;
+    final on =
+        onOpenMembers == null &&
+        nav.showRightPanel &&
+        nav.rightPanel == RightPanel.members;
     return Material(
       color: on ? MvColors.accentSurface : MvColors.input,
       shape: CircleBorder(
@@ -23,14 +27,16 @@ class MembersToggle extends ConsumerWidget {
       ),
       child: InkWell(
         customBorder: const CircleBorder(),
-        onTap: () {
-          final n = ref.read(navProvider.notifier);
-          if (nav.rightPanel != RightPanel.members) {
-            n.setRightPanel(RightPanel.members);
-          } else {
-            n.toggleRightPanel();
-          }
-        },
+        onTap:
+            onOpenMembers ??
+            () {
+              final n = ref.read(navProvider.notifier);
+              if (nav.rightPanel != RightPanel.members) {
+                n.setRightPanel(RightPanel.members);
+              } else {
+                n.toggleRightPanel();
+              }
+            },
         child: Tooltip(
           message: context.l10n.chatMembers,
           child: SizedBox.square(

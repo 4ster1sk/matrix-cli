@@ -45,6 +45,7 @@ class RightColumn extends ConsumerWidget {
     final threadOpen =
         nav.rightPanel == RightPanel.thread && threadRootId != null;
     final compact = isCompactLayout(context);
+    final isDesktop = ref.watch(isDesktopPlatformProvider);
     return SizedBox(
       width: threadOpen ? 380 : MvSize.memberList,
       child: Column(
@@ -82,7 +83,7 @@ class RightColumn extends ConsumerWidget {
                               style: MvText.header,
                             ),
                           ),
-                          if (!compact) const MembersToggle(),
+                          if (isDesktop && !compact) const MembersToggle(),
                         ],
                       ),
                     ),

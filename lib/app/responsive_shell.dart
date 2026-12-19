@@ -198,6 +198,7 @@ class _MainArea extends ConsumerWidget {
       key: ValueKey('chat:$id'),
       roomId: id,
       onOpenDrawer: onOpenDrawer,
+      onOpenMembers: onOpenMembers,
     );
   }
 }

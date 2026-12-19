@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
+import 'package:sardry/app/responsive.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/members_toggle.dart';
@@ -89,6 +90,7 @@ Future<void> _pumpRightColumn(
   final container = ProviderContainer(
     overrides: [
       clientProvider.overrideWithValue(_client(room)),
+      isDesktopPlatformProvider.overrideWithValue(true),
       roomMembersProvider(_roomId).overrideWith((ref) async => const <User>[]),
       voiceCallStateProvider.overrideWith(
         (ref) => Stream.value(const VoiceCallState()),

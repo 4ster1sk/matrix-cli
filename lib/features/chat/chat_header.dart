@@ -13,13 +13,20 @@ import '../spaces/space_tree.dart';
 import 'members_toggle.dart';
 
 class ChatHeader extends ConsumerWidget {
-  const ChatHeader({super.key, required this.room, this.onOpenDrawer});
+  const ChatHeader({
+    super.key,
+    required this.room,
+    this.onOpenDrawer,
+    this.onOpenMembers,
+  });
   final Room room;
   final VoidCallback? onOpenDrawer;
+  final VoidCallback? onOpenMembers;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final compact = isCompactLayout(context);
+    final isDesktop = ref.watch(isDesktopPlatformProvider);
     final nav = ref.watch(navProvider);
     final voice = isVoiceRoom(room);
     final title = room.getLocalizedDisplayname();
@@ -89,9 +96,9 @@ class ChatHeader extends ConsumerWidget {
                 onPressed: () =>
                     ref.read(navProvider.notifier).setMainView(MainView.voice),
               ),
-            if (!compact && !nav.showRightPanel) ...[
+            if (isDesktop && (compact || !nav.showRightPanel)) ...[
               if (voice) const SizedBox(width: 6),
-              const MembersToggle(),
+              MembersToggle(onOpenMembers: compact ? onOpenMembers : null),
             ],
           ],
         ),

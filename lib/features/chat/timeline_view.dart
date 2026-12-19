@@ -20,6 +20,7 @@ class ChatView extends ConsumerWidget {
     super.key,
     required this.roomId,
     this.onOpenDrawer,
+    this.onOpenMembers,
     this.sidePane = false,
     this.onCloseSidePane,
     this.onExpandFromSidePane,
@@ -29,6 +30,9 @@ class ChatView extends ConsumerWidget {
 
   /// モバイルでヘッダーのメニューボタンを押したとき。
   final VoidCallback? onOpenDrawer;
+
+  /// コンパクトレイアウトでメンバーボタンを押したとき。
+  final VoidCallback? onOpenMembers;
 
   /// ボイス通話横のチャットサイドペインとして表示するか。
   final bool sidePane;
@@ -58,7 +62,11 @@ class ChatView extends ConsumerWidget {
             onClose: onCloseSidePane,
           )
         else
-          ChatHeader(room: room, onOpenDrawer: onOpenDrawer),
+          ChatHeader(
+            room: room,
+            onOpenDrawer: onOpenDrawer,
+            onOpenMembers: onOpenMembers,
+          ),
         const Divider(),
         Expanded(child: TimelineList(roomId: roomId)),
         Padding(
