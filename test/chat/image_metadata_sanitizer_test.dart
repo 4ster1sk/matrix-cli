@@ -161,6 +161,32 @@ List<_WebpChunk> _parseWebp(Uint8List bytes) {
 int _readU32LE(Uint8List b, int o) =>
     b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24);
 
+Uint8List _buildWebp(List<_WebpChunk> chunks) {
+  final body = BytesBuilder(copy: false)..add(ascii.encode('WEBP'));
+  for (final chunk in chunks) {
+    final size = chunk.data.length;
+    body
+      ..add(ascii.encode(chunk.fourcc))
+      ..add([
+        size & 0xFF,
+        (size >> 8) & 0xFF,
+        (size >> 16) & 0xFF,
+        (size >> 24) & 0xFF,
+      ])
+      ..add(chunk.data);
+    if ((size & 1) != 0) body.addByte(0);
+  }
+  final bodyBytes = body.toBytes();
+  final out = Uint8List(8 + bodyBytes.length);
+  out.setRange(0, 4, ascii.encode('RIFF'));
+  out[4] = bodyBytes.length & 0xFF;
+  out[5] = (bodyBytes.length >> 8) & 0xFF;
+  out[6] = (bodyBytes.length >> 16) & 0xFF;
+  out[7] = (bodyBytes.length >> 24) & 0xFF;
+  out.setRange(8, out.length, bodyBytes);
+  return out;
+}
+
 void main() {
   group('isHeicBytes / replaceExtensionWithJpg', () {
     test('HEIC フィクスチャはマジックバイトで判定できる', () {
@@ -327,6 +353,82 @@ void main() {
       expect(text, isNot(contains('NotAdobe')));
       expect(text, contains('JFIF'));
       expect(text, contains('ICC_PROFILE'));
+
+      // JFXX が先頭にあっても SOI → JFIF APP0 → 最小 EXIF の順になる。
+      expect(sanitized[2], 0xFF);
+      expect(sanitized[3], 0xE0);
+      expect(ascii.decode(sanitized.sublist(6, 11)), 'JFIF\x00');
+      final app0Len = (sanitized[4] << 8) | sanitized[5];
+      final app1Start = 4 + app0Len;
+      expect(sanitized[app1Start], 0xFF);
+      expect(sanitized[app1Start + 1], 0xE1);
+      expect(sanitized.sublist(app1Start + 4, app1Start + 10), [
+        0x45,
+        0x78,
+        0x69,
+        0x66,
+        0,
+        0,
+      ]);
+    });
+
+    test('最初の保持セグメントが JFIF APP0 でなければその直前に EXIF を挿入する', () {
+      final base = _fixture('sample_exif_gps_orient6.jpg');
+      Uint8List segment(int marker, List<int> payload) => Uint8List.fromList([
+        0xFF,
+        marker,
+        ((payload.length + 2) >> 8) & 0xFF,
+        (payload.length + 2) & 0xFF,
+        ...payload,
+      ]);
+      final input = Uint8List.fromList([
+        0xFF,
+        0xD8,
+        ...segment(0xE2, ascii.encode('ICC_PROFILE\x00custom')),
+        ...base.sublist(2),
+      ]);
+      final sanitized = stripImageMetadataKeepingOrientation(input);
+
+      expect(sanitized[2], 0xFF);
+      expect(sanitized[3], 0xE1);
+      expect(sanitized.sublist(6, 12), [0x45, 0x78, 0x69, 0x66, 0, 0]);
+      final app1Len = (sanitized[4] << 8) | sanitized[5];
+      final nextStart = 4 + app1Len;
+      expect(sanitized[nextStart], 0xFF);
+      expect(sanitized[nextStart + 1], 0xE2);
+      expect(img.decodeJpgExif(sanitized)?.imageIfd.orientation, 6);
+    });
+
+    test('複数の EXIF がある場合は先勝ちで Orientation を採用する', () {
+      final base = _fixture('sample_exif_gps_orient1.jpg');
+      Uint8List exifSegment(int orientation) {
+        final payload = [
+          0x45,
+          0x78,
+          0x69,
+          0x66,
+          0,
+          0,
+          ..._tiffOrientation(orientation),
+        ];
+        return Uint8List.fromList([
+          0xFF,
+          0xE1,
+          ((payload.length + 2) >> 8) & 0xFF,
+          (payload.length + 2) & 0xFF,
+          ...payload,
+        ]);
+      }
+
+      final input = Uint8List.fromList([
+        0xFF,
+        0xD8,
+        ...exifSegment(6),
+        ...exifSegment(3),
+        ...base.sublist(2),
+      ]);
+      final sanitized = stripImageMetadataKeepingOrientation(input);
+      expect(img.decodeJpgExif(sanitized)?.imageIfd.orientation, 6);
     });
 
     test('壊れた EXIF（不正マジック/範囲外オフセット/巨大エントリ数/範囲外値）で落ちない', () {
@@ -448,6 +550,42 @@ void main() {
       final types = _parsePng(sanitized).map((c) => c.type).toList();
       expect(types, isNot(contains('eXIf')));
       expect(img.decodePng(sanitized), isNotNull);
+    });
+
+    test('IEND 以降の余剰データは切り捨てる', () {
+      final original = _fixture('sample_exif_orient3.png');
+      final baseline = stripImageMetadataKeepingOrientation(original);
+      final withTrailing = Uint8List.fromList([
+        ...original,
+        ...ascii.encode('TRAILING-SECRET-DATA'),
+      ]);
+      final sanitized = stripImageMetadataKeepingOrientation(withTrailing);
+      expect(sanitized, baseline);
+      expect(
+        latin1.decode(sanitized, allowInvalid: true),
+        isNot(contains('TRAILING-SECRET-DATA')),
+      );
+    });
+
+    test('複数の eXIf がある場合は先勝ちで Orientation を採用する', () {
+      final original = _fixture('sample_exif_orient3.png');
+      final out = BytesBuilder(copy: false)..add(original.sublist(0, 8));
+      for (final chunk in _parsePng(original)) {
+        if (chunk.type == 'IHDR') {
+          out
+            ..add(chunk.raw)
+            ..add(_pngChunk('eXIf', _tiffOrientation(6)));
+        } else {
+          out.add(chunk.raw);
+        }
+      }
+      final sanitized = stripImageMetadataKeepingOrientation(out.toBytes());
+      final exifChunk = _parsePng(sanitized)
+          .firstWhere((c) => c.type == 'eXIf');
+      final exif = img.ExifData.fromInputBuffer(
+        img.InputBuffer(exifChunk.data),
+      );
+      expect(exif.imageIfd.orientation, 6);
     });
   });
 
@@ -581,6 +719,45 @@ void main() {
         img.InputBuffer(exifChunk.data),
       );
       expect(exif.imageIfd.orientation, 7);
+    });
+
+    test('VP8X ペイロード長が 10 バイトでない WebP は元バイトを返す', () {
+      final input = _buildWebp([
+        _WebpChunk('VP8X', Uint8List.fromList([0x08, 0, 0, 0])),
+        _WebpChunk('VP8 ', Uint8List.fromList([1, 2, 3, 4])),
+      ]);
+      expect(stripImageMetadataKeepingOrientation(input), input);
+    });
+
+    test('VP8X が無い WebP には EXIF を付与しない', () {
+      final input = _buildWebp([
+        _WebpChunk('VP8 ', Uint8List.fromList([1, 2, 3, 4])),
+        _WebpChunk('EXIF', _tiffOrientation(8)),
+      ]);
+      final sanitized = stripImageMetadataKeepingOrientation(input);
+      final types = _parseWebp(sanitized).map((c) => c.fourcc).toList();
+      expect(types, isNot(contains('EXIF')));
+      expect(types, contains('VP8 '));
+      expect(_readU32LE(sanitized, 4), sanitized.length - 8);
+    });
+
+    test('複数の EXIF がある場合は先勝ちで Orientation を採用する', () {
+      final original = _fixture('sample_exif_orient8.webp');
+      final chunks = <_WebpChunk>[];
+      for (final chunk in _parseWebp(original)) {
+        chunks.add(chunk);
+        if (chunk.fourcc == 'EXIF') {
+          chunks.add(_WebpChunk('EXIF', _tiffOrientation(3)));
+        }
+      }
+      final input = _buildWebp(chunks);
+      final sanitized = stripImageMetadataKeepingOrientation(input);
+      final exifChunk = _parseWebp(sanitized)
+          .firstWhere((c) => c.fourcc == 'EXIF');
+      final exif = img.ExifData.fromInputBuffer(
+        img.InputBuffer(exifChunk.data),
+      );
+      expect(exif.imageIfd.orientation, 8);
     });
   });
 

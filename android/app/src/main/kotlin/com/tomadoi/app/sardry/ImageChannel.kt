@@ -11,6 +11,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 
 /**
  * 画像変換用の MethodChannel（com.tomadoi.app.sardry/image）を扱うクラス。
@@ -42,12 +43,17 @@ class ImageChannel(messenger: BinaryMessenger) {
                         return@setMethodCallHandler
                     }
                     // デコードと JPEG 圧縮は重いので UI スレッドで行わない。
-                    executor.execute {
-                        if (destroyed) return@execute
-                        val jpeg = convertHeicToJpeg(bytes, quality)
-                        if (!destroyed) {
-                            mainHandler.post { if (!destroyed) result.success(jpeg) }
+                    try {
+                        executor.execute {
+                            if (destroyed) return@execute
+                            val jpeg = convertHeicToJpeg(bytes, quality)
+                            if (!destroyed) {
+                                mainHandler.post { if (!destroyed) result.success(jpeg) }
+                            }
                         }
+                    } catch (_: RejectedExecutionException) {
+                        // dispose() 後の shutdown と競合した場合でも Dart 側を待たせない。
+                        if (!destroyed) result.success(null)
                     }
                 }
                 else -> result.notImplemented()
@@ -88,7 +94,8 @@ class ImageChannel(messenger: BinaryMessenger) {
             } finally {
                 bitmap.recycle()
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // OutOfMemoryError 等の Error でもワーカーを落とさず必ず結果を返す。
             Log.w("Sardry", "convertHeicToJpeg failed", e)
             null
         }

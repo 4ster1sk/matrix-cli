@@ -36,7 +36,7 @@ int? _scanPngOrientation(Uint8List bytes) {
     if (type == 'eXIf') {
       final data = Uint8List.sublistView(bytes, dataStart, dataEnd);
       final found = _readOrientationFromExifPayload(data);
-      if (found != null) orientation = found;
+      if (found != null) orientation ??= found;
     }
     pos = dataEnd + 4; // CRC
     if (type == 'IEND') {
@@ -81,9 +81,7 @@ Uint8List _sanitizePng(Uint8List bytes) {
     }
     pos = chunkEnd;
     if (type == 'IEND') {
-      if (pos < bytes.length) {
-        out.add(Uint8List.sublistView(bytes, pos));
-      }
+      // IEND 以降の余剰データはメタデータの混入を避けるため切り捨てる。
       break;
     }
   }

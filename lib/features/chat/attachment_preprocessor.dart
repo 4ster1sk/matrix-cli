@@ -141,7 +141,14 @@ Future<Uint8List?> _convertHeic(
 ) async {
   try {
     final converted = await converter(file.bytes, quality: 90);
-    if (converted == null || converted.isEmpty) return null;
+    if (converted == null) return null;
+    if (converted.length < 3 ||
+        converted[0] != 0xFF ||
+        converted[1] != 0xD8 ||
+        converted[2] != 0xFF) {
+      log('chat').warning('HEIC 変換結果が JPEG ではありません: ${file.name}');
+      return null;
+    }
     return converted;
   } on Object catch (e, s) {
     log('chat').warning('HEIC の変換に失敗しました: ${file.name}', e, s);

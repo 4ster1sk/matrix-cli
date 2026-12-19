@@ -403,6 +403,73 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('heicConverter が JPEG 以外のバイト列を返したら確認ダイアログへフォールバックする', (
+    tester,
+  ) async {
+    Future<Uint8List?> converter(Uint8List bytes, {int quality = 90}) async =>
+        fixtureBytes('sample_exif_orient3.png');
+    fakePicker.nextFiles = [
+      FakePlatformFile(
+        name: 'sample_with_gps.heic',
+        bytes: fixtureBytes('sample_with_gps.heic'),
+      ),
+    ];
+    final container = ProviderContainer(
+      overrides: [heicConverterProvider.overrideWithValue(converter)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    await tester.tap(find.byTooltip('ファイルを添付'));
+    await waitForPump(
+      tester,
+      () => find.byType(AlertDialog).evaluate().isNotEmpty,
+      reason: 'AlertDialog',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('HEIC 画像をそのまま添付しますか？'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    final pending = container
+        .read(composerUiProvider('!room:example.org'))
+        .pending;
+    expect(pending, isEmpty);
+  });
+
+  testWidgets('heicConverter がテキストを返しても .jpg として添付しない', (tester) async {
+    Future<Uint8List?> converter(Uint8List bytes, {int quality = 90}) async =>
+        Uint8List.fromList(utf8.encode('not a jpeg'));
+    fakePicker.nextFiles = [
+      FakePlatformFile(
+        name: 'sample_with_gps.heic',
+        bytes: fixtureBytes('sample_with_gps.heic'),
+      ),
+    ];
+    final container = ProviderContainer(
+      overrides: [heicConverterProvider.overrideWithValue(converter)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    await tester.tap(find.byTooltip('ファイルを添付'));
+    await waitForPump(
+      tester,
+      () => find.byType(AlertDialog).evaluate().isNotEmpty,
+      reason: 'AlertDialog',
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
+    final pending = container
+        .read(composerUiProvider('!room:example.org'))
+        .pending;
+    expect(pending, isEmpty);
+    expect(pending.where((f) => f.name.endsWith('.jpg')), isEmpty);
+  });
+
   testWidgets('壊れた画像バイト列を選択してもクラッシュせず添付処理が継続する', (tester) async {
     final broken = Uint8List.fromList([
       0xFF,

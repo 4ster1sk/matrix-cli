@@ -2,6 +2,8 @@ part of 'image_metadata_sanitizer.dart';
 
 // ---- JPEG ----
 
+const _jfifApp0Prefix = [0x4A, 0x46, 0x49, 0x46, 0x00];
+
 bool _isStandaloneJpegMarker(int marker) =>
     marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7) || marker == 0xD8;
 
@@ -38,7 +40,7 @@ int? _scanJpegOrientation(Uint8List bytes) {
       final payload = Uint8List.sublistView(bytes, payloadStart, payloadEnd);
       if (_startsWith(payload, const [0x45, 0x78, 0x69, 0x66, 0, 0])) {
         final found = _readOrientationFromExifPayload(payload);
-        if (found != null) orientation = found;
+        if (found != null) orientation ??= found;
       }
     }
     pos = payloadEnd;
@@ -53,26 +55,12 @@ Uint8List _sanitizeJpeg(Uint8List bytes) {
   final keepExif = _isRotationOrientation(orientation);
 
   final out = BytesBuilder(copy: false)..add(const [0xFF, 0xD8]);
-  // JFIF APP0 が先頭セグメントならその直後、なければ SOI 直後に挿入する。
-  var firstIsJfif = false;
-  var probe = 2;
-  while (probe < bytes.length && bytes[probe] == 0xFF) {
-    probe++;
-  }
-  if (probe + 3 <= bytes.length && bytes[probe] == 0xE0) {
-    final segmentLength = _readU16BE(bytes, probe + 1);
-    final payloadStart = probe + 3;
-    if (segmentLength >= 7 && payloadStart + 5 <= bytes.length) {
-      firstIsJfif = _startsWith(
-        Uint8List.sublistView(bytes, payloadStart, payloadStart + 5),
-        const [0x4A, 0x46, 0x49, 0x46, 0x00],
-      );
-    }
-  }
   var inserted = false;
-  if (keepExif && !firstIsJfif) {
-    out.add(_minimalJpegExifSegment(orientation!));
-    inserted = true;
+  void insertExifIfNeeded() {
+    if (keepExif && !inserted) {
+      out.add(_minimalJpegExifSegment(orientation!));
+      inserted = true;
+    }
   }
 
   var pos = 2;
@@ -83,15 +71,14 @@ Uint8List _sanitizeJpeg(Uint8List bytes) {
     }
     if (pos >= bytes.length) break;
     final marker = bytes[pos++];
-    if (marker == 0xD9) {
-      out.add(Uint8List.sublistView(bytes, markerStart));
-      break;
-    }
-    if (marker == 0xDA) {
+    if (marker == 0xD9 || marker == 0xDA) {
+      // 保持セグメントが無ければ SOS/EOI の直前に EXIF を挿入する。
+      insertExifIfNeeded();
       out.add(Uint8List.sublistView(bytes, markerStart));
       break;
     }
     if (_isStandaloneJpegMarker(marker)) {
+      insertExifIfNeeded();
       out.add(Uint8List.sublistView(bytes, markerStart, pos));
       continue;
     }
@@ -103,7 +90,7 @@ Uint8List _sanitizeJpeg(Uint8List bytes) {
     var keep = true;
     switch (marker) {
       case 0xE0: // APP0 (JFIF のみ保持)
-        keep = _startsWith(payload, const [0x4A, 0x46, 0x49, 0x46, 0x00]);
+        keep = _startsWith(payload, _jfifApp0Prefix);
       case 0xE1: // APP1 (Exif / XMP 等)
         keep = false;
       case 0xE2: // APP2 (ICC_PROFILE のみ保持)
@@ -133,10 +120,16 @@ Uint8List _sanitizeJpeg(Uint8List bytes) {
         keep = true;
     }
     if (keep) {
+      final isJfifApp0 =
+          marker == 0xE0 && _startsWith(payload, _jfifApp0Prefix);
+      if (!isJfifApp0) {
+        // 最初の保持セグメントが JFIF APP0 でなければその直前に挿入する。
+        insertExifIfNeeded();
+      }
       out.add(Uint8List.sublistView(bytes, markerStart, segmentEnd));
-      if (marker == 0xE0 && !inserted && keepExif) {
-        out.add(_minimalJpegExifSegment(orientation!));
-        inserted = true;
+      if (isJfifApp0) {
+        // JFIF APP0 は SOI 直後に保ち、その直後に EXIF を挿入する。
+        insertExifIfNeeded();
       }
     }
     pos = segmentEnd;
