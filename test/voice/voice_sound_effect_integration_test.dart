@@ -298,12 +298,17 @@ void main() {
       );
       remoteParticipants['carol'] = carol;
       vc.debugRebuildParticipantsForTest();
-      expect(player.effects, [VoiceSoundEffect.streamStart]);
+      expect(player.effects, [
+        VoiceSoundEffect.join,
+        VoiceSoundEffect.streamStart,
+      ]);
 
       remoteParticipants.remove('carol');
       vc.debugRebuildParticipantsForTest();
       expect(player.effects, [
+        VoiceSoundEffect.join,
         VoiceSoundEffect.streamStart,
+        VoiceSoundEffect.leave,
         VoiceSoundEffect.streamEnd,
       ]);
     });
@@ -323,7 +328,10 @@ void main() {
         videos: [remoteVideoPublication(lk.TrackSource.screenShareVideo)],
       );
       vc.debugRebuildParticipantsForTest();
-      expect(player.effects, [VoiceSoundEffect.streamStart]);
+      expect(player.effects, [
+        VoiceSoundEffect.join,
+        VoiceSoundEffect.streamStart,
+      ]);
 
       player.plays.clear();
       remoteParticipants
@@ -334,6 +342,8 @@ void main() {
         );
       vc.debugRebuildParticipantsForTest();
       expect(player.effects, [
+        VoiceSoundEffect.join,
+        VoiceSoundEffect.leave,
         VoiceSoundEffect.streamStart,
         VoiceSoundEffect.streamEnd,
       ]);
@@ -350,7 +360,10 @@ void main() {
         videos: [remoteVideoPublication(lk.TrackSource.camera)],
       );
       vc.debugRebuildParticipantsForTest();
-      expect(player.effects, [VoiceSoundEffect.streamStart]);
+      expect(player.effects, [
+        VoiceSoundEffect.join,
+        VoiceSoundEffect.streamStart,
+      ]);
       player.plays.clear();
 
       vc.debugHandleLivekitEventForTest(const lk.RoomReconnectingEvent());
@@ -371,7 +384,10 @@ void main() {
 
       remoteParticipants.clear();
       vc.debugRebuildParticipantsForTest();
-      expect(player.effects, [VoiceSoundEffect.streamEnd]);
+      expect(player.effects, [
+        VoiceSoundEffect.leave,
+        VoiceSoundEffect.streamEnd,
+      ]);
     });
 
     test('ハッシュ化 ID から正規 ID への移行で誤って鳴らない', () async {
@@ -409,7 +425,49 @@ void main() {
 
       remoteParticipants.clear();
       vc.debugRebuildParticipantsForTest();
+      // メンバーシップは残っているため参加者一覧からは消えず、配信終了音だけ鳴る。
       expect(player.effects, [VoiceSoundEffect.streamEnd]);
+    });
+  });
+
+  group('リモート参加者の参加・退出', () {
+    test('自分と同じアカウントの別デバイス参加でも参加音・退出音が鳴る', () async {
+      final player = _FakeVoiceSoundEffectPlayer();
+      final vc = VoiceController(client, soundEffects: player);
+      addTearDown(vc.dispose);
+      attachWithBaseline(vc, player);
+
+      remoteParticipants['other-device'] = remoteParticipant(
+        '@me:example.org:DEV1',
+      );
+      vc.debugRebuildParticipantsForTest();
+      expect(player.effects, [VoiceSoundEffect.join]);
+
+      remoteParticipants.clear();
+      vc.debugRebuildParticipantsForTest();
+      expect(player.effects, [VoiceSoundEffect.join, VoiceSoundEffect.leave]);
+    });
+
+    test('参加時に既にいるリモート参加者では鳴らず、後から参加した参加者だけで鳴る', () async {
+      final player = _FakeVoiceSoundEffectPlayer();
+      remoteParticipants['bob'] = remoteParticipant('@bob:example.org:DEV1');
+      final vc = VoiceController(client, soundEffects: player);
+      addTearDown(vc.dispose);
+      attachWithBaseline(vc, player);
+      expect(player.plays, isEmpty);
+
+      vc.debugRebuildParticipantsForTest();
+      expect(player.plays, isEmpty);
+
+      remoteParticipants['carol'] = remoteParticipant(
+        '@carol:example.org:DEV2',
+      );
+      vc.debugRebuildParticipantsForTest();
+      expect(player.effects, [VoiceSoundEffect.join]);
+
+      remoteParticipants.remove('carol');
+      vc.debugRebuildParticipantsForTest();
+      expect(player.effects, [VoiceSoundEffect.join, VoiceSoundEffect.leave]);
     });
   });
 
@@ -467,7 +525,10 @@ void main() {
         videos: [remoteVideoPublication(lk.TrackSource.camera)],
       );
       vc.debugRebuildParticipantsForTest();
-      expect(player.effects, [VoiceSoundEffect.streamStart]);
+      expect(player.effects, [
+        VoiceSoundEffect.join,
+        VoiceSoundEffect.streamStart,
+      ]);
       player.plays.clear();
 
       await vc.dispose();
@@ -512,10 +573,14 @@ void main() {
         videos: [remoteVideoPublication(lk.TrackSource.camera)],
       );
       vc.debugRebuildParticipantsForTest();
-      expect(player.effects, [VoiceSoundEffect.streamStart]);
+      expect(player.effects, [
+        VoiceSoundEffect.join,
+        VoiceSoundEffect.streamStart,
+      ]);
 
       await vc.leave();
       expect(player.effects, [
+        VoiceSoundEffect.join,
         VoiceSoundEffect.streamStart,
         VoiceSoundEffect.leave,
       ]);
@@ -532,7 +597,10 @@ void main() {
         videos: [remoteVideoPublication(lk.TrackSource.camera)],
       );
       vc.debugRebuildParticipantsForTest();
-      expect(player.effects, [VoiceSoundEffect.streamStart]);
+      expect(player.effects, [
+        VoiceSoundEffect.join,
+        VoiceSoundEffect.streamStart,
+      ]);
       player.plays.clear();
 
       vc.debugHandleLivekitEventForTest(

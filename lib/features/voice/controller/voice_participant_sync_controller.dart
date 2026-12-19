@@ -240,12 +240,27 @@ class VoiceParticipantSyncController {
         _notifyRoomChanged(room.id);
       }
     }
+    final participantKeys = [for (final p in out) p.key];
     final streamIds = [for (final s in streams) s.streamId];
+    final ownUserId = _ownUserId();
+    final ownDeviceId = _ownDeviceId();
+    final localParticipantKey = ownUserId != null && ownDeviceId != null
+        ? '$ownUserId|$ownDeviceId'
+        : null;
     final resetSoundBaseline = _resetSoundBaselineOnRebuild;
     _resetSoundBaselineOnRebuild = false;
     if (resetSoundBaseline) {
-      _soundEffects.onReconnected(streamIds: streamIds);
+      _soundEffects.onReconnected(
+        streamIds: streamIds,
+        participantKeys: participantKeys,
+        localParticipantKey: localParticipantKey,
+      );
     } else {
+      _soundEffects.updateParticipants(
+        participantKeys,
+        status: state.status,
+        localParticipantKey: localParticipantKey,
+      );
       _soundEffects.updateStreams(streamIds, status: state.status);
     }
   }

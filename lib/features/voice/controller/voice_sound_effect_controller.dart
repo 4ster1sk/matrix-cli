@@ -30,23 +30,41 @@ class VoiceSoundEffectController {
   /// 直近で認識した映像配信 ID の集合。null は未確立。
   Set<String>? _streamBaseline;
 
-  /// 通話中（配信差分を追跡中）か。teardown 後は false のまま保つ。
+  /// 直近で認識した通話参加者キー（`userId|deviceId`）の集合。null は未確立。
+  Set<String>? _participantBaseline;
+
+  /// 自分自身の参加者キー。参加・退出差分から除外する。
+  String? _localParticipantKey;
+
+  /// 通話中（配信・参加者差分を追跡中）か。teardown 後は false のまま保つ。
   bool _inCall = false;
   bool _disposed = false;
 
-  /// 通話への接続に成功した（初回接続）。参加音を鳴らし、現在の配信を
-  /// ベースラインとして静かに登録する。
-  void onConnected({required Iterable<String> streamIds}) {
+  /// 通話への接続に成功した（初回接続）。参加音を鳴らし、現在の配信と
+  /// 参加者をベースラインとして静かに登録する。
+  void onConnected({
+    required Iterable<String> streamIds,
+    Iterable<String> participantKeys = const [],
+    String? localParticipantKey,
+  }) {
     _inCall = true;
     _streamBaseline = streamIds.toSet();
+    _participantBaseline = participantKeys.toSet();
+    _localParticipantKey = localParticipantKey;
     _play(VoiceSoundEffect.join);
   }
 
-  /// 再接続が完了した。参加音は鳴らさず、現在の配信をベースラインとして
+  /// 再接続が完了した。参加音は鳴らさず、現在の配信と参加者をベースラインとして
   /// 静かに再登録する。
-  void onReconnected({required Iterable<String> streamIds}) {
+  void onReconnected({
+    required Iterable<String> streamIds,
+    Iterable<String> participantKeys = const [],
+    String? localParticipantKey,
+  }) {
     _inCall = true;
     _streamBaseline = streamIds.toSet();
+    _participantBaseline = participantKeys.toSet();
+    _localParticipantKey = localParticipantKey;
   }
 
   /// 通話から退出する。[explicit] が true で、接続中または再接続中だった場合だけ
@@ -61,6 +79,8 @@ class VoiceSoundEffectController {
         status == VoiceConnectionStatus.reconnecting;
     _inCall = false;
     _streamBaseline = null;
+    _participantBaseline = null;
+    _localParticipantKey = null;
     if (explicit && wasInCall && wasConnected) {
       _play(VoiceSoundEffect.leave);
     }
@@ -70,6 +90,47 @@ class VoiceSoundEffectController {
   void reset() {
     _inCall = false;
     _streamBaseline = null;
+    _participantBaseline = null;
+    _localParticipantKey = null;
+  }
+
+  /// 現在の通話参加者一覧とベースラインの差分から参加音・退出音を鳴らす。
+  ///
+  /// 自分自身の参加者キーは差分から除外する。通話中でないときや接続済みでない
+  /// とき（再接続中など）は差分判定をしない。
+  void updateParticipants(
+    Iterable<String> participantKeys, {
+    required VoiceConnectionStatus status,
+    String? localParticipantKey,
+  }) {
+    if (!_inCall || status != VoiceConnectionStatus.connected) return;
+    if (localParticipantKey != null) {
+      _localParticipantKey = localParticipantKey;
+    }
+    final next = participantKeys.toSet();
+    final baseline = _participantBaseline;
+    if (baseline == null) {
+      _participantBaseline = next;
+      return;
+    }
+    final joined = next.difference(baseline);
+    final left = baseline.difference(next);
+    final localKey = _localParticipantKey;
+    if (localKey != null) {
+      joined.remove(localKey);
+      left.remove(localKey);
+    }
+    // ID 解決の遅延で参加者一覧に現れただけの参加者（既に配信ベースラインに
+    // 存在する）では参加音を鳴らさない。
+    final streamBaseline = _streamBaseline;
+    if (streamBaseline != null) {
+      joined.removeWhere(
+        (key) => streamBaseline.any((id) => id.startsWith('$key|')),
+      );
+    }
+    _participantBaseline = next;
+    if (joined.isNotEmpty) _play(VoiceSoundEffect.join);
+    if (left.isNotEmpty) _play(VoiceSoundEffect.leave);
   }
 
   /// 現在の映像配信一覧とベースラインの差分から開始音・終了音を鳴らす。
@@ -124,6 +185,8 @@ class VoiceSoundEffectController {
     _disposed = true;
     _inCall = false;
     _streamBaseline = null;
+    _participantBaseline = null;
+    _localParticipantKey = null;
     try {
       await _player.dispose();
     } on Object catch (e, st) {

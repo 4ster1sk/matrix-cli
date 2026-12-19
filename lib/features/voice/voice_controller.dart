@@ -751,7 +751,16 @@ class VoiceController {
     _rebuildParticipants();
     _soundEffects.onConnected(
       streamIds: _state.videoStreams.map((s) => s.streamId),
+      participantKeys: _state.participants.map((p) => p.key),
+      localParticipantKey: _ownParticipantKey,
     );
+  }
+
+  /// 自分自身の参加者キー（`userId|deviceId`）。
+  String? get _ownParticipantKey {
+    final userId = client.userID;
+    final deviceId = client.deviceID;
+    return userId != null && deviceId != null ? '$userId|$deviceId' : null;
   }
 
   void _startEncryption(
@@ -1195,6 +1204,8 @@ class VoiceController {
   void debugActivateSoundEffectsForTest() {
     _soundEffects.onConnected(
       streamIds: _state.videoStreams.map((s) => s.streamId),
+      participantKeys: _state.participants.map((p) => p.key),
+      localParticipantKey: _ownParticipantKey,
     );
   }
 

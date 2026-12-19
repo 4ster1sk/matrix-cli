@@ -200,6 +200,111 @@ void main() {
     });
   });
 
+  group('リモート参加者の参加・退出', () {
+    const localKey = '@me:example.org|DEV0';
+    const bobKey = '@bob:example.org|DEV1';
+    const carolKey = '@carol:example.org|DEV2';
+
+    test('新しい参加者で参加音、消えた参加者で退出音を 1 回だけ鳴らす', () {
+      controller.onConnected(
+        streamIds: const [],
+        participantKeys: const [localKey, bobKey],
+        localParticipantKey: localKey,
+      );
+      player.plays.clear();
+
+      controller.updateParticipants(
+        const [localKey, bobKey, carolKey],
+        status: VoiceConnectionStatus.connected,
+        localParticipantKey: localKey,
+      );
+      expect(player.effects, [VoiceSoundEffect.join]);
+
+      player.plays.clear();
+      controller.updateParticipants(
+        const [localKey, carolKey],
+        status: VoiceConnectionStatus.connected,
+        localParticipantKey: localKey,
+      );
+      expect(player.effects, [VoiceSoundEffect.leave]);
+    });
+
+    test('自分自身のキーの増減では鳴らさない', () {
+      controller.onConnected(
+        streamIds: const [],
+        participantKeys: const [bobKey],
+        localParticipantKey: localKey,
+      );
+      player.plays.clear();
+
+      controller.updateParticipants(
+        const [localKey, bobKey],
+        status: VoiceConnectionStatus.connected,
+        localParticipantKey: localKey,
+      );
+      expect(player.plays, isEmpty);
+
+      controller.updateParticipants(
+        const [bobKey],
+        status: VoiceConnectionStatus.connected,
+        localParticipantKey: localKey,
+      );
+      expect(player.plays, isEmpty);
+    });
+
+    test('再接続中は差分判定せず、完了後に現在の参加者を静かに再登録する', () {
+      controller.onConnected(
+        streamIds: const [],
+        participantKeys: const [localKey],
+        localParticipantKey: localKey,
+      );
+      player.plays.clear();
+
+      controller.updateParticipants(
+        const [localKey, bobKey],
+        status: VoiceConnectionStatus.reconnecting,
+        localParticipantKey: localKey,
+      );
+      expect(player.plays, isEmpty);
+
+      controller.onReconnected(
+        streamIds: const [],
+        participantKeys: const [localKey, bobKey],
+        localParticipantKey: localKey,
+      );
+      controller.updateParticipants(
+        const [localKey, bobKey],
+        status: VoiceConnectionStatus.connected,
+        localParticipantKey: localKey,
+      );
+      expect(player.plays, isEmpty);
+
+      controller.updateParticipants(
+        const [localKey, bobKey, carolKey],
+        status: VoiceConnectionStatus.connected,
+        localParticipantKey: localKey,
+      );
+      expect(player.effects, [VoiceSoundEffect.join]);
+    });
+
+    test('ID 解決の遅延で参加者一覧に現れただけなら鳴らさない', () {
+      controller.onConnected(
+        streamIds: const ['HASHED|camera'],
+        participantKeys: const [localKey],
+        localParticipantKey: localKey,
+      );
+      player.plays.clear();
+
+      controller.migrateStreamIds(const {'HASHED': bobKey});
+      controller.updateParticipants(
+        const [localKey, bobKey],
+        status: VoiceConnectionStatus.connected,
+        localParticipantKey: localKey,
+      );
+      expect(player.plays, isEmpty);
+    });
+  });
+
   group('映像配信の開始・終了', () {
     test('新しい配信が現れたら開始音、消えたら終了音を 1 回だけ鳴らす', () {
       controller.onConnected(streamIds: const []);
