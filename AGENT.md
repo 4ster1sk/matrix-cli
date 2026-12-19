@@ -52,6 +52,7 @@ Linux のビルドが CMake のキャッシュ（`Permission denied: /usr/local/
 - MatrixRTC 層は matrix SDK の VoIP モジュール（`com.famedly.call.member`）を**使わない**。
   Element Call と互換のある `org.matrix.msc3401.call.member` を使う。
 - テストしやすいように、ロジック（ツリー変換、メッセージのグループ化、VAD、メンバーシップ解析）は純粋関数またはクラスに切り出す。
+- スマートフォン（Android / iOS）以外では `connectivity_plus` の OS 実装（Linux の NetworkManager など）を使わない。デスクトップでは Wi-Fi / モバイルの区別が不要なため、`lib/platform/desktop_connectivity.dart` の固定実装（常に `other` を返し、変更ストリームは空）へ差し替える。
 
 ## クラス・ファイルの肥大化防止（God class 防止）
 
