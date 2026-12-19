@@ -202,7 +202,8 @@ gzip -9n "$doc_dir/changelog.Debian"
 installed_size="$(du -sk "$pkgroot/usr" | cut -f1)"
 
 # dpkg-shlibdeps は debian/control と debian/changelog のある作業ディレクトリで
-# 実行する。バンドル内のライブラリは -l で探索し、同梱物を外部依存にしない。
+# 実行する。-l にはパッケージ内パスを渡し、バンドル内のライブラリを $pkgroot 内で
+# 解決させることでシステム側の同名ライブラリへのフォールバックと外部依存化を防ぐ。
 shlib_work="$tmp/shlibdeps"
 mkdir -p "$shlib_work/debian"
 cat > "$shlib_work/debian/control" <<EOF
@@ -224,7 +225,7 @@ mapfile -t shlib_files < <(
 
 shlibs_output="$(
   cd "$shlib_work"
-  dpkg-shlibdeps -O -l"$install_dir/lib" "$install_dir/sardry" "${shlib_files[@]}"
+  dpkg-shlibdeps -O -l"/usr/lib/$package/lib" "$install_dir/sardry" "${shlib_files[@]}"
 )"
 case "$shlibs_output" in
   shlibs:Depends=*)
