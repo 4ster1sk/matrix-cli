@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:matrix/matrix.dart';
+import 'package:meta/meta.dart';
 
 import '../../../core/logging.dart';
 import '../rtc/call_membership.dart';
@@ -61,6 +62,10 @@ class VoiceSubscriberSfuManager {
     syncPublication,
     required void Function() syncAllSubscriptions,
     required void Function() rebuildParticipants,
+    @visibleForTesting lk.Room Function(lk.RoomOptions options)? lkRoomFactory,
+    @visibleForTesting
+    Future<void> Function(lk.Room room, String url, String jwt)? connectRoom,
+    @visibleForTesting Duration Function(int retryCount)? retryDelay,
   }) : _generation = generation,
        _matrixRoom = matrixRoom,
        _tokenProvider = tokenProvider,
@@ -76,7 +81,10 @@ class VoiceSubscriberSfuManager {
        _syncParticipant = syncParticipant,
        _syncPublication = syncPublication,
        _syncAllSubscriptions = syncAllSubscriptions,
-       _rebuildParticipants = rebuildParticipants;
+       _rebuildParticipants = rebuildParticipants,
+       _lkRoomFactory = lkRoomFactory,
+       _connectRoom = connectRoom,
+       _retryDelay = retryDelay;
 
   final int Function() _generation;
   final Room? Function() _matrixRoom;
@@ -104,6 +112,10 @@ class VoiceSubscriberSfuManager {
   _syncPublication;
   final void Function() _syncAllSubscriptions;
   final void Function() _rebuildParticipants;
+  final lk.Room Function(lk.RoomOptions options)? _lkRoomFactory;
+  final Future<void> Function(lk.Room room, String url, String jwt)?
+  _connectRoom;
+  final Duration Function(int retryCount)? _retryDelay;
 
   final Map<String, _SubscriberSfu> _subscriberSfus = {};
 
@@ -282,15 +294,16 @@ class VoiceSubscriberSfuManager {
       }
       if (gen != _generation() || sub.disposed) return;
 
-      final lkRoom = lk.Room(
-        roomOptions: lk.RoomOptions(
-          adaptiveStream: true,
-          // ignore: deprecated_member_use
-          e2eeOptions: keyProvider == null
-              ? null
-              : lk.E2EEOptions(keyProvider: keyProvider.keyProvider),
-        ),
+      final roomOptions = lk.RoomOptions(
+        adaptiveStream: true,
+        // ignore: deprecated_member_use
+        e2eeOptions: keyProvider == null
+            ? null
+            : lk.E2EEOptions(keyProvider: keyProvider.keyProvider),
       );
+      final lkRoom = _lkRoomFactory != null
+          ? _lkRoomFactory(roomOptions)
+          : lk.Room(roomOptions: roomOptions);
       localRoom = lkRoom;
       sub.room = lkRoom;
       final listener = lkRoom.createListener();
@@ -298,11 +311,15 @@ class VoiceSubscriberSfuManager {
       sub.listener = listener;
       listener.listen((event) => _onSubscriberLivekitEvent(gen, sub, event));
 
-      await lkRoom.connect(
-        sfu.url,
-        sfu.jwt,
-        connectOptions: const lk.ConnectOptions(autoSubscribe: false),
-      );
+      if (_connectRoom != null) {
+        await _connectRoom(lkRoom, sfu.url, sfu.jwt);
+      } else {
+        await lkRoom.connect(
+          sfu.url,
+          sfu.jwt,
+          connectOptions: const lk.ConnectOptions(autoSubscribe: false),
+        );
+      }
       if (gen != _generation() || sub.disposed) {
         await _disposeSubscriberRoom(sub);
         await disposeLivekitPair(localListener, localRoom);
@@ -355,9 +372,11 @@ class VoiceSubscriberSfuManager {
     if (gen != _generation() || sub.disposed) return;
     final shift = sub.retryCount < 4 ? sub.retryCount : 4;
     final delaySec = (2 << shift).clamp(2, 30);
+    final delay =
+        _retryDelay?.call(sub.retryCount) ?? Duration(seconds: delaySec);
     sub.retryCount++;
     sub.retryTimer?.cancel();
-    sub.retryTimer = Timer(Duration(seconds: delaySec), () {
+    sub.retryTimer = Timer(delay, () {
       if (gen != _generation() || sub.disposed) return;
       unawaited(
         _connectSubscriberSfu(gen, sub, room, tokens, userId, deviceId),

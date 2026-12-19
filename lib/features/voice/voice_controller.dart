@@ -144,6 +144,8 @@ class VoiceController {
     VoiceSoundEffectPlayer? soundEffects,
     AppLocalizations Function()? l10n,
     VoiceAudioOutputController? audioOutput,
+    bool Function()? isAudioBackendAvailable,
+    @visibleForTesting lk.Room Function(lk.RoomOptions options)? lkRoomFactory,
   }) : _settings = settings,
        // 公開引数名を broadcastSettings に保つため、フィールドは非公開のまま初期化する。
        // ignore: prefer_initializing_formals
@@ -155,8 +157,11 @@ class VoiceController {
        _applyRemoteNoiseSuppression =
            applyRemoteNoiseSuppression ??
            rtc.Helper.setRemoteAudioNoiseSuppression,
+       _isAudioBackendAvailable =
+           isAudioBackendAvailable ?? (() => audioBackendAvailable),
        sessions = sessionManager ?? MatrixRtcSessionManager(client),
-       _ownsSessions = sessionManager == null {
+       _ownsSessions = sessionManager == null,
+       _lkRoomFactory = lkRoomFactory {
     _state = VoiceCallState(inputMode: settings.inputMode);
     _audioOutput =
         audioOutput ?? VoiceAudioOutputController(findDevice: _findDevice);
@@ -387,6 +392,7 @@ class VoiceController {
   final bool _ownsHttp;
   final RemoteAudioVolumeApplier _applyRemoteVolume;
   final RemoteAudioNoiseSuppressionApplier _applyRemoteNoiseSuppression;
+  final bool Function() _isAudioBackendAvailable;
 
   AudioSettings _settings;
   AudioSettings get settings => _settings;
@@ -452,6 +458,7 @@ class VoiceController {
 
   // ---- 出力デバイス ----
   late final VoiceAudioOutputController _audioOutput;
+  final lk.Room Function(lk.RoomOptions options)? _lkRoomFactory;
 
   // ---- ローカル画面共有 ----
   late final VoiceScreenShareController _screenShare;
@@ -553,7 +560,7 @@ class VoiceController {
   }
 
   Future<void> _connect(int gen, Room room) async {
-    if (!audioBackendAvailable) throw const NoAudioBackendException();
+    if (!_isAudioBackendAvailable()) throw const NoAudioBackendException();
     final userId = client.userID;
     final deviceId = client.deviceID;
     final homeserver = client.homeserver;
@@ -609,18 +616,19 @@ class VoiceController {
     final keyProvider = e2ee ? await MatrixKeyProvider.create() : null;
     _checkGen(gen);
     _keyProvider = keyProvider;
-    final lkRoom = lk.Room(
-      roomOptions: lk.RoomOptions(
-        adaptiveStream: true,
-        defaultAudioCaptureOptions: _settingsController.captureOptions(),
-        defaultAudioPublishOptions: const lk.AudioPublishOptions(red: false),
-        // フレームだけを暗号化する（Element Call と同じ。データチャネルは暗号化しない）。
-        // ignore: deprecated_member_use
-        e2eeOptions: keyProvider == null
-            ? null
-            : lk.E2EEOptions(keyProvider: keyProvider.keyProvider),
-      ),
+    final roomOptions = lk.RoomOptions(
+      adaptiveStream: true,
+      defaultAudioCaptureOptions: _settingsController.captureOptions(),
+      defaultAudioPublishOptions: const lk.AudioPublishOptions(red: false),
+      // フレームだけを暗号化する（Element Call と同じ。データチャネルは暗号化しない）。
+      // ignore: deprecated_member_use
+      e2eeOptions: keyProvider == null
+          ? null
+          : lk.E2EEOptions(keyProvider: keyProvider.keyProvider),
     );
+    final lkRoom = _lkRoomFactory != null
+        ? _lkRoomFactory(roomOptions)
+        : lk.Room(roomOptions: roomOptions);
     _lkRoom = lkRoom;
     final listener = lkRoom.createListener();
     _lkListener = listener;

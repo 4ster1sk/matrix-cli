@@ -114,6 +114,21 @@ void main() {
       expect(selected, isEmpty);
     });
 
+    test('モバイルでは default 疑似デバイスがあっても列挙せず null を返す', () async {
+      var listed = false;
+      final controller = VoiceAudioOutputController(
+        findDevice: (id, {required input}) async => null,
+        audioOutputs: () async {
+          listed = true;
+          return [pulseDefault, speakers];
+        },
+        isMobile: true,
+      );
+
+      expect(await controller.resolve(null), isNull);
+      expect(listed, isFalse);
+    });
+
     test('Web では空 ID の MediaDevice を返して既定出力へ戻す', () async {
       var listed = false;
       final controller = VoiceAudioOutputController(
@@ -281,7 +296,7 @@ void main() {
         },
         selectRoom: (room, device) async => applied++,
         resetPlatformDefault: () async => reset++,
-        isMobile: true,
+        isMobile: false,
       );
 
       await controller.applyToRoom(room, null, isCancelled: () => cancelled);

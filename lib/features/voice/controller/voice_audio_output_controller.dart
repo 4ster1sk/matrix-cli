@@ -103,6 +103,10 @@ class VoiceAudioOutputController {
       return const lk.MediaDevice('', 'default', 'audiooutput', null);
     }
 
+    // モバイルは列挙結果に default 名のデバイスが含まれていても使わず、
+    // 呼び出し側の _resetDefault()（LiveKit の既定ルーティング復帰）に委ねる。
+    if (_mobile) return null;
+
     try {
       return findDefaultAudioOutputDevice(await _listOutputs());
     } on Object catch (e) {
