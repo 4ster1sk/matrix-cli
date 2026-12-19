@@ -191,28 +191,6 @@ class ScreenSharePickerController extends Notifier<ScreenSharePickerState> {
     }
   }
 
-  /// スライダーのドラッグ中の表示用 FPS を更新する。
-  void setDraggingFps(double? value) {
-    state = state.copyWith(draggingFps: value);
-  }
-
-  /// スライダーのドラッグ中の表示用ビットレートを更新する。
-  void setDraggingBitrate(double? value) {
-    state = state.copyWith(draggingBitrate: value);
-  }
-
-  /// FPS スライダーの操作確定を設定へ保存する。
-  void commitFps(int next) {
-    state = state.copyWith(draggingFps: null);
-    updateBroadcastSettings((s) => s.copyWith(screenShareFps: next));
-  }
-
-  /// ビットレートスライダーの操作確定を設定へ保存する。
-  void commitBitrate(int next) {
-    state = state.copyWith(draggingBitrate: null);
-    updateBroadcastSettings((s) => s.copyWith(screenShareBitrateKbps: next));
-  }
-
   /// 呼び出し側へ所有権を渡すため、事前取得済みトラックを破棄対象から外す。
   void releasePrepared(PreparedScreenShare prepared) {
     final native = state.nativeState;

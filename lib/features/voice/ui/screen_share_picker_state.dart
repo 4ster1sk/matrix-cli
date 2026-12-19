@@ -1,7 +1,7 @@
 // 画面共有ピッカーの UI 状態。
 //
 // ソース取得状態と OS ネイティブポータルの状態を sealed union で表し、
-// タブ・選択中ソース・ドラッグ中のスライダー表示値をまとめた不変状態を持つ。
+// タブ・選択中ソースをまとめた不変状態を持つ。
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -80,8 +80,6 @@ class ScreenSharePickerState with _$ScreenSharePickerState {
     required this.nativeState,
     this.windowsTab = false,
     this.selected,
-    this.draggingFps,
-    this.draggingBitrate,
   });
 
   /// キャプチャ元の取得状態。
@@ -95,10 +93,4 @@ class ScreenSharePickerState with _$ScreenSharePickerState {
 
   /// 選択中のキャプチャ元。
   final VoiceScreenShareSource? selected;
-
-  /// スライダーのドラッグ中だけ使う表示用の FPS。null なら設定値を表示する。
-  final double? draggingFps;
-
-  /// スライダーのドラッグ中だけ使う表示用のビットレート。null なら設定値を表示する。
-  final double? draggingBitrate;
 }
