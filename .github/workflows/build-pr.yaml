@@ -244,7 +244,7 @@ jobs:
           cache: gradle
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          targets: aarch64-linux-android,x86_64-linux-android
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .fvmrc
@@ -252,7 +252,7 @@ jobs:
       - name: Android SDK の API 37 を導入
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
       - name: APK をビルド
-        run: flutter build apk --release --flavor pr --split-per-abi --dart-define=MV_BUILD_CHANNEL=debug "--dart-define=MV_APP_NAME=Sardry Debug" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+        run: flutter build apk --release --flavor pr --split-per-abi --target-platform android-arm64,android-x64 --dart-define=MV_BUILD_CHANNEL=debug "--dart-define=MV_APP_NAME=Sardry Debug" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
       - name: APK ファイル名にバージョンを含める
         shell: bash
         run: |
@@ -263,7 +263,6 @@ jobs:
             abi=""
             case "$base" in
               *-arm64-v8a-*) abi="-arm64-v8a" ;;
-              *-armeabi-v7a-*) abi="-armeabi-v7a" ;;
               *-x86_64-*) abi="-x86_64" ;;
             esac
             mv "$apk" "build/app/outputs/flutter-apk/sardry-v${version}${abi}.apk"
