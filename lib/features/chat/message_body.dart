@@ -10,7 +10,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import 'attachments.dart';
+import 'custom_emoji_view.dart';
 import 'emoji_only.dart';
+import 'emoji_packs.dart';
 
 const _locale = MatrixDefaultLocalizations();
 
@@ -19,9 +21,17 @@ String messageBodyOf(Event display) =>
     display.calcLocalizedBody(_locale, hideReply: true, hideEdit: true);
 
 class MessageBody extends StatelessWidget {
-  const MessageBody({super.key, required this.event, required this.display});
+  const MessageBody({
+    super.key,
+    required this.event,
+    required this.display,
+    this.catalog,
+    this.senderEmotes,
+  });
   final Event event;
   final Event display;
+  final EmojiCatalog? catalog;
+  final SenderEmoteSet? senderEmotes;
 
   @override
   Widget build(BuildContext context) {
@@ -48,7 +58,12 @@ class MessageBody extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (caption != null) MarkdownText(caption),
+            if (caption != null)
+              MarkdownText(
+                caption,
+                catalog: catalog,
+                senderEmotes: senderEmotes,
+              ),
             AttachmentView(event: display),
           ],
         ),
@@ -58,21 +73,37 @@ class MessageBody extends StatelessWidget {
     if (display.messageType == MessageTypes.Emote) {
       return MarkdownText(
         '*${display.senderFromMemoryOrFallback.calcDisplayname()}* $body',
+        catalog: catalog,
+        senderEmotes: senderEmotes,
       );
     }
     if (display.messageType == MessageTypes.Notice) {
-      return Opacity(opacity: 0.75, child: MarkdownText(body));
+      return Opacity(
+        opacity: 0.75,
+        child: MarkdownText(body, catalog: catalog, senderEmotes: senderEmotes),
+      );
     }
-    if (isJumboEmoji(body)) {
-      return Text(body, style: const TextStyle(fontSize: 36));
+    final resolvedCatalog = catalog ?? EmojiCatalog.empty;
+    if (isJumboEmoji(
+      body,
+      catalog: resolvedCatalog,
+      senderEmotes: senderEmotes,
+    )) {
+      return JumboEmoteText(
+        body: body,
+        catalog: resolvedCatalog,
+        senderEmotes: senderEmotes,
+      );
     }
-    return MarkdownText(body);
+    return MarkdownText(body, catalog: catalog, senderEmotes: senderEmotes);
   }
 }
 
 class MarkdownText extends StatelessWidget {
-  const MarkdownText(this.data, {super.key});
+  const MarkdownText(this.data, {super.key, this.catalog, this.senderEmotes});
   final String data;
+  final EmojiCatalog? catalog;
+  final SenderEmoteSet? senderEmotes;
 
   @override
   Widget build(BuildContext context) {
@@ -80,10 +111,22 @@ class MarkdownText extends StatelessWidget {
       fontSize: 12.5,
       color: MvColors.accentCode,
     );
+    final resolvedCatalog = catalog ?? EmojiCatalog.empty;
+    final hasEmotes =
+        !resolvedCatalog.isEmpty || (senderEmotes?.isNotEmpty ?? false);
     return SelectionArea(
       child: MarkdownBody(
+        key: ValueKey((resolvedCatalog, senderEmotes?.signature ?? '')),
         data: data,
         softLineBreak: true,
+        inlineSyntaxes: [
+          if (hasEmotes)
+            CustomEmoteSyntax(resolvedCatalog, senderEmotes: senderEmotes),
+        ],
+        builders: {
+          if (hasEmotes)
+            kCustomEmoteTag: CustomEmoteBuilder(catalog: resolvedCatalog),
+        },
         onTapLink: (text, href, title) {
           final uri = href == null ? null : Uri.tryParse(href);
           if (uri != null) {

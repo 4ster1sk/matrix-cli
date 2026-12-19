@@ -99,7 +99,8 @@ import 'voice_error_format.dart';
 import 'voice_models.dart';
 import 'voice_sound_effect_player.dart';
 
-export 'controller/voice_camera_controller.dart' show CameraTrackFactory;
+export 'controller/voice_camera_controller.dart'
+    show CameraNetworkMonitor, CameraTrackFactory;
 export 'controller/voice_capture.dart';
 export 'controller/voice_screen_share_controller.dart'
     show
@@ -127,6 +128,7 @@ class VoiceController {
     this.client, {
     AudioSettings settings = const AudioSettings(),
     BroadcastSettings broadcastSettings = const BroadcastSettings(),
+    bool autoWatchVideoStreams = false,
     http.Client? httpClient,
     MatrixRtcSessionManager? sessionManager,
     this.tokenEndpointOrder = const [
@@ -139,6 +141,7 @@ class VoiceController {
     RemoteAudioVolumeApplier? applyRemoteVolume,
     RemoteAudioNoiseSuppressionApplier? applyRemoteNoiseSuppression,
     CameraTrackFactory? cameraTrackFactory,
+    CameraNetworkMonitor? cameraNetworkMonitor,
     ScreenShareTracksFactory? screenShareTracksFactory,
     DesktopSourcesFetcher? desktopSourcesFetcher,
     VoiceSoundEffectPlayer? soundEffects,
@@ -150,6 +153,8 @@ class VoiceController {
        // 公開引数名を broadcastSettings に保つため、フィールドは非公開のまま初期化する。
        // ignore: prefer_initializing_formals
        _broadcastSettings = broadcastSettings,
+       // ignore: prefer_initializing_formals
+       _autoWatchVideoStreams = autoWatchVideoStreams,
        _l10n = l10n ?? (() => lookupAppLocalizations(const Locale('ja'))),
        _http = httpClient ?? http.Client(),
        _ownsHttp = httpClient == null,
@@ -175,6 +180,7 @@ class VoiceController {
     );
     _camera = VoiceCameraController(
       trackFactory: cameraTrackFactory ?? lk.LocalVideoTrack.createCameraTrack,
+      networkMonitor: cameraNetworkMonitor,
       room: () => _lkRoom,
       isConnected: () => _state.status == VoiceConnectionStatus.connected,
       generation: () => _generation,
@@ -307,6 +313,8 @@ class VoiceController {
       rebuildParticipants: _rebuildParticipants,
       activeOrStartingCameraFacing: () => _camera.activeOrStartingFacing,
       setCameraEnabled: _camera.setEnabled,
+      cameraActive: () => _camera.isActive,
+      applyCameraEncoding: _camera.applyEncoding,
       screenShareSharing: () => _screenShare.isSharing,
       applyScreenShareEncoding: _screenShare.applyEncoding,
       audioOutput: _audioOutput,
@@ -327,6 +335,7 @@ class VoiceController {
       room: () => _room,
       primaryLkRoom: () => _lkRoom,
       lkRooms: () => _allLkRooms,
+      settlingLkRooms: () => _subscriberSfuManager.settlingRooms,
       memberships: () => _session?.memberships ?? const <RtcCallMembership>[],
       membershipsForRoom: (room) => sessions.sessionFor(room).memberships,
       ownUserId: () => client.userID,
@@ -341,6 +350,7 @@ class VoiceController {
       effectiveNoiseSuppression: effectiveParticipantNoiseSuppression,
       migrateStreamAudioKeys: _audioControl.migrateStreamAudioKeys,
       syncTrackSubscriptions: _syncTrackSubscriptions,
+      autoWatchVideoStreams: () => _autoWatchVideoStreams,
       soundEffects: _soundEffects,
       notifyRoomChanged: (roomId) {
         if (!_roomChanged.isClosed) _roomChanged.add(roomId);
@@ -399,6 +409,14 @@ class VoiceController {
 
   BroadcastSettings _broadcastSettings;
   BroadcastSettings get broadcastSettings => _broadcastSettings;
+
+  bool _autoWatchVideoStreams;
+  bool get autoWatchVideoStreams => _autoWatchVideoStreams;
+
+  /// 通話中に新しく開始された映像配信を自動で視聴するかを設定する。
+  void setAutoWatchVideoStreams(bool enabled) {
+    _autoWatchVideoStreams = enabled;
+  }
 
   late VoiceCallState _state;
   VoiceCallState get state => _state;
@@ -760,12 +778,15 @@ class VoiceController {
     _checkGen(gen);
     membership.onMembershipsChanged(session.memberships);
     _encryption?.onMembershipsUpdate();
-    _subscriberSfuManager.sync(gen, session.memberships);
+    _subscriberSfuManager.sync(gen, session.memberships, initialJoin: true);
 
     _emit(
       _state.copyWith(status: VoiceConnectionStatus.connected, error: null),
     );
     _rebuildParticipants();
+    _subscriptions.seedStreamBaseline(
+      _state.videoStreams.map((s) => s.streamId),
+    );
     _soundEffects.onConnected(
       streamIds: _state.videoStreams.map((s) => s.streamId),
       participantKeys: _state.participants.map((p) => p.key),
@@ -1216,13 +1237,24 @@ class VoiceController {
   @visibleForTesting
   void debugSetSessionForTest(MatrixRtcSession session) => _session = session;
 
-  /// テスト用: 接続成功相当として効果音の通話中状態を有効にする。
+  /// テスト用: 接続成功相当として効果音の通話中状態と自動視聴ベースラインを有効にする。
   @visibleForTesting
   void debugActivateSoundEffectsForTest() {
+    _subscriptions.seedStreamBaseline(
+      _state.videoStreams.map((s) => s.streamId),
+    );
     _soundEffects.onConnected(
       streamIds: _state.videoStreams.map((s) => s.streamId),
       participantKeys: _state.participants.map((p) => p.key),
       localParticipantKey: _ownParticipantKey,
+    );
+  }
+
+  /// テスト用: 現在の配信一覧を自動視聴のベースライン（参加前からの配信）として登録する。
+  @visibleForTesting
+  void debugSeedStreamBaselineForTest() {
+    _subscriptions.seedStreamBaseline(
+      _state.videoStreams.map((s) => s.streamId),
     );
   }
 

@@ -28,6 +28,9 @@ class SubscriberSfuCleanupHandle {
   final _SubscriberSfu _sub;
 }
 
+/// サブスクライブ SFU 用 LiveKit ルーム生成関数（テスト差し替え用）。
+typedef SubscriberRoomFactory = lk.Room Function(lk.RoomOptions options);
+
 /// Multi-SFU で他参加者の音声を受信するための追加 SFU 接続を管理する。
 ///
 /// `VoiceController` のルーム・トークン・状態はコールバック経由で毎回参照し、
@@ -62,7 +65,7 @@ class VoiceSubscriberSfuManager {
     syncPublication,
     required void Function() syncAllSubscriptions,
     required void Function() rebuildParticipants,
-    @visibleForTesting lk.Room Function(lk.RoomOptions options)? lkRoomFactory,
+    SubscriberRoomFactory? roomFactory,
     @visibleForTesting
     Future<void> Function(lk.Room room, String url, String jwt)? connectRoom,
     @visibleForTesting Duration Function(int retryCount)? retryDelay,
@@ -82,7 +85,8 @@ class VoiceSubscriberSfuManager {
        _syncPublication = syncPublication,
        _syncAllSubscriptions = syncAllSubscriptions,
        _rebuildParticipants = rebuildParticipants,
-       _lkRoomFactory = lkRoomFactory,
+       _roomFactory =
+           roomFactory ?? ((options) => lk.Room(roomOptions: options)),
        _connectRoom = connectRoom,
        _retryDelay = retryDelay;
 
@@ -112,7 +116,7 @@ class VoiceSubscriberSfuManager {
   _syncPublication;
   final void Function() _syncAllSubscriptions;
   final void Function() _rebuildParticipants;
-  final lk.Room Function(lk.RoomOptions options)? _lkRoomFactory;
+  final SubscriberRoomFactory _roomFactory;
   final Future<void> Function(lk.Room room, String url, String jwt)?
   _connectRoom;
   final Duration Function(int retryCount)? _retryDelay;
@@ -123,6 +127,19 @@ class VoiceSubscriberSfuManager {
   Iterable<lk.Room> get rooms sync* {
     for (final s in _subscriberSfus.values) {
       if (s.room != null) yield s.room!;
+    }
+  }
+
+  /// 既存配信をベースラインへ静かに取り込む途中の購読 SFU ルーム。
+  ///
+  /// 初回参加時（[sync] の `initialJoin: true`）の `lkRoom.connect` 完了直後まで、
+  /// および再接続（切断後リトライ・自動再接続）中のルームのみを返す。
+  /// 通話参加後に新しく追加された別 SFU の初回接続や、接続完了後の通常状態は含まない。
+  Iterable<lk.Room> get settlingRooms sync* {
+    for (final s in _subscriberSfus.values) {
+      if ((s.settling || s.reconnecting) && s.room != null) {
+        yield s.room!;
+      }
     }
   }
 
@@ -156,7 +173,15 @@ class VoiceSubscriberSfuManager {
   }
 
   /// 他参加者が publish している別 SFU（Multi-SFU）へのサブスクライブ接続を同期する。
-  void sync(int gen, List<RtcCallMembership> memberships) {
+  ///
+  /// [initialJoin] が true（通話参加時の初回同期）のときに新規追加された SFU は、
+  /// 参加前から配信中の映像を自動再生しないよう接続完了直後まで settling 扱いにする。
+  /// 通話参加後に新しく参加した別 SFU の配信は自動視聴対象とするため false を渡す。
+  void sync(
+    int gen,
+    List<RtcCallMembership> memberships, {
+    bool initialJoin = false,
+  }) {
     if (gen != _generation()) return;
     final room = _matrixRoom();
     final tokens = _tokenProvider();
@@ -182,7 +207,10 @@ class VoiceSubscriberSfuManager {
         existing.target = entry.value;
         continue;
       }
-      final sub = _SubscriberSfu(target: entry.value);
+      final sub = _SubscriberSfu(
+        target: entry.value,
+        suppressInitialStreams: initialJoin,
+      );
       _subscriberSfus[entry.key] = sub;
       unawaited(
         _connectSubscriberSfu(gen, sub, room, tokens, userId, deviceId),
@@ -254,6 +282,7 @@ class VoiceSubscriberSfuManager {
     sub.retryTimer = null;
     final myAttempt = ++sub.attempt;
     sub.connecting = true;
+    sub.settling = sub.suppressInitialStreams;
     final memberId = '$userId:$deviceId';
     lk.Room? localRoom;
     lk.EventsListener<lk.RoomEvent>? localListener;
@@ -294,16 +323,15 @@ class VoiceSubscriberSfuManager {
       }
       if (gen != _generation() || sub.disposed) return;
 
-      final roomOptions = lk.RoomOptions(
-        adaptiveStream: true,
-        // ignore: deprecated_member_use
-        e2eeOptions: keyProvider == null
-            ? null
-            : lk.E2EEOptions(keyProvider: keyProvider.keyProvider),
+      final lkRoom = _roomFactory(
+        lk.RoomOptions(
+          adaptiveStream: true,
+          // ignore: deprecated_member_use
+          e2eeOptions: keyProvider == null
+              ? null
+              : lk.E2EEOptions(keyProvider: keyProvider.keyProvider),
+        ),
       );
-      final lkRoom = _lkRoomFactory != null
-          ? _lkRoomFactory(roomOptions)
-          : lk.Room(roomOptions: roomOptions);
       localRoom = lkRoom;
       sub.room = lkRoom;
       final listener = lkRoom.createListener();
@@ -326,6 +354,13 @@ class VoiceSubscriberSfuManager {
         return;
       }
       sub.retryCount = 0;
+      if (sub.settling) {
+        // 接続時点で既に存在していた配信をベースラインへ静かに取り込んだ直後に
+        // settling を解除し、以降の非同期処理中に開始される新規配信は自動視聴する。
+        _rebuildParticipants();
+        sub.settling = false;
+      }
+      sub.suppressInitialStreams = false;
 
       for (final p in lkRoom.remoteParticipants.values) {
         for (final pub in p.audioTrackPublications) {
@@ -357,7 +392,10 @@ class VoiceSubscriberSfuManager {
       await disposeLivekitPair(localListener, localRoom);
       _scheduleSubscriberRetry(gen, sub, room, tokens, userId, deviceId);
     } finally {
-      if (sub.attempt == myAttempt) sub.connecting = false;
+      if (sub.attempt == myAttempt) {
+        sub.connecting = false;
+        sub.settling = false;
+      }
     }
   }
 
@@ -390,13 +428,25 @@ class VoiceSubscriberSfuManager {
     lk.RoomEvent event,
   ) {
     if (gen != _generation() || sub.disposed) return;
+    var clearReconnectingAfterRebuild = false;
     switch (event) {
+      case lk.RoomReconnectingEvent():
+      case lk.RoomAttemptReconnectEvent():
+        sub.reconnecting = true;
       case lk.RoomReconnectedEvent():
+        // 再接続直後の rebuild では既存配信を静かにベースライン登録するため、
+        // rebuild 完了まで settling 扱いを維持する。
+        sub.reconnecting = true;
+        clearReconnectingAfterRebuild = true;
         _clearPendingForRoom(sub.room);
         _syncAllSubscriptions();
       case lk.RoomDisconnectedEvent(:final reason):
+        sub.settling = false;
+        sub.reconnecting = false;
         // connect() 中の失敗による切断は _connectSubscriberSfu の catch 側でリトライする。
         if (reason != lk.DisconnectReason.clientInitiated && !sub.connecting) {
+          // 接続確立後の切断からリトライ再接続する場合は既存配信を再再生しない。
+          sub.suppressInitialStreams = true;
           log('voice')
               .warning('リモート SFU (${sub.key}) から切断されました（${reason?.name}）');
           final room = _matrixRoom();
@@ -461,7 +511,13 @@ class VoiceSubscriberSfuManager {
       default:
         break;
     }
-    _rebuildParticipants();
+    try {
+      _rebuildParticipants();
+    } finally {
+      if (clearReconnectingAfterRebuild) {
+        sub.reconnecting = false;
+      }
+    }
   }
 
   Future<void> _removeSubscriberSfu(int gen, String key) async {
@@ -492,6 +548,8 @@ class VoiceSubscriberSfuManager {
     _subscriberSfus.clear();
     for (final sub in subs) {
       sub.disposed = true;
+      sub.settling = false;
+      sub.reconnecting = false;
       sub.retryTimer?.cancel();
       sub.retryTimer = null;
     }
@@ -509,7 +567,7 @@ class VoiceSubscriberSfuManager {
 
 /// Multi-SFU で他参加者の音声を受信するためだけの追加 SFU 接続。
 class _SubscriberSfu {
-  _SubscriberSfu({required this.target});
+  _SubscriberSfu({required this.target, this.suppressInitialStreams = false});
 
   RtcSubscriberTarget target;
   String get key => target.key;
@@ -520,5 +578,8 @@ class _SubscriberSfu {
   int retryCount = 0;
   int attempt = 0;
   bool connecting = false;
+  bool suppressInitialStreams;
+  bool settling = false;
+  bool reconnecting = false;
   bool disposed = false;
 }

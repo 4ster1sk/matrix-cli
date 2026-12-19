@@ -250,7 +250,7 @@ void main() {
       syncPublication: (_, __, ___) {},
       syncAllSubscriptions: () {},
       rebuildParticipants: () {},
-      lkRoomFactory: lkRoomFactory,
+      roomFactory: lkRoomFactory,
       connectRoom: (room, url, jwt) async {},
       retryDelay: (_) => Duration.zero,
     );

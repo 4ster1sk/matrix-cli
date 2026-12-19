@@ -1,4 +1,4 @@
-// 音声設定の効果音音量カード。
+// 一般設定の効果音音量カード。
 
 import 'package:material_ui/material_ui.dart';
 
