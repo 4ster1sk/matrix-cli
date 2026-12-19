@@ -427,12 +427,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shellMembersTab => 'メンバー';
 
   @override
-  String get shellThreadsTab => 'スレッド';
-
-  @override
-  String get shellThreadHint => 'メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。';
-
-  @override
   String shellSelf(String name) {
     return '$name (自分)';
   }

@@ -14,7 +14,10 @@ class MembersToggle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final nav = ref.watch(navProvider);
-    final on = nav.showRightPanel && nav.rightPanel == RightPanel.members;
+    final on =
+        onOpenMembers == null &&
+        nav.showRightPanel &&
+        nav.rightPanel == RightPanel.members;
     return Material(
       color: on ? MvColors.accentSurface : MvColors.input,
       shape: CircleBorder(

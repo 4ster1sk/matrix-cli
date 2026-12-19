@@ -191,6 +191,21 @@ void main() {
     );
   });
 
+  testWidgets('スペースヘッダーに m.space タグを表示しない', (tester) async {
+    final space = _spaceRoom(_spaceA, 'スペース A', const []);
+    final client = _clientWith({_spaceA: space});
+
+    await _pumpSidebar(
+      tester,
+      client: client,
+      hierarchies: const {},
+      spaceId: _spaceA,
+    );
+
+    expect(find.text('スペース A'), findsOneWidget);
+    expect(find.text('m.space'), findsNothing);
+  });
+
   testWidgets('別のスペースに切り替えると折りたたみ状態は引き継がれない', (tester) async {
     final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_channelA, 'a')]);
     final spaceB = _spaceRoom(_spaceB, 'スペース B', [_spaceChild(_channelB, 'a')]);

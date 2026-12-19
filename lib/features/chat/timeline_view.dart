@@ -30,6 +30,8 @@ class ChatView extends ConsumerWidget {
 
   /// モバイルでヘッダーのメニューボタンを押したとき。
   final VoidCallback? onOpenDrawer;
+
+  /// コンパクトレイアウトでメンバーボタンを押したとき。
   final VoidCallback? onOpenMembers;
 
   /// ボイス通話横のチャットサイドペインとして表示するか。

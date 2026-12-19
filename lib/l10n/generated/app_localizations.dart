@@ -865,18 +865,6 @@ abstract class AppLocalizations {
   /// **'メンバー'**
   String get shellMembersTab;
 
-  /// No description provided for @shellThreadsTab.
-  ///
-  /// In ja, this message translates to:
-  /// **'スレッド'**
-  String get shellThreadsTab;
-
-  /// No description provided for @shellThreadHint.
-  ///
-  /// In ja, this message translates to:
-  /// **'メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。'**
-  String get shellThreadHint;
-
   /// メンバー一覧で自分の表示名に付ける印
   ///
   /// In ja, this message translates to:
