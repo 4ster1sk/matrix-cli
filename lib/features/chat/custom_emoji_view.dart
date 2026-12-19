@@ -11,6 +11,7 @@ import 'package:matrix/matrix.dart' show ThumbnailMethod;
 
 import '../../app/theme.dart';
 import '../../app/widgets/mxc_image.dart';
+import 'custom_emoji_cache.dart';
 import 'emoji_packs.dart';
 
 /// 本文中のインライン表示に使うカスタム絵文字の大きさ。
@@ -183,6 +184,7 @@ class CustomEmoteImage extends StatelessWidget {
         fit: BoxFit.contain,
         thumbnailMethod: ThumbnailMethod.scale,
         animated: animated,
+        cacheManager: CustomEmojiCache.instance.manager,
         placeholder: fallback,
         // テストで画像リクエストを差し替えるためのフック。
         // ignore: invalid_use_of_visible_for_testing_member

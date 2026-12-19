@@ -9,6 +9,7 @@ import '../core/logging.dart';
 import '../features/chat/attachment_cache.dart';
 import '../features/chat/composer_state.dart';
 import '../features/chat/composer_ui_state.dart';
+import '../features/chat/custom_emoji_cache.dart';
 import '../features/e2ee/bootstrap_wizard.dart';
 import '../features/e2ee/key_backup.dart';
 import '../features/voice/voice_providers.dart';
@@ -76,6 +77,7 @@ Future<void> _resetSessionProviders(ProviderContainer container) async {
     ..invalidate(userAvatarFallbackProvider)
     ..invalidate(voiceControllerProvider);
   await clearAttachmentCache();
+  await clearCustomEmojiCache();
 }
 
 /// ログイン状態リスナー経由のリセット。失敗してもアプリを落とさずログに残す。

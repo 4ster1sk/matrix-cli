@@ -7,9 +7,13 @@ import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/widgets/mxc_image.dart';
 import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/chat/custom_emoji_cache.dart';
 import 'package:sardry/features/chat/custom_emoji_view.dart';
 import 'package:sardry/features/chat/emoji_packs.dart';
+
+import 'attachment_cache_test_helpers.dart';
 
 class _MockClient extends Mock implements Client {}
 
@@ -109,6 +113,7 @@ void main() {
     late _MockClient client;
 
     setUp(() {
+      useFakeCustomEmojiCache();
       client = _MockClient();
       when(() => client.homeserver)
           .thenReturn(Uri.parse('https://example.org'));
@@ -144,6 +149,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(CustomEmoteImage), findsOneWidget);
+      expect(
+        tester.widget<MxcImage>(find.byType(MxcImage)).cacheManager,
+        same(CustomEmojiCache.instance.manager),
+      );
     });
 
     testWidgets('ジャンボ表示も CustomEmoteImage を並べる', (tester) async {

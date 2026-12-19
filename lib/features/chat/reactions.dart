@@ -10,6 +10,7 @@ import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../app/ui_action.dart';
 import '../../app/widgets/mxc_image.dart';
+import 'custom_emoji_cache.dart';
 import 'custom_emoji_view.dart';
 import 'emoji_packs.dart';
 
@@ -141,6 +142,7 @@ class _ReactionPill extends StatelessWidget {
                 size: 18,
                 fit: BoxFit.contain,
                 thumbnailMethod: ThumbnailMethod.scale,
+                cacheManager: CustomEmojiCache.instance.manager,
                 placeholder: const Icon(
                   Icons.image_outlined,
                   size: 15,

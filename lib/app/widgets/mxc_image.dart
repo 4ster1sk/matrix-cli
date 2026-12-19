@@ -3,6 +3,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -107,6 +108,7 @@ class MxcImage extends ConsumerStatefulWidget {
     this.fit = BoxFit.cover,
     this.thumbnailMethod = ThumbnailMethod.crop,
     this.animated = false,
+    this.cacheManager,
     this.placeholder,
     @visibleForTesting this.resolveUri,
     @visibleForTesting this.retryDelay,
@@ -125,6 +127,9 @@ class MxcImage extends ConsumerStatefulWidget {
 
   /// true ならアニメーションを維持するサムネイルを要求する（MSC2705）。
   final bool animated;
+
+  /// 画像のディスクキャッシュに使うマネージャ。未指定なら CachedNetworkImage の既定を使う。
+  final BaseCacheManager? cacheManager;
 
   final Widget? placeholder;
   final Future<Uri> Function(Client, Uri, int)? resolveUri;
@@ -160,7 +165,8 @@ class _MxcImageState extends ConsumerState<MxcImage> {
     if (oldWidget.uri != widget.uri ||
         oldWidget.size != widget.size ||
         oldWidget.thumbnailMethod != widget.thumbnailMethod ||
-        oldWidget.animated != widget.animated) {
+        oldWidget.animated != widget.animated ||
+        oldWidget.cacheManager != widget.cacheManager) {
       _resetRetry(bumpNonce: true);
     }
   }
@@ -194,10 +200,18 @@ class _MxcImageState extends ConsumerState<MxcImage> {
     _retryTimer = Timer(delay, () async {
       if (evictUrl != null && evictUrl.isNotEmpty) {
         try {
+          final cacheManager = widget.cacheManager;
           final evict =
               widget.evictCache ??
-              ((String url, {String? cacheKey}) =>
-                  CachedNetworkImage.evictFromCache(url, cacheKey: cacheKey));
+              (cacheManager != null
+                  ? (String url, {String? cacheKey}) async {
+                      await cacheManager.removeFile(cacheKey ?? url);
+                    }
+                  : (String url, {String? cacheKey}) =>
+                        CachedNetworkImage.evictFromCache(
+                          url,
+                          cacheKey: cacheKey,
+                        ));
           await _dedupedEvict(
             url: evictUrl,
             cacheKey: evictCacheKey,
@@ -297,6 +311,7 @@ class _MxcImageState extends ConsumerState<MxcImage> {
           key: ValueKey('$cacheKey#$_reloadNonce'),
           imageUrl: url,
           cacheKey: cacheKey,
+          cacheManager: widget.cacheManager,
           httpHeaders: headers,
           fit: widget.fit,
           fadeInDuration: const Duration(milliseconds: 120),

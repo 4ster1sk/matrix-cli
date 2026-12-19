@@ -1,5 +1,6 @@
 // MxcImage 再試行・MvAvatar プロフィールフォールバック・音声参加者プロフィール更新（Issue #24）のテスト。
 
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,15 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../chat/attachment_cache_test_helpers.dart';
 
 class _MockClient extends Mock implements Client {}
+
+class _RecordingCacheManager extends Fake implements BaseCacheManager {
+  final removed = <String>[];
+
+  @override
+  Future<void> removeFile(String key) async {
+    removed.add(key);
+  }
+}
 
 void main() {
   setUpAll(() {
@@ -321,6 +331,53 @@ void main() {
       final query = Uri.parse(requested!).queryParameters;
       expect(query['animated'], 'true');
       expect(query['method'], 'scale');
+    });
+
+    testWidgets('cacheManager を渡すとエラー時のキャッシュ削除に removeFile を使う', (
+      tester,
+    ) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+      final manager = _RecordingCacheManager();
+      var renderCount = 0;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MxcImage(
+                uri: Uri.parse('mxc://example.org/cached'),
+                size: 40,
+                cacheManager: manager,
+                placeholder: const Text('FALLBACK'),
+                retryDelay: (_) => const Duration(milliseconds: 50),
+                resolveUri: (_, _, _) async =>
+                    Uri.parse('https://example.org/media/cached'),
+                imageBuilder: (_, url, cacheKey, _, fallback, onError) {
+                  renderCount++;
+                  if (renderCount == 1) {
+                    onError();
+                    return fallback;
+                  }
+                  return Text('LOADED:$cacheKey');
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('FALLBACK'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pumpAndSettle();
+
+      expect(manager.removed, hasLength(1));
+      expect(manager.removed.single, contains('mxc://example.org/cached@'));
+      expect(find.textContaining('LOADED:'), findsOneWidget);
     });
   });
 
