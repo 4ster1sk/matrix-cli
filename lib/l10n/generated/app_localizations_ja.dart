@@ -47,6 +47,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsTitle => '設定';
 
   @override
+  String get settingsSectionGeneral => '一般';
+
+  @override
   String get settingsSectionAccount => 'アカウント';
 
   @override
@@ -137,6 +140,31 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSecurityVerifyStartFailed => '検証を開始できませんでした';
+
+  @override
+  String get settingsGeneralImageLoadTitle => '画像の読み込み';
+
+  @override
+  String get settingsGeneralImageLoadDescription => 'チャット内の画像を自動で読み込む条件を設定します。';
+
+  @override
+  String get imageAutoLoadAlwaysLabel => '常に自動で読み込む';
+
+  @override
+  String get imageAutoLoadAlwaysDescription => 'Wi-Fi・モバイル回線を問わず画像を自動で読み込みます';
+
+  @override
+  String get imageAutoLoadWifiOnlyLabel => 'Wi-Fi 接続時のみ自動で読み込む';
+
+  @override
+  String get imageAutoLoadWifiOnlyDescription =>
+      'モバイル回線では画像を自動で読み込まず、ボタンから表示します';
+
+  @override
+  String get imageAutoLoadNeverLabel => '自動で読み込まない';
+
+  @override
+  String get imageAutoLoadNeverDescription => 'すべての回線で画像を自動で読み込まず、ボタンから表示します';
 
   @override
   String get settingsChatSendKeyTitle => 'メッセージ送信キー';
@@ -709,6 +737,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatAttachmentRetry => '再試行';
+
+  @override
+  String get chatImageLoadButton => '表示する';
+
+  @override
+  String chatImageLoadButtonWithSize(String size) {
+    return '表示する ($size)';
+  }
 
   @override
   String get chatEncrypted => '暗号化';

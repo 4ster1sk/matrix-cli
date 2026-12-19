@@ -3,6 +3,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
+import 'package:sardry/features/settings/general_settings.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
 import 'package:sardry/features/voice/voice_models.dart';
@@ -189,6 +190,29 @@ void main() {
         expect(
           (await c.read(chatSettingsProvider.future)).sendKeyMode,
           SendKeyMode.enter,
+          reason: raw,
+        );
+      }
+    });
+  });
+
+  group('GeneralSettingsNotifier.build', () {
+    test('Map 以外の JSON や型が不正な imageAutoLoadMode は既定値になる', () async {
+      for (final raw in [
+        '{broken',
+        '[]',
+        '"text"',
+        'null',
+        '{"imageAutoLoadMode": 1}',
+        '{"imageAutoLoadMode": "unknown"}',
+        '{"imageAutoLoadMode": ["wifiOnly"]}',
+      ]) {
+        SharedPreferences.setMockInitialValues({'general_settings.v1': raw});
+        final c = ProviderContainer();
+        addTearDown(c.dispose);
+        expect(
+          (await c.read(generalSettingsProvider.future)).imageAutoLoadMode,
+          ImageAutoLoadMode.always,
           reason: raw,
         );
       }

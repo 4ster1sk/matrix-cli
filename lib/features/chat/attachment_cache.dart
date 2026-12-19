@@ -129,6 +129,19 @@ class AttachmentCache {
     return completer.future;
   }
 
+  /// ネットワーク通信を行わず、有効なキャッシュ済みファイルがあれば返す。
+  Future<File?> getCachedFile(Event event, {required bool thumbnail}) async {
+    if (_cacheInvalidated) return null;
+    final useThumbnail = thumbnail && event.hasThumbnail;
+    final key = _attachmentKey(event, useThumbnail: useThumbnail);
+    final generation = _generation;
+    final cached = await _synchronized(
+      () async => _cacheInvalidated ? null : _cachedFile(key),
+    );
+    if (generation != _generation) return null;
+    return cached;
+  }
+
   Future<File> load(
     Event event, {
     required bool thumbnail,
@@ -289,6 +302,10 @@ String _fileExtension(MatrixFile file) {
   }
   return 'img';
 }
+
+/// ネットワーク通信を行わず、キャッシュ済みの添付画像があれば返す。
+Future<File?> getCachedAttachmentFile(Event event, {required bool thumbnail}) =>
+    AttachmentCache.instance.getCachedFile(event, thumbnail: thumbnail);
 
 /// 添付画像を取得する。同じイベント・種別のキャッシュがあれば再利用する。
 Future<File> loadAttachmentFile(
