@@ -379,6 +379,12 @@ abstract class AppLocalizations {
   /// **'モバイル回線では画像を自動で読み込まず、ボタンから表示します'**
   String get imageAutoLoadWifiOnlyDescription;
 
+  /// No description provided for @imageAutoLoadWifiOnlyMobileOnly.
+  ///
+  /// In ja, this message translates to:
+  /// **'モバイル端末（Android / iOS）でのみ選択できます'**
+  String get imageAutoLoadWifiOnlyMobileOnly;
+
   /// No description provided for @imageAutoLoadNeverLabel.
   ///
   /// In ja, this message translates to:

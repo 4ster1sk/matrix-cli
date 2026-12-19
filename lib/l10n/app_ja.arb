@@ -67,6 +67,7 @@
   "imageAutoLoadAlwaysDescription": "Wi-Fi・モバイル回線を問わず画像を自動で読み込みます",
   "imageAutoLoadWifiOnlyLabel": "Wi-Fi 接続時のみ自動で読み込む",
   "imageAutoLoadWifiOnlyDescription": "モバイル回線では画像を自動で読み込まず、ボタンから表示します",
+  "imageAutoLoadWifiOnlyMobileOnly": "モバイル端末（Android / iOS）でのみ選択できます",
   "imageAutoLoadNeverLabel": "自動で読み込まない",
   "imageAutoLoadNeverDescription": "すべての回線で画像を自動で読み込まず、ボタンから表示します",
   "settingsGeneralVoiceTitle": "ボイスチャット",
