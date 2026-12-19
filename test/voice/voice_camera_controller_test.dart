@@ -40,12 +40,14 @@ class _FakeCameraNetworkMonitor implements CameraNetworkMonitor {
 
   CameraNetworkType _current;
   bool throwOnCurrent;
+  Future<CameraNetworkType> Function()? onCurrentNetwork;
   final _controller = StreamController<CameraNetworkType>.broadcast();
 
   bool get hasListener => _controller.hasListener;
 
   @override
   Future<CameraNetworkType> currentNetwork() async {
+    if (onCurrentNetwork != null) return onCurrentNetwork!();
     if (throwOnCurrent) throw StateError('network check failed');
     return _current;
   }
@@ -1088,6 +1090,117 @@ void main() {
       expect(callCount, 2);
       expect(encoding.maxBitrate, 900000);
       expect(encoding.maxFramerate, 20);
+    });
+
+    test('開始直後の回線再確認は、待機中に届いた新しい回線イベントを上書きしない', () async {
+      final track = cameraTrack();
+      final sender = _MockRtpSender();
+      final encoding = rtc.RTCRtpEncoding(
+        maxBitrate: 3000000,
+        maxFramerate: 30,
+      );
+      final params = rtc.RTCRtpParameters(encodings: [encoding]);
+      when(() => track.sender).thenReturn(sender);
+      when(() => sender.parameters).thenReturn(params);
+      when(() => sender.setParameters(any())).thenAnswer((_) async => true);
+
+      final reconcileGate = Completer<CameraNetworkType>();
+      var currentCalls = 0;
+      final monitor = _FakeCameraNetworkMonitor(
+        initial: CameraNetworkType.wifi,
+      );
+      monitor.onCurrentNetwork = () {
+        currentCalls++;
+        // 1 回目（キャプチャ前）・2 回目（publish 前）は Wi-Fi、
+        // 3 回目（開始直後の再確認）だけ待機させて競合を作る。
+        if (currentCalls <= 2) return Future.value(CameraNetworkType.wifi);
+        return reconcileGate.future;
+      };
+      addTearDown(monitor.close);
+
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings().withCameraQuality(
+          CameraNetworkType.mobile,
+          const CameraQualityProfile(fps: 20, bitrateKbps: 1100),
+        ),
+        factory: (options) => defaultFactory(options, track: track),
+        networkMonitor: monitor,
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room);
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenAnswer((_) async => publication);
+
+      await vc.setCameraEnabled(true);
+      expect(currentCalls, 3);
+
+      // 再確認の待機中にモバイル回線へ切り替わる。
+      monitor.emit(CameraNetworkType.mobile);
+      await Future<void>.delayed(Duration.zero);
+      expect(encoding.maxBitrate, 1100000);
+      expect(encoding.maxFramerate, 20);
+
+      // 古い Wi-Fi 結果が遅れて返っても、新しいモバイル設定を上書きしない。
+      reconcileGate.complete(CameraNetworkType.wifi);
+      await Future<void>.delayed(Duration.zero);
+      expect(encoding.maxBitrate, 1100000);
+      expect(encoding.maxFramerate, 20);
+      verify(() => sender.setParameters(params)).called(1);
+    });
+
+    test('encodings が空のときに起きた回線切替・設定変更も、確立後のリトライで反映される', () async {
+      final track = cameraTrack();
+      final sender = _MockRtpSender();
+      final emptyParams = rtc.RTCRtpParameters(encodings: []);
+      final encoding = rtc.RTCRtpEncoding(
+        maxBitrate: 3000000,
+        maxFramerate: 30,
+      );
+      final readyParams = rtc.RTCRtpParameters(encodings: [encoding]);
+      var ready = false;
+      when(() => track.sender).thenReturn(sender);
+      when(() => sender.parameters)
+          .thenAnswer((_) => ready ? readyParams : emptyParams);
+      when(() => sender.setParameters(any())).thenAnswer((_) async => true);
+
+      final monitor = _FakeCameraNetworkMonitor(
+        initial: CameraNetworkType.wifi,
+      );
+      addTearDown(monitor.close);
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings().withCameraQuality(
+          CameraNetworkType.mobile,
+          const CameraQualityProfile(fps: 24, bitrateKbps: 900),
+        ),
+        factory: (options) => defaultFactory(options, track: track),
+        networkMonitor: monitor,
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room);
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenAnswer((_) async => publication);
+
+      await vc.setCameraEnabled(true);
+
+      // encodings 未確立の状態でモバイル回線へ切り替わる。
+      monitor.emit(CameraNetworkType.mobile);
+      await Future<void>.delayed(Duration.zero);
+      verifyNever(() => sender.setParameters(any()));
+
+      // その後ネゴシエーションが完了して encodings が確立すると自動再適用される。
+      ready = true;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(encoding.maxBitrate, 900000);
+      expect(encoding.maxFramerate, 24);
+      verify(() => sender.setParameters(readyParams)).called(1);
     });
   });
 }

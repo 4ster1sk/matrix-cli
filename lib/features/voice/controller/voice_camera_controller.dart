@@ -150,6 +150,17 @@ class VoiceCameraController {
   bool _applyingEncoding = false;
   bool _pendingEncodingApply = false;
 
+  /// `onNetworkChanged` の処理世代。開始直後の再確認が新しいイベントを
+  /// 古い結果で上書きしないために使う。
+  int _networkEventSeq = 0;
+
+  /// `sender` / `encodings` 未確立時に再適用するためのリトライタイマー。
+  Timer? _encodingRetryTimer;
+  int _encodingRetryCount = 0;
+
+  static const int _maxEncodingRetryCount = 8;
+  static const Duration _encodingRetryDelay = Duration(milliseconds: 250);
+
   /// ローカルカメラを配信しているか。
   bool get isActive => _track != null;
 
@@ -242,6 +253,7 @@ class VoiceCameraController {
     _busy = false;
     _startingFacing = null;
     _cancelNetworkMonitor();
+    _cancelEncodingRetry();
     final track = _track;
     _track = null;
     // 退出時は removePublishedTrack が room の切断と競合するため呼ばず、端末だけ解放する。
@@ -310,6 +322,17 @@ class VoiceCameraController {
       await disposeLocalTrack(track);
       throw const VoiceCameraException(VoiceCameraErrorCode.unavailable);
     }
+    // 権限ダイアログ等で `_trackFactory` が待たされた間に回線が変わっている場合、
+    // publish 直前の最新回線でエンコーディングを組む。
+    try {
+      network = await _networkMonitor.currentNetwork();
+    } on Object catch (e) {
+      log('voice').fine('カメラ publish 前の回線種別再取得に失敗しました', e);
+    }
+    if (shouldAbort()) {
+      await disposeLocalTrack(track);
+      return;
+    }
     lk.LocalTrackPublication<lk.LocalVideoTrack> publication;
     try {
       publication = await local.publishVideoTrack(
@@ -349,6 +372,7 @@ class VoiceCameraController {
 
   Future<void> _stopLocalCamera() async {
     _cancelNetworkMonitor();
+    _cancelEncodingRetry();
     // 先にフィールドを空にし、停止待ちの間に再開始・参照されないようにする。
     final track = _track;
     final publication = track == null
@@ -436,7 +460,7 @@ class VoiceCameraController {
   /// 設定変更と回線切替が重なっても `sender.setParameters` とロールバックが
   /// 競合しないよう、実行を直列化して常に最新の設定・回線種別を適用する。
   /// simulcast を使わない設定なのでエンコーディングは 1 つ。ネゴシエーション前などで
-  /// `encodings` が空の場合は何もしない（その場合は次回開始時の publishOptions が効く）。
+  /// `sender` や `encodings` が未確立の場合は短時間リトライして確立後に反映する。
   Future<void> applyEncoding(BroadcastSettings settings) async {
     _pendingEncodingApply = true;
     if (_applyingEncoding) return;
@@ -444,22 +468,39 @@ class VoiceCameraController {
     try {
       while (_pendingEncodingApply) {
         _pendingEncodingApply = false;
-        await _applyEncodingOnce(_broadcastSettings());
+        final track = _track;
+        if (track == null) {
+          _cancelEncodingRetry();
+          return;
+        }
+        final ready = await _applyEncodingOnce(_broadcastSettings(), track);
+        if (ready) {
+          _cancelEncodingRetry();
+        } else if (identical(_track, track)) {
+          _scheduleEncodingRetry(_generation(), track);
+        }
       }
     } finally {
       _applyingEncoding = false;
     }
   }
 
-  Future<void> _applyEncodingOnce(BroadcastSettings settings) async {
-    final sender = _track?.sender;
-    if (sender == null) return;
+  /// `sender` / `encodings` が利用可能なら適用して true、未確立なら false を返す。
+  Future<bool> _applyEncodingOnce(
+    BroadcastSettings settings,
+    lk.LocalVideoTrack track,
+  ) async {
+    final sender = track.sender;
+    if (sender == null) {
+      log('voice').fine('カメラの sender が未確立のため、エンコーディング反映を保留します');
+      return false;
+    }
     try {
       final params = sender.parameters;
       final encodings = params.encodings;
       if (encodings == null || encodings.isEmpty) {
-        log('voice').fine('カメラのエンコーディングがまだ無いため、設定の即時反映をスキップします');
-        return;
+        log('voice').fine('カメラのエンコーディングが未確立のため、設定の即時反映を保留します');
+        return false;
       }
       final quality = settings.cameraQualityFor(_networkType);
       final maxBitrate =
@@ -487,7 +528,7 @@ class VoiceCameraController {
           changed = true;
         }
       }
-      if (!changed) return;
+      if (!changed) return true;
       try {
         final result = await sender.setParameters(params);
         if (!result) {
@@ -501,12 +542,34 @@ class VoiceCameraController {
     } on Object catch (e) {
       log('voice').warning('カメラのビットレート・フレームレートの反映に失敗しました', e);
     }
+    return true;
+  }
+
+  void _scheduleEncodingRetry(int gen, lk.LocalVideoTrack track) {
+    if (_encodingRetryTimer != null) return;
+    if (_encodingRetryCount >= _maxEncodingRetryCount) {
+      log('voice').fine('カメラのエンコーディング未確立リトライ上限に達したため次回開始時に反映します');
+      return;
+    }
+    _encodingRetryCount++;
+    _encodingRetryTimer = Timer(_encodingRetryDelay, () {
+      _encodingRetryTimer = null;
+      if (gen != _generation() || !identical(_track, track)) return;
+      unawaited(applyEncoding(_broadcastSettings()));
+    });
+  }
+
+  void _cancelEncodingRetry() {
+    _encodingRetryTimer?.cancel();
+    _encodingRetryTimer = null;
+    _encodingRetryCount = 0;
   }
 
   Future<void> _reconcileNetworkAfterStart(
     int gen,
     lk.LocalVideoTrack track,
   ) async {
+    final seq = _networkEventSeq;
     CameraNetworkType current;
     try {
       current = await _networkMonitor.currentNetwork();
@@ -515,6 +578,8 @@ class VoiceCameraController {
       return;
     }
     if (gen != _generation() || !identical(_track, track)) return;
+    // 待機中に新しい回線イベントが処理済みなら古い再確認結果を破棄する。
+    if (seq != _networkEventSeq) return;
     if (current == _networkType) return;
     _networkType = current;
     await applyEncoding(_broadcastSettings());
@@ -525,6 +590,7 @@ class VoiceCameraController {
     _networkSub = _networkMonitor.onNetworkChanged.listen(
       (next) {
         if (gen != _generation() || !identical(_track, track)) return;
+        _networkEventSeq++;
         if (next == _networkType) return;
         _networkType = next;
         unawaited(applyEncoding(_broadcastSettings()));
