@@ -85,6 +85,7 @@ NotificationService _createService({
   required List<String> opened,
   bool? supportsLaunchDetails,
   bool? dedupeLaunchResponse,
+  Duration? launchEchoTimeout,
 }) {
   final service = NotificationService(
     client: client,
@@ -94,6 +95,7 @@ NotificationService _createService({
     plugin: plugin,
     supportsLaunchDetails: supportsLaunchDetails ?? true,
     dedupeLaunchResponse: dedupeLaunchResponse ?? false,
+    launchEchoTimeout: launchEchoTimeout,
   );
   addTearDown(service.dispose);
   return service;
@@ -244,6 +246,49 @@ void main() {
 
       // 重複を 1 回捨てた後は、通常の通知タップを処理する。
       plugin.onResponse?.call(_response('!other:example.org'));
+      expect(opened, ['!room:example.org', '!other:example.org']);
+    });
+
+    test('Windows で起動通知のエコーが来なくても猶予時間後に同じルームを開ける', () async {
+      final plugin = _fakePlugin()
+        ..launchDetails = _launch('!room:example.org');
+      final opened = <String>[];
+      final service = _createService(
+        client: _testClient(),
+        plugin: plugin,
+        opened: opened,
+        dedupeLaunchResponse: true,
+        launchEchoTimeout: const Duration(milliseconds: 20),
+      );
+
+      await service.start();
+      expect(opened, ['!room:example.org']);
+
+      // エコーが来ないまま猶予時間を過ぎたら、以降のタップは通常どおり開く。
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      plugin.onResponse?.call(_response('!room:example.org'));
+      expect(opened, ['!room:example.org', '!room:example.org']);
+    });
+
+    test('Windows で別ルームの応答が先に来ても遅れて届いた起動通知のエコーを開き直さない', () async {
+      final plugin = _fakePlugin()
+        ..launchDetails = _launch('!room:example.org');
+      final opened = <String>[];
+      final service = _createService(
+        client: _testClient(),
+        plugin: plugin,
+        opened: opened,
+        dedupeLaunchResponse: true,
+      );
+
+      await service.start();
+      expect(opened, ['!room:example.org']);
+
+      plugin.onResponse?.call(_response('!other:example.org'));
+      expect(opened, ['!room:example.org', '!other:example.org']);
+
+      // 遅れて届いた起動ルームのエコーは重複として捨てる。
+      plugin.onResponse?.call(_response('!room:example.org'));
       expect(opened, ['!room:example.org', '!other:example.org']);
     });
 
