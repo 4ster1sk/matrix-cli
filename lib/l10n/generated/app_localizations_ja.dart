@@ -1,0 +1,1701 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Japanese (`ja`).
+class AppLocalizationsJa extends AppLocalizations {
+  AppLocalizationsJa([String locale = 'ja']) : super(locale);
+
+  @override
+  String get appSyncing => '同期しています…';
+
+  @override
+  String get commonCancel => 'キャンセル';
+
+  @override
+  String get commonSave => '保存';
+
+  @override
+  String get commonClose => '閉じる';
+
+  @override
+  String get commonDone => '完了';
+
+  @override
+  String get sendKeyEnterLabel => 'Enter で送信';
+
+  @override
+  String get sendKeyEnterDescription => 'Enter で送信、Shift+Enter で改行（既定）';
+
+  @override
+  String get sendKeyCtrlEnterLabel => 'Ctrl+Enter で送信';
+
+  @override
+  String get sendKeyCtrlEnterDescription =>
+      'Ctrl+Enter（macOS では Cmd+Enter）で送信、Enter で改行';
+
+  @override
+  String get sendKeyShiftEnterLabel => 'Shift+Enter で送信';
+
+  @override
+  String get sendKeyShiftEnterDescription => 'Shift+Enter で送信、Enter で改行';
+
+  @override
+  String get settingsTitle => '設定';
+
+  @override
+  String get settingsSectionAccount => 'アカウント';
+
+  @override
+  String get settingsSectionSecurity => '暗号化とデバイス';
+
+  @override
+  String get settingsSectionChat => 'チャット';
+
+  @override
+  String get settingsSectionLanguage => '言語';
+
+  @override
+  String get settingsSectionVoice => '音声';
+
+  @override
+  String get settingsSectionCamera => 'カメラ';
+
+  @override
+  String get settingsSectionScreenShare => '画面共有';
+
+  @override
+  String get settingsSectionNotifications => '通知';
+
+  @override
+  String get settingsSectionAbout => 'このアプリについて';
+
+  @override
+  String get settingsLogoutConfirmTitle => 'ログアウトしますか？';
+
+  @override
+  String get settingsLogoutConfirmBody =>
+      'リカバリーキーを保存していない場合、暗号化されたメッセージが読めなくなることがあります。';
+
+  @override
+  String get settingsLogoutAction => 'ログアウト';
+
+  @override
+  String settingsLogoutFailed(String error) {
+    return 'ログアウトできませんでした: $error';
+  }
+
+  @override
+  String settingsAccountDevice(String deviceName, String deviceId) {
+    return 'デバイス: $deviceName ($deviceId)';
+  }
+
+  @override
+  String get settingsAccountDisplayName => '表示名';
+
+  @override
+  String get settingsAccountDisplayNameChanged => '変更しました';
+
+  @override
+  String get settingsAccountDisplayNameChangeFailed => '表示名を変更できませんでした';
+
+  @override
+  String get settingsSecurityReadyWithBackup => 'このデバイスは検証済みで、鍵のバックアップが有効です';
+
+  @override
+  String get settingsSecurityReadyNoBackup => 'このデバイスは検証済みです（鍵のバックアップは未設定）';
+
+  @override
+  String get settingsSecurityUnverified => 'このデバイスは未検証です';
+
+  @override
+  String get settingsSecurityNotInitialized => '暗号化の鍵がまだ設定されていません';
+
+  @override
+  String get settingsSecurityUnavailable => '暗号化ライブラリを読み込めません';
+
+  @override
+  String get settingsSecurityChecking => '確認しています…';
+
+  @override
+  String get settingsSecuritySetup => '設定する';
+
+  @override
+  String get settingsSecurityVerifyOtherDevice => '他のデバイスを検証';
+
+  @override
+  String get settingsSecurityOwnDevices => '自分のデバイス';
+
+  @override
+  String get settingsSecurityThisDevice => '（このデバイス）';
+
+  @override
+  String get settingsSecurityVerify => '検証';
+
+  @override
+  String get settingsSecurityVerifyStartFailed => '検証を開始できませんでした';
+
+  @override
+  String get settingsChatSendKeyTitle => 'メッセージ送信キー';
+
+  @override
+  String get settingsChatImeNote => '日本語などの IME 変換中は、変換確定の Enter で送信されません。';
+
+  @override
+  String get settingsLanguageTitle => '言語';
+
+  @override
+  String get settingsLanguageDescription =>
+      '表示言語を選択します。システムに従う場合は OS の設定が使われます。';
+
+  @override
+  String get settingsLanguageSystem => 'システムに従う';
+
+  @override
+  String get settingsLanguageSystemSub => 'システムの言語設定に従います';
+
+  @override
+  String get settingsNotificationsShow => '通知を表示';
+
+  @override
+  String get settingsNotificationsShowSub => '新着メッセージをデスクトップ / 端末の通知で知らせます';
+
+  @override
+  String get settingsNotificationsMentionsOnly => 'メンションと DM だけ';
+
+  @override
+  String get settingsNotificationsMentionsOnlySub =>
+      'グループのチャンネルは @メンションされたときだけ通知します';
+
+  @override
+  String get settingsNotificationsSound => '通知音';
+
+  @override
+  String get settingsNotificationsSoundSub => '通知と一緒に音を鳴らします';
+
+  @override
+  String get settingsNotificationsCloseToTray => '閉じるとトレイに格納';
+
+  @override
+  String get settingsNotificationsCloseToTraySub =>
+      'ウィンドウを閉じてもアプリと通話を続けます（終了はトレイのメニューから）';
+
+  @override
+  String get settingsNotificationsFocusedNote => '表示中のチャンネルにフォーカスがあるときは通知しません。';
+
+  @override
+  String get settingsAboutDescription => 'Discord 風の Matrix クライアント（チャット・音声通話）。';
+
+  @override
+  String get settingsAboutLicense => 'ライセンス: AGPL-3.0-or-later';
+
+  @override
+  String get settingsAboutCredits =>
+      'matrix Dart SDK（AGPL-3.0）、livekit_client（Apache-2.0）ほかを使用しています。';
+
+  @override
+  String get settingsAboutOpenSourceLicenses => 'オープンソースライセンス';
+
+  @override
+  String get shellWelcomeTitle => 'チャンネルを選んでください';
+
+  @override
+  String get shellWelcomeBody => '左のサイドバーからチャンネルまたは DM を開きます';
+
+  @override
+  String get authTagline => 'Matrix のチャットと音声通話';
+
+  @override
+  String get authHomeserverLabel => 'ホームサーバー';
+
+  @override
+  String get authHomeserverHelp => 'matrix.org などの公開サーバー、または自分のサーバーのアドレス';
+
+  @override
+  String get authContinue => '続ける';
+
+  @override
+  String get authChange => '変更';
+
+  @override
+  String get authCheckingServer => 'サーバーを確認しています…';
+
+  @override
+  String get authCompleteBrowserLogin => 'ブラウザでログインを完了してください…';
+
+  @override
+  String get authLoggingIn => 'ログインしています…';
+
+  @override
+  String get authNoLoginMethod => 'このサーバーで使えるログイン方式がありません';
+
+  @override
+  String get authBrowserLogin => 'ブラウザでログイン';
+
+  @override
+  String get authOauthDescription => 'OAuth 2.0。パスワードはこのアプリに渡りません（推奨）';
+
+  @override
+  String get authSsoLogin => 'SSO でログイン';
+
+  @override
+  String authSsoProviderLogin(String provider) {
+    return '$provider でログイン';
+  }
+
+  @override
+  String get authPasswordLogin => 'パスワードでログイン';
+
+  @override
+  String get authUsernameHint => 'ユーザー名（@user:server も可）';
+
+  @override
+  String get authPasswordHint => 'パスワード';
+
+  @override
+  String get authLoginAction => 'ログイン';
+
+  @override
+  String get authErrorForbidden => 'ユーザー名またはパスワードが違います';
+
+  @override
+  String get authErrorUserDeactivated => 'このアカウントは無効化されています';
+
+  @override
+  String get authErrorLimitExceeded => '試行回数が多すぎます。しばらく待ってからやり直してください';
+
+  @override
+  String get authHomeserverRequired => 'ホームサーバーを入力してください';
+
+  @override
+  String authHomeserverInvalidUrl(String input) {
+    return 'URL として解釈できません: $input';
+  }
+
+  @override
+  String get authPageSuccessTitle => 'ログインしました';
+
+  @override
+  String authPageSuccessBody(String appName) {
+    return '$appName に戻ってください。このタブは閉じてかまいません。';
+  }
+
+  @override
+  String get authPageFailureTitle => 'ログインできませんでした';
+
+  @override
+  String get authBrowserNoResponse => 'ブラウザからの応答がありません';
+
+  @override
+  String authBrowserOpenFailed(String uri) {
+    return 'ブラウザを開けません: $uri';
+  }
+
+  @override
+  String get authMissingAuthCode => '認可コードを受け取れませんでした';
+
+  @override
+  String get authMissingLoginToken => 'ログイントークンを受け取れませんでした';
+
+  @override
+  String spacesCreateChannelTitle(String space) {
+    return '「$space」にチャンネルを作成';
+  }
+
+  @override
+  String get spacesChannelKindText => 'テキスト';
+
+  @override
+  String get spacesChannelKindVoice => 'ボイス';
+
+  @override
+  String get spacesChannelNameHint => 'チャンネル名';
+
+  @override
+  String get spacesChannelEncrypted => 'エンドツーエンド暗号化';
+
+  @override
+  String get spacesChannelEncryptionIrreversible => 'あとから無効にはできません';
+
+  @override
+  String get spacesCreate => '作成';
+
+  @override
+  String spacesCreateChannelFailed(String error) {
+    return 'チャンネルを作成できませんでした: $error';
+  }
+
+  @override
+  String get spacesTitle => 'スペース';
+
+  @override
+  String get spacesTabCreate => '作成する';
+
+  @override
+  String get spacesTabJoin => '参加する';
+
+  @override
+  String get spacesNameHint => 'スペースの名前（例: 開発チーム）';
+
+  @override
+  String get spacesJoinHint => '#space:matrix.org または https://matrix.to/#/…';
+
+  @override
+  String get spacesJoin => '参加';
+
+  @override
+  String spacesActionFailed(String error) {
+    return 'できませんでした: $error';
+  }
+
+  @override
+  String get spacesDmTitle => 'ダイレクトメッセージ';
+
+  @override
+  String get spacesDmStart => '開始';
+
+  @override
+  String get spacesDmInvalidUserId => 'ユーザー ID は @user:server の形式で入力してください';
+
+  @override
+  String spacesDmStartFailed(String error) {
+    return 'DM を開始できませんでした: $error';
+  }
+
+  @override
+  String get spacesDefaultTextCategory => 'テキストチャンネル';
+
+  @override
+  String get spacesDefaultVoiceCategory => 'ボイスチャンネル';
+
+  @override
+  String get shellSpaceNotFound => 'スペースが見つかりません';
+
+  @override
+  String get shellSpaceMenu => 'スペースのメニュー';
+
+  @override
+  String get shellInviteLink => '招待リンク';
+
+  @override
+  String get shellClose => '閉じる';
+
+  @override
+  String get shellLeaveSpaceFailed => 'スペースから退出できませんでした';
+
+  @override
+  String get shellCreateTextChannel => 'テキストチャンネルを作成';
+
+  @override
+  String get shellCreateVoiceChannel => 'ボイスチャンネルを作成';
+
+  @override
+  String get shellLeaveSpace => 'スペースから退出';
+
+  @override
+  String get shellJoinChannelFailed => 'チャンネルに参加できませんでした';
+
+  @override
+  String get shellJoin => '参加';
+
+  @override
+  String shellParticipantCount(int count) {
+    return '$count人';
+  }
+
+  @override
+  String get shellHome => 'ホーム';
+
+  @override
+  String shellInviteSection(int count) {
+    return '招待 — $count';
+  }
+
+  @override
+  String get shellDirectMessages => '▼ ダイレクトメッセージ';
+
+  @override
+  String get shellNoDms => 'まだ DM はありません';
+
+  @override
+  String get shellOtherRooms => '▼ その他のルーム';
+
+  @override
+  String get shellMembersTab => 'メンバー';
+
+  @override
+  String get shellThreadsTab => 'スレッド';
+
+  @override
+  String get shellThreadHint => 'メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。';
+
+  @override
+  String shellSelf(String name) {
+    return '$name (自分)';
+  }
+
+  @override
+  String shellInCall(String call) {
+    return '$callに参加中';
+  }
+
+  @override
+  String shellInCallMuted(String call) {
+    return '$callに参加中（消音）';
+  }
+
+  @override
+  String shellOnlineSection(int count) {
+    return 'オンライン — $count';
+  }
+
+  @override
+  String shellOfflineSection(int count) {
+    return 'オフライン — $count';
+  }
+
+  @override
+  String shellMembersSection(int count) {
+    return 'メンバー — $count';
+  }
+
+  @override
+  String get shellRoomInfo => 'ルーム情報';
+
+  @override
+  String get shellEncryption => '暗号化';
+
+  @override
+  String get shellEncryptionMegolm => 'Megolm';
+
+  @override
+  String get shellEncryptionNone => 'なし';
+
+  @override
+  String get shellServer => 'サーバー';
+
+  @override
+  String get shellHomeTooltip => 'ホーム（ダイレクトメッセージ）';
+
+  @override
+  String get shellAddSpace => 'スペースを作成・参加';
+
+  @override
+  String get shellSettings => '設定';
+
+  @override
+  String get shellLogout => 'ログアウト';
+
+  @override
+  String get shellVoiceConnected => '音声接続済み';
+
+  @override
+  String get shellVoiceConnecting => '接続しています…';
+
+  @override
+  String get shellVoiceReconnecting => '再接続しています…';
+
+  @override
+  String get shellVoiceFailed => '接続に失敗しました';
+
+  @override
+  String get shellVoiceDisconnected => '未接続';
+
+  @override
+  String get shellVoiceDisconnect => '切断';
+
+  @override
+  String get shellVoiceMute => 'ミュート';
+
+  @override
+  String get shellVoiceUnmute => 'ミュート解除';
+
+  @override
+  String get shellVoiceDeafen => 'スピーカーミュート';
+
+  @override
+  String get shellVoiceUndeafen => 'スピーカーミュート解除';
+
+  @override
+  String get shellVoiceSettings => '音声設定';
+
+  @override
+  String get chatTimeJustNow => 'たった今';
+
+  @override
+  String chatTimeMinutesAgo(int minutes) {
+    return '$minutes分前';
+  }
+
+  @override
+  String chatTimeYesterday(String time) {
+    return '昨日 $time';
+  }
+
+  @override
+  String chatTimeThisYear(int month, int day, String time) {
+    return '$month/$day $time';
+  }
+
+  @override
+  String chatTimeOtherYear(int year, int month, int day, String time) {
+    return '$year/$month/$day $time';
+  }
+
+  @override
+  String chatDateSeparator(int year, int month, int day) {
+    return '$year年$month月$day日';
+  }
+
+  @override
+  String get chatEditedSuffix => '・ 編集済';
+
+  @override
+  String get chatEditedMarker => '（編集済）';
+
+  @override
+  String chatThreadReplyCount(int count) {
+    return '$count件の返信';
+  }
+
+  @override
+  String chatThreadLastUpdated(String time) {
+    return '最終更新 $time';
+  }
+
+  @override
+  String get chatMessageRedacted => 'メッセージは削除されました';
+
+  @override
+  String get chatMessageUndecryptable => 'このメッセージを復号できません（鍵を待っています）';
+
+  @override
+  String get chatSendFailed => '送信できませんでした';
+
+  @override
+  String get chatResendFailed => '再送できませんでした';
+
+  @override
+  String get chatResend => '再送';
+
+  @override
+  String get chatDiscardFailed => '破棄できませんでした';
+
+  @override
+  String get chatDiscard => '破棄';
+
+  @override
+  String chatSystemRoomCreated(String who) {
+    return '$who がルームを作成しました';
+  }
+
+  @override
+  String chatSystemRoomNameChanged(String who, String name) {
+    return '$who がルーム名を「$name」に変更しました';
+  }
+
+  @override
+  String chatSystemRoomTopicChanged(String who) {
+    return '$who がトピックを変更しました';
+  }
+
+  @override
+  String chatSystemEncryptionEnabled(String who) {
+    return '$who がエンドツーエンド暗号化を有効にしました';
+  }
+
+  @override
+  String chatSystemJoined(String target) {
+    return '$target が参加しました';
+  }
+
+  @override
+  String chatSystemDeclinedInvite(String target) {
+    return '$target が招待を辞退しました';
+  }
+
+  @override
+  String chatSystemKicked(String who, String target) {
+    return '$who が $target を退出させました';
+  }
+
+  @override
+  String chatSystemLeft(String target) {
+    return '$target が退出しました';
+  }
+
+  @override
+  String chatSystemInvited(String who, String target) {
+    return '$who が $target を招待しました';
+  }
+
+  @override
+  String chatSystemBanned(String who, String target) {
+    return '$who が $target をBANしました';
+  }
+
+  @override
+  String chatSystemMembershipChanged(String target) {
+    return '$target のメンバー状態が変わりました';
+  }
+
+  @override
+  String get chatRoomNotFound => 'ルームが見つかりません';
+
+  @override
+  String get chatCallChat => '通話チャット';
+
+  @override
+  String get chatOpenFullscreen => 'チャットを全画面で開く';
+
+  @override
+  String get chatCloseSidePane => 'チャットサイドペインを閉じる';
+
+  @override
+  String get chatCallView => '通話画面';
+
+  @override
+  String get chatThreads => 'スレッド';
+
+  @override
+  String get chatMembers => 'メンバー';
+
+  @override
+  String chatTimelineLoadFailed(String error) {
+    return '読み込めません: $error';
+  }
+
+  @override
+  String get chatLoadOlderMessages => '過去のメッセージを読み込む';
+
+  @override
+  String chatRoomWelcome(String room) {
+    return '#$room へようこそ';
+  }
+
+  @override
+  String get chatRoomStartBody => 'ここがこのチャンネルの始まりです。';
+
+  @override
+  String get chatInviteBody => 'このルームに招待されています。';
+
+  @override
+  String get chatDeclineInviteFailed => '招待を辞退できませんでした';
+
+  @override
+  String get chatDeclineInvite => '辞退';
+
+  @override
+  String get chatJoinRoomFailed => 'ルームに参加できませんでした';
+
+  @override
+  String get chatJoin => '参加';
+
+  @override
+  String get chatDownload => 'ダウンロード';
+
+  @override
+  String get chatChooseSaveLocation => '保存先を選択';
+
+  @override
+  String chatSavedFile(String name) {
+    return '保存しました: $name';
+  }
+
+  @override
+  String chatSaveFileFailed(String error) {
+    return '保存できませんでした: $error';
+  }
+
+  @override
+  String get chatEncrypted => '暗号化';
+
+  @override
+  String get chatChooseAttachFile => '添付するファイルを選択';
+
+  @override
+  String chatFileReadFailed(String name, String error) {
+    return 'ファイルを読み込めませんでした ($name): $error';
+  }
+
+  @override
+  String chatFilePickFailed(String error) {
+    return 'ファイルを選択できませんでした: $error';
+  }
+
+  @override
+  String chatSendFailedWithError(String error) {
+    return '送信できませんでした: $error';
+  }
+
+  @override
+  String chatComposerHint(String room) {
+    return '#$room へメッセージを入力… (Markdown / 添付対応)';
+  }
+
+  @override
+  String get chatCannotPostNoEncryption => '暗号化が利用できないため、このチャンネルには投稿できません';
+
+  @override
+  String get chatCannotPost => 'このチャンネルには投稿できません';
+
+  @override
+  String get chatAttachFile => 'ファイルを添付';
+
+  @override
+  String get chatEmoji => '絵文字';
+
+  @override
+  String get chatSend => '送信';
+
+  @override
+  String chatSendWithShortcut(String shortcut) {
+    return '送信 ($shortcut)';
+  }
+
+  @override
+  String chatSaveWithShortcut(String shortcut) {
+    return '保存 ($shortcut)';
+  }
+
+  @override
+  String get chatEditingMessage => 'メッセージを編集中（Esc でキャンセル）';
+
+  @override
+  String chatReplyingTo(String who) {
+    return '$who に返信中';
+  }
+
+  @override
+  String get chatReactionFailed => 'リアクションを送れませんでした';
+
+  @override
+  String get chatDeleteMessageFailed => 'メッセージを削除できませんでした';
+
+  @override
+  String get chatDeleteConfirmTitle => 'メッセージを削除しますか？';
+
+  @override
+  String get chatDeleteConfirmBody => '削除したメッセージは元に戻せません。';
+
+  @override
+  String get chatDelete => '削除';
+
+  @override
+  String get chatReaction => 'リアクション';
+
+  @override
+  String get chatReply => '返信';
+
+  @override
+  String get chatCreateThread => 'スレッドを作成';
+
+  @override
+  String get chatEdit => '編集';
+
+  @override
+  String get chatChooseReaction => 'リアクションを選ぶ';
+
+  @override
+  String get chatCopyText => 'テキストをコピー';
+
+  @override
+  String get chatThreadReplyHint => 'スレッドに返信…';
+
+  @override
+  String get e2eeTitle => 'エンドツーエンド暗号化';
+
+  @override
+  String get e2eeRecoveryKeySaveTitle => 'リカバリーキーを保存してください';
+
+  @override
+  String get e2eeRecoveryKeySaveBody =>
+      '新しいデバイスで過去の暗号化メッセージを読むときに必要です。パスワードマネージャーなど安全な場所に保存してください。';
+
+  @override
+  String get e2eeRecoveryKeyCopied => 'コピーしました';
+
+  @override
+  String get e2eeRecoveryKeyCopy => 'コピー';
+
+  @override
+  String get e2eeSavedConfirm => '安全な場所に保存しました';
+
+  @override
+  String get e2eeUnavailableBody => '暗号化ライブラリを読み込めなかったため、暗号化ルームは利用できません。';
+
+  @override
+  String get e2eeContinue => '続ける';
+
+  @override
+  String get e2eeReadyBody => 'このデバイスは設定済みです。';
+
+  @override
+  String get e2eeNotInitializedOtherDevices =>
+      'このアカウントにはまだクロス署名の鍵がありません（他のデバイスでも未設定です）。ここで鍵を作成すると、他のデバイスはあとでこのデバイスから検証できます。';
+
+  @override
+  String get e2eeNotInitializedBody =>
+      'このアカウントにはまだ暗号化の鍵がありません。鍵を作成し、バックアップ用のリカバリーキーを発行します。';
+
+  @override
+  String get e2eeCreating => '作成しています…';
+
+  @override
+  String get e2eeSetupAction => '暗号化を設定する';
+
+  @override
+  String get e2eeLater => 'あとで';
+
+  @override
+  String get e2eeNeedsRestoreWithSsss =>
+      'このデバイスで暗号化メッセージを読むには、他のデバイスで検証するか、リカバリーキーを入力してください。';
+
+  @override
+  String get e2eeNeedsRestoreOtherDevice =>
+      'このデバイスで暗号化メッセージを読むには、ログイン済みの他のデバイスで検証してください。';
+
+  @override
+  String get e2eeVerifyWithOtherDevice => '他のデバイスで検証';
+
+  @override
+  String get e2eeRecoveryKeyHint => 'リカバリーキー（EsT… の 48 文字）またはパスフレーズ';
+
+  @override
+  String get e2eeRestoring => '復元しています…';
+
+  @override
+  String get e2eeRestoreAction => 'リカバリーキーで復元';
+
+  @override
+  String get e2eeNoRecoveryKey => 'このアカウントにはリカバリーキーが設定されていません。';
+
+  @override
+  String get e2eeResetKey => 'キーを失くした（リセット）';
+
+  @override
+  String get e2eeResetConfirmTitle => '暗号化をリセットしますか？';
+
+  @override
+  String get e2eeResetConfirmBody =>
+      '新しい鍵を作り直します。過去の暗号化メッセージは読めなくなり、他のユーザーには再検証が必要になります。';
+
+  @override
+  String get e2eeResetConfirmAction => 'リセット';
+
+  @override
+  String get e2eeRecoveryKeyRequired => 'リカバリーキーまたはパスフレーズを入力してください';
+
+  @override
+  String get e2eeEncryptionUnavailable => '暗号化が利用できません';
+
+  @override
+  String get e2eeVerifyNoLoginInfo => 'ログイン情報が取得できません';
+
+  @override
+  String get e2eeVerifyDeviceKeysFailed => 'デバイス鍵の取得に失敗しました。少し待ってからもう一度お試しください';
+
+  @override
+  String get e2eeVerifyNoOtherDevice => '検証できる他のデバイスが見つかりません';
+
+  @override
+  String get e2eeVerifyCanceledTitle => '検証を中止しました';
+
+  @override
+  String e2eeVerifyCanceledReason(String reason) {
+    return '理由: $reason';
+  }
+
+  @override
+  String get e2eeVerifyUnknownReason => '不明';
+
+  @override
+  String get e2eeVerifyRequestTitle => '検証のリクエスト';
+
+  @override
+  String e2eeVerifyRequestBody(String userId, String deviceId) {
+    return '$userId（$deviceId）から検証を求められています。';
+  }
+
+  @override
+  String get e2eeVerifyNewDevice => '新しいデバイス';
+
+  @override
+  String get e2eeVerifyReject => '拒否';
+
+  @override
+  String get e2eeVerifyAccept => '受け入れる';
+
+  @override
+  String get e2eeVerifyChooseMethodTitle => '検証方法の選択';
+
+  @override
+  String get e2eeVerifyEmojiChoiceBody => '絵文字を比べて検証します。';
+
+  @override
+  String get e2eeVerifyEmojiAction => '絵文字で検証';
+
+  @override
+  String get e2eeVerifyRecoveryKeyTitle => 'リカバリーキーの確認';
+
+  @override
+  String get e2eeVerifyRecoveryKeyBody =>
+      'クロス署名鍵をロック解除するにはリカバリーキーまたはパスフレーズを入力してください。入力せずにスキップして続行することもできます。';
+
+  @override
+  String get e2eeVerifyRecoveryKeyHint => 'リカバリーキーまたはパスフレーズ';
+
+  @override
+  String get e2eeVerifySkip => 'スキップ';
+
+  @override
+  String get e2eeVerifyUnlock => 'ロック解除';
+
+  @override
+  String get e2eeVerifyEmojiTitle => '絵文字を比べてください';
+
+  @override
+  String get e2eeVerifyEmojiBody => '相手の画面に同じ絵文字が同じ順番で表示されているか確認してください。';
+
+  @override
+  String get e2eeVerifyMismatch => '一致しない';
+
+  @override
+  String get e2eeVerifyMatch => '一致する';
+
+  @override
+  String get e2eeVerifyDoneTitle => '検証しました';
+
+  @override
+  String get e2eeVerifyDoneBody => 'このデバイスは信頼済みになりました。';
+
+  @override
+  String get e2eeVerifyFailedTitle => '検証に失敗しました';
+
+  @override
+  String get e2eeVerifyFailedBody => 'もう一度やり直してください。';
+
+  @override
+  String get e2eeVerifyWaitingTitle => '相手の操作を待っています';
+
+  @override
+  String get e2eeVerifyWaitingBody => 'もう一方のデバイスで検証を受け入れてください。';
+
+  @override
+  String get e2eeUiaCanceled => 'キャンセルしました';
+
+  @override
+  String e2eeUiaUnsupportedStage(String stage) {
+    return 'この認証方式には対応していません: $stage';
+  }
+
+  @override
+  String get e2eeUiaBrowserTitle => 'ブラウザで承認してください';
+
+  @override
+  String get e2eeUiaBrowserBody =>
+      'この操作にはアカウントの確認が必要です。ブラウザで開いたページで承認してから「続行」を押してください。';
+
+  @override
+  String get e2eeUiaContinue => '続行';
+
+  @override
+  String get e2eeUiaPasswordTitle => 'パスワードの確認';
+
+  @override
+  String get e2eeUiaPasswordBody => '続けるにはアカウントのパスワードを入力してください。';
+
+  @override
+  String get e2eeUiaPasswordHint => 'パスワード';
+
+  @override
+  String get voiceErrorOpenIdFailed => '通話の認証情報を取得できませんでした';
+
+  @override
+  String get voiceErrorJwtUnavailable => '通話サーバーの認証トークンを取得できませんでした';
+
+  @override
+  String get voiceErrorHomeserverUrlMissing => 'ホームサーバーの URL が設定されていません';
+
+  @override
+  String get voiceErrorInvalidResponse => '通話サーバーの応答を解釈できませんでした';
+
+  @override
+  String get voiceErrorRequestFailed => '通話サーバーへの接続に失敗しました';
+
+  @override
+  String get voiceErrorEndpointUnsupported => 'このホームサーバーは通話に対応していません';
+
+  @override
+  String voiceErrorHttp(int status) {
+    return '通話サーバーがエラーを返しました (HTTP $status)';
+  }
+
+  @override
+  String get voiceErrorNoTransport => '通話サーバー（LiveKit）が見つかりませんでした';
+
+  @override
+  String get voiceErrorNoAudioBackend =>
+      '音声デバイスが見つかりません（PulseAudio / PipeWire またはサウンドカードが必要です）';
+
+  @override
+  String get voiceErrorNotLoggedIn => 'ログインしていません';
+
+  @override
+  String voiceErrorMembershipLost(String error) {
+    return 'メンバーシップを維持できませんでした: $error';
+  }
+
+  @override
+  String voiceErrorSfuDisconnected(String reason) {
+    return 'SFU から切断されました（$reason）';
+  }
+
+  @override
+  String get voiceSourceScreenShare => '画面共有';
+
+  @override
+  String get voiceSourceCamera => 'カメラ';
+
+  @override
+  String get voiceCameraStart => 'カメラをオン';
+
+  @override
+  String get voiceCameraStop => 'カメラをオフ';
+
+  @override
+  String get voiceCameraSwitch => 'カメラを切り替え';
+
+  @override
+  String get voiceCameraSwitchConfirmTitle => 'カメラを切り替えますか？';
+
+  @override
+  String get voiceCameraSwitchConfirmToFront => '配信中の映像がフロントカメラに切り替わります。';
+
+  @override
+  String get voiceCameraSwitchConfirmToBack => '配信中の映像がリアカメラに切り替わります。';
+
+  @override
+  String get voiceCameraSwitchConfirmAction => '切り替える';
+
+  @override
+  String get voiceCameraDisabledTooltip => '設定でカメラが無効になっています';
+
+  @override
+  String get voiceStatusConnected => '接続済み';
+
+  @override
+  String get voiceStatusReconnecting => '再接続中';
+
+  @override
+  String get voiceStatusConnecting => '接続中';
+
+  @override
+  String voiceParticipantCount(int count) {
+    return '$count人';
+  }
+
+  @override
+  String voiceStreamCount(int count) {
+    return '配信 $count件';
+  }
+
+  @override
+  String get voiceNoParticipants => '誰も参加していません';
+
+  @override
+  String voiceParticipantsActive(int count) {
+    return '$count人が参加中';
+  }
+
+  @override
+  String get voiceMembers => 'メンバー';
+
+  @override
+  String voiceStreamsTitle(int count) {
+    return '配信中 ($count)';
+  }
+
+  @override
+  String voiceParticipantsTitle(int count) {
+    return '参加者 ($count)';
+  }
+
+  @override
+  String voiceOthersAndParticipants(int streams, int participants) {
+    return 'その他の配信 ($streams) ・ 参加者 ($participants)';
+  }
+
+  @override
+  String get voiceZoomReset => 'ズームを等倍にリセット';
+
+  @override
+  String get voiceZoomHint => 'ドラッグで移動 ・ ダブルタップでリセット';
+
+  @override
+  String get voiceChatTooltip => 'この通話ルームのチャット';
+
+  @override
+  String get voiceChatSidePaneClose => 'チャットサイドペインを閉じる';
+
+  @override
+  String get voiceChatSidePaneOpen => 'チャットサイドペインを開く';
+
+  @override
+  String get voiceEmptyTitle => 'まだ誰も通話していません';
+
+  @override
+  String get voiceEmptyBody => '参加すると、Element Call / Element X からも同じ通話に入れます。';
+
+  @override
+  String get voiceJoinCall => '通話に参加';
+
+  @override
+  String get voiceMoveToCall => 'この通話に移動';
+
+  @override
+  String get voiceMute => 'ミュート';
+
+  @override
+  String get voiceUnmute => 'ミュート解除';
+
+  @override
+  String get voiceDeafen => 'スピーカーミュート';
+
+  @override
+  String get voiceUndeafen => 'スピーカーミュート解除';
+
+  @override
+  String get voiceSettings => '音声設定';
+
+  @override
+  String get voiceDisconnect => '切断';
+
+  @override
+  String get voicePttSending => '送信中…';
+
+  @override
+  String get voicePttHoldToTalk => '長押しで話す (Push-to-Talk)';
+
+  @override
+  String get voiceBackToChat => 'チャットに戻る';
+
+  @override
+  String voiceSelfName(String name) {
+    return '$name (自分)';
+  }
+
+  @override
+  String get voicePoorConnection => '接続品質が低下しています';
+
+  @override
+  String voiceUserVolume(String name) {
+    return '$name — ユーザー音量';
+  }
+
+  @override
+  String get voiceReset100 => '100% にリセット';
+
+  @override
+  String get voiceLocalMute => 'ローカルミュート（自分だけ消音）';
+
+  @override
+  String get voiceNoiseRemoval => 'ノイズ除去（RNNoise）';
+
+  @override
+  String get voiceStreamWatch => '視聴する';
+
+  @override
+  String get voiceStreamStopWatching => '視聴を終了';
+
+  @override
+  String get voiceStreamAudioUnmute => '配信音声のミュートを解除';
+
+  @override
+  String get voiceStreamAudioMute => 'この配信の音声だけミュート';
+
+  @override
+  String get voiceExitFullscreen => 'フルスクリーンを終了';
+
+  @override
+  String get voiceEnterFullscreen => 'フルスクリーンで表示';
+
+  @override
+  String voiceStreamVolume(String name) {
+    return '$name — 配信音量';
+  }
+
+  @override
+  String get voiceNoStreamAudio =>
+      'この配信には独立した音声トラックがありません（マイク音声は参加者タイルから調整できます）。';
+
+  @override
+  String get voiceFullscreen => 'フルスクリーン';
+
+  @override
+  String get voiceSettingsDescription =>
+      '入出力デバイス ・ VAD 入力感度 ・ Push-to-Talk ・ ノイズ抑制・入力ゲイン';
+
+  @override
+  String get voiceDefaultDevice => '既定のデバイス';
+
+  @override
+  String get voiceInputDevice => '入力デバイス（マイク）';
+
+  @override
+  String get voiceOutputDevice => '出力デバイス（スピーカー）';
+
+  @override
+  String get voiceInputMode => '入力モード';
+
+  @override
+  String get voiceInputSensitivityPrefix => '入力感度（';
+
+  @override
+  String get voiceVadThresholdLabel => 'VAD ゲートしきい値';
+
+  @override
+  String get voiceInputSensitivitySuffix => ' / ヒステリシス 300ms）';
+
+  @override
+  String get voiceVadBelowThreshold =>
+      'しきい値未満は送信しません（バーの色: ライム = 送信 / 黄 → 赤 = 大きすぎ）';
+
+  @override
+  String get voiceNoiseSuppression => 'ノイズ抑制';
+
+  @override
+  String get voiceRnnoiseNote =>
+      '※ マイク入力直後に RNNoise（48kHz / 10ms）を適用します（ヘッドセット推奨 ・ WebRTC AEC 無効）';
+
+  @override
+  String get voiceRnnoiseWithAecNote =>
+      '※ マイク入力に RNNoise（48kHz / 10ms）を適用します（WebRTC AEC と併用可）';
+
+  @override
+  String get voiceEchoCancellation => 'エコー抑制';
+
+  @override
+  String get voiceRnnoiseGainDisablesAec => 'RNNoise / 入力ゲイン使用時は無効';
+
+  @override
+  String get voiceWebrtcAec => 'WebRTC AEC';
+
+  @override
+  String get voiceAutoGain => '自動ゲイン';
+
+  @override
+  String get voiceWebrtcAgc => 'WebRTC AGC';
+
+  @override
+  String get voiceOtherUsersNoiseDefault => '他ユーザーのノイズ除去（既定）';
+
+  @override
+  String get voiceOtherUsersNoiseDefaultSub => 'RNNoise（通話中の右クリックでユーザーごとに変更可）';
+
+  @override
+  String get voiceJoinInitialState => '通話参加時の初期状態';
+
+  @override
+  String get voiceJoinSpeakerMuted => 'スピーカーミュート（マイクもミュート）';
+
+  @override
+  String get voiceJoinMicMuted => 'マイクミュート';
+
+  @override
+  String get voiceJoinNone => 'ミュートなし';
+
+  @override
+  String get voiceInputModeVad => '音声検出 (VAD)';
+
+  @override
+  String get voiceInputModePtt => 'プッシュトゥトーク (PTT)';
+
+  @override
+  String get voiceRnnoiseNotSupported => 'このプラットフォームでは RNNoise に対応していません';
+
+  @override
+  String get voiceOff => 'オフ';
+
+  @override
+  String get voiceNoiseSuppressionWebrtc => 'ノイズ抑制 (WebRTC)';
+
+  @override
+  String get voiceMicGain => 'マイク入力ゲイン';
+
+  @override
+  String get voiceResetGain => '0.0 dB にリセット';
+
+  @override
+  String get voiceMicGainUnsupported =>
+      '※ マイク入力ゲインは現在 Linux / Windows のみ対応しています';
+
+  @override
+  String get voiceCameraSettingsTitle => 'カメラ設定';
+
+  @override
+  String get voiceCameraSettingsDescription => 'カメラ配信に使用するカメラと初期の向きを設定します。';
+
+  @override
+  String get voiceCameraBackTitle => 'リアカメラ';
+
+  @override
+  String get voiceCameraBackSub => '背面カメラでの配信を有効にする';
+
+  @override
+  String get voiceCameraFrontTitle => 'フロントカメラ';
+
+  @override
+  String get voiceCameraFrontSub => '前面カメラでの配信を有効にする';
+
+  @override
+  String get voiceCameraDefaultFacingTitle => '初期カメラの向き';
+
+  @override
+  String get voiceCameraFacingBack => 'リア';
+
+  @override
+  String get voiceCameraFacingFront => 'フロント';
+
+  @override
+  String get voiceCameraAllDisabledHint => 'すべてのカメラが無効のため配信できません';
+
+  @override
+  String get voiceCameraBackgroundNote => 'バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。';
+
+  @override
+  String get voiceErrorCameraDisabled => '設定でカメラが無効になっています';
+
+  @override
+  String get voiceErrorCameraPermissionDenied => 'カメラの権限が許可されていません';
+
+  @override
+  String get voiceErrorCameraUnavailable => '利用可能なカメラが見つかりません';
+
+  @override
+  String get voiceErrorCameraPublishFailed => 'カメラ配信の開始に失敗しました';
+
+  @override
+  String get voiceErrorCameraSwitchFailed => 'カメラの切り替えに失敗しました';
+
+  @override
+  String get voiceErrorScreenShareCancelled => '画面共有がキャンセルされました';
+
+  @override
+  String get voiceErrorScreenSharePermissionDenied => '画面共有の権限が許可されていません';
+
+  @override
+  String get voiceErrorScreenShareSourceNotFound => '共有する画面が見つかりません';
+
+  @override
+  String get voiceErrorScreenShareUnavailable => '画面共有を開始できません';
+
+  @override
+  String get voiceErrorScreenSharePublishFailed => '画面共有の配信に失敗しました';
+
+  @override
+  String get voiceScreenSharePickerTitle => '画面を共有';
+
+  @override
+  String get voiceScreenShareStart => '画面共有を開始';
+
+  @override
+  String get voiceScreenShareStop => '画面共有を停止';
+
+  @override
+  String voiceScreenShareStopWithSource(String source) {
+    return '画面共有を停止（$source）';
+  }
+
+  @override
+  String get voiceScreenShareNotConnected => '通話に接続していないため画面共有を開始できません';
+
+  @override
+  String get voiceScreenShareSettingsTitle => '画面共有設定';
+
+  @override
+  String get voiceScreenShareSettingsDescription => '共有する画面の解像度や画質を設定します';
+
+  @override
+  String get voiceScreenShareTabScreens => '画面';
+
+  @override
+  String get voiceScreenShareTabWindows => 'ウィンドウ';
+
+  @override
+  String get voiceScreenShareReload => 'キャプチャ元を再読み込み';
+
+  @override
+  String get voiceScreenShareEmptyScreens => '共有できる画面が見つかりません';
+
+  @override
+  String get voiceScreenShareEmptyWindows => '共有できるウィンドウが見つかりません';
+
+  @override
+  String get voiceScreenShareNativePickerHint =>
+      '「共有する画面を選択」を押してシステムのダイアログから画面やウィンドウを選んでください';
+
+  @override
+  String get voiceScreenShareSelectNativeAction => '共有する画面を選択';
+
+  @override
+  String get voiceScreenShareReselectNativeAction => '画面を選び直す';
+
+  @override
+  String get voiceScreenShareNativeSelected => '共有する画面を選択済みです';
+
+  @override
+  String get voiceScreenShareSourcesError => '共有できる画面を取得できません';
+
+  @override
+  String get voiceScreenShareStartAction => '共有を開始';
+
+  @override
+  String get voiceScreenShareRetry => '再試行';
+
+  @override
+  String get voiceScreenShareQuickSettingsTitle => '開始前の設定';
+
+  @override
+  String get voiceScreenShareResolutionTitle => '解像度';
+
+  @override
+  String get voiceScreenShareResolutionSource => '元の解像度';
+
+  @override
+  String get voiceScreenShareResolution720 => '720p';
+
+  @override
+  String get voiceScreenShareResolution1080 => '1080p';
+
+  @override
+  String get voiceScreenShareResolution1440 => '1440p';
+
+  @override
+  String get voiceScreenShareFpsTitle => 'フレームレート';
+
+  @override
+  String voiceScreenShareFpsValue(int value) {
+    return '$value fps';
+  }
+
+  @override
+  String get voiceScreenShareBitrateTitle => 'ビットレート';
+
+  @override
+  String voiceScreenShareBitrateValue(int value) {
+    return '$value kbps';
+  }
+
+  @override
+  String get voiceScreenShareAudioTitle => 'システム音声を共有';
+
+  @override
+  String get voiceScreenShareAudioSub => 'PC で再生している音も一緒に配信します';
+
+  @override
+  String get voiceScreenShareCursorTitle => 'カーソルを表示';
+
+  @override
+  String get voiceScreenShareCursorSub => '共有映像にマウスカーソルを含めます';
+
+  @override
+  String get voiceScreenShareApplyNote =>
+      '解像度・システム音声・カーソルとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます';
+
+  @override
+  String get voicePttShortcut => 'PTT ショートカット';
+
+  @override
+  String get voicePttPressKey => 'キーを押してください…';
+
+  @override
+  String get voicePttAndroidNote => '※ Android では通話画面の PTT ボタンを使います';
+
+  @override
+  String get voicePttWaylandNote => '※ Wayland ではアプリにフォーカスがあるときのみ動作します';
+
+  @override
+  String get voicePttGlobalNote => '※ 他のアプリを使っていても動作します（グローバルホットキー）';
+
+  @override
+  String trayTooltipInCall(String appName, String roomName) {
+    return '$appName — 通話中: $roomName';
+  }
+
+  @override
+  String trayShowApp(String appName) {
+    return '$appName を表示';
+  }
+
+  @override
+  String trayInCall(String roomName) {
+    return '通話中: $roomName';
+  }
+
+  @override
+  String get trayMuteMic => 'マイクをミュート';
+
+  @override
+  String get trayDisconnect => '通話を切断';
+
+  @override
+  String get trayQuit => '終了';
+
+  @override
+  String get notificationLinuxOpenAction => '開く';
+
+  @override
+  String get notificationEncryptedBody => '暗号化されたメッセージ';
+
+  @override
+  String get notificationChannelDirect => 'ダイレクトメッセージ';
+
+  @override
+  String get notificationChannelMessages => 'メッセージ';
+
+  @override
+  String notificationGroupTitle(String sender, String roomName) {
+    return '$sender（#$roomName）';
+  }
+
+  @override
+  String get callNotificationTitle => '通話中';
+
+  @override
+  String get callNotificationChannelName => '通話';
+
+  @override
+  String get callNotificationChannelDescription => '通話中に表示されます';
+
+  @override
+  String get callNotificationUnmute => 'ミュート解除';
+
+  @override
+  String get callNotificationMute => 'ミュート';
+
+  @override
+  String get callNotificationDisconnect => '切断';
+
+  @override
+  String callNotificationRoom(String roomName) {
+    return '#$roomName';
+  }
+
+  @override
+  String callNotificationRoomMuted(String roomName) {
+    return '#$roomName（ミュート中）';
+  }
+
+  @override
+  String chatVoiceChatJoined(String who) {
+    return '$who がボイスチャットに参加しました';
+  }
+
+  @override
+  String chatVoiceChatLeft(String who) {
+    return '$who がボイスチャットから退出しました';
+  }
+
+  @override
+  String chatCallJoined(String who) {
+    return '$who が通話に参加しました';
+  }
+
+  @override
+  String chatCallLeft(String who) {
+    return '$who が通話から退出しました';
+  }
+
+  @override
+  String get voiceSettingsBackgroundCallTitle => 'バックグラウンド・スリープ中の通話';
+
+  @override
+  String get voiceSettingsBatteryExempt => 'バッテリーの最適化は除外されています（スリープ中も通話が安定します）';
+
+  @override
+  String get voiceSettingsBatteryNotExempt =>
+      'バッテリーの最適化が有効です。長時間のスリープ中に通話が切れる場合は「制限なし」に設定してください';
+
+  @override
+  String get voiceSettingsBatteryChecking => '確認中…';
+
+  @override
+  String get voiceSettingsOpenBatterySettings => 'バッテリー設定を開く';
+
+  @override
+  String get updateBuildDev => '開発ビルド';
+
+  @override
+  String updateBuildNumber(int number) {
+    return 'ビルド $number';
+  }
+
+  @override
+  String updateBuildNumberWithSha(int number, String sha) {
+    return 'ビルド $number（$sha）';
+  }
+
+  @override
+  String updateBannerAvailable(int buildNumber) {
+    return '新しい Nightly ビルドがあります: $buildNumber';
+  }
+
+  @override
+  String get updateBannerOpenCompact => '開く';
+
+  @override
+  String get updateOpenDownloadPage => 'ダウンロードページを開く';
+
+  @override
+  String get updateBannerDismissTooltip => 'このビルドの通知を閉じる';
+
+  @override
+  String get settingsUpdateDescription =>
+      'GitHub Releases の Nightly ビルドを確かめて、新しければ知らせます';
+
+  @override
+  String get settingsUpdateStatusDevBuild => 'Nightly ビルドではないため、新しいビルドは確かめません。';
+
+  @override
+  String get settingsUpdateStatusDisabled => '新しいビルドを確かめない設定になっています。';
+
+  @override
+  String get settingsUpdateStatusChecking => '確かめています…';
+
+  @override
+  String settingsUpdateStatusFailed(String error) {
+    return '確かめられませんでした: $error';
+  }
+
+  @override
+  String get settingsUpdateStatusUnchecked => 'まだ確かめていません。';
+
+  @override
+  String settingsUpdateStatusAvailable(int buildNumber, String sha) {
+    return '新しい Nightly ビルドがあります: $buildNumber（$sha）';
+  }
+
+  @override
+  String get settingsUpdateStatusUpToDate => '最新のビルドです。';
+
+  @override
+  String get settingsUpdateCheckNow => '今すぐ確認';
+
+  @override
+  String get updateErrorRateLimited => 'GitHub の利用制限に達しました。しばらくしてから確かめてください';
+
+  @override
+  String updateErrorHttp(int statusCode) {
+    return 'GitHub から応答がありません（HTTP $statusCode）';
+  }
+
+  @override
+  String get updateErrorInvalidManifest => 'Nightly の情報を読めません';
+
+  @override
+  String get updateErrorConnectionFailed => 'GitHub に接続できません';
+}

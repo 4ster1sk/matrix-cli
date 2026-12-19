@@ -2,26 +2,25 @@
 
 import 'dart:async';
 
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/l10n.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
-import 'attachments.dart';
 import 'message_actions.dart';
+import 'message_body.dart';
 import 'message_grouping.dart';
 import 'reactions.dart';
+import 'reply_preview.dart';
+import 'send_error.dart';
 
-const _locale = MatrixDefaultLocalizations();
-
-/// 本文（返信のフォールバックと編集の「* 」を取り除いたもの）。
-String messageBodyOf(Event display) =>
-    display.calcLocalizedBody(_locale, hideReply: true, hideEdit: true);
+export 'message_body.dart';
+export 'system_event_tile.dart';
+export 'timeline_event_builder.dart';
 
 /// 権限レベルのタグ。
 String? powerTagOf(Room room, String userId) {
@@ -64,6 +63,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final display = event.getDisplayEvent(widget.timeline);
     final actions = MessageActionsHandler(
       ref,
@@ -99,22 +99,22 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 if (powerTagOf(event.room, event.senderId) case final tag?)
                   MvTag(tag),
                 Text(
-                  formatRelativeTime(event.originServerTs) +
-                      (edited ? ' ・ 編集済' : ''),
+                  formatRelativeTime(event.originServerTs, l10n) +
+                      (edited ? ' ${l10n.chatEditedSuffix}' : ''),
                   style: MvText.time,
                 ),
               ],
             ),
           ),
         if (event.inReplyToEventId() case final replyId?)
-          _ReplyPreview(
+          ReplyPreview(
             room: event.room,
             timeline: widget.timeline,
             eventId: replyId,
           ),
-        _Body(event: event, display: display),
+        MessageBody(event: event, display: display),
         if (!widget.isGroupStart && edited)
-          const Text('（編集済）', style: MvText.time),
+          Text(l10n.chatEditedMarker, style: MvText.time),
         if (reactions.isNotEmpty) ...[
           const SizedBox(height: 6),
           ReactionChips(
@@ -125,7 +125,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           ),
         ],
         if (widget.threadRootId == null) _threadSummary(),
-        if (event.status.isError) _SendError(event: event),
+        if (event.status.isError) SendError(event: event),
       ],
     );
 
@@ -196,6 +196,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
   }
 
   Widget _threadSummary() {
+    final l10n = context.l10n;
     final replies = widget.threadReplies;
     final serverCount = event.unsigned
         ?.tryGetMap<String, Object?>('m.relations')
@@ -230,7 +231,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 ),
                 const SizedBox(width: 8),
                 Text(
-                  '$count件の返信',
+                  l10n.chatThreadReplyCount(count),
                   style: const TextStyle(
                     color: MvColors.info,
                     fontWeight: FontWeight.w700,
@@ -239,7 +240,10 @@ class _MessageTileState extends ConsumerState<MessageTile> {
                 ),
                 if (last != null) ...[
                   const SizedBox(width: 12),
-                  Text('最終更新 ${formatRelativeTime(last)}', style: MvText.time),
+                  Text(
+                    l10n.chatThreadLastUpdated(formatRelativeTime(last, l10n)),
+                    style: MvText.time,
+                  ),
                 ],
                 const SizedBox(width: 24),
                 const Icon(
@@ -259,267 +263,4 @@ class _MessageTileState extends ConsumerState<MessageTile> {
 String _hm(DateTime t) {
   final l = t.toLocal();
   return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
-}
-
-class _Body extends StatelessWidget {
-  const _Body({required this.event, required this.display});
-  final Event event;
-  final Event display;
-
-  @override
-  Widget build(BuildContext context) {
-    if (event.redacted) {
-      return const _Italic('メッセージは削除されました', icon: Icons.delete_outline);
-    }
-    if (event.type == EventTypes.Encrypted || display.isUnableToDecrypt) {
-      return const _Italic(
-        'このメッセージを復号できません（鍵を待っています）',
-        icon: Icons.lock_clock_outlined,
-      );
-    }
-    if (display.hasAttachment) {
-      final caption =
-          display.content.tryGet<String>('filename') != null &&
-              display.content.tryGet<String>('filename') != display.body
-          ? display.body
-          : null;
-      return Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (caption != null) _MarkdownText(caption),
-            AttachmentView(event: display),
-          ],
-        ),
-      );
-    }
-    final body = messageBodyOf(display);
-    if (display.messageType == MessageTypes.Emote) {
-      return _MarkdownText(
-        '*${display.senderFromMemoryOrFallback.calcDisplayname()}* $body',
-      );
-    }
-    if (display.messageType == MessageTypes.Notice) {
-      return Opacity(opacity: 0.75, child: _MarkdownText(body));
-    }
-    if (display.onlyEmotes && display.numberEmotes <= 3) {
-      return Text(body, style: const TextStyle(fontSize: 36));
-    }
-    return _MarkdownText(body);
-  }
-}
-
-class _MarkdownText extends StatelessWidget {
-  const _MarkdownText(this.data);
-  final String data;
-
-  @override
-  Widget build(BuildContext context) {
-    final mono = MvFonts.monoStyle.copyWith(
-      fontSize: 12.5,
-      color: MvColors.accentCode,
-    );
-    return SelectionArea(
-      child: MarkdownBody(
-        data: data,
-        softLineBreak: true,
-        onTapLink: (text, href, title) {
-          final uri = href == null ? null : Uri.tryParse(href);
-          if (uri != null) {
-            unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
-          }
-        },
-        styleSheet: MarkdownStyleSheet(
-          p: MvText.message,
-          a: MvText.message.copyWith(color: MvColors.info),
-          code: mono.copyWith(backgroundColor: MvColors.input),
-          codeblockDecoration: const BoxDecoration(
-            color: MvColors.background,
-            borderRadius: MvRadius.brMd,
-          ),
-          codeblockPadding: const EdgeInsets.all(10),
-          blockquoteDecoration: const BoxDecoration(
-            border: Border(
-              left: BorderSide(color: MvColors.borderStrong, width: 3),
-            ),
-          ),
-          blockquotePadding: const EdgeInsets.only(left: 10),
-          listBullet: MvText.message,
-          h1: MvText.message.copyWith(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-          ),
-          h2: MvText.message.copyWith(
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-          ),
-          h3: MvText.message.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
-          strong: const TextStyle(
-            fontWeight: FontWeight.w700,
-            color: MvColors.textStrong,
-          ),
-          del: const TextStyle(decoration: TextDecoration.lineThrough),
-        ),
-      ),
-    );
-  }
-}
-
-class _Italic extends StatelessWidget {
-  const _Italic(this.text, {required this.icon});
-  final String text;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 14, color: MvColors.textDim),
-      const SizedBox(width: 6),
-      Flexible(
-        child: Text(
-          text,
-          style: const TextStyle(
-            fontStyle: FontStyle.italic,
-            color: MvColors.textDim,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
-/// 返信先の 1 行プレビュー（「↩ Alice: ...」）。
-class _ReplyPreview extends StatelessWidget {
-  const _ReplyPreview({
-    required this.room,
-    required this.timeline,
-    required this.eventId,
-  });
-  final Room room;
-  final Timeline timeline;
-  final EventId eventId;
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<Event?>(
-      future: timeline.getEventById(eventId),
-      builder: (context, snap) {
-        final e = snap.data;
-        final text = e == null
-            ? '…'
-            : '${e.senderFromMemoryOrFallback.calcDisplayname()}: ${messageBodyOf(e.getDisplayEvent(timeline)).replaceAll('\n', ' ')}';
-        return Container(
-          margin: const EdgeInsets.only(bottom: 4, top: 2),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          constraints: const BoxConstraints(maxWidth: 520),
-          decoration: const BoxDecoration(
-            color: MvColors.cardRaised,
-            borderRadius: BorderRadius.horizontal(right: MvRadius.sm),
-            border: Border(
-              left: BorderSide(color: MvColors.accentBright, width: 3),
-            ),
-          ),
-          child: Text(
-            '↩ $text',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 11.5, color: MvColors.textMuted),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _SendError extends StatelessWidget {
-  const _SendError({required this.event});
-  final Event event;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 4),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const Icon(Icons.error_outline, size: 14, color: MvColors.danger),
-        const SizedBox(width: 6),
-        const Text(
-          '送信できませんでした',
-          style: TextStyle(color: MvColors.danger, fontSize: 12),
-        ),
-        TextButton(
-          onPressed: () => unawaited(event.sendAgain()),
-          child: const Text('再送'),
-        ),
-        TextButton(
-          onPressed: () => unawaited(event.cancelSend()),
-          child: const Text('破棄'),
-        ),
-      ],
-    ),
-  );
-}
-
-/// 入退室などのシステム表示。
-class SystemEventTile extends StatelessWidget {
-  const SystemEventTile({super.key, required this.event});
-  final Event event;
-
-  @override
-  Widget build(BuildContext context) {
-    final who = event.senderFromMemoryOrFallback.calcDisplayname();
-    final (icon, text) = switch (event.type) {
-      EventTypes.RoomCreate => (Icons.flag_outlined, '$who がルームを作成しました'),
-      EventTypes.RoomName => (
-        Icons.edit_outlined,
-        '$who がルーム名を「${event.content.tryGet<String>('name') ?? ''}」に変更しました',
-      ),
-      EventTypes.RoomTopic => (Icons.edit_outlined, '$who がトピックを変更しました'),
-      EventTypes.Encryption => (
-        Icons.lock_outline,
-        '$who がエンドツーエンド暗号化を有効にしました',
-      ),
-      EventTypes.RoomMember => _member(who),
-      _ => (Icons.info_outline, event.type),
-    };
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 6, 16, 6),
-      child: Row(
-        children: [
-          Icon(icon, size: 14, color: MvColors.textDim),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: MvText.dim)),
-          Text(formatRelativeTime(event.originServerTs), style: MvText.time),
-        ],
-      ),
-    );
-  }
-
-  (IconData, String) _member(String who) {
-    final target =
-        event.stateKeyUser?.calcDisplayname() ?? event.stateKey ?? '';
-    final m = event.content.tryGet<String>('membership');
-    final prev = event.prevContent?['membership'];
-    return switch (m) {
-      'join' => (Icons.login, '$target が参加しました'),
-      'leave' when prev == 'invite' && event.senderId == event.stateKey => (
-        Icons.block,
-        '$target が招待を辞退しました',
-      ),
-      'leave' when event.senderId != event.stateKey => (
-        Icons.logout,
-        '$who が $target を退出させました',
-      ),
-      'leave' => (Icons.logout, '$target が退出しました'),
-      'invite' => (Icons.person_add_alt, '$who が $target を招待しました'),
-      'ban' => (Icons.gavel, '$who が $target をBANしました'),
-      _ => (Icons.person_outline, '$target のメンバー状態が変わりました'),
-    };
-  }
 }

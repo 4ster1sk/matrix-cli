@@ -5,14 +5,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/app/theme.dart';
-import 'package:matrix_voice/features/voice/rtc/call_membership.dart';
-import 'package:matrix_voice/features/voice/rtc/matrix_rtc_session.dart';
-import 'package:matrix_voice/features/voice/ui/participant_tile.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
-import 'package:matrix_voice/features/voice/voice_models.dart';
-import 'package:matrix_voice/features/voice/voice_providers.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/theme.dart';
+import 'package:sardry/features/voice/rtc/call_membership.dart';
+import 'package:sardry/features/voice/rtc/matrix_rtc_session.dart';
+import 'package:sardry/features/voice/ui/participant_tile.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
+import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _MockVoiceController extends Mock implements VoiceController {}
@@ -57,6 +58,9 @@ Widget _wrapPopoverTest({
   overrides: [voiceControllerProvider.overrideWithValue(controller)],
   child: MaterialApp(
     theme: buildMvTheme(),
+    locale: const Locale('ja'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
     home: Scaffold(
       body: Center(
         child: SizedBox(
@@ -159,9 +163,10 @@ void main() {
 
     setUp(() {
       vc = _MockVoiceController();
-      when(
-        () => vc.setParticipantVolume(any(), any(), any()),
-      ).thenAnswer((_) async {});
+      when(() => vc.setParticipantVolume(any(), any(), any()))
+          .thenAnswer((_) async {});
+      when(() => vc.setParticipantNoiseSuppression(any(), any(), any()))
+          .thenAnswer((_) async {});
     });
 
     const remoteParticipant = VoiceParticipant(
@@ -194,18 +199,16 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('200%'), findsNWidgets(2)); // 現在値 + 目盛りラベル
-      verify(
-        () => vc.setParticipantVolume('@bob:example.org', 'BBB', 2.0),
-      ).called(1);
+      verify(() => vc.setParticipantVolume('@bob:example.org', 'BBB', 2.0))
+          .called(1);
 
       // 目盛りの 100% をタップして等倍にリセット。
       await tester.tap(find.text('100%'));
       await tester.pumpAndSettle();
 
       expect(tester.widget<Slider>(find.byType(Slider)).value, 1.0);
-      verify(
-        () => vc.setParticipantVolume('@bob:example.org', 'BBB', 1.0),
-      ).called(1);
+      verify(() => vc.setParticipantVolume('@bob:example.org', 'BBB', 1.0))
+          .called(1);
     });
 
     testWidgets('ローカルミュート ON/OFF で 100% 超のゲイン値が保持される', (tester) async {
@@ -220,18 +223,16 @@ void main() {
       await tester.pumpAndSettle();
 
       // ミュート ON → 0.0 を適用。
-      await tester.tap(find.byType(CheckboxListTile));
+      await tester.tap(find.text('ローカルミュート（自分だけ消音）'));
       await tester.pumpAndSettle();
-      verify(
-        () => vc.setParticipantVolume('@bob:example.org', 'BBB', 0.0),
-      ).called(1);
+      verify(() => vc.setParticipantVolume('@bob:example.org', 'BBB', 0.0))
+          .called(1);
 
       // ミュート OFF → 元の 1.5 に復帰。
-      await tester.tap(find.byType(CheckboxListTile));
+      await tester.tap(find.text('ローカルミュート（自分だけ消音）'));
       await tester.pumpAndSettle();
-      verify(
-        () => vc.setParticipantVolume('@bob:example.org', 'BBB', 1.5),
-      ).called(1);
+      verify(() => vc.setParticipantVolume('@bob:example.org', 'BBB', 1.5))
+          .called(1);
     });
 
     testWidgets('初期音量 0.0 はミュート扱いになりスライダー・100% リセットが無効', (tester) async {

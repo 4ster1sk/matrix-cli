@@ -8,6 +8,7 @@ import 'package:matrix/matrix.dart';
 import '../../core/client_manager.dart';
 import '../../core/logging.dart';
 import '../e2ee/key_backup.dart';
+import 'call_presence.dart';
 import 'message_grouping.dart';
 
 /// メインタイムラインに表示するイベントの種類。
@@ -37,18 +38,38 @@ bool isVisibleInMainTimeline(Event e) {
   return true;
 }
 
+CallMemberEventInfo _callMemberInfo(Event e) => CallMemberEventInfo(
+  eventId: e.eventId,
+  type: e.type,
+  content: e.content,
+  sender: e.senderId,
+  originServerTs: e.originServerTs.millisecondsSinceEpoch,
+  stateKey: e.stateKey,
+  prevContent: e.prevContent,
+);
+
+/// タイムラインのイベント（古い順）のうち、通話の入退室として表示するもの。
+/// eventId → 入退室。期限を延ばすための送り直しなどは含まない。
+Map<String, CallPresenceChange> callPresenceChangesOf(
+  Iterable<Event> oldestFirst,
+) => computeCallPresenceChanges([
+  for (final e in oldestFirst)
+    // 取り消されたメンバーシップは content が空になり、退出と区別できない。
+    if (isCallMemberEventType(e.type) && !e.redacted) _callMemberInfo(e),
+]);
+
 bool isMessageEvent(Event e) =>
     e.type == EventTypes.Message ||
     e.type == EventTypes.Sticker ||
     e.type == EventTypes.Encrypted;
 
 GroupableItem<Event> toGroupable(Event e) => GroupableItem(
-      value: e,
-      senderId: e.senderId,
-      time: e.originServerTs,
-      isMessage: isMessageEvent(e),
-      isReply: e.inReplyToEventId() != null,
-    );
+  value: e,
+  senderId: e.senderId,
+  time: e.originServerTs,
+  isMessage: isMessageEvent(e),
+  isReply: e.inReplyToEventId() != null,
+);
 
 class TimelineData {
   const TimelineData({
@@ -65,11 +86,19 @@ class TimelineData {
 
   Room get room => timeline.room;
 
+  /// 通話の入退室として表示するイベント（eventId → 入退室）。
+  Map<String, CallPresenceChange> get callPresence =>
+      callPresenceChangesOf(timeline.events.reversed);
+
   /// 表示する行（古い順）。
-  List<TimelineRow<Event>> get rows => groupMessages([
-        for (final e in timeline.events.reversed)
-          if (isVisibleInMainTimeline(e)) toGroupable(e),
-      ]);
+  List<TimelineRow<Event>> get rows {
+    final presence = callPresence;
+    return groupMessages([
+      for (final e in timeline.events.reversed)
+        if (isVisibleInMainTimeline(e) || presence.containsKey(e.eventId))
+          toGroupable(e),
+    ]);
+  }
 
   /// スレッドの返信（root の eventId → 返信の一覧、古い順）。
   Map<String, List<Event>> get threadReplies {
@@ -99,10 +128,18 @@ class TimelineNotifier extends AsyncNotifier<TimelineData> {
     final room = client.getRoomById(RoomId(roomId));
     if (room == null) throw StateError('ルームが見つかりません: $roomId');
 
+    // await の間に破棄・再構築されたかを確かめるため、この build の Ref を持っておく。
+    final buildRef = ref;
     final timeline = await room.getTimeline(onUpdate: _scheduleUpdate);
+    if (!buildRef.mounted) {
+      timeline.cancelSubscriptions();
+      throw StateError('タイムラインは破棄されました: $roomId');
+    }
     _timeline = timeline;
     ref.onDispose(() {
       _debounce?.cancel();
+      _debounce = null;
+      if (identical(_timeline, timeline)) _timeline = null;
       timeline.cancelSubscriptions();
     });
     // 暗号化されていて復号できないイベントの鍵を要求しておく。
@@ -132,12 +169,15 @@ class TimelineNotifier extends AsyncNotifier<TimelineData> {
 
   void _emit() {
     final t = _timeline;
-    if (t == null) return;
-    state = AsyncData(TimelineData(
-      timeline: t,
-      version: ++_version,
-      loadingHistory: _loadingHistory,
-    ));
+    // 破棄後（読み込み完了や更新通知が遅れて届いた場合）は state を触らない。
+    if (t == null || !ref.mounted) return;
+    state = AsyncData(
+      TimelineData(
+        timeline: t,
+        version: ++_version,
+        loadingHistory: _loadingHistory,
+      ),
+    );
   }
 
   /// 上にスクロールしたときに過去のメッセージを読み込む。

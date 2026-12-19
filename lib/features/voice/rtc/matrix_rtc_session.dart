@@ -20,6 +20,11 @@ import 'dart:async';
 import 'package:matrix/matrix.dart';
 
 import 'call_membership.dart';
+import 'rtc_raw_event.dart';
+import 'rtc_sticky_event_sync.dart';
+import 'sticky_events.dart';
+
+export 'rtc_raw_event.dart';
 
 /// Element の「ビデオルーム」と同じ、通話用ルームの型（m.room.create の `type`）。
 const kCallRoomType = 'org.matrix.msc3417.call';
@@ -30,31 +35,6 @@ const kRtcImportantStateEvents = {kCallMemberEventType};
 /// ボイスチャンネル（通話用ルーム）かどうか。
 bool isCallRoom(Room room) =>
     room.getState(EventTypes.RoomCreate)?.content['type'] == kCallRoomType;
-
-/// メンバーシップ計算の入力になる生のイベント。
-class RtcRawEvent {
-  const RtcRawEvent({
-    required this.type,
-    required this.content,
-    required this.sender,
-    required this.originServerTs,
-    this.stateKey,
-    this.eventId,
-  });
-
-  final String type;
-  final Map<String, Object?> content;
-  final String sender;
-  final int originServerTs;
-  final String? stateKey;
-  final String? eventId;
-
-  /// sticky event のキー（m.rtc.member）。
-  String? get stickyKey {
-    final k = content['sticky_key'] ?? content['msc4354_sticky_key'];
-    return k is String ? k : null;
-  }
-}
 
 /// MatrixRTCSession.sessionMembershipsForSlot の移植。
 ///
@@ -256,7 +236,10 @@ class MatrixRtcSession {
     if (key == null) return;
     final k = '${e.sender}|$key';
     final existing = _sticky[k];
-    if (existing != null && existing.originServerTs > e.originServerTs) return;
+    if (existing != null) {
+      if (existing.eventId != null && existing.eventId == e.eventId) return;
+      if (existing.originServerTs > e.originServerTs) return;
+    }
     _sticky[k] = e;
     scheduleRecalculate();
   }
@@ -287,20 +270,33 @@ class MatrixRtcSessionManager {
     this.client, {
     int Function()? nowMs,
     this.includeLegacyArrayFormat = false,
-  }) : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch) {
+    StickySyncCollector? stickyCollector,
+  }) : _nowMs = nowMs ?? (() => DateTime.now().millisecondsSinceEpoch),
+       _stickyCollector =
+           stickyCollector ?? StickySyncCollector.forClient(client) {
+    _stickySync = RtcStickyEventSync(
+      client: client,
+      nowMs: _nowMs,
+      addStickyEvent: (room, event) => sessionFor(room).addStickyEvent(event),
+      isDisposed: () => _disposed,
+    );
     client.importantStateEvents.addAll(kRtcImportantStateEvents);
   }
 
   final Client client;
   final int Function() _nowMs;
   final bool includeLegacyArrayFormat;
+  final StickySyncCollector? _stickyCollector;
 
   final Map<String, MatrixRtcSession> _sessions = {};
   final Map<String, StreamSubscription<List<RtcCallMembership>>> _sessionSubs =
       {};
   final List<StreamSubscription<Object?>> _subs = [];
   final _roomChanged = StreamController<String>.broadcast();
+
+  late final RtcStickyEventSync _stickySync;
   bool _started = false;
+  bool _disposed = false;
 
   /// 通話参加者が変わったルームの ID が流れる。
   Stream<String> get onRoomChanged => _roomChanged.stream;
@@ -342,23 +338,49 @@ class MatrixRtcSessionManager {
       ..add(client.onDecryptedTimelineEvent.stream.listen(onTimeline))
       ..add(
         client.onSync.stream.listen((sync) {
+          final now = _nowMs();
+          _stickyCollector?.pruneExpired(now);
           // 新しく参加したルーム・退出したルームを反映する。
           final left = sync.rooms?.leave?.keys ?? const <String>[];
           for (final id in left) {
+            _stickyCollector?.clearRoom(id);
+            _stickySync.removeRoom(id);
             unawaited(_removeSession(id));
           }
           final joined = sync.rooms?.join?.keys ?? const <String>[];
           for (final id in joined) {
+            if (_stickySync.hasPendingFor(id)) {
+              unawaited(_stickySync.flushPendingForRoom(id));
+            }
             if (!_sessions.containsKey(id)) _sessionForId(id)?.recalculate();
+          }
+          // to-device で Megolm 鍵が遅れて届いた場合、保留中の暗号化スティッキーイベントを再復号する。
+          if ((sync.toDevice?.isNotEmpty ?? false) && _stickySync.hasPending) {
+            for (final id in _stickySync.pendingRoomIds) {
+              unawaited(_stickySync.flushPendingForRoom(id));
+            }
           }
         }),
       );
+    final stickyCollector = _stickyCollector;
+    if (stickyCollector != null) {
+      stickyCollector.pruneExpired(_nowMs());
+      _subs.add(
+        stickyCollector.onStickyEvent.listen(
+          (ev) => unawaited(_stickySync.ingest(ev)),
+        ),
+      );
+      for (final ev in stickyCollector.bufferedEvents) {
+        unawaited(_stickySync.ingest(ev));
+      }
+    }
     for (final room in client.rooms) {
       if (room.membership != Membership.join) continue;
       if (room.states[kCallMemberEventType]?.isNotEmpty ?? false) {
         sessionFor(room).recalculate();
       }
     }
+    unawaited(_stickySync.replayCachedTimelineEvents());
   }
 
   /// [room] のセッション（なければ作る）。
@@ -407,6 +429,8 @@ class MatrixRtcSessionManager {
   }
 
   Future<void> dispose() async {
+    _disposed = true;
+    _stickySync.clear();
     for (final sub in _subs) {
       await sub.cancel();
     }

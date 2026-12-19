@@ -97,6 +97,10 @@ abstract final class MvSize {
   static const serverRail = 72.0;
   static const channelSidebar = 240.0;
   static const memberList = 240.0;
+  static const voiceChatPane = 360.0;
+  static const voiceChatPaneMin = 280.0;
+  static const voiceChatPaneMax = 520.0;
+  static const voiceMainMin = 360.0;
   static const desktopBreakpoint = 1000.0;
 }
 
@@ -124,14 +128,19 @@ abstract final class MvFonts {
     ...sansFallback,
   ];
 
-  static const TextStyle monoStyle =
-      TextStyle(fontFamily: mono, fontFamilyFallback: monoFallback);
+  static const TextStyle monoStyle = TextStyle(
+    fontFamily: mono,
+    fontFamilyFallback: monoFallback,
+  );
 }
 
 /// よく使う文字スタイル。
 abstract final class MvText {
   static const header = TextStyle(
-      fontSize: 14, fontWeight: FontWeight.w700, color: MvColors.textStrong);
+    fontSize: 14,
+    fontWeight: FontWeight.w700,
+    color: MvColors.textStrong,
+  );
   static const category = TextStyle(
     fontSize: 10.5,
     fontWeight: FontWeight.w700,
@@ -139,18 +148,35 @@ abstract final class MvText {
     letterSpacing: 0.5,
   );
   static const channel = TextStyle(
-      fontSize: 13, fontWeight: FontWeight.w500, color: MvColors.textMuted);
+    fontSize: 13,
+    fontWeight: FontWeight.w500,
+    color: MvColors.textMuted,
+  );
   static const user = TextStyle(
-      fontSize: 13, fontWeight: FontWeight.w700, color: MvColors.textStrong);
-  static const message = TextStyle(fontSize: 14, color: MvColors.text, height: 1.5);
+    fontSize: 13,
+    fontWeight: FontWeight.w700,
+    color: MvColors.textStrong,
+  );
+  static const message = TextStyle(
+    fontSize: 14,
+    color: MvColors.text,
+    height: 1.5,
+  );
   static const time = TextStyle(fontSize: 10.5, color: MvColors.textDim);
   static const dim = TextStyle(fontSize: 11, color: MvColors.textMuted);
   static const section = TextStyle(
-      fontSize: 13.5, fontWeight: FontWeight.w700, color: MvColors.textStrong);
-  static final handle = MvFonts.monoStyle
-      .copyWith(fontSize: 10.5, color: MvColors.textDim);
-  static final code = MvFonts.monoStyle
-      .copyWith(fontSize: 11, color: MvColors.accentCode);
+    fontSize: 13.5,
+    fontWeight: FontWeight.w700,
+    color: MvColors.textStrong,
+  );
+  static final handle = MvFonts.monoStyle.copyWith(
+    fontSize: 10.5,
+    color: MvColors.textDim,
+  );
+  static final code = MvFonts.monoStyle.copyWith(
+    fontSize: 11,
+    color: MvColors.accentCode,
+  );
 }
 
 ThemeData buildMvTheme() {
@@ -185,17 +211,20 @@ ThemeData buildMvTheme() {
   );
 
   OutlineInputBorder inputBorder(Color c, [double w = 1]) => OutlineInputBorder(
-        borderRadius: MvRadius.brLg,
-        borderSide: BorderSide(color: c, width: w),
-      );
+    borderRadius: MvRadius.brLg,
+    borderSide: BorderSide(color: c, width: w),
+  );
 
   return base.copyWith(
     textTheme: base.textTheme.apply(
       bodyColor: MvColors.text,
       displayColor: MvColors.textStrong,
     ),
-    dividerTheme:
-        const DividerThemeData(color: MvColors.border, thickness: 1, space: 1),
+    dividerTheme: const DividerThemeData(
+      color: MvColors.border,
+      thickness: 1,
+      space: 1,
+    ),
     cardTheme: const CardThemeData(
       color: MvColors.card,
       elevation: 0,
@@ -268,10 +297,16 @@ ThemeData buildMvTheme() {
       shape: RoundedRectangleBorder(borderRadius: MvRadius.brLg),
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? Colors.white : MvColors.textMuted),
-      trackColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? MvColors.accentBright : MvColors.input),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? Colors.white
+            : MvColors.textMuted,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? MvColors.accentBright
+            : MvColors.input,
+      ),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
     sliderTheme: const SliderThemeData(
@@ -286,11 +321,13 @@ ThemeData buildMvTheme() {
       radius: MvRadius.pill,
       thickness: WidgetStatePropertyAll(6),
     ),
-    progressIndicatorTheme:
-        const ProgressIndicatorThemeData(color: MvColors.accentBright),
+    progressIndicatorTheme: const ProgressIndicatorThemeData(
+      color: MvColors.accentBright,
+    ),
     checkboxTheme: CheckboxThemeData(
-      fillColor: WidgetStateProperty.resolveWith((s) =>
-          s.contains(WidgetState.selected) ? MvColors.accentBright : null),
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? MvColors.accentBright : null,
+      ),
       checkColor: const WidgetStatePropertyAll(MvColors.onAccent),
       side: const BorderSide(color: MvColors.textMuted, width: 1.5),
     ),

@@ -1,138 +1,206 @@
 // ビデオ配信（画面共有・カメラ）のサムネイル／小画面カードとオーバーレイ操作ボタン。
-// 右クリック（モバイルは長押し）で配信音声の音量・ミュート調整ポップオーバーを開く。
+// 右クリック（モバイルは長押し）で配信音声の音量・ミュート・フルスクリーンの
+// ポップオーバーを開く。一覧カードのタップは拡大表示への選択に使う。
 
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
 import '../voice_models.dart';
+import 'stream_control_buttons.dart';
+import 'stream_placeholder_body.dart';
+import 'stream_volume_popover.dart';
+
+export 'stream_control_buttons.dart';
 
 /// 未選択配信の一覧カード／小画面ストリップ用タイル。
+///
+/// [videoBuilder] が null の場合はライブ映像を描画せず、視聴開始用の
+/// プレースホルダ（「視聴する」ピル付き）を表示する。
 class VideoStreamTile extends StatelessWidget {
   const VideoStreamTile({
     super.key,
     required this.stream,
-    required this.videoBuilder,
+    this.videoBuilder,
     required this.onSelect,
     this.onToggleAudioMute,
     this.onOpenAudioMenu,
+    this.onFullscreen,
+    this.onStopWatching,
+    this.onSwitchCamera,
     this.compact = false,
-    this.showWatchLabel = false,
   });
 
   final VoiceVideoStream stream;
-  final WidgetBuilder videoBuilder;
+  final WidgetBuilder? videoBuilder;
   final VoidCallback onSelect;
   final VoidCallback? onToggleAudioMute;
   final ValueChanged<Offset>? onOpenAudioMenu;
+
+  /// 右上のフルスクリーンボタンを押したときの動作。null ならボタンを出さない。
+  final VoidCallback? onFullscreen;
+
+  /// 視聴中タイル右上の「視聴を終了（×）」ボタンを押したときの動作。null なら出さない。
+  ///
+  /// ローカル配信では「カメラをオフ」「画面共有を停止」として使う。
+  final VoidCallback? onStopWatching;
+
+  /// ローカルカメラ配信の向きを切り替えるボタン。null なら出さない。
+  final VoidCallback? onSwitchCamera;
   final bool compact;
-  final bool showWatchLabel;
 
   @override
   Widget build(BuildContext context) {
     final radius = compact ? MvRadius.brLg : MvRadius.brXl;
+    final isPlaceholder = videoBuilder == null;
+    final showAudioMute =
+        !isPlaceholder && stream.hasAudio && onToggleAudioMute != null;
+    final showStopWatching = !isPlaceholder && onStopWatching != null;
+    final showSwitchCamera = !isPlaceholder && onSwitchCamera != null;
+    final nameLabel = stream.isLocal && stream.cameraFacing != null
+        ? '${stream.displayName} '
+              '(${switch (stream.cameraFacing!) {
+                VoiceCameraFacing.back => context.l10n.voiceCameraFacingBack,
+                VoiceCameraFacing.front => context.l10n.voiceCameraFacingFront,
+              }})'
+        : stream.displayName;
     final card = Material(
-      color: MvColors.background,
+      color: isPlaceholder ? MvColors.cardRaised : MvColors.background,
       shape: RoundedRectangleBorder(
         borderRadius: radius,
         side: const BorderSide(color: MvColors.borderStrong, width: 1.2),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onSelect,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            videoBuilder(context),
-            // 左上: 配信種別バッジ
-            Positioned(
-              left: 8,
-              top: 8,
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 8 : 10,
-                  vertical: compact ? 2 : 3,
-                ),
-                decoration: BoxDecoration(
-                  color: MvColors.background.withValues(alpha: 0.84),
-                  borderRadius: MvRadius.brPill,
-                ),
-                child: Text(
-                  stream.sourceLabel,
-                  style: TextStyle(
-                    fontSize: compact ? 10 : 11,
-                    fontWeight: FontWeight.w700,
-                    color: MvColors.accentText,
-                  ),
-                ),
-              ),
-            ),
-            // 右上: 配信音声ミュートボタン（画面共有の独立音声がある場合のみ）
-            if (stream.hasAudio && onToggleAudioMute != null)
-              Positioned(
-                right: 8,
-                top: 8,
-                child: StreamAudioMuteButton(
-                  muted: stream.isAudioMuted,
-                  compact: compact,
-                  onPressed: onToggleAudioMute!,
-                ),
-              ),
-            // 下部: 配信者名と「視聴する」ピル
-            Positioned(
-              left: 8,
-              right: 8,
-              bottom: 8,
-              child: Row(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Semantics(
+            button: isPlaceholder,
+            label: isPlaceholder
+                ? '${stream.displayName} ${context.l10n.voiceStreamWatch}'
+                : null,
+            excludeSemantics: isPlaceholder,
+            child: InkWell(
+              onTap: onSelect,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Flexible(
+                  if (videoBuilder != null)
+                    videoBuilder!(context)
+                  else
+                    StreamPlaceholderBody(stream: stream, compact: compact),
+                  // 左上: 配信種別バッジ
+                  Positioned(
+                    left: 8,
+                    top: 8,
                     child: Container(
                       padding: EdgeInsets.symmetric(
                         horizontal: compact ? 8 : 10,
-                        vertical: compact ? 2 : 4,
+                        vertical: compact ? 2 : 3,
                       ),
                       decoration: BoxDecoration(
-                        color: MvColors.background.withValues(alpha: 0.86),
+                        color: MvColors.background.withValues(alpha: 0.84),
                         borderRadius: MvRadius.brPill,
                       ),
                       child: Text(
-                        stream.displayName,
-                        overflow: TextOverflow.ellipsis,
+                        stream.sourceLabel(context.l10n),
                         style: TextStyle(
-                          fontSize: compact ? 11 : 12,
+                          fontSize: compact ? 10 : 11,
                           fontWeight: FontWeight.w700,
-                          color: MvColors.text,
+                          color: MvColors.accentText,
                         ),
                       ),
                     ),
                   ),
-                  if (showWatchLabel) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: const BoxDecoration(
-                        gradient: MvColors.accentGradient,
-                        borderRadius: MvRadius.brPill,
-                      ),
-                      child: const Text(
-                        '視聴する',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: MvColors.onAccent,
+                  // 下部: 配信者名
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 8,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: compact ? 8 : 10,
+                          vertical: compact ? 2 : 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: MvColors.background.withValues(alpha: 0.86),
+                          borderRadius: MvRadius.brPill,
+                        ),
+                        child: Text(
+                          nameLabel,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: compact ? 11 : 12,
+                            fontWeight: FontWeight.w700,
+                            color: MvColors.text,
+                          ),
                         ),
                       ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // 右上: カメラ切替・配信音声ミュート・フルスクリーン・視聴終了（InkWell / Semantics の外に置き入れ子を避ける）
+          if (showSwitchCamera ||
+              showAudioMute ||
+              onFullscreen != null ||
+              showStopWatching)
+            Positioned(
+              right: 8,
+              top: 8,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showSwitchCamera)
+                    StreamCameraSwitchButton(
+                      key: const Key('voiceChannelView.switchCameraButton'),
+                      compact: compact,
+                      onPressed: onSwitchCamera!,
+                    ),
+                  if (showAudioMute) ...[
+                    if (showSwitchCamera) const SizedBox(width: 6),
+                    StreamAudioMuteButton(
+                      muted: stream.isAudioMuted,
+                      compact: compact,
+                      onPressed: onToggleAudioMute!,
+                    ),
+                  ],
+                  if (onFullscreen != null) ...[
+                    if (showSwitchCamera || showAudioMute)
+                      const SizedBox(width: 6),
+                    StreamFullscreenButton(
+                      compact: compact,
+                      onPressed: onFullscreen!,
+                    ),
+                  ],
+                  if (showStopWatching) ...[
+                    if (showSwitchCamera ||
+                        showAudioMute ||
+                        onFullscreen != null)
+                      const SizedBox(width: 6),
+                    StreamStopWatchingButton(
+                      compact: compact,
+                      tooltip: stream.isLocal
+                          ? switch (stream.source) {
+                              VoiceVideoSource.camera =>
+                                context.l10n.voiceCameraStop,
+                              VoiceVideoSource.screenShare =>
+                                context.l10n.voiceScreenShareStop,
+                            }
+                          : null,
+                      onPressed: onStopWatching!,
                     ),
                   ],
                 ],
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
     if (onOpenAudioMenu == null) return card;
@@ -144,64 +212,19 @@ class VideoStreamTile extends StatelessWidget {
   }
 }
 
-/// 配信音声のみをローカルミュート／解除する丸ボタン。
-class StreamAudioMuteButton extends StatelessWidget {
-  const StreamAudioMuteButton({
-    super.key,
-    required this.muted,
-    required this.onPressed,
-    this.compact = false,
-  });
-
-  final bool muted;
-  final VoidCallback onPressed;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = compact ? 32.0 : 36.0;
-    final label = muted ? '配信音声のミュートを解除' : 'この配信の音声だけミュート';
-    return Semantics(
-      button: true,
-      toggled: muted,
-      label: label,
-      child: Tooltip(
-        message: label,
-        child: Material(
-          color: muted
-              ? MvColors.dangerSurface
-              : MvColors.background.withValues(alpha: 0.84),
-          shape: CircleBorder(
-            side: BorderSide(
-              color: muted ? MvColors.danger : MvColors.borderStrong,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: Icon(
-                muted ? Icons.volume_off : Icons.volume_up,
-                size: compact ? 16 : 18,
-                color: muted ? MvColors.danger : MvColors.text,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// 配信音声の音量（0〜200%）とローカルミュートを調整するポップオーバーを表示する。
+///
+/// [isFullscreen] はポップオーバーを開いた時点でフルスクリーン表示中かどうか。
+/// チェックを変更するとダイアログを閉じ、次のフレームで [onFullscreenChanged] を
+/// 呼ぶ（フルスクリーンのルートを二重に pop しないため）。
 Future<void> showStreamAudioVolumePopover(
   BuildContext context, {
   required VoiceVideoStream stream,
   required Offset position,
   required ValueChanged<double> onVolumeChanged,
   required ValueChanged<bool> onMuteChanged,
+  bool isFullscreen = false,
+  ValueChanged<bool>? onFullscreenChanged,
 }) {
   return showDialog<void>(
     context: context,
@@ -212,13 +235,16 @@ Future<void> showStreamAudioVolumePopover(
         children: [
           Positioned(
             left: position.dx.clamp(8.0, math.max(8.0, size.width - 276)),
-            top: position.dy.clamp(8.0, math.max(8.0, size.height - 190)),
+            // 音量スライダー＋ミュート＋フルスクリーンのチェックボックスが収まる高さ。
+            top: position.dy.clamp(8.0, math.max(8.0, size.height - 250)),
             child: Material(
               color: Colors.transparent,
-              child: _StreamVolumePopover(
+              child: StreamVolumePopover(
                 stream: stream,
                 onVolumeChanged: onVolumeChanged,
                 onMuteChanged: onMuteChanged,
+                isFullscreen: isFullscreen,
+                onFullscreenChanged: onFullscreenChanged,
               ),
             ),
           ),
@@ -226,141 +252,4 @@ Future<void> showStreamAudioVolumePopover(
       );
     },
   );
-}
-
-class _StreamVolumePopover extends StatefulWidget {
-  const _StreamVolumePopover({
-    required this.stream,
-    required this.onVolumeChanged,
-    required this.onMuteChanged,
-  });
-
-  final VoiceVideoStream stream;
-  final ValueChanged<double> onVolumeChanged;
-  final ValueChanged<bool> onMuteChanged;
-
-  @override
-  State<_StreamVolumePopover> createState() => _StreamVolumePopoverState();
-}
-
-class _StreamVolumePopoverState extends State<_StreamVolumePopover> {
-  late double _volume = clampParticipantVolume(widget.stream.audioVolume);
-  late bool _muted = widget.stream.isAudioMuted;
-
-  void _setVolume(double v) {
-    final rounded = clampParticipantVolume((v * 100).round() / 100);
-    setState(() => _volume = rounded);
-    widget.onVolumeChanged(rounded);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final boosted = !_muted && _volume > kDefaultParticipantVolume;
-    return Container(
-      width: 268,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      decoration: BoxDecoration(
-        color: MvColors.cardRaised,
-        borderRadius: MvRadius.brLg,
-        border: Border.all(color: MvColors.accent.withValues(alpha: 0.6)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x66000000),
-            blurRadius: 18,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${widget.stream.displayName} — 配信音量',
-                    overflow: TextOverflow.ellipsis,
-                    style: MvText.user,
-                  ),
-                ),
-                if (widget.stream.hasAudio)
-                  Text(
-                    '${(_volume * 100).round()}%',
-                    style: boosted
-                        ? MvText.code.copyWith(color: MvColors.warning)
-                        : MvText.code,
-                  ),
-              ],
-            ),
-            if (!widget.stream.hasAudio) ...[
-              const SizedBox(height: 8),
-              const Text(
-                'この配信には独立した音声トラックがありません（マイク音声は参加者タイルから調整できます）。',
-                style: MvText.dim,
-              ),
-            ] else ...[
-              Slider(
-                min: kMinParticipantVolume,
-                max: kMaxParticipantVolume,
-                value: _volume,
-                activeColor: boosted ? MvColors.warning : null,
-                onChanged: _muted ? null : _setVolume,
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('0%', style: MvText.handle),
-                    InkWell(
-                      borderRadius: MvRadius.brSm,
-                      onTap: _muted
-                          ? null
-                          : () => _setVolume(kDefaultParticipantVolume),
-                      child: Tooltip(
-                        message: '100% にリセット',
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          child: Text(
-                            '100%',
-                            style: _muted
-                                ? MvText.handle
-                                : MvText.handle.copyWith(
-                                    color: MvColors.textMuted,
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Text('200%', style: MvText.handle),
-                  ],
-                ),
-              ),
-              CheckboxListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _muted,
-                onChanged: (v) {
-                  final next = v ?? false;
-                  setState(() => _muted = next);
-                  widget.onMuteChanged(next);
-                },
-                title: const Text(
-                  'この配信の音声だけミュート',
-                  style: TextStyle(fontSize: 12.5),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
 }

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/features/e2ee/key_backup.dart';
+import 'package:sardry/features/e2ee/key_backup.dart';
 
 void main() {
   CryptoIdentitySnapshot snap({
@@ -14,20 +14,19 @@ void main() {
     bool isSelfSigned = false,
     bool crossSigningCached = false,
     bool keyBackupCached = false,
-  }) =>
-      CryptoIdentitySnapshot(
-        encryptionEnabled: encryptionEnabled,
-        initialized: initialized,
-        connected: connected,
-        crossSigningEnabled: crossSigningEnabled,
-        keyBackupEnabled: keyBackupEnabled,
-        hasServerCrossSigning: hasServerCrossSigning,
-        hasSsss: hasSsss,
-        hasOtherDevices: hasOtherDevices,
-        isSelfSigned: isSelfSigned,
-        crossSigningCached: crossSigningCached,
-        keyBackupCached: keyBackupCached,
-      );
+  }) => CryptoIdentitySnapshot(
+    encryptionEnabled: encryptionEnabled,
+    initialized: initialized,
+    connected: connected,
+    crossSigningEnabled: crossSigningEnabled,
+    keyBackupEnabled: keyBackupEnabled,
+    hasServerCrossSigning: hasServerCrossSigning,
+    hasSsss: hasSsss,
+    hasOtherDevices: hasOtherDevices,
+    isSelfSigned: isSelfSigned,
+    crossSigningCached: crossSigningCached,
+    keyBackupCached: keyBackupCached,
+  );
 
   test('暗号化が無効なら unavailable', () {
     expect(
@@ -37,10 +36,7 @@ void main() {
   });
 
   test('クロス署名もバックアップもない新規アカウントは notInitialized', () {
-    expect(
-      classifyCryptoSetupStatus(snap()),
-      CryptoSetupStatus.notInitialized,
-    );
+    expect(classifyCryptoSetupStatus(snap()), CryptoSetupStatus.notInitialized);
   });
 
   test('フル構成で未接続なら needsRestore、接続済みなら ready', () {
@@ -104,10 +100,7 @@ void main() {
   test('SSSS なし・サーバー上にクロス署名公開鍵のみある場合も needsRestore になり自己署名後は ready', () {
     expect(
       classifyCryptoSetupStatus(
-        snap(
-          hasServerCrossSigning: true,
-          hasOtherDevices: true,
-        ),
+        snap(hasServerCrossSigning: true, hasOtherDevices: true),
       ),
       CryptoSetupStatus.needsRestore,
     );
@@ -143,21 +136,12 @@ void main() {
 
   test('鍵バックアップのみ有効なアカウントは未キャッシュなら needsRestore、キャッシュ済みなら ready', () {
     expect(
-      classifyCryptoSetupStatus(
-        snap(
-          keyBackupEnabled: true,
-          hasSsss: true,
-        ),
-      ),
+      classifyCryptoSetupStatus(snap(keyBackupEnabled: true, hasSsss: true)),
       CryptoSetupStatus.needsRestore,
     );
     expect(
       classifyCryptoSetupStatus(
-        snap(
-          keyBackupEnabled: true,
-          hasSsss: true,
-          keyBackupCached: true,
-        ),
+        snap(keyBackupEnabled: true, hasSsss: true, keyBackupCached: true),
       ),
       CryptoSetupStatus.ready,
     );
@@ -166,17 +150,29 @@ void main() {
   group('shouldRefreshCryptoState', () {
     const toDevice = CryptoStateChange(toDevice: true);
     test('検証済みになったあとは to-device だけでは読み直さない', () {
-      expect(shouldRefreshCryptoState(toDevice, CryptoSetupStatus.ready), isFalse);
+      expect(
+        shouldRefreshCryptoState(toDevice, CryptoSetupStatus.ready),
+        isFalse,
+      );
     });
     test('未検証・未取得のあいだは to-device（シークレット共有）で読み直す', () {
-      expect(shouldRefreshCryptoState(toDevice, CryptoSetupStatus.needsRestore), isTrue);
+      expect(
+        shouldRefreshCryptoState(toDevice, CryptoSetupStatus.needsRestore),
+        isTrue,
+      );
       expect(shouldRefreshCryptoState(toDevice, null), isTrue);
     });
     test('アカウントデータや自分のデバイス一覧の変化は常に読み直す', () {
       const accountData = CryptoStateChange(accountData: true);
       const deviceList = CryptoStateChange(ownDeviceList: true);
-      expect(shouldRefreshCryptoState(accountData, CryptoSetupStatus.ready), isTrue);
-      expect(shouldRefreshCryptoState(deviceList, CryptoSetupStatus.ready), isTrue);
+      expect(
+        shouldRefreshCryptoState(accountData, CryptoSetupStatus.ready),
+        isTrue,
+      );
+      expect(
+        shouldRefreshCryptoState(deviceList, CryptoSetupStatus.ready),
+        isTrue,
+      );
     });
   });
 }

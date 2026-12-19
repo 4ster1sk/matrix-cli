@@ -6,11 +6,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
+import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/app_config.dart';
 import '../../core/client_manager.dart';
 import '../../core/logging.dart';
+import '../../l10n/generated/app_localizations.dart';
 import 'homeserver_discovery.dart';
 import 'oidc_login.dart';
 
@@ -43,6 +45,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   Client get _client => ref.read(clientProvider);
 
   Future<void> _run(String label, Future<void> Function() action) async {
+    final l10n = context.l10n;
     setState(() {
       _busy = true;
       _busyLabel = label;
@@ -52,8 +55,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       await action();
     } on LoginCancelled catch (e) {
       _error = e.message;
+    } on HomeserverFormatException catch (e) {
+      _error = switch (e.reason) {
+        HomeserverFormatError.empty => l10n.authHomeserverRequired,
+        HomeserverFormatError.invalidUrl => l10n.authHomeserverInvalidUrl(
+          e.input ?? '',
+        ),
+      };
     } on MatrixException catch (e) {
-      _error = _describeMatrixError(e);
+      _error = _describeMatrixError(e, l10n);
     } catch (e, s) {
       log('auth').warning('ログインに失敗しました', e, s);
       _error = e.toString();
@@ -67,23 +77,27 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     }
   }
 
-  String _describeMatrixError(MatrixException e) => switch (e.error) {
-        MatrixError.M_FORBIDDEN => 'ユーザー名またはパスワードが違います',
-        MatrixError.M_USER_DEACTIVATED => 'このアカウントは無効化されています',
-        MatrixError.M_LIMIT_EXCEEDED => '試行回数が多すぎます。しばらく待ってからやり直してください',
+  String _describeMatrixError(MatrixException e, AppLocalizations l10n) =>
+      switch (e.error) {
+        MatrixError.M_FORBIDDEN => l10n.authErrorForbidden,
+        MatrixError.M_USER_DEACTIVATED => l10n.authErrorUserDeactivated,
+        MatrixError.M_LIMIT_EXCEEDED => l10n.authErrorLimitExceeded,
         _ => e.errorMessage,
       };
 
-  Future<void> _discover() => _run('サーバーを確認しています…', () async {
-        final info = await discoverHomeserver(_client, _homeserver.text);
-        if (info.methods.isEmpty) {
-          throw const LoginCancelled('このサーバーで使えるログイン方式がありません');
-        }
-        setState(() {
-          _info = info;
-          _showPassword = info.preferred == LoginMethod.password;
-        });
+  Future<void> _discover() {
+    final l10n = context.l10n;
+    return _run(l10n.authCheckingServer, () async {
+      final info = await discoverHomeserver(_client, _homeserver.text);
+      if (info.methods.isEmpty) {
+        throw LoginCancelled(l10n.authNoLoginMethod);
+      }
+      setState(() {
+        _info = info;
+        _showPassword = info.preferred == LoginMethod.password;
       });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -98,37 +112,44 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             stops: [0, 0.45, 1],
           ),
         ),
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: MvCard(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _Logo(),
-                    const SizedBox(height: 24),
-                    if (_info == null) ..._buildServerStep() else ..._buildMethodStep(_info!),
-                    if (_error != null) ...[
-                      const SizedBox(height: 16),
-                      _ErrorBox(message: _error!),
-                    ],
-                    if (_busy) ...[
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const SizedBox.square(
+        // グラデーションは画面全体に敷き、操作要素だけをセーフエリア内に置く。
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: MvCard(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _Logo(),
+                      const SizedBox(height: 24),
+                      if (_info == null)
+                        ..._buildServerStep()
+                      else
+                        ..._buildMethodStep(_info!),
+                      if (_error != null) ...[
+                        const SizedBox(height: 16),
+                        _ErrorBox(message: _error!),
+                      ],
+                      if (_busy) ...[
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const SizedBox.square(
                               dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2)),
-                          const SizedBox(width: 10),
-                          Text(_busyLabel ?? '', style: MvText.dim),
-                        ],
-                      ),
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(_busyLabel ?? '', style: MvText.dim),
+                          ],
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -139,49 +160,55 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   }
 
   List<Widget> _buildServerStep() => [
-        const Text('ホームサーバー', style: MvText.section),
-        const SizedBox(height: 8),
-        TextField(
-          key: const Key('login.homeserver'),
-          controller: _homeserver,
-          enabled: !_busy,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'matrix.org',
-            prefixIcon: Icon(Icons.dns_outlined, size: 18),
-          ),
-          onSubmitted: (_) => _discover(),
-        ),
-        const SizedBox(height: 6),
-        const Text('matrix.org などの公開サーバー、または自分のサーバーのアドレス',
-            style: MvText.dim),
-        const SizedBox(height: 20),
-        FilledButton(
-          key: const Key('login.continue'),
-          onPressed: _busy ? null : _discover,
-          child: const Text('続ける'),
-        ),
-      ];
+    Text(context.l10n.authHomeserverLabel, style: MvText.section),
+    const SizedBox(height: 8),
+    TextField(
+      key: const Key('login.homeserver'),
+      controller: _homeserver,
+      enabled: !_busy,
+      autofocus: true,
+      decoration: const InputDecoration(
+        hintText: 'matrix.org',
+        prefixIcon: Icon(Icons.dns_outlined, size: 18),
+      ),
+      onSubmitted: (_) => _discover(),
+    ),
+    const SizedBox(height: 6),
+    Text(context.l10n.authHomeserverHelp, style: MvText.dim),
+    const SizedBox(height: 20),
+    FilledButton(
+      key: const Key('login.continue'),
+      onPressed: _busy ? null : _discover,
+      child: Text(context.l10n.authContinue),
+    ),
+  ];
 
   List<Widget> _buildMethodStep(HomeserverInfo info) {
     final client = _client;
+    final l10n = context.l10n;
     return [
       Row(
         children: [
-          const Icon(Icons.dns_outlined, size: 16, color: MvColors.accentBright),
+          const Icon(
+            Icons.dns_outlined,
+            size: 16,
+            color: MvColors.accentBright,
+          ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(info.baseUrl.host,
-                style: MvText.code.copyWith(fontSize: 12.5)),
+            child: Text(
+              info.baseUrl.host,
+              style: MvText.code.copyWith(fontSize: 12.5),
+            ),
           ),
           TextButton(
             onPressed: _busy
                 ? null
                 : () => setState(() {
-                      _info = null;
-                      _error = null;
-                    }),
-            child: const Text('変更'),
+                    _info = null;
+                    _error = null;
+                  }),
+            child: Text(l10n.authChange),
           ),
         ],
       ),
@@ -191,14 +218,19 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           key: const Key('login.oauth'),
           onPressed: _busy
               ? null
-              : () => _run('ブラウザでログインを完了してください…',
-                  () => loginWithOAuth(client)),
+              : () => _run(
+                  l10n.authCompleteBrowserLogin,
+                  () => loginWithOAuth(client, l10n),
+                ),
           icon: const Icon(Icons.open_in_browser, size: 18),
-          label: const Text('ブラウザでログイン'),
+          label: Text(l10n.authBrowserLogin),
         ),
         const SizedBox(height: 6),
-        const Text('OAuth 2.0。パスワードはこのアプリに渡りません（推奨）',
-            style: MvText.dim, textAlign: TextAlign.center),
+        Text(
+          l10n.authOauthDescription,
+          style: MvText.dim,
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 12),
       ],
       if (!info.methods.contains(LoginMethod.oauth) &&
@@ -207,10 +239,12 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           FilledButton.icon(
             onPressed: _busy
                 ? null
-                : () => _run('ブラウザでログインを完了してください…',
-                    () => loginWithSso(client)),
+                : () => _run(
+                    l10n.authCompleteBrowserLogin,
+                    () => loginWithSso(client, l10n),
+                  ),
             icon: const Icon(Icons.open_in_browser, size: 18),
-            label: const Text('SSO でログイン'),
+            label: Text(l10n.authSsoLogin),
           )
         else
           for (final idp in info.ssoProviders)
@@ -219,9 +253,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               child: OutlinedButton(
                 onPressed: _busy
                     ? null
-                    : () => _run('ブラウザでログインを完了してください…',
-                        () => loginWithSso(client, identityProviderId: idp.id)),
-                child: Text('${idp.name} でログイン'),
+                    : () => _run(
+                        l10n.authCompleteBrowserLogin,
+                        () => loginWithSso(
+                          client,
+                          l10n,
+                          identityProviderId: idp.id,
+                        ),
+                      ),
+                child: Text(l10n.authSsoProviderLogin(idp.name)),
               ),
             ),
         const SizedBox(height: 12),
@@ -230,25 +270,29 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         if (!_showPassword)
           TextButton(
             onPressed: () => setState(() => _showPassword = true),
-            child: const Text('パスワードでログイン'),
+            child: Text(l10n.authPasswordLogin),
           )
-        else ..._buildPasswordForm(client),
+        else
+          ..._buildPasswordForm(client),
       ],
     ];
   }
 
   List<Widget> _buildPasswordForm(Client client) {
-    Future<void> submit() => _run('ログインしています…',
-        () => loginWithPassword(client, _user.text, _password.text));
+    final l10n = context.l10n;
+    Future<void> submit() => _run(
+      l10n.authLoggingIn,
+      () => loginWithPassword(client, _user.text, _password.text),
+    );
     return [
       const Divider(height: 24),
       TextField(
         key: const Key('login.user'),
         controller: _user,
         enabled: !_busy,
-        decoration: const InputDecoration(
-          hintText: 'ユーザー名（@user:server も可）',
-          prefixIcon: Icon(Icons.alternate_email, size: 18),
+        decoration: InputDecoration(
+          hintText: l10n.authUsernameHint,
+          prefixIcon: const Icon(Icons.alternate_email, size: 18),
         ),
       ),
       const SizedBox(height: 10),
@@ -257,9 +301,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         controller: _password,
         enabled: !_busy,
         obscureText: true,
-        decoration: const InputDecoration(
-          hintText: 'パスワード',
-          prefixIcon: Icon(Icons.lock_outline, size: 18),
+        decoration: InputDecoration(
+          hintText: l10n.authPasswordHint,
+          prefixIcon: const Icon(Icons.lock_outline, size: 18),
         ),
         onSubmitted: (_) => submit(),
       ),
@@ -267,7 +311,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       FilledButton(
         key: const Key('login.submit'),
         onPressed: _busy ? null : submit,
-        child: const Text('ログイン'),
+        child: Text(l10n.authLoginAction),
       ),
     ];
   }
@@ -288,16 +332,23 @@ class _Logo extends StatelessWidget {
             borderRadius: MvRadius.brXl,
           ),
           alignment: Alignment.center,
-          child: const Icon(Icons.graphic_eq, color: MvColors.onAccent, size: 30),
+          child: const Icon(
+            Icons.graphic_eq,
+            color: MvColors.onAccent,
+            size: 30,
+          ),
         ),
         const SizedBox(height: 14),
-        const Text(AppConfig.appName,
-            style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: MvColors.textStrong)),
+        Text(
+          AppConfig.appName,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            color: MvColors.textStrong,
+          ),
+        ),
         const SizedBox(height: 4),
-        const Text('Matrix のチャットと音声通話', style: MvText.dim),
+        Text(context.l10n.authTagline, style: MvText.dim),
       ],
     );
   }
@@ -309,21 +360,23 @@ class _ErrorBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        decoration: const BoxDecoration(
-          color: MvColors.dangerSurface,
-          borderRadius: MvRadius.brLg,
+    padding: const EdgeInsets.all(12),
+    decoration: const BoxDecoration(
+      color: MvColors.dangerSurface,
+      borderRadius: MvRadius.brLg,
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.error_outline, size: 18, color: MvColors.danger),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            message,
+            style: const TextStyle(color: MvColors.text, fontSize: 12.5),
+          ),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.error_outline, size: 18, color: MvColors.danger),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(message,
-                  style: const TextStyle(color: MvColors.text, fontSize: 12.5)),
-            ),
-          ],
-        ),
-      );
+      ],
+    ),
+  );
 }

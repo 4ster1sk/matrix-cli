@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:hotkey_manager/hotkey_manager.dart';
 
 import '../../core/logging.dart';
@@ -18,8 +19,11 @@ import 'voice_controller.dart';
 /// `altRight` のようなキー名と PhysicalKeyboardKey の相互変換。
 abstract final class PttKeys {
   static String nameOf(PhysicalKeyboardKey key) {
-    final words = (key.debugName ?? 'key${key.usbHidUsage}').split(RegExp(r'\s+'));
-    return words.first.toLowerCase() + words.skip(1).map((w) => w[0].toUpperCase() + w.substring(1)).join();
+    final words = (key.debugName ?? 'key${key.usbHidUsage}').split(
+      RegExp(r'\s+'),
+    );
+    return words.first.toLowerCase() +
+        words.skip(1).map((w) => w[0].toUpperCase() + w.substring(1)).join();
   }
 
   static PhysicalKeyboardKey? fromName(String name) {
@@ -45,24 +49,62 @@ abstract final class PttKeys {
 /// Wayland セッションかどうか（グローバルホットキーが使えない）。
 bool get isWayland =>
     Platform.isLinux &&
-    ((Platform.environment['XDG_SESSION_TYPE'] ?? '').toLowerCase() == 'wayland' ||
+    ((Platform.environment['XDG_SESSION_TYPE'] ?? '').toLowerCase() ==
+            'wayland' ||
         (Platform.environment['WAYLAND_DISPLAY'] ?? '').isNotEmpty);
 
-bool get globalPttSupported => (Platform.isWindows || Platform.isLinux) && !isWayland;
+bool get globalPttSupported =>
+    (Platform.isWindows || Platform.isLinux) && !isWayland;
 
-class PttService {
-  PttService(this._controller);
+typedef HotKeyRegisterFn = Future<void> Function(
+  HotKey hotKey, {
+  HotKeyHandler? keyDownHandler,
+  HotKeyHandler? keyUpHandler,
+});
+typedef HotKeyUnregisterFn = Future<void> Function(HotKey hotKey);
+
+class PttService with WidgetsBindingObserver {
+  PttService(
+    this._controller, {
+    @visibleForTesting bool? globalSupported,
+    @visibleForTesting HotKeyRegisterFn? registerHotKey,
+    @visibleForTesting HotKeyUnregisterFn? unregisterHotKey,
+  }) : _globalSupported = globalSupported ?? globalPttSupported,
+       _registerHotKey = registerHotKey ?? hotKeyManager.register,
+       _unregisterHotKey = unregisterHotKey ?? hotKeyManager.unregister;
 
   final VoiceController _controller;
+  final bool _globalSupported;
+  final HotKeyRegisterFn _registerHotKey;
+  final HotKeyUnregisterFn _unregisterHotKey;
   HotKey? _hotKey;
   PhysicalKeyboardKey? _key;
   bool _inAppHandlerAdded = false;
+  bool _observerAdded = false;
   bool _globalPressed = false;
   bool _localPressed = false;
+  bool _disposed = false;
+  int _configureGen = 0;
+  Future<void> _opChain = Future<void>.value();
 
   /// [keyName] のキーを PTT に割り当てる。[enabled] が false なら解除する。
-  Future<void> configure({required String keyName, required bool enabled}) async {
-    await _unbind();
+  Future<void> configure({required String keyName, required bool enabled}) {
+    final gen = ++_configureGen;
+    _detachLocalAndResetPressed();
+    final op = _opChain.then(
+      (_) => _configureSerialized(gen: gen, keyName: keyName, enabled: enabled),
+    );
+    _opChain = op.catchError((Object _) {});
+    return op;
+  }
+
+  Future<void> _configureSerialized({
+    required int gen,
+    required String keyName,
+    required bool enabled,
+  }) async {
+    await _unregisterActiveHotKey();
+    if (_disposed || gen != _configureGen) return;
     if (!enabled || Platform.isAndroid) return;
     final key = PttKeys.fromName(keyName);
     if (key == null) {
@@ -74,19 +116,36 @@ class PttService {
     // アプリにフォーカスがあるときの経路（Wayland でも動く）。
     HardwareKeyboard.instance.addHandler(_onKey);
     _inAppHandlerAdded = true;
+    WidgetsBinding.instance.addObserver(this);
+    _observerAdded = true;
 
-    if (globalPttSupported) {
+    if (_globalSupported) {
       final hk = HotKey(key: key, scope: HotKeyScope.system);
       try {
-        await hotKeyManager.register(
+        await _registerHotKey(
           hk,
-          keyDownHandler: (_) => _setGlobal(true),
-          keyUpHandler: (_) => _setGlobal(false),
+          keyDownHandler: (_) => _setGlobal(true, gen),
+          keyUpHandler: (_) => _setGlobal(false, gen),
         );
+        if (_disposed || gen != _configureGen) {
+          try {
+            await _unregisterHotKey(hk);
+          } catch (_) {}
+          return;
+        }
         _hotKey = hk;
       } catch (e) {
         log('ptt').warning('グローバルホットキーを登録できません。フォーカス時のみ動作します', e);
       }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // アプリが非アクティブになると KeyUpEvent が届かないため、ローカル押下状態を解除する。
+    if (state != AppLifecycleState.resumed && _localPressed) {
+      _localPressed = false;
+      _apply();
     }
   }
 
@@ -102,29 +161,44 @@ class PttService {
     return false;
   }
 
-  void _setGlobal(bool pressed) {
+  void _setGlobal(bool pressed, int gen) {
+    if (_disposed || gen != _configureGen) return;
     _globalPressed = pressed;
     _apply();
   }
 
   void _apply() => _controller.setPttPressed(_globalPressed || _localPressed);
 
-  Future<void> _unbind() async {
+  void _detachLocalAndResetPressed() {
     if (_inAppHandlerAdded) {
       HardwareKeyboard.instance.removeHandler(_onKey);
       _inAppHandlerAdded = false;
     }
-    final hk = _hotKey;
-    _hotKey = null;
+    if (_observerAdded) {
+      WidgetsBinding.instance.removeObserver(this);
+      _observerAdded = false;
+    }
     _key = null;
+    final wasPressed = _globalPressed || _localPressed;
     _globalPressed = false;
     _localPressed = false;
+    if (wasPressed) _apply();
+  }
+
+  Future<void> _unregisterActiveHotKey() async {
+    final hk = _hotKey;
+    _hotKey = null;
     if (hk != null) {
       try {
-        await hotKeyManager.unregister(hk);
+        await _unregisterHotKey(hk);
       } catch (_) {}
     }
   }
 
-  Future<void> dispose() => _unbind();
+  Future<void> dispose() async {
+    _disposed = true;
+    _configureGen++;
+    _detachLocalAndResetPressed();
+    await _unregisterActiveHotKey();
+  }
 }

@@ -9,6 +9,7 @@ project(runner LANGUAGES CXX)
 add_executable(${BINARY_NAME} WIN32
   "flutter_window.cpp"
   "main.cpp"
+  "single_instance.cpp"
   "utils.cpp"
   "win32_window.cpp"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
@@ -19,6 +20,17 @@ add_executable(${BINARY_NAME} WIN32
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
+
+# Add preprocessor definitions for the application ID and display name.
+# SARDRY_CHANNEL=auto のときは、ビルド構成（Debug かそれ以外）で C++ / RC 側が切り替える。
+if(NOT SARDRY_CHANNEL STREQUAL "auto")
+  target_compile_definitions(${BINARY_NAME} PRIVATE
+    "APPLICATION_ID=\"${APPLICATION_ID}\""
+    "APPLICATION_ID_WIDE=L\"${APPLICATION_ID}\""
+    "APPLICATION_NAME=L\"${APPLICATION_NAME}\""
+    "APPLICATION_NAME_STR=\"${APPLICATION_NAME}\""
+  )
+endif()
 
 # Add preprocessor definitions for the build version.
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")

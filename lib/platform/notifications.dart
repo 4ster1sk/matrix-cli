@@ -5,12 +5,14 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show Locale;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:matrix/matrix.dart';
 
 import '../core/app_config.dart';
 import '../core/logging.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'notification_settings.dart';
 
 final _log = log('notifications');
@@ -34,7 +36,8 @@ class NotificationService {
     required this.settings,
     required this.isRoomVisible,
     required this.onOpenRoom,
-  });
+    AppLocalizations Function()? l10n,
+  }) : _l10n = l10n ?? (() => lookupAppLocalizations(const Locale('ja')));
 
   final Client client;
   final NotificationSettings Function() settings;
@@ -42,6 +45,7 @@ class NotificationService {
   /// そのルームを開いていて、かつウィンドウにフォーカスがあるか。
   final bool Function(String roomId) isRoomVisible;
   final void Function(String roomId) onOpenRoom;
+  final AppLocalizations Function() _l10n;
 
   final _plugin = FlutterLocalNotificationsPlugin();
   StreamSubscription<Event>? _sub;
@@ -55,15 +59,17 @@ class NotificationService {
       _ready =
           await _plugin.initialize(
             settings: InitializationSettings(
-              android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+              android: const AndroidInitializationSettings(
+                '@mipmap/ic_launcher',
+              ),
               linux: LinuxInitializationSettings(
-                defaultActionName: '開く',
+                defaultActionName: _l10n().notificationLinuxOpenAction,
                 defaultIcon: AssetsLinuxIcon('assets/icons/app_icon.png'),
               ),
-              windows: const WindowsInitializationSettings(
+              windows: WindowsInitializationSettings(
                 appName: AppConfig.appName,
-                appUserModelId: AppConfig.packageId,
-                guid: 'b5d0a7e4-3c1f-4f7e-9a51-6d2a0c8e7f13',
+                appUserModelId: AppConfig.channelPackageId,
+                guid: AppConfig.windowsNotificationGuid,
               ),
             ),
             onDidReceiveNotificationResponse: (r) {
@@ -74,7 +80,9 @@ class NotificationService {
           false;
       if (Platform.isAndroid) {
         await _plugin
-            .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >()
             ?.requestNotificationsPermission();
       }
     } on Object catch (e, s) {
@@ -100,10 +108,17 @@ class NotificationService {
 
     final sender = event.senderFromMemoryOrFallback.calcDisplayname();
     final roomName = room.getLocalizedDisplayname();
-    final title = room.isDirectChat ? sender : '$sender（#$roomName）';
+    final l10n = _l10n();
+    final title = room.isDirectChat
+        ? sender
+        : l10n.notificationGroupTitle(sender, roomName);
     final body = event.type == EventTypes.Encrypted
-        ? '暗号化されたメッセージ'
-        : event.calcLocalizedBody(const MatrixDefaultLocalizations(), hideReply: true, plaintextBody: true);
+        ? l10n.notificationEncryptedBody
+        : event.calcLocalizedBody(
+            const MatrixDefaultLocalizations(),
+            hideReply: true,
+            plaintextBody: true,
+          );
     final sound = settings().playSound;
 
     try {
@@ -115,14 +130,21 @@ class NotificationService {
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             room.isDirectChat ? 'dm' : 'messages',
-            room.isDirectChat ? 'ダイレクトメッセージ' : 'メッセージ',
+            room.isDirectChat
+                ? l10n.notificationChannelDirect
+                : l10n.notificationChannelMessages,
             importance: Importance.high,
             priority: Priority.high,
             playSound: sound,
             category: AndroidNotificationCategory.message,
           ),
-          linux: LinuxNotificationDetails(category: LinuxNotificationCategory.imReceived, suppressSound: !sound),
-          windows: WindowsNotificationDetails(audio: sound ? null : WindowsNotificationAudio.silent()),
+          linux: LinuxNotificationDetails(
+            category: LinuxNotificationCategory.imReceived,
+            suppressSound: !sound,
+          ),
+          windows: WindowsNotificationDetails(
+            audio: sound ? null : WindowsNotificationAudio.silent(),
+          ),
         ),
       );
     } on Object catch (e, s) {
@@ -132,6 +154,10 @@ class NotificationService {
 
   Future<void> cancelRoom(String roomId) async {
     if (_ready) await _plugin.cancel(id: _idFor(roomId));
+  }
+
+  Future<void> cancelAll() async {
+    if (_ready) await _plugin.cancelAll();
   }
 
   Future<void> dispose() async {

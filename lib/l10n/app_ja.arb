@@ -1,0 +1,1230 @@
+{
+  "@@locale": "ja",
+  "appSyncing": "同期しています…",
+  "commonCancel": "キャンセル",
+  "commonSave": "保存",
+  "commonClose": "閉じる",
+  "commonDone": "完了",
+  "sendKeyEnterLabel": "Enter で送信",
+  "sendKeyEnterDescription": "Enter で送信、Shift+Enter で改行（既定）",
+  "sendKeyCtrlEnterLabel": "Ctrl+Enter で送信",
+  "sendKeyCtrlEnterDescription": "Ctrl+Enter（macOS では Cmd+Enter）で送信、Enter で改行",
+  "sendKeyShiftEnterLabel": "Shift+Enter で送信",
+  "sendKeyShiftEnterDescription": "Shift+Enter で送信、Enter で改行",
+  "settingsTitle": "設定",
+  "settingsSectionAccount": "アカウント",
+  "settingsSectionSecurity": "暗号化とデバイス",
+  "settingsSectionChat": "チャット",
+  "settingsSectionLanguage": "言語",
+  "settingsSectionVoice": "音声",
+  "settingsSectionCamera": "カメラ",
+  "settingsSectionScreenShare": "画面共有",
+  "settingsSectionNotifications": "通知",
+  "settingsSectionAbout": "このアプリについて",
+  "settingsLogoutConfirmTitle": "ログアウトしますか？",
+  "settingsLogoutConfirmBody": "リカバリーキーを保存していない場合、暗号化されたメッセージが読めなくなることがあります。",
+  "settingsLogoutAction": "ログアウト",
+  "settingsLogoutFailed": "ログアウトできませんでした: {error}",
+  "@settingsLogoutFailed": {
+    "description": "ログアウト処理が例外で失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAccountDevice": "デバイス: {deviceName} ({deviceId})",
+  "@settingsAccountDevice": {
+    "description": "アカウント情報に表示するデバイス名とデバイス ID",
+    "placeholders": {
+      "deviceName": {
+        "type": "String"
+      },
+      "deviceId": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsAccountDisplayName": "表示名",
+  "settingsAccountDisplayNameChanged": "変更しました",
+  "settingsAccountDisplayNameChangeFailed": "表示名を変更できませんでした",
+  "settingsSecurityReadyWithBackup": "このデバイスは検証済みで、鍵のバックアップが有効です",
+  "settingsSecurityReadyNoBackup": "このデバイスは検証済みです（鍵のバックアップは未設定）",
+  "settingsSecurityUnverified": "このデバイスは未検証です",
+  "settingsSecurityNotInitialized": "暗号化の鍵がまだ設定されていません",
+  "settingsSecurityUnavailable": "暗号化ライブラリを読み込めません",
+  "settingsSecurityChecking": "確認しています…",
+  "settingsSecuritySetup": "設定する",
+  "settingsSecurityVerifyOtherDevice": "他のデバイスを検証",
+  "settingsSecurityOwnDevices": "自分のデバイス",
+  "settingsSecurityThisDevice": "（このデバイス）",
+  "settingsSecurityVerify": "検証",
+  "settingsSecurityVerifyStartFailed": "検証を開始できませんでした",
+  "settingsChatSendKeyTitle": "メッセージ送信キー",
+  "settingsChatImeNote": "日本語などの IME 変換中は、変換確定の Enter で送信されません。",
+  "settingsLanguageTitle": "言語",
+  "settingsLanguageDescription": "表示言語を選択します。システムに従う場合は OS の設定が使われます。",
+  "settingsLanguageSystem": "システムに従う",
+  "settingsLanguageSystemSub": "システムの言語設定に従います",
+  "settingsNotificationsShow": "通知を表示",
+  "settingsNotificationsShowSub": "新着メッセージをデスクトップ / 端末の通知で知らせます",
+  "settingsNotificationsMentionsOnly": "メンションと DM だけ",
+  "settingsNotificationsMentionsOnlySub": "グループのチャンネルは @メンションされたときだけ通知します",
+  "settingsNotificationsSound": "通知音",
+  "settingsNotificationsSoundSub": "通知と一緒に音を鳴らします",
+  "settingsNotificationsCloseToTray": "閉じるとトレイに格納",
+  "settingsNotificationsCloseToTraySub": "ウィンドウを閉じてもアプリと通話を続けます（終了はトレイのメニューから）",
+  "settingsNotificationsFocusedNote": "表示中のチャンネルにフォーカスがあるときは通知しません。",
+  "settingsAboutDescription": "Discord 風の Matrix クライアント（チャット・音声通話）。",
+  "settingsAboutLicense": "ライセンス: AGPL-3.0-or-later",
+  "settingsAboutCredits": "matrix Dart SDK（AGPL-3.0）、livekit_client（Apache-2.0）ほかを使用しています。",
+  "settingsAboutOpenSourceLicenses": "オープンソースライセンス",
+  "shellWelcomeTitle": "チャンネルを選んでください",
+  "shellWelcomeBody": "左のサイドバーからチャンネルまたは DM を開きます",
+  "authTagline": "Matrix のチャットと音声通話",
+  "authHomeserverLabel": "ホームサーバー",
+  "authHomeserverHelp": "matrix.org などの公開サーバー、または自分のサーバーのアドレス",
+  "authContinue": "続ける",
+  "authChange": "変更",
+  "authCheckingServer": "サーバーを確認しています…",
+  "authCompleteBrowserLogin": "ブラウザでログインを完了してください…",
+  "authLoggingIn": "ログインしています…",
+  "authNoLoginMethod": "このサーバーで使えるログイン方式がありません",
+  "authBrowserLogin": "ブラウザでログイン",
+  "authOauthDescription": "OAuth 2.0。パスワードはこのアプリに渡りません（推奨）",
+  "authSsoLogin": "SSO でログイン",
+  "authSsoProviderLogin": "{provider} でログイン",
+  "@authSsoProviderLogin": {
+    "description": "SSO の ID プロバイダーごとのログインボタン",
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "authPasswordLogin": "パスワードでログイン",
+  "authUsernameHint": "ユーザー名（@user:server も可）",
+  "authPasswordHint": "パスワード",
+  "authLoginAction": "ログイン",
+  "authErrorForbidden": "ユーザー名またはパスワードが違います",
+  "authErrorUserDeactivated": "このアカウントは無効化されています",
+  "authErrorLimitExceeded": "試行回数が多すぎます。しばらく待ってからやり直してください",
+  "authHomeserverRequired": "ホームサーバーを入力してください",
+  "authHomeserverInvalidUrl": "URL として解釈できません: {input}",
+  "@authHomeserverInvalidUrl": {
+    "description": "ホームサーバーの入力が URL として解釈できないときのエラー",
+    "placeholders": {
+      "input": {
+        "type": "String"
+      }
+    }
+  },
+  "authPageSuccessTitle": "ログインしました",
+  "authPageSuccessBody": "{appName} に戻ってください。このタブは閉じてかまいません。",
+  "@authPageSuccessBody": {
+    "description": "ブラウザでログインを終えたあとに表示するページ",
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "authPageFailureTitle": "ログインできませんでした",
+  "authBrowserNoResponse": "ブラウザからの応答がありません",
+  "authBrowserOpenFailed": "ブラウザを開けません: {uri}",
+  "@authBrowserOpenFailed": {
+    "description": "ブラウザの起動に失敗したときのエラー",
+    "placeholders": {
+      "uri": {
+        "type": "String"
+      }
+    }
+  },
+  "authMissingAuthCode": "認可コードを受け取れませんでした",
+  "authMissingLoginToken": "ログイントークンを受け取れませんでした",
+  "spacesCreateChannelTitle": "「{space}」にチャンネルを作成",
+  "@spacesCreateChannelTitle": {
+    "description": "チャンネル作成ダイアログのタイトル",
+    "placeholders": {
+      "space": {
+        "type": "String"
+      }
+    }
+  },
+  "spacesChannelKindText": "テキスト",
+  "spacesChannelKindVoice": "ボイス",
+  "spacesChannelNameHint": "チャンネル名",
+  "spacesChannelEncrypted": "エンドツーエンド暗号化",
+  "spacesChannelEncryptionIrreversible": "あとから無効にはできません",
+  "spacesCreate": "作成",
+  "spacesCreateChannelFailed": "チャンネルを作成できませんでした: {error}",
+  "@spacesCreateChannelFailed": {
+    "description": "チャンネル作成が例外で失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "spacesTitle": "スペース",
+  "spacesTabCreate": "作成する",
+  "spacesTabJoin": "参加する",
+  "spacesNameHint": "スペースの名前（例: 開発チーム）",
+  "spacesJoinHint": "#space:matrix.org または https://matrix.to/#/…",
+  "spacesJoin": "参加",
+  "spacesActionFailed": "できませんでした: {error}",
+  "@spacesActionFailed": {
+    "description": "スペースの作成・参加が失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "spacesDmTitle": "ダイレクトメッセージ",
+  "spacesDmStart": "開始",
+  "spacesDmInvalidUserId": "ユーザー ID は @user:server の形式で入力してください",
+  "spacesDmStartFailed": "DM を開始できませんでした: {error}",
+  "@spacesDmStartFailed": {
+    "description": "DM の開始が例外で失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "spacesDefaultTextCategory": "テキストチャンネル",
+  "spacesDefaultVoiceCategory": "ボイスチャンネル",
+  "shellSpaceNotFound": "スペースが見つかりません",
+  "shellSpaceMenu": "スペースのメニュー",
+  "shellInviteLink": "招待リンク",
+  "shellClose": "閉じる",
+  "shellLeaveSpaceFailed": "スペースから退出できませんでした",
+  "shellCreateTextChannel": "テキストチャンネルを作成",
+  "shellCreateVoiceChannel": "ボイスチャンネルを作成",
+  "shellLeaveSpace": "スペースから退出",
+  "shellJoinChannelFailed": "チャンネルに参加できませんでした",
+  "shellJoin": "参加",
+  "shellParticipantCount": "{count}人",
+  "@shellParticipantCount": {
+    "description": "ボイスチャンネルの参加人数",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellHome": "ホーム",
+  "shellInviteSection": "招待 — {count}",
+  "@shellInviteSection": {
+    "description": "ホームの招待セクション見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellDirectMessages": "▼ ダイレクトメッセージ",
+  "shellNoDms": "まだ DM はありません",
+  "shellOtherRooms": "▼ その他のルーム",
+  "shellMembersTab": "メンバー",
+  "shellThreadsTab": "スレッド",
+  "shellThreadHint": "メッセージの「スレッドを作成」または「n件の返信」を選ぶと、ここにスレッドが表示されます。",
+  "shellSelf": "{name} (自分)",
+  "@shellSelf": {
+    "description": "メンバー一覧で自分の表示名に付ける印",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "shellInCall": "{call}に参加中",
+  "@shellInCall": {
+    "description": "メンバーが参加している通話名",
+    "placeholders": {
+      "call": {
+        "type": "String"
+      }
+    }
+  },
+  "shellInCallMuted": "{call}に参加中（消音）",
+  "@shellInCallMuted": {
+    "description": "メンバーが参加している通話名（ミュート中）",
+    "placeholders": {
+      "call": {
+        "type": "String"
+      }
+    }
+  },
+  "shellOnlineSection": "オンライン — {count}",
+  "@shellOnlineSection": {
+    "description": "メンバー一覧のオンライン見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellOfflineSection": "オフライン — {count}",
+  "@shellOfflineSection": {
+    "description": "メンバー一覧のオフライン見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellMembersSection": "メンバー — {count}",
+  "@shellMembersSection": {
+    "description": "オンラインがいないときのメンバー一覧見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellRoomInfo": "ルーム情報",
+  "shellEncryption": "暗号化",
+  "shellEncryptionMegolm": "Megolm",
+  "shellEncryptionNone": "なし",
+  "shellServer": "サーバー",
+  "shellHomeTooltip": "ホーム（ダイレクトメッセージ）",
+  "shellAddSpace": "スペースを作成・参加",
+  "shellSettings": "設定",
+  "shellLogout": "ログアウト",
+  "shellVoiceConnected": "音声接続済み",
+  "shellVoiceConnecting": "接続しています…",
+  "shellVoiceReconnecting": "再接続しています…",
+  "shellVoiceFailed": "接続に失敗しました",
+  "shellVoiceDisconnected": "未接続",
+  "shellVoiceDisconnect": "切断",
+  "shellVoiceMute": "ミュート",
+  "shellVoiceUnmute": "ミュート解除",
+  "shellVoiceDeafen": "スピーカーミュート",
+  "shellVoiceUndeafen": "スピーカーミュート解除",
+  "shellVoiceSettings": "音声設定",
+  "chatTimeJustNow": "たった今",
+  "chatTimeMinutesAgo": "{minutes}分前",
+  "@chatTimeMinutesAgo": {
+    "description": "チャットの相対時刻（1 時間未満）",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "chatTimeYesterday": "昨日 {time}",
+  "@chatTimeYesterday": {
+    "description": "チャットの相対時刻（昨日）",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimeThisYear": "{month}/{day} {time}",
+  "@chatTimeThisYear": {
+    "description": "チャットの相対時刻（今年の別の日）",
+    "placeholders": {
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chatTimeOtherYear": "{year}/{month}/{day} {time}",
+  "@chatTimeOtherYear": {
+    "description": "チャットの相対時刻（去年以前）",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chatDateSeparator": "{year}年{month}月{day}日",
+  "@chatDateSeparator": {
+    "description": "タイムラインの日付区切り",
+    "placeholders": {
+      "year": {
+        "type": "int"
+      },
+      "month": {
+        "type": "int"
+      },
+      "day": {
+        "type": "int"
+      }
+    }
+  },
+  "chatEditedSuffix": "・ 編集済",
+  "chatEditedMarker": "（編集済）",
+  "chatThreadReplyCount": "{count}件の返信",
+  "@chatThreadReplyCount": {
+    "description": "スレッドの返信数",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatThreadLastUpdated": "最終更新 {time}",
+  "@chatThreadLastUpdated": {
+    "description": "スレッドの最終更新時刻",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chatMessageRedacted": "メッセージは削除されました",
+  "chatMessageUndecryptable": "このメッセージを復号できません（鍵を待っています）",
+  "chatSendFailed": "送信できませんでした",
+  "chatResendFailed": "再送できませんでした",
+  "chatResend": "再送",
+  "chatDiscardFailed": "破棄できませんでした",
+  "chatDiscard": "破棄",
+  "chatSystemRoomCreated": "{who} がルームを作成しました",
+  "@chatSystemRoomCreated": {
+    "description": "システム表示（ルーム作成）",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSystemRoomNameChanged": "{who} がルーム名を「{name}」に変更しました",
+  "@chatSystemRoomNameChanged": {
+    "description": "システム表示（ルーム名変更）",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSystemRoomTopicChanged": "{who} がトピックを変更しました",
+  "@chatSystemRoomTopicChanged": {
+    "description": "システム表示（トピック変更）",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSystemEncryptionEnabled": "{who} がエンドツーエンド暗号化を有効にしました",
+  "@chatSystemEncryptionEnabled": {
+    "description": "システム表示（暗号化有効化）",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSystemJoined": "{target} が参加しました",
+  "@chatSystemJoined": {
+    "description": "システム表示（参加）",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSystemDeclinedInvite": "{target} が招待を辞退しました",
+  "@chatSystemDeclinedInvite": {
+    "description": "システム表示（招待の辞退）",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSystemKicked": "{who} が {target} を退出させました",
+  "@chatSystemKicked": {
+    "description": "システム表示（退出させた）",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSystemLeft": "{target} が退出しました",
+  "@chatSystemLeft": {
+    "description": "システム表示（退出）",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSystemInvited": "{who} が {target} を招待しました",
+  "@chatSystemInvited": {
+    "description": "システム表示（招待）",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSystemBanned": "{who} が {target} をBANしました",
+  "@chatSystemBanned": {
+    "description": "システム表示（BAN）",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSystemMembershipChanged": "{target} のメンバー状態が変わりました",
+  "@chatSystemMembershipChanged": {
+    "description": "システム表示（メンバー状態の変更）",
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "chatRoomNotFound": "ルームが見つかりません",
+  "chatCallChat": "通話チャット",
+  "chatOpenFullscreen": "チャットを全画面で開く",
+  "chatCloseSidePane": "チャットサイドペインを閉じる",
+  "chatCallView": "通話画面",
+  "chatThreads": "スレッド",
+  "chatMembers": "メンバー",
+  "chatTimelineLoadFailed": "読み込めません: {error}",
+  "@chatTimelineLoadFailed": {
+    "description": "タイムラインの読み込み失敗",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "chatLoadOlderMessages": "過去のメッセージを読み込む",
+  "chatRoomWelcome": "#{room} へようこそ",
+  "@chatRoomWelcome": {
+    "description": "チャンネル冒頭のようこそ表示",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "chatRoomStartBody": "ここがこのチャンネルの始まりです。",
+  "chatInviteBody": "このルームに招待されています。",
+  "chatDeclineInviteFailed": "招待を辞退できませんでした",
+  "chatDeclineInvite": "辞退",
+  "chatJoinRoomFailed": "ルームに参加できませんでした",
+  "chatJoin": "参加",
+  "chatDownload": "ダウンロード",
+  "chatChooseSaveLocation": "保存先を選択",
+  "chatSavedFile": "保存しました: {name}",
+  "@chatSavedFile": {
+    "description": "添付ファイルの保存成功",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSaveFileFailed": "保存できませんでした: {error}",
+  "@chatSaveFileFailed": {
+    "description": "添付ファイルの保存失敗",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "chatEncrypted": "暗号化",
+  "chatChooseAttachFile": "添付するファイルを選択",
+  "chatFileReadFailed": "ファイルを読み込めませんでした ({name}): {error}",
+  "@chatFileReadFailed": {
+    "description": "選択したファイルの読み込み失敗",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "chatFilePickFailed": "ファイルを選択できませんでした: {error}",
+  "@chatFilePickFailed": {
+    "description": "ファイル選択ダイアログの失敗",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSendFailedWithError": "送信できませんでした: {error}",
+  "@chatSendFailedWithError": {
+    "description": "メッセージ送信の失敗",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "chatComposerHint": "#{room} へメッセージを入力… (Markdown / 添付対応)",
+  "@chatComposerHint": {
+    "description": "メッセージ入力欄のプレースホルダー",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "chatCannotPostNoEncryption": "暗号化が利用できないため、このチャンネルには投稿できません",
+  "chatCannotPost": "このチャンネルには投稿できません",
+  "chatAttachFile": "ファイルを添付",
+  "chatEmoji": "絵文字",
+  "chatSend": "送信",
+  "chatSendWithShortcut": "送信 ({shortcut})",
+  "@chatSendWithShortcut": {
+    "description": "送信ボタンのツールチップ",
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "chatSaveWithShortcut": "保存 ({shortcut})",
+  "@chatSaveWithShortcut": {
+    "description": "保存ボタンのツールチップ",
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "chatEditingMessage": "メッセージを編集中（Esc でキャンセル）",
+  "chatReplyingTo": "{who} に返信中",
+  "@chatReplyingTo": {
+    "description": "返信先のプレビュー",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "chatReactionFailed": "リアクションを送れませんでした",
+  "chatDeleteMessageFailed": "メッセージを削除できませんでした",
+  "chatDeleteConfirmTitle": "メッセージを削除しますか？",
+  "chatDeleteConfirmBody": "削除したメッセージは元に戻せません。",
+  "chatDelete": "削除",
+  "chatReaction": "リアクション",
+  "chatReply": "返信",
+  "chatCreateThread": "スレッドを作成",
+  "chatEdit": "編集",
+  "chatChooseReaction": "リアクションを選ぶ",
+  "chatCopyText": "テキストをコピー",
+  "chatThreadReplyHint": "スレッドに返信…",
+  "e2eeTitle": "エンドツーエンド暗号化",
+  "e2eeRecoveryKeySaveTitle": "リカバリーキーを保存してください",
+  "e2eeRecoveryKeySaveBody": "新しいデバイスで過去の暗号化メッセージを読むときに必要です。パスワードマネージャーなど安全な場所に保存してください。",
+  "e2eeRecoveryKeyCopied": "コピーしました",
+  "e2eeRecoveryKeyCopy": "コピー",
+  "e2eeSavedConfirm": "安全な場所に保存しました",
+  "e2eeUnavailableBody": "暗号化ライブラリを読み込めなかったため、暗号化ルームは利用できません。",
+  "e2eeContinue": "続ける",
+  "e2eeReadyBody": "このデバイスは設定済みです。",
+  "e2eeNotInitializedOtherDevices": "このアカウントにはまだクロス署名の鍵がありません（他のデバイスでも未設定です）。ここで鍵を作成すると、他のデバイスはあとでこのデバイスから検証できます。",
+  "e2eeNotInitializedBody": "このアカウントにはまだ暗号化の鍵がありません。鍵を作成し、バックアップ用のリカバリーキーを発行します。",
+  "e2eeCreating": "作成しています…",
+  "e2eeSetupAction": "暗号化を設定する",
+  "e2eeLater": "あとで",
+  "e2eeNeedsRestoreWithSsss": "このデバイスで暗号化メッセージを読むには、他のデバイスで検証するか、リカバリーキーを入力してください。",
+  "e2eeNeedsRestoreOtherDevice": "このデバイスで暗号化メッセージを読むには、ログイン済みの他のデバイスで検証してください。",
+  "e2eeVerifyWithOtherDevice": "他のデバイスで検証",
+  "e2eeRecoveryKeyHint": "リカバリーキー（EsT… の 48 文字）またはパスフレーズ",
+  "e2eeRestoring": "復元しています…",
+  "e2eeRestoreAction": "リカバリーキーで復元",
+  "e2eeNoRecoveryKey": "このアカウントにはリカバリーキーが設定されていません。",
+  "e2eeResetKey": "キーを失くした（リセット）",
+  "e2eeResetConfirmTitle": "暗号化をリセットしますか？",
+  "e2eeResetConfirmBody": "新しい鍵を作り直します。過去の暗号化メッセージは読めなくなり、他のユーザーには再検証が必要になります。",
+  "e2eeResetConfirmAction": "リセット",
+  "e2eeRecoveryKeyRequired": "リカバリーキーまたはパスフレーズを入力してください",
+  "e2eeEncryptionUnavailable": "暗号化が利用できません",
+  "e2eeVerifyNoLoginInfo": "ログイン情報が取得できません",
+  "e2eeVerifyDeviceKeysFailed": "デバイス鍵の取得に失敗しました。少し待ってからもう一度お試しください",
+  "e2eeVerifyNoOtherDevice": "検証できる他のデバイスが見つかりません",
+  "e2eeVerifyCanceledTitle": "検証を中止しました",
+  "e2eeVerifyCanceledReason": "理由: {reason}",
+  "@e2eeVerifyCanceledReason": {
+    "description": "検証の中止理由",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "e2eeVerifyUnknownReason": "不明",
+  "e2eeVerifyRequestTitle": "検証のリクエスト",
+  "e2eeVerifyRequestBody": "{userId}（{deviceId}）から検証を求められています。",
+  "@e2eeVerifyRequestBody": {
+    "description": "他デバイスからの検証リクエストの説明",
+    "placeholders": {
+      "userId": {
+        "type": "String"
+      },
+      "deviceId": {
+        "type": "String"
+      }
+    }
+  },
+  "e2eeVerifyNewDevice": "新しいデバイス",
+  "e2eeVerifyReject": "拒否",
+  "e2eeVerifyAccept": "受け入れる",
+  "e2eeVerifyChooseMethodTitle": "検証方法の選択",
+  "e2eeVerifyEmojiChoiceBody": "絵文字を比べて検証します。",
+  "e2eeVerifyEmojiAction": "絵文字で検証",
+  "e2eeVerifyRecoveryKeyTitle": "リカバリーキーの確認",
+  "e2eeVerifyRecoveryKeyBody": "クロス署名鍵をロック解除するにはリカバリーキーまたはパスフレーズを入力してください。入力せずにスキップして続行することもできます。",
+  "e2eeVerifyRecoveryKeyHint": "リカバリーキーまたはパスフレーズ",
+  "e2eeVerifySkip": "スキップ",
+  "e2eeVerifyUnlock": "ロック解除",
+  "e2eeVerifyEmojiTitle": "絵文字を比べてください",
+  "e2eeVerifyEmojiBody": "相手の画面に同じ絵文字が同じ順番で表示されているか確認してください。",
+  "e2eeVerifyMismatch": "一致しない",
+  "e2eeVerifyMatch": "一致する",
+  "e2eeVerifyDoneTitle": "検証しました",
+  "e2eeVerifyDoneBody": "このデバイスは信頼済みになりました。",
+  "e2eeVerifyFailedTitle": "検証に失敗しました",
+  "e2eeVerifyFailedBody": "もう一度やり直してください。",
+  "e2eeVerifyWaitingTitle": "相手の操作を待っています",
+  "e2eeVerifyWaitingBody": "もう一方のデバイスで検証を受け入れてください。",
+  "e2eeUiaCanceled": "キャンセルしました",
+  "e2eeUiaUnsupportedStage": "この認証方式には対応していません: {stage}",
+  "@e2eeUiaUnsupportedStage": {
+    "description": "対応していない UIA ステージ",
+    "placeholders": {
+      "stage": {
+        "type": "String"
+      }
+    }
+  },
+  "e2eeUiaBrowserTitle": "ブラウザで承認してください",
+  "e2eeUiaBrowserBody": "この操作にはアカウントの確認が必要です。ブラウザで開いたページで承認してから「続行」を押してください。",
+  "e2eeUiaContinue": "続行",
+  "e2eeUiaPasswordTitle": "パスワードの確認",
+  "e2eeUiaPasswordBody": "続けるにはアカウントのパスワードを入力してください。",
+  "e2eeUiaPasswordHint": "パスワード",
+  "voiceErrorOpenIdFailed": "通話の認証情報を取得できませんでした",
+  "voiceErrorJwtUnavailable": "通話サーバーの認証トークンを取得できませんでした",
+  "voiceErrorHomeserverUrlMissing": "ホームサーバーの URL が設定されていません",
+  "voiceErrorInvalidResponse": "通話サーバーの応答を解釈できませんでした",
+  "voiceErrorRequestFailed": "通話サーバーへの接続に失敗しました",
+  "voiceErrorEndpointUnsupported": "このホームサーバーは通話に対応していません",
+  "voiceErrorHttp": "通話サーバーがエラーを返しました (HTTP {status})",
+  "@voiceErrorHttp": {
+    "description": "通話サーバーの HTTP エラー",
+    "placeholders": {
+      "status": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceErrorNoTransport": "通話サーバー（LiveKit）が見つかりませんでした",
+  "voiceErrorNoAudioBackend": "音声デバイスが見つかりません（PulseAudio / PipeWire またはサウンドカードが必要です）",
+  "voiceErrorNotLoggedIn": "ログインしていません",
+  "voiceErrorMembershipLost": "メンバーシップを維持できませんでした: {error}",
+  "@voiceErrorMembershipLost": {
+    "description": "通話メンバーシップの維持失敗",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceErrorSfuDisconnected": "SFU から切断されました（{reason}）",
+  "@voiceErrorSfuDisconnected": {
+    "description": "SFU からの予期しない切断",
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceSourceScreenShare": "画面共有",
+  "voiceSourceCamera": "カメラ",
+  "voiceCameraStart": "カメラをオン",
+  "voiceCameraStop": "カメラをオフ",
+  "voiceCameraSwitch": "カメラを切り替え",
+  "voiceCameraSwitchConfirmTitle": "カメラを切り替えますか？",
+  "voiceCameraSwitchConfirmToFront": "配信中の映像がフロントカメラに切り替わります。",
+  "voiceCameraSwitchConfirmToBack": "配信中の映像がリアカメラに切り替わります。",
+  "voiceCameraSwitchConfirmAction": "切り替える",
+  "voiceCameraDisabledTooltip": "設定でカメラが無効になっています",
+  "voiceStatusConnected": "接続済み",
+  "voiceStatusReconnecting": "再接続中",
+  "voiceStatusConnecting": "接続中",
+  "voiceParticipantCount": "{count}人",
+  "@voiceParticipantCount": {
+    "description": "通話の参加人数",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceStreamCount": "配信 {count}件",
+  "@voiceStreamCount": {
+    "description": "受信中の映像配信数",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceNoParticipants": "誰も参加していません",
+  "voiceParticipantsActive": "{count}人が参加中",
+  "@voiceParticipantsActive": {
+    "description": "通話に参加中の人数",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceMembers": "メンバー",
+  "voiceStreamsTitle": "配信中 ({count})",
+  "@voiceStreamsTitle": {
+    "description": "配信一覧の見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceParticipantsTitle": "参加者 ({count})",
+  "@voiceParticipantsTitle": {
+    "description": "参加者一覧の見出し",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceOthersAndParticipants": "その他の配信 ({streams}) ・ 参加者 ({participants})",
+  "@voiceOthersAndParticipants": {
+    "description": "拡大表示中の他の配信と参加者の見出し",
+    "placeholders": {
+      "streams": {
+        "type": "int"
+      },
+      "participants": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceZoomReset": "ズームを等倍にリセット",
+  "voiceZoomHint": "ドラッグで移動 ・ ダブルタップでリセット",
+  "voiceChatTooltip": "この通話ルームのチャット",
+  "voiceChatSidePaneClose": "チャットサイドペインを閉じる",
+  "voiceChatSidePaneOpen": "チャットサイドペインを開く",
+  "voiceEmptyTitle": "まだ誰も通話していません",
+  "voiceEmptyBody": "参加すると、Element Call / Element X からも同じ通話に入れます。",
+  "voiceJoinCall": "通話に参加",
+  "voiceMoveToCall": "この通話に移動",
+  "voiceMute": "ミュート",
+  "voiceUnmute": "ミュート解除",
+  "voiceDeafen": "スピーカーミュート",
+  "voiceUndeafen": "スピーカーミュート解除",
+  "voiceSettings": "音声設定",
+  "voiceDisconnect": "切断",
+  "voicePttSending": "送信中…",
+  "voicePttHoldToTalk": "長押しで話す (Push-to-Talk)",
+  "voiceBackToChat": "チャットに戻る",
+  "voiceSelfName": "{name} (自分)",
+  "@voiceSelfName": {
+    "description": "自分自身の参加者名",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voicePoorConnection": "接続品質が低下しています",
+  "voiceUserVolume": "{name} — ユーザー音量",
+  "@voiceUserVolume": {
+    "description": "参加者ごとの音量ポップオーバーの見出し",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceReset100": "100% にリセット",
+  "voiceLocalMute": "ローカルミュート（自分だけ消音）",
+  "voiceNoiseRemoval": "ノイズ除去（RNNoise）",
+  "voiceStreamWatch": "視聴する",
+  "voiceStreamStopWatching": "視聴を終了",
+  "voiceStreamAudioUnmute": "配信音声のミュートを解除",
+  "voiceStreamAudioMute": "この配信の音声だけミュート",
+  "voiceExitFullscreen": "フルスクリーンを終了",
+  "voiceEnterFullscreen": "フルスクリーンで表示",
+  "voiceStreamVolume": "{name} — 配信音量",
+  "@voiceStreamVolume": {
+    "description": "配信音声の音量ポップオーバーの見出し",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceNoStreamAudio": "この配信には独立した音声トラックがありません（マイク音声は参加者タイルから調整できます）。",
+  "voiceFullscreen": "フルスクリーン",
+  "voiceSettingsDescription": "入出力デバイス ・ VAD 入力感度 ・ Push-to-Talk ・ ノイズ抑制・入力ゲイン",
+  "voiceDefaultDevice": "既定のデバイス",
+  "voiceInputDevice": "入力デバイス（マイク）",
+  "voiceOutputDevice": "出力デバイス（スピーカー）",
+  "voiceInputMode": "入力モード",
+  "voiceInputSensitivityPrefix": "入力感度（",
+  "voiceVadThresholdLabel": "VAD ゲートしきい値",
+  "voiceInputSensitivitySuffix": " / ヒステリシス 300ms）",
+  "voiceVadBelowThreshold": "しきい値未満は送信しません（バーの色: ライム = 送信 / 黄 → 赤 = 大きすぎ）",
+  "voiceNoiseSuppression": "ノイズ抑制",
+  "voiceRnnoiseNote": "※ マイク入力直後に RNNoise（48kHz / 10ms）を適用します（ヘッドセット推奨 ・ WebRTC AEC 無効）",
+  "voiceRnnoiseWithAecNote": "※ マイク入力に RNNoise（48kHz / 10ms）を適用します（WebRTC AEC と併用可）",
+  "voiceEchoCancellation": "エコー抑制",
+  "voiceRnnoiseGainDisablesAec": "RNNoise / 入力ゲイン使用時は無効",
+  "voiceWebrtcAec": "WebRTC AEC",
+  "voiceAutoGain": "自動ゲイン",
+  "voiceWebrtcAgc": "WebRTC AGC",
+  "voiceOtherUsersNoiseDefault": "他ユーザーのノイズ除去（既定）",
+  "voiceOtherUsersNoiseDefaultSub": "RNNoise（通話中の右クリックでユーザーごとに変更可）",
+  "voiceJoinInitialState": "通話参加時の初期状態",
+  "voiceJoinSpeakerMuted": "スピーカーミュート（マイクもミュート）",
+  "voiceJoinMicMuted": "マイクミュート",
+  "voiceJoinNone": "ミュートなし",
+  "voiceInputModeVad": "音声検出 (VAD)",
+  "voiceInputModePtt": "プッシュトゥトーク (PTT)",
+  "voiceRnnoiseNotSupported": "このプラットフォームでは RNNoise に対応していません",
+  "voiceOff": "オフ",
+  "voiceNoiseSuppressionWebrtc": "ノイズ抑制 (WebRTC)",
+  "voiceMicGain": "マイク入力ゲイン",
+  "voiceResetGain": "0.0 dB にリセット",
+  "voiceMicGainUnsupported": "※ マイク入力ゲインは現在 Linux / Windows のみ対応しています",
+  "voiceCameraSettingsTitle": "カメラ設定",
+  "voiceCameraSettingsDescription": "カメラ配信に使用するカメラと初期の向きを設定します。",
+  "voiceCameraBackTitle": "リアカメラ",
+  "voiceCameraBackSub": "背面カメラでの配信を有効にする",
+  "voiceCameraFrontTitle": "フロントカメラ",
+  "voiceCameraFrontSub": "前面カメラでの配信を有効にする",
+  "voiceCameraDefaultFacingTitle": "初期カメラの向き",
+  "voiceCameraFacingBack": "リア",
+  "voiceCameraFacingFront": "フロント",
+  "voiceCameraAllDisabledHint": "すべてのカメラが無効のため配信できません",
+  "voiceCameraBackgroundNote": "バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。",
+  "voiceErrorCameraDisabled": "設定でカメラが無効になっています",
+  "voiceErrorCameraPermissionDenied": "カメラの権限が許可されていません",
+  "voiceErrorCameraUnavailable": "利用可能なカメラが見つかりません",
+  "voiceErrorCameraPublishFailed": "カメラ配信の開始に失敗しました",
+  "voiceErrorCameraSwitchFailed": "カメラの切り替えに失敗しました",
+  "voiceErrorScreenShareCancelled": "画面共有がキャンセルされました",
+  "voiceErrorScreenSharePermissionDenied": "画面共有の権限が許可されていません",
+  "voiceErrorScreenShareSourceNotFound": "共有する画面が見つかりません",
+  "voiceErrorScreenShareUnavailable": "画面共有を開始できません",
+  "voiceErrorScreenSharePublishFailed": "画面共有の配信に失敗しました",
+  "voiceScreenSharePickerTitle": "画面を共有",
+  "voiceScreenShareStart": "画面共有を開始",
+  "voiceScreenShareStop": "画面共有を停止",
+  "voiceScreenShareStopWithSource": "画面共有を停止（{source}）",
+  "@voiceScreenShareStopWithSource": {
+    "description": "共有中のソース名を含む画面共有停止ボタンのツールチップ",
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceScreenShareNotConnected": "通話に接続していないため画面共有を開始できません",
+  "voiceScreenShareSettingsTitle": "画面共有設定",
+  "voiceScreenShareSettingsDescription": "共有する画面の解像度や画質を設定します",
+  "voiceScreenShareTabScreens": "画面",
+  "voiceScreenShareTabWindows": "ウィンドウ",
+  "voiceScreenShareReload": "キャプチャ元を再読み込み",
+  "voiceScreenShareEmptyScreens": "共有できる画面が見つかりません",
+  "voiceScreenShareEmptyWindows": "共有できるウィンドウが見つかりません",
+  "voiceScreenShareNativePickerHint": "「共有する画面を選択」を押してシステムのダイアログから画面やウィンドウを選んでください",
+  "voiceScreenShareSelectNativeAction": "共有する画面を選択",
+  "voiceScreenShareReselectNativeAction": "画面を選び直す",
+  "voiceScreenShareNativeSelected": "共有する画面を選択済みです",
+  "voiceScreenShareSourcesError": "共有できる画面を取得できません",
+  "voiceScreenShareStartAction": "共有を開始",
+  "voiceScreenShareRetry": "再試行",
+  "voiceScreenShareQuickSettingsTitle": "開始前の設定",
+  "voiceScreenShareResolutionTitle": "解像度",
+  "voiceScreenShareResolutionSource": "元の解像度",
+  "voiceScreenShareResolution720": "720p",
+  "voiceScreenShareResolution1080": "1080p",
+  "voiceScreenShareResolution1440": "1440p",
+  "voiceScreenShareFpsTitle": "フレームレート",
+  "voiceScreenShareFpsValue": "{value} fps",
+  "@voiceScreenShareFpsValue": {
+    "description": "画面共有のフレームレートの現在値（ピッカー・設定画面）",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceScreenShareBitrateTitle": "ビットレート",
+  "voiceScreenShareBitrateValue": "{value} kbps",
+  "@voiceScreenShareBitrateValue": {
+    "description": "画面共有のビットレートの現在値（ピッカー・設定画面）",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceScreenShareAudioTitle": "システム音声を共有",
+  "voiceScreenShareAudioSub": "PC で再生している音も一緒に配信します",
+  "voiceScreenShareCursorTitle": "カーソルを表示",
+  "voiceScreenShareCursorSub": "共有映像にマウスカーソルを含めます",
+  "voiceScreenShareApplyNote": "解像度・システム音声・カーソルとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます",
+  "voicePttShortcut": "PTT ショートカット",
+  "voicePttPressKey": "キーを押してください…",
+  "voicePttAndroidNote": "※ Android では通話画面の PTT ボタンを使います",
+  "voicePttWaylandNote": "※ Wayland ではアプリにフォーカスがあるときのみ動作します",
+  "voicePttGlobalNote": "※ 他のアプリを使っていても動作します（グローバルホットキー）",
+  "trayTooltipInCall": "{appName} — 通話中: {roomName}",
+  "@trayTooltipInCall": {
+    "description": "通話中のトレイアイコンのツールチップ",
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      },
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "trayShowApp": "{appName} を表示",
+  "@trayShowApp": {
+    "description": "トレイメニューのウィンドウ表示項目",
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "trayInCall": "通話中: {roomName}",
+  "@trayInCall": {
+    "description": "トレイメニューに出す通話中のルーム名",
+    "placeholders": {
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "trayMuteMic": "マイクをミュート",
+  "trayDisconnect": "通話を切断",
+  "trayQuit": "終了",
+  "notificationLinuxOpenAction": "開く",
+  "@notificationLinuxOpenAction": {
+    "description": "Linux 通知の既定アクション名"
+  },
+  "notificationEncryptedBody": "暗号化されたメッセージ",
+  "@notificationEncryptedBody": {
+    "description": "暗号化メッセージの通知本文"
+  },
+  "notificationChannelDirect": "ダイレクトメッセージ",
+  "@notificationChannelDirect": {
+    "description": "Android の DM 通知チャンネル名"
+  },
+  "notificationChannelMessages": "メッセージ",
+  "@notificationChannelMessages": {
+    "description": "Android のグループ通知チャンネル名"
+  },
+  "notificationGroupTitle": "{sender}（#{roomName}）",
+  "@notificationGroupTitle": {
+    "description": "グループの通知タイトル",
+    "placeholders": {
+      "sender": {
+        "type": "String"
+      },
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "callNotificationTitle": "通話中",
+  "@callNotificationTitle": {
+    "description": "Android 通話中フォアグラウンドサービス通知のタイトル"
+  },
+  "callNotificationChannelName": "通話",
+  "@callNotificationChannelName": {
+    "description": "Android 通話通知チャンネル名"
+  },
+  "callNotificationChannelDescription": "通話中に表示されます",
+  "@callNotificationChannelDescription": {
+    "description": "Android 通話通知チャンネルの説明"
+  },
+  "callNotificationUnmute": "ミュート解除",
+  "callNotificationMute": "ミュート",
+  "callNotificationDisconnect": "切断",
+  "callNotificationRoom": "#{roomName}",
+  "@callNotificationRoom": {
+    "description": "通話通知の本文（ルーム名）",
+    "placeholders": {
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "callNotificationRoomMuted": "#{roomName}（ミュート中）",
+  "@callNotificationRoomMuted": {
+    "description": "通話通知の本文（ルーム名・ミュート中）",
+    "placeholders": {
+      "roomName": {
+        "type": "String"
+      }
+    }
+  },
+  "chatVoiceChatJoined": "{who} がボイスチャットに参加しました",
+  "@chatVoiceChatJoined": {
+    "description": "ボイスチャンネルの通話への参加をタイムラインに表示する",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "chatVoiceChatLeft": "{who} がボイスチャットから退出しました",
+  "@chatVoiceChatLeft": {
+    "description": "ボイスチャンネルの通話からの退出をタイムラインに表示する",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "chatCallJoined": "{who} が通話に参加しました",
+  "@chatCallJoined": {
+    "description": "DM などの通話への参加をタイムラインに表示する",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "chatCallLeft": "{who} が通話から退出しました",
+  "@chatCallLeft": {
+    "description": "DM などの通話からの退出をタイムラインに表示する",
+    "placeholders": {
+      "who": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceSettingsBackgroundCallTitle": "バックグラウンド・スリープ中の通話",
+  "voiceSettingsBatteryExempt": "バッテリーの最適化は除外されています（スリープ中も通話が安定します）",
+  "voiceSettingsBatteryNotExempt": "バッテリーの最適化が有効です。長時間のスリープ中に通話が切れる場合は「制限なし」に設定してください",
+  "voiceSettingsBatteryChecking": "確認中…",
+  "voiceSettingsOpenBatterySettings": "バッテリー設定を開く",
+  "updateBuildDev": "開発ビルド",
+  "updateBuildNumber": "ビルド {number}",
+  "@updateBuildNumber": {
+    "description": "CI ビルド番号のみの表示",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "updateBuildNumberWithSha": "ビルド {number}（{sha}）",
+  "@updateBuildNumberWithSha": {
+    "description": "CI ビルド番号と短縮コミットハッシュの表示",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
+  "updateBannerAvailable": "新しい Nightly ビルドがあります: {buildNumber}",
+  "@updateBannerAvailable": {
+    "description": "画面上部のアップデート通知バナーの本文",
+    "placeholders": {
+      "buildNumber": {
+        "type": "int"
+      }
+    }
+  },
+  "updateBannerOpenCompact": "開く",
+  "updateOpenDownloadPage": "ダウンロードページを開く",
+  "updateBannerDismissTooltip": "このビルドの通知を閉じる",
+  "settingsUpdateDescription": "GitHub Releases の Nightly ビルドを確かめて、新しければ知らせます",
+  "settingsUpdateStatusDevBuild": "Nightly ビルドではないため、新しいビルドは確かめません。",
+  "settingsUpdateStatusDisabled": "新しいビルドを確かめない設定になっています。",
+  "settingsUpdateStatusChecking": "確かめています…",
+  "settingsUpdateStatusFailed": "確かめられませんでした: {error}",
+  "@settingsUpdateStatusFailed": {
+    "description": "設定画面でのアップデート確認失敗メッセージ",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsUpdateStatusUnchecked": "まだ確かめていません。",
+  "settingsUpdateStatusAvailable": "新しい Nightly ビルドがあります: {buildNumber}（{sha}）",
+  "@settingsUpdateStatusAvailable": {
+    "description": "設定画面で新しい Nightly ビルドが見つかったときのメッセージ",
+    "placeholders": {
+      "buildNumber": {
+        "type": "int"
+      },
+      "sha": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsUpdateStatusUpToDate": "最新のビルドです。",
+  "settingsUpdateCheckNow": "今すぐ確認",
+  "updateErrorRateLimited": "GitHub の利用制限に達しました。しばらくしてから確かめてください",
+  "updateErrorHttp": "GitHub から応答がありません（HTTP {statusCode}）",
+  "@updateErrorHttp": {
+    "description": "Nightly マニフェスト取得時の HTTP エラー",
+    "placeholders": {
+      "statusCode": {
+        "type": "int"
+      }
+    }
+  },
+  "updateErrorInvalidManifest": "Nightly の情報を読めません",
+  "updateErrorConnectionFailed": "GitHub に接続できません"
+}

@@ -2,7 +2,7 @@
 
 ## 目的
 
-Discord の UI/UX をベースにした Matrix クライアントを `/home/ast/dev/AntiGravity/matrix/` に新規作成する。
+Discord の UI/UX をベースにした Matrix クライアントをこのリポジトリに新規作成する。
 
 - **チャット**: スペース＝サーバー、ルーム＝チャンネルとして表示する Discord 風レイアウト。DM、返信・編集・削除・リアクション、添付ファイル、スレッド、E2EE に対応する
 - **音声**: MatrixRTC（MSC4143）＋ LiveKit SFU。**Element Call / Element X / Element Web と相互通話できる**ようにする。ボイスチャンネルの参加者は、自分が参加していなくてもサイドバーに常に表示する（Discord と同じ）
@@ -65,7 +65,7 @@ Discord の UI/UX をベースにした Matrix クライアントを `/home/ast/
 
 > [!IMPORTANT]
 > 1. **アプリ名とパッケージ ID**: 仮に表示名「Matrix Voice」（仮）、Dart パッケージ名 `matrix_voice`、Android の applicationId `dev.ast.matrixvoice` とします。希望があれば教えてください。
-> 2. **GitHub リポジトリ**: `matrix/` で `git init` します。リモート（GitHub リポジトリの URL）は決まっていますか？ CI のワークフローは作成しますが、push はリモートの指定があった場合だけ行います。
+> 2. **GitHub リポジトリ**: このリポジトリで `git init` します。リモート（GitHub リポジトリの URL）は決まっていますか？ CI のワークフローは作成しますが、push はリモートの指定があった場合だけ行います。
 > 3. **ボイスチャンネルの作成方法**: Element の「ビデオルーム」と同じルームタイプ `org.matrix.msc3417.call` で作成する案です。こうすると Element 側でも通話ルームとして表示されます。通常のテキストルームで通話している場合も、「通話中」として参加者を表示します。この方針でよいですか？
 
 ---
@@ -85,7 +85,8 @@ flowchart TD
         CM["ClientManager"]
         ST["SpaceTreeProvider"]
         VC["VoiceController"]
-        AS["AudioSettings"]
+        AS["AudioSettings<br/>音声設定"]
+        BS["BroadcastSettings<br/>配信設定"]
     end
     subgraph Core["コア"]
         SDK["matrix Dart SDK<br/>sync / E2EE(vodozemac) / DB(sqlite)"]
@@ -217,7 +218,7 @@ class VoiceParticipant {
 
 ## 変更内容
 
-すべて新規作成（`/home/ast/dev/AntiGravity/matrix/`）。依存関係の順に並べています。
+すべて新規作成（このリポジトリ）。依存関係の順に並べています。
 
 ### プロジェクト基盤
 
@@ -271,7 +272,7 @@ dev_dependencies:
 ### 認証・E2EE（`lib/features/auth/`, `lib/features/e2ee/`）
 
 #### [NEW] login_page.dart / homeserver_discovery.dart / oidc_login.dart
-ホームサーバーを入力すると、まず `/v1/auth_metadata` を確認する。OAuth 2.0 に対応していれば、MSC2966 の動的クライアント登録と PKCE を使ってログインする（デスクトップはループバックでリダイレクトを受け、Android はカスタムスキームで受ける）。OAuth に対応していなければ SSO、それもなければパスワードでログインする。
+ホームサーバーを入力すると、まず `/v1/auth_metadata` を確認する。OAuth 2.0 に対応していれば、MSC2966 の動的クライアント登録と PKCE を使ってログインする（デスクトップも Android も、`http://127.0.0.1:<port>` のループバックアドレスでリダイレクトを受ける）。OAuth に対応していなければ SSO、それもなければパスワードでログインする。
 
 #### [NEW] bootstrap_wizard.dart / verification_dialog.dart / key_backup.dart
 クロス署名と SSSS（リカバリーキー）の初期設定、絵文字 SAS による他デバイスの検証、鍵バックアップの復元を行う。
@@ -407,7 +408,7 @@ flowchart LR
 
 ### 自動テスト
 ```bash
-cd /home/ast/dev/AntiGravity/matrix
+# リポジトリのルートで実行
 flutter analyze
 flutter test                                   # ユニットテスト・ウィジェットテスト
 xvfb-run flutter test integration_test -d linux # スモークテスト
@@ -426,3 +427,29 @@ matrix.org のテスト用アカウントが **2つ** 必要です（登録時�
 5. **幽霊参加者**: 本クライアントを強制終了し、10 分以内に Element 側の参加者一覧から消えることを確認する
 6. **プラットフォーム**: Windows ではトレイ、通知、グローバル PTT を確認する。Android ではアプリをバックグラウンドにしても通話が続くことを確認する
 7. Linux 版のスクリーンショットを walkthrough に添付する
+
+---
+
+## スマートフォン カメラ配信（追補）
+
+Android / iOS 実機の前面／背面カメラを LiveKit の `TrackSource.camera` として配信する（現状のリリース対象は Android）。
+
+- **対象ファイル**: `lib/features/voice/voice_controller.dart`（カメラの開始・停止・切替）、
+  `lib/features/voice/voice_models.dart`（`VoiceCameraFacing` / `isLocal` / `cameraEnabled` など）、
+  `lib/features/voice/audio_settings.dart`（音声設定）、
+  `lib/features/voice/broadcast_settings.dart`（配信設定。カメラ、将来の画面共有）、
+  `lib/features/voice/voice_error_format.dart`（`VoiceCameraException`）、
+  `lib/features/voice/ui/{voice_channel_view,video_stream_tile,video_view_helpers,camera_settings_page,voice_settings_widgets}.dart`、
+  `lib/features/settings/settings_page.dart`（「カメラ」セクションの追加と表示制御）、
+  `lib/platform/platform_init.dart`（バックグラウンド時の自動停止）、
+  `android/app/src/main/AndroidManifest.xml`（CAMERA 権限）
+- **要件**:
+  - アプリ設定の「カメラ」セクションでリア／フロントを個別に有効化し、無効な向きは初期設定・通話中の切替のどちらでも選べない。
+    カメラ設定は音声設定から分離し、通話画面から開けるのは音声設定のみ。
+  - 初期カメラ向きは既定リア。両方有効なときだけ通話中に切替できる（確認ダイアログ経由）。
+  - 配信中に使用中のカメラを設定で無効化したら自動停止する。両方無効ならカメラボタンを無効化。
+  - ローカルプレビューはフロントのみミラー、背面とリモートは正像。
+  - UI は Android / iOS（判定は `voiceCameraUiSupportedProvider`）。非対応プラットフォームでは設定の「カメラ」節自体を出さない。制御ロジックはプラットフォーム非依存。
+- **バックグラウンド停止**: `AppLifecycleState.paused` でカメラだけを止め、音声通話と `microphone` 型 FGS は継続する。
+  `inactive`（通知シェード・権限ダイアログ）では止めない。
+- **E2EE**: 既存の `MatrixKeyProvider` をそのまま使い、カメラの映像フレームも暗号化して配信する。

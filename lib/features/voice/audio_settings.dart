@@ -2,13 +2,16 @@
 
 import 'dart:convert';
 
-import 'package:meta/meta.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/logging.dart';
 import 'voice_models.dart';
 
-@immutable
-class AudioSettings {
+part 'audio_settings.freezed.dart';
+
+@Freezed(copyWith: false)
+class AudioSettings with _$AudioSettings {
   const AudioSettings({
     this.inputDeviceId,
     this.outputDeviceId,
@@ -16,9 +19,11 @@ class AudioSettings {
     this.vadThresholdDb = -42,
     this.pttKey = 'altRight',
     this.noiseSuppressionMode = NoiseSuppressionMode.rnnoise,
+    this.defaultRemoteNoiseSuppression = false,
     this.inputGainDb = kDefaultMicInputGainDb,
     this.echoCancellation = true,
     this.autoGainControl = true,
+    this.joinMuteMode = VoiceJoinMuteMode.speakerMuted,
   });
 
   /// null はシステムの既定デバイス。
@@ -35,11 +40,24 @@ class AudioSettings {
 
   final NoiseSuppressionMode noiseSuppressionMode;
 
+  /// 通話中の他ユーザー（リモート音声）に対するノイズ除去（RNNoise）の既定値。
+  final bool defaultRemoteNoiseSuppression;
+
   /// マイク入力ゲイン（-24.0〜+24.0 dB、0.0 dB = 等倍）。Linux カスタムキャプチャで適用。
   final double inputGainDb;
 
   final bool echoCancellation;
   final bool autoGainControl;
+
+  /// 部屋に入るときの初期ミュート状態。
+  final VoiceJoinMuteMode joinMuteMode;
+
+  /// 部屋に入るときにマイクをミュートにするか。
+  bool get joinWithMicMuted => joinMuteMode != VoiceJoinMuteMode.none;
+
+  /// 部屋に入るときにスピーカーをミュートにするか。
+  bool get joinWithSpeakerMuted =>
+      joinMuteMode == VoiceJoinMuteMode.speakerMuted;
 
   /// 後方互換用: ノイズ抑制（RNNoise）が有効かどうか。
   bool get noiseSuppression =>
@@ -54,70 +72,93 @@ class AudioSettings {
     double? vadThresholdDb,
     String? pttKey,
     NoiseSuppressionMode? noiseSuppressionMode,
+    bool? defaultRemoteNoiseSuppression,
     double? inputGainDb,
     bool? echoCancellation,
     bool? autoGainControl,
-  }) =>
-      AudioSettings(
-        inputDeviceId:
-            clearInputDevice ? null : (inputDeviceId ?? this.inputDeviceId),
-        outputDeviceId:
-            clearOutputDevice ? null : (outputDeviceId ?? this.outputDeviceId),
-        inputMode: inputMode ?? this.inputMode,
-        vadThresholdDb: vadThresholdDb ?? this.vadThresholdDb,
-        pttKey: pttKey ?? this.pttKey,
-        noiseSuppressionMode: noiseSuppressionMode ?? this.noiseSuppressionMode,
-        inputGainDb: inputGainDb != null
-            ? clampMicInputGainDb(inputGainDb)
-            : this.inputGainDb,
-        echoCancellation: echoCancellation ?? this.echoCancellation,
-        autoGainControl: autoGainControl ?? this.autoGainControl,
-      );
+    VoiceJoinMuteMode? joinMuteMode,
+  }) => AudioSettings(
+    inputDeviceId: clearInputDevice
+        ? null
+        : (inputDeviceId ?? this.inputDeviceId),
+    outputDeviceId: clearOutputDevice
+        ? null
+        : (outputDeviceId ?? this.outputDeviceId),
+    inputMode: inputMode ?? this.inputMode,
+    vadThresholdDb: vadThresholdDb ?? this.vadThresholdDb,
+    pttKey: pttKey ?? this.pttKey,
+    noiseSuppressionMode: noiseSuppressionMode ?? this.noiseSuppressionMode,
+    defaultRemoteNoiseSuppression:
+        defaultRemoteNoiseSuppression ?? this.defaultRemoteNoiseSuppression,
+    inputGainDb: inputGainDb != null
+        ? clampMicInputGainDb(inputGainDb)
+        : this.inputGainDb,
+    echoCancellation: echoCancellation ?? this.echoCancellation,
+    autoGainControl: autoGainControl ?? this.autoGainControl,
+    joinMuteMode: joinMuteMode ?? this.joinMuteMode,
+  );
 
   Map<String, Object?> toJson() => {
-        'inputDeviceId': inputDeviceId,
-        'outputDeviceId': outputDeviceId,
-        'inputMode': inputMode.name,
-        'vadThresholdDb': vadThresholdDb,
-        'pttKey': pttKey,
-        'noiseSuppressionMode': noiseSuppressionMode.name,
-        'noiseSuppression': noiseSuppressionMode != NoiseSuppressionMode.off,
-        'inputGainDb': inputGainDb,
-        'echoCancellation': echoCancellation,
-        'autoGainControl': autoGainControl,
-      };
+    'inputDeviceId': inputDeviceId,
+    'outputDeviceId': outputDeviceId,
+    'inputMode': inputMode.name,
+    'vadThresholdDb': vadThresholdDb,
+    'pttKey': pttKey,
+    'noiseSuppressionMode': noiseSuppressionMode.name,
+    'noiseSuppression': noiseSuppressionMode != NoiseSuppressionMode.off,
+    'defaultRemoteNoiseSuppression': defaultRemoteNoiseSuppression,
+    'inputGainDb': inputGainDb,
+    'echoCancellation': echoCancellation,
+    'autoGainControl': autoGainControl,
+    'joinMuteMode': joinMuteMode.name,
+  };
 
+  /// 保存済み JSON から復元する。型が合わないフィールドは例外にせず既定値を使う。
   factory AudioSettings.fromJson(Map<String, Object?> json) {
     const d = AudioSettings();
-    final modeName = json['noiseSuppressionMode'] as String?;
+    T? field<T>(String key) {
+      final v = json[key];
+      if (v == null || v is T) return v as T?;
+      log('voice').fine('音声設定の $key の型が不正なため既定値を使います: ${v.runtimeType}');
+      return null;
+    }
+
+    final modeName = field<String>('noiseSuppressionMode');
     final NoiseSuppressionMode nsMode;
     if (modeName != null) {
       nsMode = modeName == NoiseSuppressionMode.off.name
           ? NoiseSuppressionMode.off
           : NoiseSuppressionMode.rnnoise;
-    } else if (json['noiseSuppression'] is bool) {
-      nsMode = (json['noiseSuppression'] as bool)
+    } else if (field<bool>('noiseSuppression') case final enabled?) {
+      nsMode = enabled
           ? NoiseSuppressionMode.rnnoise
           : NoiseSuppressionMode.off;
     } else {
       nsMode = d.noiseSuppressionMode;
     }
     return AudioSettings(
-      inputDeviceId: json['inputDeviceId'] as String?,
-      outputDeviceId: json['outputDeviceId'] as String?,
+      inputDeviceId: field<String>('inputDeviceId'),
+      outputDeviceId: field<String>('outputDeviceId'),
       inputMode: VoiceInputMode.values.firstWhere(
         (m) => m.name == json['inputMode'],
         orElse: () => d.inputMode,
       ),
       vadThresholdDb:
-          (json['vadThresholdDb'] as num?)?.toDouble() ?? d.vadThresholdDb,
-      pttKey: json['pttKey'] as String? ?? d.pttKey,
+          field<num>('vadThresholdDb')?.toDouble() ?? d.vadThresholdDb,
+      pttKey: field<String>('pttKey') ?? d.pttKey,
       noiseSuppressionMode: nsMode,
+      defaultRemoteNoiseSuppression:
+          field<bool>('defaultRemoteNoiseSuppression') ??
+          d.defaultRemoteNoiseSuppression,
       inputGainDb: clampMicInputGainDb(
-        (json['inputGainDb'] as num?)?.toDouble() ?? d.inputGainDb,
+        field<num>('inputGainDb')?.toDouble() ?? d.inputGainDb,
       ),
-      echoCancellation: json['echoCancellation'] as bool? ?? d.echoCancellation,
-      autoGainControl: json['autoGainControl'] as bool? ?? d.autoGainControl,
+      echoCancellation: field<bool>('echoCancellation') ?? d.echoCancellation,
+      autoGainControl: field<bool>('autoGainControl') ?? d.autoGainControl,
+      joinMuteMode: VoiceJoinMuteMode.values.firstWhere(
+        (m) => m.name == json['joinMuteMode'],
+        orElse: () => d.joinMuteMode,
+      ),
     );
   }
 
@@ -139,9 +180,14 @@ class AudioSettingsStore {
     final raw = prefs.getString(_key);
     if (raw == null) return const AudioSettings();
     try {
-      return AudioSettings.fromJson(
-          (jsonDecode(raw) as Map).cast<String, Object?>());
-    } on FormatException {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        log('voice').warning('保存された音声設定が JSON オブジェクトではないため既定値を使います');
+        return const AudioSettings();
+      }
+      return AudioSettings.fromJson(decoded.cast<String, Object?>());
+    } on FormatException catch (e) {
+      log('voice').warning('保存された音声設定の JSON が壊れているため既定値を使います', e);
       return const AudioSettings();
     }
   }

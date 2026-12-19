@@ -5,6 +5,7 @@ import 'package:matrix/encryption.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../core/client_manager.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 enum CryptoSetupStatus {
   /// E2EE が使えない（vodozemac の読み込みに失敗した等）。
@@ -73,7 +74,8 @@ class CryptoSetupInfo {
 CryptoSetupStatus classifyCryptoSetupStatus(CryptoIdentitySnapshot s) {
   if (!s.encryptionEnabled) return CryptoSetupStatus.unavailable;
 
-  final hasExistingIdentity = s.initialized ||
+  final hasExistingIdentity =
+      s.initialized ||
       s.crossSigningEnabled ||
       s.keyBackupEnabled ||
       s.hasServerCrossSigning;
@@ -118,11 +120,11 @@ Future<CryptoSetupInfo> loadCryptoSetupInfo(Client client) async {
   final hasOtherDevices =
       userKeys?.deviceKeys.keys.any((id) => id != client.deviceID) ?? false;
   final encryption = client.encryption;
-  final hasSsss = s.crossSigningEnabled ||
+  final hasSsss =
+      s.crossSigningEnabled ||
       s.keyBackupEnabled ||
       (encryption?.ssss.defaultKeyId != null);
-  final crossSigningCached =
-      await encryption?.crossSigning.isCached() ?? false;
+  final crossSigningCached = await encryption?.crossSigning.isCached() ?? false;
   final keyBackupCached = await encryption?.keyManager.isCached() ?? false;
   final isSelfSigned = encryption?.crossSigning.isSelfSigned ?? false;
 
@@ -158,7 +160,9 @@ final cryptoSetupInfoProvider = FutureProvider<CryptoSetupInfo>((ref) {
 });
 
 /// 現在の状態のみが必要な箇所向けのプロバイダ。
-final cryptoSetupStatusProvider = FutureProvider<CryptoSetupStatus>((ref) async {
+final cryptoSetupStatusProvider = FutureProvider<CryptoSetupStatus>((
+  ref,
+) async {
   final info = await ref.watch(cryptoSetupInfoProvider.future);
   return info.status;
 });
@@ -170,10 +174,14 @@ Future<String> createCryptoIdentity(Client client, {String? passphrase}) =>
 
 /// リカバリーキー（またはパスフレーズ）で鍵を復元し、このデバイスを自己署名する。
 /// クロス署名のみ・バックアップ未設定など部分構成の SSSS にも対応する。
-Future<void> restoreWithRecoveryKey(Client client, String keyOrPassphrase) async {
+Future<void> restoreWithRecoveryKey(
+  Client client,
+  String keyOrPassphrase,
+  AppLocalizations l10n,
+) async {
   final trimmed = keyOrPassphrase.trim();
   if (trimmed.isEmpty) {
-    throw Exception('リカバリーキーまたはパスフレーズを入力してください');
+    throw Exception(l10n.e2eeRecoveryKeyRequired);
   }
   final s = await client.getCryptoIdentityState();
   if (s.initialized) {
@@ -181,12 +189,13 @@ Future<void> restoreWithRecoveryKey(Client client, String keyOrPassphrase) async
   } else {
     final encryption = client.encryption;
     if (encryption == null) {
-      throw Exception('暗号化が利用できません');
+      throw Exception(l10n.e2eeEncryptionUnavailable);
     }
     final handle = encryption.ssss.open();
     await handle.unlock(keyOrPassphrase: trimmed, postUnlock: true);
     await handle.maybeCacheAll();
-    if (encryption.crossSigning.enabled && !encryption.crossSigning.isSelfSigned) {
+    if (encryption.crossSigning.enabled &&
+        !encryption.crossSigning.isSelfSigned) {
       await encryption.crossSigning.selfSign(
         keyOrPassphrase: trimmed,
         openSsss: handle,
@@ -223,25 +232,39 @@ class CryptoStateChange {
 /// 暗号化された to-device はルーム鍵の共有や通話の鍵（io.element.call.encryption_keys）でも
 /// 頻繁に届く。読み直すたびに getCryptoIdentityState がアカウントデータを GET するので、
 /// 検証済み（ready）になったあとは to-device だけをきっかけに読み直さない。
-bool shouldRefreshCryptoState(CryptoStateChange change, CryptoSetupStatus? current) {
+bool shouldRefreshCryptoState(
+  CryptoStateChange change,
+  CryptoSetupStatus? current,
+) {
   if (change.accountData || change.ownDeviceList) return true;
   return change.toDevice && current != CryptoSetupStatus.ready;
 }
 
 /// 他デバイスからの検証・シークレット共有・アカウントデータ更新などで
 /// 暗号化状態が変わったことを検知するためのストリーム。
-Stream<CryptoStateChange> cryptoStateChanges(Client client) => client.onSync.stream
-    .map((s) => CryptoStateChange(
-          accountData: s.accountData?.any((e) =>
+Stream<CryptoStateChange> cryptoStateChanges(Client client) => client
+    .onSync
+    .stream
+    .map(
+      (s) => CryptoStateChange(
+        accountData:
+            s.accountData?.any(
+              (e) =>
                   e.type.startsWith('m.cross_signing') ||
                   e.type.startsWith('m.secret_storage') ||
-                  e.type == EventTypes.MegolmBackup) ??
-              false,
-          toDevice: s.toDevice?.any((e) =>
+                  e.type == EventTypes.MegolmBackup,
+            ) ??
+            false,
+        toDevice:
+            s.toDevice?.any(
+              (e) =>
                   e.type == EventTypes.SecretSend ||
-                  e.type == EventTypes.Encrypted) ??
-              false,
-          ownDeviceList: client.userID != null &&
-              (s.deviceLists?.changed?.contains(client.userID) ?? false),
-        ))
+                  e.type == EventTypes.Encrypted,
+            ) ??
+            false,
+        ownDeviceList:
+            client.userID != null &&
+            (s.deviceLists?.changed?.contains(client.userID) ?? false),
+      ),
+    )
     .where((c) => c.accountData || c.toDevice || c.ownDeviceList);

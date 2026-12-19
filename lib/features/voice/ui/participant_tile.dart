@@ -7,15 +7,22 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/l10n.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/mv_avatar.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
 
 class ParticipantTile extends ConsumerWidget {
-  const ParticipantTile({super.key, required this.participant, this.compact = false});
+  const ParticipantTile({
+    super.key,
+    required this.participant,
+    this.compact = false,
+    this.enableAudioMenu = true,
+  });
   final VoiceParticipant participant;
   final bool compact;
+  final bool enableAudioMenu;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,101 +32,128 @@ class ParticipantTile extends ConsumerWidget {
     final tile = AnimatedContainer(
       duration: const Duration(milliseconds: 120),
       decoration: BoxDecoration(
-        color: speaking ? MvColors.accentSurface.withValues(alpha: 0.55) : MvColors.cardRaised,
+        color: speaking
+            ? MvColors.accentSurface.withValues(alpha: 0.55)
+            : MvColors.cardRaised,
         borderRadius: MvRadius.brCard,
         border: Border.all(
           color: speaking ? MvColors.accentBright : MvColors.border,
           width: speaking ? 2 : 1,
         ),
       ),
-      child: Stack(children: [
-        Center(
-          child: MvAvatar(
-            name: p.displayName,
-            seed: p.userId,
-            mxc: p.avatarUrl,
-            size: avatarSize,
+      child: Stack(
+        children: [
+          Center(
+            child: MvAvatar(
+              name: p.displayName,
+              seed: p.userId,
+              mxc: p.avatarUrl,
+              size: avatarSize,
+            ),
           ),
-        ),
-        Positioned(
-          left: 10,
-          bottom: 10,
-          right: 44,
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: speaking ? MvColors.accentSurface : MvColors.background.withValues(alpha: 0.85),
-                borderRadius: MvRadius.brPill,
-              ),
-              child: Text(
-                p.isLocal ? '${p.displayName} (自分)' : p.displayName,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: speaking ? MvColors.accentText : MvColors.text,
+          Positioned(
+            left: 10,
+            bottom: 10,
+            right: _statusIconCount(p) > 1 ? 70 : 44,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: speaking
+                      ? MvColors.accentSurface
+                      : MvColors.background.withValues(alpha: 0.85),
+                  borderRadius: MvRadius.brPill,
+                ),
+                child: Text(
+                  p.isLocal
+                      ? context.l10n.voiceSelfName(p.displayName)
+                      : p.displayName,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: speaking ? MvColors.accentText : MvColors.text,
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-        Positioned(
-          right: 10,
-          bottom: 10,
-          child: _StatusIcon(p: p),
-        ),
-        if (p.quality == VoiceQuality.poor)
-          const Positioned(
-            right: 10,
-            top: 10,
-            child: Tooltip(
-              message: '接続品質が低下しています',
-              child: Icon(Icons.network_check, size: 16, color: MvColors.warning),
+          Positioned(right: 10, bottom: 10, child: _StatusIcon(p: p)),
+          if (p.quality == VoiceQuality.poor)
+            Positioned(
+              right: 10,
+              top: 10,
+              child: Tooltip(
+                message: context.l10n.voicePoorConnection,
+                child: const Icon(
+                  Icons.network_check,
+                  size: 16,
+                  color: MvColors.warning,
+                ),
+              ),
             ),
-          ),
-        if (speaking)
-          Positioned(
-            right: 10,
-            top: 10,
-            child: Container(
-              width: 10,
-              height: 10,
-              decoration: const BoxDecoration(color: MvColors.accentBright, shape: BoxShape.circle),
+          if (speaking)
+            Positioned(
+              right: 10,
+              top: 10,
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: const BoxDecoration(
+                  color: MvColors.accentBright,
+                  shape: BoxShape.circle,
+                ),
+              ),
             ),
-          ),
-      ]),
+        ],
+      ),
     );
 
-    if (p.isLocal) return tile;
+    if (p.isLocal || !enableAudioMenu) return tile;
     return GestureDetector(
-      onSecondaryTapDown: (d) => unawaited(_showVolume(context, ref, d.globalPosition)),
-      onLongPressStart: (d) => unawaited(_showVolume(context, ref, d.globalPosition)),
+      onSecondaryTapDown: (d) =>
+          unawaited(_showVolume(context, ref, d.globalPosition)),
+      onLongPressStart: (d) =>
+          unawaited(_showVolume(context, ref, d.globalPosition)),
       child: tile,
     );
   }
 
-  Future<void> _showVolume(BuildContext context, WidgetRef ref, Offset position) {
+  Future<void> _showVolume(
+    BuildContext context,
+    WidgetRef ref,
+    Offset position,
+  ) {
     return showDialog<void>(
       context: context,
       barrierColor: Colors.transparent,
       builder: (context) {
         final size = MediaQuery.sizeOf(context);
-        return Stack(children: [
-          Positioned(
-            left: position.dx.clamp(8.0, math.max(8.0, size.width - 268)),
-            top: position.dy.clamp(8.0, math.max(8.0, size.height - 180)),
-            child: Material(
-              color: Colors.transparent,
-              child: _VolumePopover(participant: participant),
+        return Stack(
+          children: [
+            Positioned(
+              left: position.dx.clamp(8.0, math.max(8.0, size.width - 268)),
+              top: position.dy.clamp(8.0, math.max(8.0, size.height - 230)),
+              child: Material(
+                color: Colors.transparent,
+                child: _VolumePopover(participant: participant),
+              ),
             ),
-          ),
-        ]);
+          ],
+        );
       },
     );
   }
 }
+
+bool _isLocallyMuted(VoiceParticipant p) => !p.isLocal && p.volume == 0;
+
+int _statusIconCount(VoiceParticipant p) =>
+    (_isLocallyMuted(p) ? 1 : 0) + (p.isDeafened || p.isMuted ? 1 : 0);
 
 class _StatusIcon extends StatelessWidget {
   const _StatusIcon({required this.p});
@@ -127,25 +161,56 @@ class _StatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    IconData? icon;
-    if (p.isDeafened) {
-      icon = Icons.headset_off;
-    } else if (p.isMuted) {
-      icon = Icons.mic_off;
-    } else if (p.volume == 0) {
-      icon = Icons.volume_off;
-    }
-    if (icon == null) {
+    final neutralBackground = MvColors.background.withValues(alpha: 0.85);
+    final badges = <Widget>[
+      if (_isLocallyMuted(p))
+        const _StatusBadge(
+          icon: Icons.volume_off,
+          foreground: MvColors.danger,
+          background: MvColors.dangerSurface,
+        ),
+      if (p.isDeafened)
+        _StatusBadge(
+          icon: Icons.headset_off,
+          foreground: MvColors.textSoft,
+          background: neutralBackground,
+        )
+      else if (p.isMuted)
+        _StatusBadge(
+          icon: Icons.mic_off,
+          foreground: MvColors.textSoft,
+          background: neutralBackground,
+        ),
+    ];
+    if (badges.isEmpty) {
       return p.isSpeaking
           ? const Icon(Icons.graphic_eq, size: 18, color: MvColors.accentBright)
           : const SizedBox.shrink();
     }
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: const BoxDecoration(color: MvColors.dangerSurface, shape: BoxShape.circle),
-      child: Icon(icon, size: 14, color: MvColors.danger),
+    if (badges.length == 1) return badges.single;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [badges[0], const SizedBox(width: 4), badges[1]],
     );
   }
+}
+
+class _StatusBadge extends StatelessWidget {
+  const _StatusBadge({
+    required this.icon,
+    required this.foreground,
+    required this.background,
+  });
+  final IconData icon;
+  final Color foreground;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(5),
+    decoration: BoxDecoration(color: background, shape: BoxShape.circle),
+    child: Icon(icon, size: 14, color: foreground),
+  );
 }
 
 class _VolumePopover extends ConsumerStatefulWidget {
@@ -161,9 +226,23 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
       ? kDefaultParticipantVolume
       : clampParticipantVolume(widget.participant.volume);
   late bool _muted = widget.participant.volume == 0;
+  late bool _noiseSuppression = widget.participant.noiseSuppression;
 
-  Future<void> _apply() => ref.read(voiceControllerProvider).setParticipantVolume(
-      widget.participant.userId, widget.participant.deviceId, _muted ? 0 : _volume);
+  Future<void> _apply() => ref
+      .read(voiceControllerProvider)
+      .setParticipantVolume(
+        widget.participant.userId,
+        widget.participant.deviceId,
+        _muted ? 0 : _volume,
+      );
+
+  Future<void> _applyNoiseSuppression(bool enabled) => ref
+      .read(voiceControllerProvider)
+      .setParticipantNoiseSuppression(
+        widget.participant.userId,
+        widget.participant.deviceId,
+        enabled,
+      );
 
   void _setVolume(double v) {
     final rounded = clampParticipantVolume((v * 100).round() / 100);
@@ -181,64 +260,111 @@ class _VolumePopoverState extends ConsumerState<_VolumePopover> {
         color: MvColors.cardRaised,
         borderRadius: MvRadius.brLg,
         border: Border.all(color: MvColors.accent.withValues(alpha: 0.6)),
-        boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, 6))],
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x66000000),
+            blurRadius: 18,
+            offset: Offset(0, 6),
+          ),
+        ],
       ),
       child: Material(
         type: MaterialType.transparency,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Text('${widget.participant.displayName} — ユーザー音量',
-                  overflow: TextOverflow.ellipsis, style: MvText.user),
-            ),
-            Text(
-              '${(_volume * 100).round()}%',
-              style: boosted ? MvText.code.copyWith(color: MvColors.warning) : MvText.code,
-            ),
-          ]),
-          Slider(
-            min: kMinParticipantVolume,
-            max: kMaxParticipantVolume,
-            value: _volume,
-            activeColor: boosted ? MvColors.warning : null,
-            onChanged: _muted ? null : _setVolume,
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Text('0%', style: MvText.handle),
-                InkWell(
-                  borderRadius: MvRadius.brSm,
-                  onTap: _muted ? null : () => _setVolume(kDefaultParticipantVolume),
-                  child: Tooltip(
-                    message: '100% にリセット',
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      child: Text(
-                        '100%',
-                        style: _muted ? MvText.handle : MvText.handle.copyWith(color: MvColors.textMuted),
+                Expanded(
+                  child: Text(
+                    context.l10n.voiceUserVolume(
+                      widget.participant.displayName,
+                    ),
+                    overflow: TextOverflow.ellipsis,
+                    style: MvText.user,
+                  ),
+                ),
+                Text(
+                  '${(_volume * 100).round()}%',
+                  style: boosted
+                      ? MvText.code.copyWith(color: MvColors.warning)
+                      : MvText.code,
+                ),
+              ],
+            ),
+            Slider(
+              min: kMinParticipantVolume,
+              max: kMaxParticipantVolume,
+              value: _volume,
+              activeColor: boosted ? MvColors.warning : null,
+              onChanged: _muted ? null : _setVolume,
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('0%', style: MvText.handle),
+                  InkWell(
+                    borderRadius: MvRadius.brSm,
+                    onTap: _muted
+                        ? null
+                        : () => _setVolume(kDefaultParticipantVolume),
+                    child: Tooltip(
+                      message: context.l10n.voiceReset100,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        child: Text(
+                          '100%',
+                          style: _muted
+                              ? MvText.handle
+                              : MvText.handle.copyWith(
+                                  color: MvColors.textMuted,
+                                ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                Text('200%', style: MvText.handle),
-              ],
+                  Text('200%', style: MvText.handle),
+                ],
+              ),
             ),
-          ),
-          CheckboxListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: _muted,
-            onChanged: (v) {
-              setState(() => _muted = v ?? false);
-              unawaited(_apply());
-            },
-            title: const Text('ローカルミュート（自分だけ消音）', style: TextStyle(fontSize: 12.5)),
-          ),
-        ]),
+            CheckboxListTile(
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _muted,
+              onChanged: (v) {
+                setState(() => _muted = v ?? false);
+                unawaited(_apply());
+              },
+              title: Text(
+                context.l10n.voiceLocalMute,
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+            CheckboxListTile(
+              key: const Key('participantPopover.noiseSuppression'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _noiseSuppression,
+              onChanged: (v) {
+                final next = v ?? false;
+                setState(() => _noiseSuppression = next);
+                unawaited(_applyNoiseSuppression(next));
+              },
+              title: Text(
+                context.l10n.voiceNoiseRemoval,
+                style: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,14 +1,15 @@
 // 音声キャプチャオプション・ノイズ抑制モード・発話判定の単体テスト。
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/features/voice/audio_settings.dart';
-import 'package:matrix_voice/features/voice/rtc/call_membership.dart';
-import 'package:matrix_voice/features/voice/vad_gate.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
-import 'package:matrix_voice/features/voice/voice_models.dart';
+import 'package:sardry/features/voice/audio_settings.dart';
+import 'package:sardry/features/voice/rtc/call_membership.dart';
+import 'package:sardry/features/voice/vad_gate.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
+import 'package:sardry/features/voice/voice_models.dart';
 
 bool? _findOptionalFlag(Map<String, dynamic> constraints, String key) {
-  final optional = (constraints['optional'] as List).cast<Map<String, dynamic>>();
+  final optional = (constraints['optional'] as List)
+      .cast<Map<String, dynamic>>();
   for (final entry in optional) {
     if (entry.containsKey(key)) return entry[key] as bool?;
   }
@@ -68,6 +69,73 @@ void main() {
     });
   });
 
+  group('buildMeterCaptureOptions', () {
+    test('デスクトップでは NS オフ・ゲイン 0 dB でもカスタムキャプチャ（RNNoise）を使う', () {
+      const settings = AudioSettings(
+        inputDeviceId: 'mic-1',
+        noiseSuppressionMode: NoiseSuppressionMode.off,
+        echoCancellation: true,
+        autoGainControl: false,
+      );
+      // 送信用は WebRTC 標準の取り込み。
+      expect(
+        buildAudioCaptureOptions(
+          settings,
+          rnnoiseAvailable: true,
+        ).usesCustomCapturer,
+        isFalse,
+      );
+      final opts = buildMeterCaptureOptions(settings, rnnoiseAvailable: true);
+      expect(opts.usesCustomCapturer, isTrue);
+      expect(opts.rnnoise, isTrue);
+      expect(opts.deviceId, 'mic-1');
+      expect(opts.autoGainControl, isFalse);
+      expect(opts.toMediaConstraintsMap()['rnnoise'], isTrue);
+    });
+
+    test('デスクトップで送信用が既にカスタムキャプチャなら同じオプションを使う', () {
+      const settings = AudioSettings(
+        noiseSuppressionMode: NoiseSuppressionMode.off,
+        inputGainDb: 6,
+      );
+      final send = buildAudioCaptureOptions(settings, rnnoiseAvailable: true);
+      final meter = buildMeterCaptureOptions(settings, rnnoiseAvailable: true);
+      expect(meter.rnnoise, send.rnnoise);
+      expect(meter.inputGainDb, send.inputGainDb);
+      expect(meter.toMediaConstraintsMap(), send.toMediaConstraintsMap());
+    });
+
+    test('カスタムキャプチャがない環境（非対応 OS 等）では送信用と同じ', () {
+      const settings = AudioSettings(
+        noiseSuppressionMode: NoiseSuppressionMode.off,
+      );
+      final send = buildAudioCaptureOptions(settings, rnnoiseAvailable: false);
+      final meter = buildMeterCaptureOptions(settings, rnnoiseAvailable: false);
+      expect(meter.usesCustomCapturer, isFalse);
+      expect(meter.toMediaConstraintsMap(), send.toMediaConstraintsMap());
+    });
+
+    test('Android（AEC 併用型 RNNoise）では NS オフ時にメータートラックで RNNoise を強制しない', () {
+      const settings = AudioSettings(
+        noiseSuppressionMode: NoiseSuppressionMode.off,
+        echoCancellation: true,
+      );
+      final send = buildAudioCaptureOptions(
+        settings,
+        rnnoiseAvailable: true,
+        disablesAec: false,
+      );
+      final meter = buildMeterCaptureOptions(
+        settings,
+        rnnoiseAvailable: true,
+        disablesAec: false,
+      );
+      expect(meter.rnnoise, isFalse);
+      expect(meter.echoCancellation, isTrue);
+      expect(meter.toMediaConstraintsMap(), send.toMediaConstraintsMap());
+    });
+  });
+
   group('buildAudioCaptureOptions', () {
     test('off 時は NS・voiceIsolation・typingNoiseDetection・rnnoise がすべて無効', () {
       const settings = AudioSettings(
@@ -91,19 +159,26 @@ void main() {
       expect(_findOptionalFlag(constraints, 'googNoiseSuppression'), isFalse);
       expect(_findOptionalFlag(constraints, 'googNoiseSuppression2'), isFalse);
       expect(_findOptionalFlag(constraints, 'voiceIsolation'), isFalse);
-      expect(_findOptionalFlag(constraints, 'googTypingNoiseDetection'), isFalse);
+      expect(
+        _findOptionalFlag(constraints, 'googTypingNoiseDetection'),
+        isFalse,
+      );
       expect(_findOptionalFlag(constraints, 'echoCancellation'), isTrue);
       expect(_findOptionalFlag(constraints, 'autoGainControl'), isFalse);
     });
 
-    test('rnnoise 時（対応環境）は rnnoise=true になり WebRTC NS/AEC は無効', () {
+    test('rnnoise 時（デスクトップ）は rnnoise=true になり WebRTC NS/AEC は無効', () {
       const settings = AudioSettings(
         inputDeviceId: 'mic-1',
         noiseSuppressionMode: NoiseSuppressionMode.rnnoise,
         echoCancellation: true,
         autoGainControl: true,
       );
-      final opts = buildAudioCaptureOptions(settings, rnnoiseAvailable: true);
+      final opts = buildAudioCaptureOptions(
+        settings,
+        rnnoiseAvailable: true,
+        disablesAec: true,
+      );
       expect(opts.rnnoise, isTrue);
       expect(opts.noiseSuppression, isFalse);
       expect(opts.echoCancellation, isFalse);
@@ -115,7 +190,34 @@ void main() {
       expect(_findOptionalFlag(constraints, 'echoCancellation'), isFalse);
     });
 
-    test('rnnoise 時（非対応環境: Android 等）は WebRTC NS にフォールバックする', () {
+    test(
+      'rnnoise 時（Android: disablesAec=false）は WebRTC AEC を維持しつつ rnnoise=true',
+      () {
+        const settings = AudioSettings(
+          noiseSuppressionMode: NoiseSuppressionMode.rnnoise,
+          echoCancellation: true,
+          autoGainControl: true,
+          inputGainDb: 6.0,
+        );
+        final opts = buildAudioCaptureOptions(
+          settings,
+          rnnoiseAvailable: true,
+          disablesAec: false,
+        );
+        expect(opts.rnnoise, isTrue);
+        expect(opts.noiseSuppression, isFalse);
+        expect(opts.echoCancellation, isTrue);
+        expect(opts.inputGainDb, 6.0);
+
+        final constraints = opts.toMediaConstraintsMap();
+        expect(constraints['rnnoise'], isTrue);
+        expect(constraints['inputGainDb'], 6.0);
+        expect(_findOptionalFlag(constraints, 'noiseSuppression'), isFalse);
+        expect(_findOptionalFlag(constraints, 'echoCancellation'), isTrue);
+      },
+    );
+
+    test('rnnoise 時（非対応環境）は WebRTC NS にフォールバックする', () {
       const settings = AudioSettings(
         noiseSuppressionMode: NoiseSuppressionMode.rnnoise,
         echoCancellation: true,
