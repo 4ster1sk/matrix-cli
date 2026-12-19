@@ -115,6 +115,18 @@ class VoiceSubscriberSfuManager {
     }
   }
 
+  /// 接続中・再接続中の購読 SFU ルーム。
+  ///
+  /// これらのルームから見える配信は参加前・再接続前からの既存配信である可能性が
+  /// 高いため、自動視聴の判定から除外してベースラインへ静かに登録する。
+  Iterable<lk.Room> get settlingRooms sync* {
+    for (final s in _subscriberSfus.values) {
+      if ((s.connecting || s.reconnecting) && s.room != null) {
+        yield s.room!;
+      }
+    }
+  }
+
   /// 現在の購読 SFU が持つ鍵プロバイダのスナップショットを返す。
   ///
   /// `_onMediaKey` の呼び出し時点で取得し、非同期の鍵適用中に接続が
@@ -375,11 +387,20 @@ class VoiceSubscriberSfuManager {
     lk.RoomEvent event,
   ) {
     if (gen != _generation() || sub.disposed) return;
+    var clearReconnectingAfterRebuild = false;
     switch (event) {
+      case lk.RoomReconnectingEvent():
+      case lk.RoomAttemptReconnectEvent():
+        sub.reconnecting = true;
       case lk.RoomReconnectedEvent():
+        // 再接続直後の rebuild では既存配信を静かにベースライン登録するため、
+        // rebuild 完了まで settling 扱いを維持する。
+        sub.reconnecting = true;
+        clearReconnectingAfterRebuild = true;
         _clearPendingForRoom(sub.room);
         _syncAllSubscriptions();
       case lk.RoomDisconnectedEvent(:final reason):
+        sub.reconnecting = false;
         // connect() 中の失敗による切断は _connectSubscriberSfu の catch 側でリトライする。
         if (reason != lk.DisconnectReason.clientInitiated && !sub.connecting) {
           log('voice')
@@ -446,7 +467,13 @@ class VoiceSubscriberSfuManager {
       default:
         break;
     }
-    _rebuildParticipants();
+    try {
+      _rebuildParticipants();
+    } finally {
+      if (clearReconnectingAfterRebuild) {
+        sub.reconnecting = false;
+      }
+    }
   }
 
   Future<void> _removeSubscriberSfu(int gen, String key) async {
@@ -505,5 +532,6 @@ class _SubscriberSfu {
   int retryCount = 0;
   int attempt = 0;
   bool connecting = false;
+  bool reconnecting = false;
   bool disposed = false;
 }
