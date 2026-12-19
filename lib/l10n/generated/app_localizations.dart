@@ -2821,6 +2821,18 @@ abstract class AppLocalizations {
   /// **'1440p'**
   String get voiceScreenShareResolution1440;
 
+  /// No description provided for @voiceScreenShareResolution480.
+  ///
+  /// In ja, this message translates to:
+  /// **'480p'**
+  String get voiceScreenShareResolution480;
+
+  /// No description provided for @voiceScreenShareResolution2160.
+  ///
+  /// In ja, this message translates to:
+  /// **'2160p（4K）'**
+  String get voiceScreenShareResolution2160;
+
   /// No description provided for @voiceScreenShareFpsTitle.
   ///
   /// In ja, this message translates to:
@@ -2872,8 +2884,20 @@ abstract class AppLocalizations {
   /// No description provided for @voiceScreenShareApplyNote.
   ///
   /// In ja, this message translates to:
-  /// **'解像度・システム音声・カーソルとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます'**
+  /// **'解像度・システム音声・カーソル・コーデックとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます'**
   String get voiceScreenShareApplyNote;
+
+  /// No description provided for @voiceScreenShareCodecTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'コーデック'**
+  String get voiceScreenShareCodecTitle;
+
+  /// No description provided for @voiceScreenShareCodecNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'どれも CPU でエンコードします。VP9 は同じビットレートでも VP8 よりきれいになりやすい代わりに、CPU の負荷が上がります。サーバーが対応していないコーデックは自動で別のコーデックに切り替わります'**
+  String get voiceScreenShareCodecNote;
 
   /// No description provided for @voicePttShortcut.
   ///

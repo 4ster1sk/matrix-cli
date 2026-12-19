@@ -167,42 +167,63 @@ void main() {
   });
 
   group('BroadcastSettings 画面共有の既定値', () {
-    test('既定は 1080p / 30fps / 3000kbps / 音声なし / カーソルあり', () {
+    test('既定は 1080p / 30fps / 3000kbps / 音声なし / カーソルあり / VP8', () {
       const s = BroadcastSettings();
       expect(s.screenShareResolution, ScreenShareResolution.p1080);
       expect(s.screenShareFps, 30);
       expect(s.screenShareBitrateKbps, 3000);
       expect(s.screenShareAudioEnabled, isFalse);
       expect(s.screenShareShowCursor, isTrue);
+      expect(s.screenShareCodec, ScreenShareCodec.vp8);
     });
 
     test('範囲定数とクランプ関数の範囲が一致する', () {
       expect(kMinScreenShareFps, 5);
       expect(kMaxScreenShareFps, 60);
+      expect(kScreenShareFpsOptions, [5, 30, 60]);
       expect(kMinScreenShareBitrateKbps, 500);
-      expect(kMaxScreenShareBitrateKbps, 15000);
+      expect(kMaxScreenShareBitrateKbps, 20000);
       expect(clampScreenShareFps(0), kMinScreenShareFps);
       expect(clampScreenShareFps(1000), kMaxScreenShareFps);
       expect(clampScreenShareBitrateKbps(0), kMinScreenShareBitrateKbps);
       expect(clampScreenShareBitrateKbps(999999), kMaxScreenShareBitrateKbps);
+    });
+
+    test('fps は 5 / 30 / 60 のうち最も近い値へ正規化し、同距離なら小さい方', () {
+      expect(clampScreenShareFps(-10), 5);
+      expect(clampScreenShareFps(4), 5);
+      expect(clampScreenShareFps(5), 5);
+      expect(clampScreenShareFps(17), 5);
+      expect(clampScreenShareFps(18), 30);
+      expect(clampScreenShareFps(24), 30);
+      expect(clampScreenShareFps(30), 30);
+      expect(clampScreenShareFps(44), 30);
+      expect(clampScreenShareFps(45), 30);
+      expect(clampScreenShareFps(46), 60);
+      expect(clampScreenShareFps(60), 60);
+      expect(clampScreenShareFps(120), 60);
     });
   });
 
   group('BroadcastSettings 画面共有の JSON', () {
     test('toJson / fromJson を往復できる', () {
       const s = BroadcastSettings(
-        screenShareResolution: ScreenShareResolution.p720,
-        screenShareFps: 24,
-        screenShareBitrateKbps: 4500,
+        screenShareResolution: ScreenShareResolution.p2160,
+        screenShareFps: 60,
+        screenShareBitrateKbps: 20000,
         screenShareAudioEnabled: true,
         screenShareShowCursor: false,
+        screenShareCodec: ScreenShareCodec.vp9,
       );
       final json = s.toJson();
-      expect(json['screenShareResolution'], 'p720');
-      expect(json['screenShareFps'], 24);
-      expect(json['screenShareBitrateKbps'], 4500);
+      expect(json['screenShareResolution'], 'p2160');
+      expect(json['screenShareFps'], 60);
+      expect(json['screenShareBitrateKbps'], 20000);
       expect(json['screenShareAudioEnabled'], isTrue);
       expect(json['screenShareShowCursor'], isFalse);
+      expect(json['screenShareCodec'], 'vp9');
+      expect(json.containsKey('screenShareCustomWidth'), isFalse);
+      expect(json.containsKey('screenShareCustomHeight'), isFalse);
       expect(BroadcastSettings.fromJson(json), s);
     });
 
@@ -218,13 +239,24 @@ void main() {
       expect(s.screenShareBitrateKbps, 3000);
       expect(s.screenShareAudioEnabled, isFalse);
       expect(s.screenShareShowCursor, isTrue);
+      expect(s.screenShareCodec, ScreenShareCodec.vp8);
     });
 
-    test('未知の解像度名・型不正は既定値になる', () {
+    test('未知の名前・型不正は既定値になる', () {
       final unknown = BroadcastSettings.fromJson(const {
-        'screenShareResolution': 'p2160',
+        'screenShareResolution': 'custom',
+        'screenShareCodec': 'mpeg2',
       });
       expect(unknown.screenShareResolution, ScreenShareResolution.p1080);
+      expect(unknown.screenShareCodec, ScreenShareCodec.vp8);
+      // 扱わないコーデック（AV1・H.265）も既定の VP8 になる。
+      for (final name in ['av1', 'h265']) {
+        expect(
+          BroadcastSettings.fromJson({'screenShareCodec': name})
+              .screenShareCodec,
+          ScreenShareCodec.vp8,
+        );
+      }
 
       final wrongTypes = BroadcastSettings.fromJson(const {
         'screenShareFps': '60',
@@ -236,6 +268,21 @@ void main() {
       expect(wrongTypes.screenShareBitrateKbps, 3000);
       expect(wrongTypes.screenShareAudioEnabled, isFalse);
       expect(wrongTypes.screenShareShowCursor, isTrue);
+    });
+
+    test('保存済みの任意 fps は 5 / 30 / 60 に正規化する', () {
+      expect(
+        BroadcastSettings.fromJson(const {'screenShareFps': 24}).screenShareFps,
+        30,
+      );
+      expect(
+        BroadcastSettings.fromJson(const {'screenShareFps': 45}).screenShareFps,
+        30,
+      );
+      expect(
+        BroadcastSettings.fromJson(const {'screenShareFps': 50}).screenShareFps,
+        60,
+      );
     });
 
     test('範囲外の fps・ビットレートはクランプする', () {
@@ -254,7 +301,14 @@ void main() {
       expect(high.screenShareBitrateKbps, kMaxScreenShareBitrateKbps);
     });
 
-    test('copyWith で範囲外を指定してもクランプする', () {
+    test('保存済みの 20000 kbps 超は 20000 にクランプする', () {
+      final s = BroadcastSettings.fromJson(const {
+        'screenShareBitrateKbps': 50000,
+      });
+      expect(s.screenShareBitrateKbps, 20000);
+    });
+
+    test('copyWith で範囲外を指定してもクランプ・正規化する', () {
       final low = const BroadcastSettings().copyWith(
         screenShareFps: -1,
         screenShareBitrateKbps: 0,
@@ -268,6 +322,19 @@ void main() {
       );
       expect(high.screenShareFps, kMaxScreenShareFps);
       expect(high.screenShareBitrateKbps, kMaxScreenShareBitrateKbps);
+
+      expect(
+        const BroadcastSettings().copyWith(screenShareFps: 45).screenShareFps,
+        30,
+      );
+      expect(
+        const BroadcastSettings().copyWith(screenShareFps: 24).screenShareFps,
+        30,
+      );
+      expect(
+        const BroadcastSettings().copyWith(screenShareFps: 50).screenShareFps,
+        60,
+      );
     });
   });
 
@@ -277,13 +344,28 @@ void main() {
       expect(ScreenShareResolution.source.maxHeight, isNull);
     });
 
-    test('720p / 1080p / 1440p の幅・高さ', () {
+    test('480p〜2160p の幅・高さ', () {
+      expect(ScreenShareResolution.p480.maxWidth, 854);
+      expect(ScreenShareResolution.p480.maxHeight, 480);
       expect(ScreenShareResolution.p720.maxWidth, 1280);
       expect(ScreenShareResolution.p720.maxHeight, 720);
       expect(ScreenShareResolution.p1080.maxWidth, 1920);
       expect(ScreenShareResolution.p1080.maxHeight, 1080);
       expect(ScreenShareResolution.p1440.maxWidth, 2560);
       expect(ScreenShareResolution.p1440.maxHeight, 1440);
+      expect(ScreenShareResolution.p2160.maxWidth, 3840);
+      expect(ScreenShareResolution.p2160.maxHeight, 2160);
+    });
+
+    test('プリセットのみでカスタム解像度は無い', () {
+      expect(ScreenShareResolution.values, [
+        ScreenShareResolution.source,
+        ScreenShareResolution.p480,
+        ScreenShareResolution.p720,
+        ScreenShareResolution.p1080,
+        ScreenShareResolution.p1440,
+        ScreenShareResolution.p2160,
+      ]);
     });
   });
 
@@ -326,7 +408,7 @@ void main() {
       final options = buildScreenShareCaptureOptions(
         const BroadcastSettings(
           screenShareResolution: ScreenShareResolution.source,
-          screenShareFps: 24,
+          screenShareFps: 60,
         ),
         sourceId: 'screen:1',
       );
@@ -334,9 +416,37 @@ void main() {
       expect(options.maxHeight, isNull);
       final mandatory =
           options.toMediaConstraintsMap()['mandatory'] as Map<String, dynamic>;
-      expect(mandatory['frameRate'], 24.0);
+      expect(mandatory['frameRate'], 60.0);
       expect(mandatory.containsKey('maxWidth'), isFalse);
       expect(mandatory.containsKey('maxHeight'), isFalse);
+    });
+
+    test('プリセット解像度ごとに maxWidth / maxHeight の制約が入る', () {
+      for (final resolution in ScreenShareResolution.values) {
+        final options = buildScreenShareCaptureOptions(
+          BroadcastSettings(screenShareResolution: resolution),
+          sourceId: 'screen:1',
+        );
+        expect(options.maxWidth, resolution.maxWidth, reason: resolution.name);
+        expect(
+          options.maxHeight,
+          resolution.maxHeight,
+          reason: resolution.name,
+        );
+        final mandatory =
+            options.toMediaConstraintsMap()['mandatory']
+                as Map<String, dynamic>;
+        expect(
+          mandatory['maxWidth'],
+          resolution.maxWidth,
+          reason: resolution.name,
+        );
+        expect(
+          mandatory['maxHeight'],
+          resolution.maxHeight,
+          reason: resolution.name,
+        );
+      }
     });
 
     test('システム音声とフレームレートの設定が反映される', () {
@@ -354,12 +464,18 @@ void main() {
       expect(options.maxHeight, 720);
     });
 
-    test('範囲外の fps はクランプしてから渡す', () {
+    test('fps は 5 / 30 / 60 に正規化してから渡す', () {
       final low = buildScreenShareCaptureOptions(
         const BroadcastSettings(screenShareFps: 1),
         sourceId: 'screen:1',
       );
       expect(low.maxFrameRate, kMinScreenShareFps.toDouble());
+
+      final middle = buildScreenShareCaptureOptions(
+        const BroadcastSettings(screenShareFps: 45),
+        sourceId: 'screen:1',
+      );
+      expect(middle.maxFrameRate, 30.0);
 
       final high = buildScreenShareCaptureOptions(
         const BroadcastSettings(screenShareFps: 120),
@@ -372,7 +488,7 @@ void main() {
       final options = buildScreenShareCaptureOptions(
         const BroadcastSettings(
           screenShareResolution: ScreenShareResolution.p1440,
-          screenShareFps: 45,
+          screenShareFps: 60,
           screenShareShowCursor: false,
         ),
         sourceId: 'screen:7',
@@ -382,7 +498,7 @@ void main() {
       expect(copied, isA<MvScreenShareCaptureOptions>());
       expect(copied.captureScreenAudio, isTrue);
       expect(copied.sourceId, 'screen:7');
-      expect(copied.maxFrameRate, 45.0);
+      expect(copied.maxFrameRate, 60.0);
       expect(copied.maxWidth, 2560);
       expect(copied.maxHeight, 1440);
       expect(copied.showCursor, isFalse);
@@ -398,7 +514,7 @@ void main() {
     test('simulcast なし・ビットレートと FPS・解像度優先を設定する', () {
       final options = buildScreenSharePublishOptions(
         const BroadcastSettings(
-          screenShareFps: 24,
+          screenShareFps: 60,
           screenShareBitrateKbps: 4500,
         ),
       );
@@ -410,7 +526,7 @@ void main() {
       final encoding = options.screenShareEncoding;
       expect(encoding, isNotNull);
       expect(encoding!.maxBitrate, 4500000);
-      expect(encoding.maxFramerate, 24);
+      expect(encoding.maxFramerate, 60);
     });
 
     test('範囲外の fps・ビットレートはクランプする', () {
@@ -433,7 +549,33 @@ void main() {
         high.screenShareEncoding!.maxBitrate,
         kMaxScreenShareBitrateKbps * 1000,
       );
+      expect(high.screenShareEncoding!.maxBitrate, 20000 * 1000);
       expect(high.screenShareEncoding!.maxFramerate, kMaxScreenShareFps);
+    });
+
+    test('任意 fps は 5 / 30 / 60 に正規化する', () {
+      expect(
+        buildScreenSharePublishOptions(
+          const BroadcastSettings(screenShareFps: 45),
+        ).screenShareEncoding!.maxFramerate,
+        30,
+      );
+      expect(
+        buildScreenSharePublishOptions(
+          const BroadcastSettings(screenShareFps: 50),
+        ).screenShareEncoding!.maxFramerate,
+        60,
+      );
+    });
+
+    test('選んだコーデックで配信し、どのコーデックでも backup codec は使わない', () {
+      for (final codec in ScreenShareCodec.values) {
+        final options = buildScreenSharePublishOptions(
+          BroadcastSettings(screenShareCodec: codec),
+        );
+        expect(options.videoCodec, codec.name);
+        expect(options.backupVideoCodec.enabled, isFalse, reason: codec.name);
+      }
     });
   });
 

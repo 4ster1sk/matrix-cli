@@ -1528,6 +1528,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceScreenShareResolution1440 => '1440p';
 
   @override
+  String get voiceScreenShareResolution480 => '480p';
+
+  @override
+  String get voiceScreenShareResolution2160 => '2160p（4K）';
+
+  @override
   String get voiceScreenShareFpsTitle => 'フレームレート';
 
   @override
@@ -1557,7 +1563,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceScreenShareApplyNote =>
-      '解像度・システム音声・カーソルとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます';
+      '解像度・システム音声・カーソル・コーデックとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます';
+
+  @override
+  String get voiceScreenShareCodecTitle => 'コーデック';
+
+  @override
+  String get voiceScreenShareCodecNote =>
+      'どれも CPU でエンコードします。VP9 は同じビットレートでも VP8 よりきれいになりやすい代わりに、CPU の負荷が上がります。サーバーが対応していないコーデックは自動で別のコーデックに切り替わります';
 
   @override
   String get voicePttShortcut => 'PTT ショートカット';

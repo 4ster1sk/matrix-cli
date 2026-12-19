@@ -1086,13 +1086,13 @@ void main() {
       await vc.startScreenShare(sourceId: 'screen:1');
       await vc.updateBroadcastSettings(
         const BroadcastSettings(
-          screenShareFps: 50,
+          screenShareFps: 60,
           screenShareBitrateKbps: 8000,
         ),
       );
 
       expect(encoding.maxBitrate, 8000 * 1000);
-      expect(encoding.maxFramerate, 50);
+      expect(encoding.maxFramerate, 60);
       final sent = verify(() => sender.setParameters(captureAny())).captured;
       expect(sent.single, same(parameters));
       expect(vc.state.screenShareEnabled, isTrue);
@@ -1184,7 +1184,7 @@ void main() {
       // 1 回目は拒否される → キャッシュ済み encoding は元の値に戻る。
       await vc.updateBroadcastSettings(
         const BroadcastSettings(
-          screenShareFps: 45,
+          screenShareFps: 60,
           screenShareBitrateKbps: 6000,
         ),
       );
@@ -1194,20 +1194,74 @@ void main() {
       // 別の値へ変えてから同じ値へ戻したときも、changed == true で再試行され成功する。
       await vc.updateBroadcastSettings(
         const BroadcastSettings(
-          screenShareFps: 45,
+          screenShareFps: 60,
           screenShareBitrateKbps: 6000,
         ),
       );
       // 同じ BroadcastSettings だと prev == next でスキップされるため、ビットレートを変えて検証。
       await vc.updateBroadcastSettings(
         const BroadcastSettings(
-          screenShareFps: 45,
+          screenShareFps: 60,
           screenShareBitrateKbps: 6500,
         ),
       );
       expect(callCount, 2);
       expect(encoding.maxBitrate, 6500 * 1000);
-      expect(encoding.maxFramerate, 45);
+      expect(encoding.maxFramerate, 60);
+    });
+
+    test('ビットレートは 20Mbps にクランプして送信エンコーディングへ反映する', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final sender = _MockRtpSender();
+      final encoding = rtc.RTCRtpEncoding(
+        maxBitrate: kDefaultScreenShareBitrateKbps * 1000,
+        maxFramerate: kDefaultScreenShareFps,
+      );
+      final parameters = rtc.RTCRtpParameters(encodings: [encoding]);
+      when(() => sender.parameters).thenReturn(parameters);
+      when(() => sender.setParameters(any())).thenAnswer((_) async => true);
+      when(() => video.sender).thenReturn(sender);
+
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(screenShareBitrateKbps: 50000),
+      );
+
+      expect(encoding.maxBitrate, 20000 * 1000);
+      expect(kMaxScreenShareBitrateKbps, 20000);
+    });
+
+    test('選んだコーデックで、backup codec なしで配信を始める', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings(
+          screenShareCodec: ScreenShareCodec.vp9,
+        ),
+        tracksFactory: (_) async => [video],
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+      final captured = verify(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: captureAny(named: 'publishOptions'),
+        ),
+      ).captured;
+      final options = captured.single as lk.VideoPublishOptions;
+      expect(options.videoCodec, 'vp9');
+      expect(options.backupVideoCodec.enabled, isFalse);
     });
   });
 

@@ -737,20 +737,20 @@ $ScreenSharePickerStateCopyWith<ScreenSharePickerState> get copyWith => _$Screen
 @override
 bool operator ==(Object other) {
   final _this = this as ScreenSharePickerState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ScreenSharePickerState&&(identical(other.sourcesState, _this.sourcesState) || other.sourcesState == _this.sourcesState)&&(identical(other.nativeState, _this.nativeState) || other.nativeState == _this.nativeState)&&(identical(other.windowsTab, _this.windowsTab) || other.windowsTab == _this.windowsTab)&&(identical(other.selected, _this.selected) || other.selected == _this.selected)&&(identical(other.draggingFps, _this.draggingFps) || other.draggingFps == _this.draggingFps)&&(identical(other.draggingBitrate, _this.draggingBitrate) || other.draggingBitrate == _this.draggingBitrate));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ScreenSharePickerState&&(identical(other.sourcesState, _this.sourcesState) || other.sourcesState == _this.sourcesState)&&(identical(other.nativeState, _this.nativeState) || other.nativeState == _this.nativeState)&&(identical(other.windowsTab, _this.windowsTab) || other.windowsTab == _this.windowsTab)&&(identical(other.selected, _this.selected) || other.selected == _this.selected));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ScreenSharePickerState;
-  return Object.hash(runtimeType,_this.sourcesState,_this.nativeState,_this.windowsTab,_this.selected,_this.draggingFps,_this.draggingBitrate);
+  return Object.hash(runtimeType,_this.sourcesState,_this.nativeState,_this.windowsTab,_this.selected);
 }
 
 @override
 String toString() {
   final _this = this as ScreenSharePickerState;
-  return 'ScreenSharePickerState(sourcesState: ${_this.sourcesState}, nativeState: ${_this.nativeState}, windowsTab: ${_this.windowsTab}, selected: ${_this.selected}, draggingFps: ${_this.draggingFps}, draggingBitrate: ${_this.draggingBitrate})';
+  return 'ScreenSharePickerState(sourcesState: ${_this.sourcesState}, nativeState: ${_this.nativeState}, windowsTab: ${_this.windowsTab}, selected: ${_this.selected})';
 }
 
 
@@ -761,7 +761,7 @@ abstract mixin class $ScreenSharePickerStateCopyWith<$Res>  {
   factory $ScreenSharePickerStateCopyWith(ScreenSharePickerState value, $Res Function(ScreenSharePickerState) _then) = _$ScreenSharePickerStateCopyWithImpl;
 @useResult
 $Res call({
- ScreenShareSourcesState sourcesState, NativeScreenShareState nativeState, bool windowsTab, VoiceScreenShareSource? selected, double? draggingFps, double? draggingBitrate
+ ScreenShareSourcesState sourcesState, NativeScreenShareState nativeState, bool windowsTab, VoiceScreenShareSource? selected
 });
 
 
@@ -778,15 +778,13 @@ class _$ScreenSharePickerStateCopyWithImpl<$Res>
 
 /// Create a copy of ScreenSharePickerState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? sourcesState = null,Object? nativeState = null,Object? windowsTab = null,Object? selected = freezed,Object? draggingFps = freezed,Object? draggingBitrate = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? sourcesState = null,Object? nativeState = null,Object? windowsTab = null,Object? selected = freezed,}) {
   return _then(ScreenSharePickerState(
 sourcesState: null == sourcesState ? _self.sourcesState : sourcesState // ignore: cast_nullable_to_non_nullable
 as ScreenShareSourcesState,nativeState: null == nativeState ? _self.nativeState : nativeState // ignore: cast_nullable_to_non_nullable
 as NativeScreenShareState,windowsTab: null == windowsTab ? _self.windowsTab : windowsTab // ignore: cast_nullable_to_non_nullable
 as bool,selected: freezed == selected ? _self.selected : selected // ignore: cast_nullable_to_non_nullable
-as VoiceScreenShareSource?,draggingFps: freezed == draggingFps ? _self.draggingFps : draggingFps // ignore: cast_nullable_to_non_nullable
-as double?,draggingBitrate: freezed == draggingBitrate ? _self.draggingBitrate : draggingBitrate // ignore: cast_nullable_to_non_nullable
-as double?,
+as VoiceScreenShareSource?,
   ));
 }
 /// Create a copy of ScreenSharePickerState

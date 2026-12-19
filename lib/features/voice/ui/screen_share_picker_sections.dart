@@ -12,6 +12,7 @@ import '../voice_controller.dart';
 import '../voice_error_format.dart';
 import '../voice_models.dart';
 import 'screen_share_picker_provider.dart';
+import 'screen_share_quality_controls.dart';
 import 'source_card.dart';
 import 'voice_settings_widgets.dart';
 
@@ -418,24 +419,18 @@ class QuickSettings extends StatelessWidget {
   const QuickSettings({
     super.key,
     required this.settings,
-    required this.fps,
-    required this.bitrate,
     required this.onResolutionChanged,
     required this.onFpsChanged,
-    required this.onFpsChangeEnd,
     required this.onBitrateChanged,
-    required this.onBitrateChangeEnd,
+    required this.onCodecChanged,
     required this.onAudioChanged,
   });
 
   final BroadcastSettings settings;
-  final double fps;
-  final double bitrate;
   final ValueChanged<ScreenShareResolution> onResolutionChanged;
-  final ValueChanged<double> onFpsChanged;
-  final ValueChanged<int> onFpsChangeEnd;
-  final ValueChanged<double> onBitrateChanged;
-  final ValueChanged<int> onBitrateChangeEnd;
+  final ValueChanged<int> onFpsChanged;
+  final ValueChanged<int> onBitrateChanged;
+  final ValueChanged<ScreenShareCodec> onCodecChanged;
   final ValueChanged<bool> onAudioChanged;
 
   @override
@@ -455,46 +450,23 @@ class QuickSettings extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        Text(l10n.voiceScreenShareResolutionTitle, style: MvText.dim),
-        const SizedBox(height: 6),
-        ScreenShareResolutionChips(
+        ScreenShareQualityControls(
           keyPrefix: 'screenSharePicker',
-          value: settings.screenShareResolution,
-          onChanged: onResolutionChanged,
+          settings: settings,
+          onResolutionChanged: onResolutionChanged,
+          onFpsChanged: onFpsChanged,
+          onBitrateChanged: onBitrateChanged,
+          labelStyle: MvText.dim,
+          sliderHeaderPadding: const EdgeInsets.symmetric(horizontal: 2),
         ),
         const SizedBox(height: 14),
-        ScreenShareSettingSlider(
-          sliderKey: const Key('screenSharePicker.fpsSlider'),
-          title: l10n.voiceScreenShareFpsTitle,
-          titleStyle: MvText.dim,
-          headerPadding: const EdgeInsets.symmetric(horizontal: 2),
-          formatValue: l10n.voiceScreenShareFpsValue,
-          min: kMinScreenShareFps,
-          max: kMaxScreenShareFps,
-          divisions: kMaxScreenShareFps - kMinScreenShareFps,
-          value: fps,
-          clampValue: clampScreenShareFps,
-          onChanged: onFpsChanged,
-          onChangeEnd: onFpsChangeEnd,
+        ScreenShareCodecControls(
+          keyPrefix: 'screenSharePicker',
+          value: settings.screenShareCodec,
+          onChanged: onCodecChanged,
+          labelStyle: MvText.dim,
         ),
-        const SizedBox(height: 4),
-        ScreenShareSettingSlider(
-          sliderKey: const Key('screenSharePicker.bitrateSlider'),
-          title: l10n.voiceScreenShareBitrateTitle,
-          titleStyle: MvText.dim,
-          headerPadding: const EdgeInsets.symmetric(horizontal: 2),
-          formatValue: l10n.voiceScreenShareBitrateValue,
-          min: kMinScreenShareBitrateKbps,
-          max: kMaxScreenShareBitrateKbps,
-          // 100 kbps 刻み。
-          divisions:
-              (kMaxScreenShareBitrateKbps - kMinScreenShareBitrateKbps) ~/ 100,
-          value: bitrate,
-          clampValue: clampScreenShareBitrateKbps,
-          onChanged: onBitrateChanged,
-          onChangeEnd: onBitrateChangeEnd,
-        ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         KeyedSubtree(
           key: const Key('screenSharePicker.audioToggle'),
           child: VoiceSettingsToggleCard(

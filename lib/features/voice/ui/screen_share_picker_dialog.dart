@@ -2,7 +2,7 @@
 //
 // モニター（画面全体）とウィンドウをタブで切り替え、サムネイル付きの
 // グリッドから 1 つ選ばせる。ダイアログ下部には開始前のクイック設定
-// （解像度・フレームレート・ビットレート・システム音声）を置き、
+// （解像度・フレームレート・ビットレート・コーデック・システム音声）を置き、
 // 変更はその場で [broadcastSettingsProvider] へ保存する。
 //
 // プラットフォーム分岐は持たない。画面共有が使えない環境では
@@ -118,14 +118,6 @@ class ScreenSharePickerDialog extends ConsumerWidget {
     }
 
     final maxHeight = MediaQuery.sizeOf(context).height * 0.85;
-    final fps = (picker.draggingFps ?? settings.screenShareFps.toDouble())
-        .clamp(kMinScreenShareFps.toDouble(), kMaxScreenShareFps.toDouble());
-    final bitrate =
-        (picker.draggingBitrate ?? settings.screenShareBitrateKbps.toDouble())
-            .clamp(
-              kMinScreenShareBitrateKbps.toDouble(),
-              kMaxScreenShareBitrateKbps.toDouble(),
-            );
 
     return Dialog(
       insetPadding: const EdgeInsets.all(24),
@@ -182,18 +174,23 @@ class ScreenSharePickerDialog extends ConsumerWidget {
                   const SizedBox(height: 14),
                   QuickSettings(
                     settings: settings,
-                    fps: fps,
-                    bitrate: bitrate,
                     onResolutionChanged: (resolution) =>
                         controller.updateBroadcastSettings(
                           (s) => s.copyWith(screenShareResolution: resolution),
                           invalidatesPrepared:
                               resolution != settings.screenShareResolution,
                         ),
-                    onFpsChanged: controller.setDraggingFps,
-                    onFpsChangeEnd: controller.commitFps,
-                    onBitrateChanged: controller.setDraggingBitrate,
-                    onBitrateChangeEnd: controller.commitBitrate,
+                    onFpsChanged: (fps) => controller.updateBroadcastSettings(
+                      (s) => s.copyWith(screenShareFps: fps),
+                    ),
+                    onBitrateChanged: (bitrate) =>
+                        controller.updateBroadcastSettings(
+                          (s) => s.copyWith(screenShareBitrateKbps: bitrate),
+                        ),
+                    onCodecChanged: (codec) =>
+                        controller.updateBroadcastSettings(
+                          (s) => s.copyWith(screenShareCodec: codec),
+                        ),
                     onAudioChanged: (v) => controller.updateBroadcastSettings(
                       (s) => s.copyWith(screenShareAudioEnabled: v),
                       invalidatesPrepared:

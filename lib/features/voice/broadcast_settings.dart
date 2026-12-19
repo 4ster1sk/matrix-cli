@@ -1,8 +1,8 @@
 // 配信設定のモデルと永続化。
 //
 // カメラ配信の有効な向き・初期向きと、画面共有の解像度・フレームレート・
-// ビットレートなどを保持する。画面共有のキャプチャ／配信オプションの構築も
-// ここに置き、UI から切り離した純粋な Dart として保つ。
+// ビットレート・コーデックなどを保持する。画面共有のキャプチャ／
+// 配信オプションの構築もここに置き、UI から切り離した純粋な Dart として保つ。
 
 import 'dart:convert';
 
@@ -210,6 +210,9 @@ enum ScreenShareResolution {
   /// 元の解像度（制限なし）。
   source,
 
+  /// 854x480。
+  p480,
+
   /// 1280x720。
   p720,
 
@@ -217,22 +220,49 @@ enum ScreenShareResolution {
   p1080,
 
   /// 2560x1440。
-  p1440;
+  p1440,
+
+  /// 3840x2160。
+  p2160;
 
   /// 送信解像度の上限（幅）。[source] は制限なしで null。
   int? get maxWidth => switch (this) {
     ScreenShareResolution.source => null,
+    ScreenShareResolution.p480 => 854,
     ScreenShareResolution.p720 => 1280,
     ScreenShareResolution.p1080 => 1920,
     ScreenShareResolution.p1440 => 2560,
+    ScreenShareResolution.p2160 => 3840,
   };
 
   /// 送信解像度の上限（高さ）。[source] は制限なしで null。
   int? get maxHeight => switch (this) {
     ScreenShareResolution.source => null,
+    ScreenShareResolution.p480 => 480,
     ScreenShareResolution.p720 => 720,
     ScreenShareResolution.p1080 => 1080,
     ScreenShareResolution.p1440 => 1440,
+    ScreenShareResolution.p2160 => 2160,
+  };
+}
+
+/// 画面共有の映像コーデック。
+///
+/// [name] は LiveKit の `VideoPublishOptions.videoCodec` にそのまま渡せる。
+/// 同梱の libwebrtc ではどれもソフトウェア（CPU）でエンコードする（VP8・VP9 は libvpx、
+/// H.264 は OpenH264）。視聴側の全プラットフォームで再生できるものに限り、
+/// ハードウェアデコーダーの普及していない AV1 と、エンコーダーが Windows にしか無い
+/// H.265 は扱わない。
+enum ScreenShareCodec {
+  vp8,
+  vp9,
+  h264;
+
+  /// 表示用のコーデック名（固有名詞なので翻訳しない）。
+  String get label => switch (this) {
+    ScreenShareCodec.vp8 => 'VP8',
+    ScreenShareCodec.vp9 => 'VP9',
+    ScreenShareCodec.h264 => 'H.264',
   };
 }
 
@@ -245,6 +275,13 @@ const int kDefaultScreenShareFps = 30;
 /// 画面共有のフレームレートの最大値。
 const int kMaxScreenShareFps = 60;
 
+/// 画面共有で選べるフレームレート。5 / 30 / 60 fps のみ。
+const List<int> kScreenShareFpsOptions = [
+  kMinScreenShareFps,
+  kDefaultScreenShareFps,
+  kMaxScreenShareFps,
+];
+
 /// 画面共有のビットレートの最小値（kbps）。
 const int kMinScreenShareBitrateKbps = 500;
 
@@ -252,13 +289,25 @@ const int kMinScreenShareBitrateKbps = 500;
 const int kDefaultScreenShareBitrateKbps = 3000;
 
 /// 画面共有のビットレートの最大値（kbps）。
-const int kMaxScreenShareBitrateKbps = 15000;
+const int kMaxScreenShareBitrateKbps = 20000;
 
-/// 画面共有のフレームレートを許容範囲（5〜60 fps）に丸める。
-int clampScreenShareFps(int fps) =>
-    fps.clamp(kMinScreenShareFps, kMaxScreenShareFps).toInt();
+/// 画面共有のフレームレートを 5 / 30 / 60 fps のいずれかに正規化する。
+///
+/// 最も近い値へ丸め、距離が同じときは小さい方を選ぶ。
+int clampScreenShareFps(int fps) {
+  var best = kScreenShareFpsOptions.first;
+  var bestDistance = (fps - best).abs();
+  for (final option in kScreenShareFpsOptions.skip(1)) {
+    final distance = (fps - option).abs();
+    if (distance < bestDistance) {
+      best = option;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
 
-/// 画面共有のビットレートを許容範囲（500〜15000 kbps）に丸める。
+/// 画面共有のビットレートを許容範囲（500〜20000 kbps）に丸める。
 int clampScreenShareBitrateKbps(int kbps) =>
     kbps.clamp(kMinScreenShareBitrateKbps, kMaxScreenShareBitrateKbps).toInt();
 
@@ -275,6 +324,7 @@ class BroadcastSettings with _$BroadcastSettings {
     this.screenShareBitrateKbps = kDefaultScreenShareBitrateKbps,
     this.screenShareAudioEnabled = false,
     this.screenShareShowCursor = true,
+    this.screenShareCodec = ScreenShareCodec.vp8,
   });
 
   /// リアカメラ（背面カメラ）での配信を許可するか。
@@ -295,10 +345,10 @@ class BroadcastSettings with _$BroadcastSettings {
   /// 画面共有の送信解像度。
   final ScreenShareResolution screenShareResolution;
 
-  /// 画面共有のフレームレート（5〜60 fps）。
+  /// 画面共有のフレームレート（5 / 30 / 60 fps）。
   final int screenShareFps;
 
-  /// 画面共有のビットレート（500〜15000 kbps）。
+  /// 画面共有のビットレート（500〜20000 kbps）。
   final int screenShareBitrateKbps;
 
   /// 画面共有でシステム音声（ループバック）も送信するか。
@@ -306,6 +356,9 @@ class BroadcastSettings with _$BroadcastSettings {
 
   /// 画面共有にマウスカーソルを含めるか。
   final bool screenShareShowCursor;
+
+  /// 画面共有の映像コーデック。
+  final ScreenShareCodec screenShareCodec;
 
   /// [facing] のカメラが設定で有効になっているか。
   bool isCameraFacingEnabled(VoiceCameraFacing facing) => switch (facing) {
@@ -354,6 +407,7 @@ class BroadcastSettings with _$BroadcastSettings {
     int? screenShareBitrateKbps,
     bool? screenShareAudioEnabled,
     bool? screenShareShowCursor,
+    ScreenShareCodec? screenShareCodec,
   }) {
     final back = backCameraEnabled ?? this.backCameraEnabled;
     final front = frontCameraEnabled ?? this.frontCameraEnabled;
@@ -383,6 +437,7 @@ class BroadcastSettings with _$BroadcastSettings {
           screenShareAudioEnabled ?? this.screenShareAudioEnabled,
       screenShareShowCursor:
           screenShareShowCursor ?? this.screenShareShowCursor,
+      screenShareCodec: screenShareCodec ?? this.screenShareCodec,
     );
   }
 
@@ -414,6 +469,7 @@ class BroadcastSettings with _$BroadcastSettings {
     'screenShareBitrateKbps': screenShareBitrateKbps,
     'screenShareAudioEnabled': screenShareAudioEnabled,
     'screenShareShowCursor': screenShareShowCursor,
+    'screenShareCodec': screenShareCodec.name,
   };
 
   /// 保存済み JSON から復元する。型が合わないフィールドは例外にせず既定値を使う。
@@ -485,6 +541,10 @@ class BroadcastSettings with _$BroadcastSettings {
           field<bool>('screenShareAudioEnabled') ?? d.screenShareAudioEnabled,
       screenShareShowCursor:
           field<bool>('screenShareShowCursor') ?? d.screenShareShowCursor,
+      screenShareCodec: ScreenShareCodec.values.firstWhere(
+        (c) => c.name == json['screenShareCodec'],
+        orElse: () => d.screenShareCodec,
+      ),
     );
   }
 
@@ -607,9 +667,15 @@ lk.VideoParameters _screenShareVideoParameters(
   // ネイティブのキャプチャはモニターの実解像度で動き、上限制約も付けない。
   ScreenShareResolution.source || ScreenShareResolution.p1080 =>
     lk.VideoParametersPresets.screenShareH1080FPS30,
+  ScreenShareResolution.p480 => const lk.VideoParameters(
+    dimensions: lk.VideoDimensions(854, 480),
+    encoding: lk.VideoEncoding(maxBitrate: 1500 * 1000, maxFramerate: 30),
+  ),
   ScreenShareResolution.p720 => lk.VideoParametersPresets.screenShareH720FPS15,
   ScreenShareResolution.p1440 =>
     lk.VideoParametersPresets.screenShareH1440FPS30,
+  ScreenShareResolution.p2160 =>
+    lk.VideoParametersPresets.screenShareH2160FPS30,
 };
 
 /// [BroadcastSettings] から画面共有のキャプチャオプションを組み立てる。
@@ -633,10 +699,16 @@ MvScreenShareCaptureOptions buildScreenShareCaptureOptions(
 ///
 /// 画面共有は解像度を優先し、帯域が詰まっても解像度を落としすぎないよう
 /// `maintainResolution` を指定する。シムキャストは使わない（1 本の高画質配信）。
+///
+/// LiveKit の backup codec は無効にする。VP8 以外では既定で有効になり、再生できない
+/// 視聴者がいると VP8 も並行してエンコードする（エンコーダーが 2 つ動く）ため。
+/// サーバーが受け付けないコーデックは livekit_client が自動で受け付けるものに切り替える。
 lk.VideoPublishOptions buildScreenSharePublishOptions(
   BroadcastSettings settings,
 ) => lk.VideoPublishOptions(
   simulcast: false,
+  videoCodec: settings.screenShareCodec.name,
+  backupVideoCodec: const lk.BackupVideoCodec(enabled: false),
   screenShareEncoding: lk.VideoEncoding(
     maxBitrate:
         clampScreenShareBitrateKbps(settings.screenShareBitrateKbps) * 1000,
