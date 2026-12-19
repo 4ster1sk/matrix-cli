@@ -1,0 +1,141 @@
+name: build-pr
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  analyze-test:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux の依存パッケージを導入
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
+            libsecret-1-dev libjsoncpp-dev libayatana-appindicator3-dev libnotify-dev \
+            libpulse-dev libkeybinder-3.0-dev libsqlite3-dev liblzma-dev xvfb
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter pub get
+      - name: 整形を確認
+        run: git ls-files -z -- '*.dart' | xargs -0 -r dart format --output=none --set-exit-if-changed
+      - run: flutter analyze
+      - run: flutter test
+      - name: 統合テスト（xvfb）
+        run: xvfb-run -a flutter test integration_test -d linux
+
+  build-linux:
+    needs: analyze-test
+    runs-on: ubuntu-24.04
+    env:
+      SARDRY_CHANNEL: debug
+    steps:
+      - uses: actions/checkout@v4
+      - name: pubspec のバージョンを読む
+        shell: bash
+        run: |
+          version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          echo "MV_BUILD_VERSION_NAME=$version" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux の依存パッケージを導入
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
+            libsecret-1-dev libjsoncpp-dev libayatana-appindicator3-dev libnotify-dev \
+            libpulse-dev libkeybinder-3.0-dev libsqlite3-dev liblzma-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter build linux --release --dart-define=MV_BUILD_CHANNEL=debug "--dart-define=MV_APP_NAME=Sardry Debug" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+      - name: tar.gz を作成
+        run: tar -C build/linux/x64/release/bundle -czf "sardry-v${MV_BUILD_VERSION_NAME}-linux-x64.tar.gz" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sardry-pr-linux-x64
+          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-linux-x64.tar.gz
+
+  build-android:
+    needs: analyze-test
+    runs-on: ubuntu-24.04
+    env:
+      SARDRY_CHANNEL: debug
+    steps:
+      - uses: actions/checkout@v4
+      - name: pubspec のバージョンを読む
+        shell: bash
+        run: |
+          version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          echo "MV_BUILD_VERSION_NAME=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          # Maven Central のレート制限（429）を避けるため、Gradle の依存をキャッシュする
+          cache: gradle
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - name: Android SDK の API 37 を導入
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+      - name: APK をビルド
+        run: flutter build apk --release --flavor pr --split-per-abi --dart-define=MV_BUILD_CHANNEL=debug "--dart-define=MV_APP_NAME=Sardry Debug" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+      - name: APK ファイル名にバージョンを含める
+        shell: bash
+        run: |
+          version="${{ env.MV_BUILD_VERSION_NAME }}"
+          shopt -s nullglob
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            base="$(basename "$apk")"
+            abi=""
+            case "$base" in
+              *-arm64-v8a-*) abi="-arm64-v8a" ;;
+              *-armeabi-v7a-*) abi="-armeabi-v7a" ;;
+              *-x86_64-*) abi="-x86_64" ;;
+            esac
+            mv "$apk" "build/app/outputs/flutter-apk/sardry-v${version}${abi}.apk"
+          done
+          ls -l build/app/outputs/flutter-apk/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sardry-pr-android
+          path: build/app/outputs/flutter-apk/*.apk
+
+  build-windows:
+    needs: analyze-test
+    runs-on: windows-latest
+    env:
+      SARDRY_CHANNEL: debug
+    steps:
+      - uses: actions/checkout@v4
+      - name: pubspec のバージョンを読む
+        shell: bash
+        run: |
+          version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          echo "MV_BUILD_VERSION_NAME=$version" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter build windows --release --dart-define=MV_BUILD_CHANNEL=debug "--dart-define=MV_APP_NAME=Sardry Debug" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+      - name: zip を作成
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "sardry-v${env:MV_BUILD_VERSION_NAME}-windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sardry-pr-windows-x64
+          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-windows-x64.zip

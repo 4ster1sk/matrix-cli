@@ -4,14 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/app/session_reset.dart';
-import 'package:matrix_voice/app/widgets/mv_avatar.dart';
-import 'package:matrix_voice/app/widgets/mxc_image.dart';
-import 'package:matrix_voice/core/client_manager.dart';
-import 'package:matrix_voice/features/voice/rtc/call_membership.dart';
-import 'package:matrix_voice/features/voice/rtc/matrix_rtc_session.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/session_reset.dart';
+import 'package:sardry/app/widgets/mv_avatar.dart';
+import 'package:sardry/app/widgets/mxc_image.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/voice/rtc/call_membership.dart';
+import 'package:sardry/features/voice/rtc/matrix_rtc_session.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 class _MockClient extends Mock implements Client {}

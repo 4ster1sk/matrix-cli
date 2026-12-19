@@ -2,25 +2,23 @@
 //
 // カメラ配信の有効な向き・初期向きと、画面共有の解像度・フレームレート・
 // ビットレート・コーデックなどを保持する。画面共有のキャプチャ／
-// 配信オプションの構築や送信解像度の倍率計算もここに置き、UI から切り離した
-// 純粋な Dart として保つ。
+// 配信オプションの構築もここに置き、UI から切り離した純粋な Dart として保つ。
 
 import 'dart:convert';
-import 'dart:math' as math;
 
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
-import 'package:meta/meta.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/logging.dart';
 import 'voice_models.dart';
 
+part 'broadcast_settings.freezed.dart';
+
 /// 画面共有の解像度。
 ///
-/// 送信解像度の上限（幅×高さの枠）を表す。元の映像はこの枠に収まるよう、縦横比を
-/// 保ったまま縮小する（拡大はしない）。[source] は制限をかけず、[custom] は
-/// [BroadcastSettings.screenShareCustomWidth] / [BroadcastSettings.screenShareCustomHeight]
-/// を枠に使う。UI 向けのラベルは l10n 側で用意するため、ここには文言を持たない。
+/// [source] はキャプチャ元の解像度をそのまま使い、制限をかけない。
+/// UI 向けのラベルは l10n 側で用意するため、ここには文言を持たない。
 enum ScreenShareResolution {
   /// 元の解像度（制限なし）。
   source,
@@ -38,14 +36,11 @@ enum ScreenShareResolution {
   p1440,
 
   /// 3840x2160。
-  p2160,
+  p2160;
 
-  /// 幅・高さを数値で指定する。
-  custom;
-
-  /// 送信解像度の上限（幅）。[source] は制限なし、[custom] は設定値を使うため null。
+  /// 送信解像度の上限（幅）。[source] は制限なしで null。
   int? get maxWidth => switch (this) {
-    ScreenShareResolution.source || ScreenShareResolution.custom => null,
+    ScreenShareResolution.source => null,
     ScreenShareResolution.p480 => 854,
     ScreenShareResolution.p720 => 1280,
     ScreenShareResolution.p1080 => 1920,
@@ -53,9 +48,9 @@ enum ScreenShareResolution {
     ScreenShareResolution.p2160 => 3840,
   };
 
-  /// 送信解像度の上限（高さ）。[source] は制限なし、[custom] は設定値を使うため null。
+  /// 送信解像度の上限（高さ）。[source] は制限なしで null。
   int? get maxHeight => switch (this) {
-    ScreenShareResolution.source || ScreenShareResolution.custom => null,
+    ScreenShareResolution.source => null,
     ScreenShareResolution.p480 => 480,
     ScreenShareResolution.p720 => 720,
     ScreenShareResolution.p1080 => 1080,
@@ -82,39 +77,7 @@ enum ScreenShareCodec {
     ScreenShareCodec.vp9 => 'VP9',
     ScreenShareCodec.h264 => 'H.264',
   };
-
-  /// 送信統計の `mimeType`（`video/VP8` など）からコーデックを引く。不明なら null。
-  static ScreenShareCodec? fromMimeType(String? mimeType) {
-    if (mimeType == null) return null;
-    final lower = mimeType.toLowerCase();
-    final name = lower.startsWith('video/') ? lower.substring(6) : lower;
-    for (final codec in ScreenShareCodec.values) {
-      if (codec.name == name) return codec;
-    }
-    return null;
-  }
 }
-
-/// 画面共有のカスタム解像度の幅の範囲。
-const int kMinScreenShareCustomWidth = 320;
-const int kMaxScreenShareCustomWidth = 7680;
-
-/// 画面共有のカスタム解像度の高さの範囲。
-const int kMinScreenShareCustomHeight = 180;
-const int kMaxScreenShareCustomHeight = 4320;
-
-/// 画面共有のカスタム解像度の既定値。
-const int kDefaultScreenShareCustomWidth = 1920;
-const int kDefaultScreenShareCustomHeight = 1080;
-
-/// カスタム解像度の幅を許容範囲に丸める。
-int clampScreenShareCustomWidth(int width) =>
-    width.clamp(kMinScreenShareCustomWidth, kMaxScreenShareCustomWidth).toInt();
-
-/// カスタム解像度の高さを許容範囲に丸める。
-int clampScreenShareCustomHeight(int height) => height
-    .clamp(kMinScreenShareCustomHeight, kMaxScreenShareCustomHeight)
-    .toInt();
 
 /// 画面共有のフレームレートの最小値。
 const int kMinScreenShareFps = 5;
@@ -125,6 +88,13 @@ const int kDefaultScreenShareFps = 30;
 /// 画面共有のフレームレートの最大値。
 const int kMaxScreenShareFps = 60;
 
+/// 画面共有で選べるフレームレート。5 / 30 / 60 fps のみ。
+const List<int> kScreenShareFpsOptions = [
+  kMinScreenShareFps,
+  kDefaultScreenShareFps,
+  kMaxScreenShareFps,
+];
+
 /// 画面共有のビットレートの最小値（kbps）。
 const int kMinScreenShareBitrateKbps = 500;
 
@@ -132,18 +102,30 @@ const int kMinScreenShareBitrateKbps = 500;
 const int kDefaultScreenShareBitrateKbps = 3000;
 
 /// 画面共有のビットレートの最大値（kbps）。
-const int kMaxScreenShareBitrateKbps = 50000;
+const int kMaxScreenShareBitrateKbps = 20000;
 
-/// 画面共有のフレームレートを許容範囲（5〜60 fps）に丸める。
-int clampScreenShareFps(int fps) =>
-    fps.clamp(kMinScreenShareFps, kMaxScreenShareFps).toInt();
+/// 画面共有のフレームレートを 5 / 30 / 60 fps のいずれかに正規化する。
+///
+/// 最も近い値へ丸め、距離が同じときは小さい方を選ぶ。
+int clampScreenShareFps(int fps) {
+  var best = kScreenShareFpsOptions.first;
+  var bestDistance = (fps - best).abs();
+  for (final option in kScreenShareFpsOptions.skip(1)) {
+    final distance = (fps - option).abs();
+    if (distance < bestDistance) {
+      best = option;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
 
-/// 画面共有のビットレートを許容範囲（500〜50000 kbps）に丸める。
+/// 画面共有のビットレートを許容範囲（500〜20000 kbps）に丸める。
 int clampScreenShareBitrateKbps(int kbps) =>
     kbps.clamp(kMinScreenShareBitrateKbps, kMaxScreenShareBitrateKbps).toInt();
 
-@immutable
-class BroadcastSettings {
+@Freezed(copyWith: false)
+class BroadcastSettings with _$BroadcastSettings {
   const BroadcastSettings({
     this.backCameraEnabled = true,
     this.frontCameraEnabled = true,
@@ -153,8 +135,6 @@ class BroadcastSettings {
     this.screenShareBitrateKbps = kDefaultScreenShareBitrateKbps,
     this.screenShareAudioEnabled = false,
     this.screenShareShowCursor = true,
-    this.screenShareCustomWidth = kDefaultScreenShareCustomWidth,
-    this.screenShareCustomHeight = kDefaultScreenShareCustomHeight,
     this.screenShareCodec = ScreenShareCodec.vp8,
   });
 
@@ -170,10 +150,10 @@ class BroadcastSettings {
   /// 画面共有の送信解像度。
   final ScreenShareResolution screenShareResolution;
 
-  /// 画面共有のフレームレート（5〜60 fps）。
+  /// 画面共有のフレームレート（5 / 30 / 60 fps）。
   final int screenShareFps;
 
-  /// 画面共有のビットレート（500〜50000 kbps）。
+  /// 画面共有のビットレート（500〜20000 kbps）。
   final int screenShareBitrateKbps;
 
   /// 画面共有でシステム音声（ループバック）も送信するか。
@@ -182,24 +162,8 @@ class BroadcastSettings {
   /// 画面共有にマウスカーソルを含めるか。
   final bool screenShareShowCursor;
 
-  /// [ScreenShareResolution.custom] のときの送信解像度の上限（幅）。
-  final int screenShareCustomWidth;
-
-  /// [ScreenShareResolution.custom] のときの送信解像度の上限（高さ）。
-  final int screenShareCustomHeight;
-
   /// 画面共有の映像コーデック。
   final ScreenShareCodec screenShareCodec;
-
-  /// 送信解像度の上限（幅×高さの枠）。元の解像度（制限なし）なら両方 null。
-  ({int? width, int? height}) get screenShareMaxSize =>
-      switch (screenShareResolution) {
-        ScreenShareResolution.custom => (
-          width: screenShareCustomWidth,
-          height: screenShareCustomHeight,
-        ),
-        final r => (width: r.maxWidth, height: r.maxHeight),
-      };
 
   /// [facing] のカメラが設定で有効になっているか。
   bool isCameraFacingEnabled(VoiceCameraFacing facing) => switch (facing) {
@@ -230,8 +194,6 @@ class BroadcastSettings {
     int? screenShareBitrateKbps,
     bool? screenShareAudioEnabled,
     bool? screenShareShowCursor,
-    int? screenShareCustomWidth,
-    int? screenShareCustomHeight,
     ScreenShareCodec? screenShareCodec,
   }) {
     final back = backCameraEnabled ?? this.backCameraEnabled;
@@ -257,12 +219,6 @@ class BroadcastSettings {
           screenShareAudioEnabled ?? this.screenShareAudioEnabled,
       screenShareShowCursor:
           screenShareShowCursor ?? this.screenShareShowCursor,
-      screenShareCustomWidth: clampScreenShareCustomWidth(
-        screenShareCustomWidth ?? this.screenShareCustomWidth,
-      ),
-      screenShareCustomHeight: clampScreenShareCustomHeight(
-        screenShareCustomHeight ?? this.screenShareCustomHeight,
-      ),
       screenShareCodec: screenShareCodec ?? this.screenShareCodec,
     );
   }
@@ -293,8 +249,6 @@ class BroadcastSettings {
     'screenShareBitrateKbps': screenShareBitrateKbps,
     'screenShareAudioEnabled': screenShareAudioEnabled,
     'screenShareShowCursor': screenShareShowCursor,
-    'screenShareCustomWidth': screenShareCustomWidth,
-    'screenShareCustomHeight': screenShareCustomHeight,
     'screenShareCodec': screenShareCodec.name,
   };
 
@@ -339,12 +293,6 @@ class BroadcastSettings {
           field<bool>('screenShareAudioEnabled') ?? d.screenShareAudioEnabled,
       screenShareShowCursor:
           field<bool>('screenShareShowCursor') ?? d.screenShareShowCursor,
-      screenShareCustomWidth: clampScreenShareCustomWidth(
-        field<int>('screenShareCustomWidth') ?? d.screenShareCustomWidth,
-      ),
-      screenShareCustomHeight: clampScreenShareCustomHeight(
-        field<int>('screenShareCustomHeight') ?? d.screenShareCustomHeight,
-      ),
       screenShareCodec: ScreenShareCodec.values.firstWhere(
         (c) => c.name == json['screenShareCodec'],
         orElse: () => d.screenShareCodec,
@@ -361,14 +309,11 @@ class BroadcastSettings {
   int get hashCode => jsonEncode(toJson()).hashCode;
 }
 
-/// [lk.ScreenShareCaptureOptions] に画面共有独自の制約（カーソル）を足したもの。
+/// [lk.ScreenShareCaptureOptions] に画面共有独自の制約（解像度上限・カーソル）を足したもの。
 ///
 /// 親クラスは `sourceId` を `deviceId` として保持し、`toMediaConstraintsMap()` で
 /// desktop 向けの制約を組み立てる。ここでは flutter-webrtc のネイティブ実装が
-/// 実際に解釈する `cursor` を追加する。
-///
-/// ネイティブは `mandatory.maxWidth` / `mandatory.maxHeight` でキャプチャ時に縮小
-/// できるが、共有中に解像度を変えられるよう使わない（[buildScreenShareCaptureOptions]）。
+/// 実際に解釈する `mandatory.maxWidth` / `mandatory.maxHeight` と `cursor` を追加する。
 class MvScreenShareCaptureOptions extends lk.ScreenShareCaptureOptions {
   const MvScreenShareCaptureOptions({
     super.sourceId,
@@ -378,8 +323,16 @@ class MvScreenShareCaptureOptions extends lk.ScreenShareCaptureOptions {
     super.useiOSBroadcastExtension,
     super.preferCurrentTab,
     super.selfBrowserSurface,
+    this.maxWidth,
+    this.maxHeight,
     this.showCursor = true,
   });
+
+  /// 送信解像度の上限（幅）。null なら制限なし。
+  final int? maxWidth;
+
+  /// 送信解像度の上限（高さ）。null なら制限なし。
+  final int? maxHeight;
 
   /// キャプチャにマウスカーソルを含めるか。
   final bool showCursor;
@@ -401,7 +354,7 @@ class MvScreenShareCaptureOptions extends lk.ScreenShareCaptureOptions {
     // キャプチャ単位の制約として渡す（ネイティブが "always" / "never" を解釈する）。
     map['cursor'] = showCursor ? 'always' : 'never';
 
-    // 親の mandatory を残しつつ、フレームレートだけを整える。
+    // 親の mandatory を残しつつ、フレームレートと解像度上限だけを整える。
     final mandatory = <String, dynamic>{};
     final parentMandatory = map['mandatory'];
     if (parentMandatory is Map) {
@@ -414,6 +367,8 @@ class MvScreenShareCaptureOptions extends lk.ScreenShareCaptureOptions {
     if (frameRate != null && frameRate != 0) {
       mandatory['frameRate'] = frameRate;
     }
+    if (maxWidth != null) mandatory['maxWidth'] = maxWidth;
+    if (maxHeight != null) mandatory['maxHeight'] = maxHeight;
     if (mandatory.isEmpty) {
       map.remove('mandatory');
     } else {
@@ -424,7 +379,7 @@ class MvScreenShareCaptureOptions extends lk.ScreenShareCaptureOptions {
 
   /// `LocalVideoTrack.createScreenShareTracksWithAudio` は内部で
   /// `copyWith(captureScreenAudio: true)` する。親の copyWith は親クラスを返して
-  /// カーソル設定を落としてしまうため、ここで上書きして保持する。
+  /// 解像度上限とカーソル設定を落としてしまうため、ここで上書きして保持する。
   @override
   MvScreenShareCaptureOptions copyWith({
     bool? useiOSBroadcastExtension,
@@ -434,6 +389,8 @@ class MvScreenShareCaptureOptions extends lk.ScreenShareCaptureOptions {
     double? maxFrameRate,
     bool? preferCurrentTab,
     String? selfBrowserSurface,
+    int? maxWidth,
+    int? maxHeight,
     bool? showCursor,
   }) => MvScreenShareCaptureOptions(
     sourceId: sourceId ?? deviceId,
@@ -444,50 +401,51 @@ class MvScreenShareCaptureOptions extends lk.ScreenShareCaptureOptions {
         useiOSBroadcastExtension ?? this.useiOSBroadcastExtension,
     preferCurrentTab: preferCurrentTab ?? this.preferCurrentTab,
     selfBrowserSurface: selfBrowserSurface ?? this.selfBrowserSurface,
+    maxWidth: maxWidth ?? this.maxWidth,
+    maxHeight: maxHeight ?? this.maxHeight,
     showCursor: showCursor ?? this.showCursor,
   );
 }
 
-/// 送信解像度の枠に対応する LiveKit の [lk.VideoParameters] を返す。
+/// 選択した解像度に対応する LiveKit の [lk.VideoParameters] を返す。
 ///
-/// デスクトップでは LiveKit がこの寸法を配信の解像度として扱う（サーバーへ伝える
-/// レイヤー情報や backup codec のエンコーディング計算に使う）。実際の送信解像度は
-/// [screenShareScaleResolutionDownBy] の倍率で決まり、ビットレートと
-/// フレームレートは [buildScreenSharePublishOptions] の `screenShareEncoding` で決まる。
-lk.VideoParameters _screenShareVideoParameters(BroadcastSettings settings) {
-  final size = settings.screenShareMaxSize;
-  // 元の解像度（制限なし）では実寸が分からないので 1080p として扱う。
-  final width = size.width ?? 1920;
-  final height = size.height ?? 1080;
-  return lk.VideoParameters(
-    dimensions: lk.VideoDimensions(width, height),
-    encoding: _screenShareEncoding(settings),
-  );
-}
-
-lk.VideoEncoding _screenShareEncoding(BroadcastSettings settings) =>
-    lk.VideoEncoding(
-      maxBitrate:
-          clampScreenShareBitrateKbps(settings.screenShareBitrateKbps) * 1000,
-      maxFramerate: clampScreenShareFps(settings.screenShareFps),
-    );
+/// 実際のビットレートとフレームレートは [buildScreenSharePublishOptions] の
+/// `screenShareEncoding` で上書きするため、ここではキャプチャの寸法を決める
+/// プリセットとしてだけ使う。
+lk.VideoParameters _screenShareVideoParameters(
+  ScreenShareResolution resolution,
+) => switch (resolution) {
+  // 元の解像度でもキャプチャ側の初期値は 1080p プリセットにしておく。
+  // ネイティブのキャプチャはモニターの実解像度で動き、上限制約も付けない。
+  ScreenShareResolution.source || ScreenShareResolution.p1080 =>
+    lk.VideoParametersPresets.screenShareH1080FPS30,
+  ScreenShareResolution.p480 => const lk.VideoParameters(
+    dimensions: lk.VideoDimensions(854, 480),
+    encoding: lk.VideoEncoding(maxBitrate: 1500 * 1000, maxFramerate: 30),
+  ),
+  ScreenShareResolution.p720 => lk.VideoParametersPresets.screenShareH720FPS15,
+  ScreenShareResolution.p1440 =>
+    lk.VideoParametersPresets.screenShareH1440FPS30,
+  ScreenShareResolution.p2160 =>
+    lk.VideoParametersPresets.screenShareH2160FPS30,
+};
 
 /// [BroadcastSettings] から画面共有のキャプチャオプションを組み立てる。
-///
-/// キャプチャは常に元の解像度で行い、送信解像度は送信側の
-/// `scaleResolutionDownBy`（[screenShareScaleResolutionDownBy]）で縮小する。
-/// キャプチャ時に縮小すると共有中に解像度を上げられず、キャプチャし直すと
-/// Wayland では OS の共有ダイアログがもう一度出てしまうため。
 MvScreenShareCaptureOptions buildScreenShareCaptureOptions(
   BroadcastSettings settings, {
   required String sourceId,
-}) => MvScreenShareCaptureOptions(
-  sourceId: sourceId,
-  maxFrameRate: clampScreenShareFps(settings.screenShareFps).toDouble(),
-  params: _screenShareVideoParameters(settings),
-  captureScreenAudio: settings.screenShareAudioEnabled,
-  showCursor: settings.screenShareShowCursor,
-);
+}) {
+  final resolution = settings.screenShareResolution;
+  return MvScreenShareCaptureOptions(
+    sourceId: sourceId,
+    maxFrameRate: clampScreenShareFps(settings.screenShareFps).toDouble(),
+    params: _screenShareVideoParameters(resolution),
+    captureScreenAudio: settings.screenShareAudioEnabled,
+    maxWidth: resolution.maxWidth,
+    maxHeight: resolution.maxHeight,
+    showCursor: settings.screenShareShowCursor,
+  );
+}
 
 /// [BroadcastSettings] から画面共有の配信オプションを組み立てる。
 ///
@@ -499,36 +457,17 @@ MvScreenShareCaptureOptions buildScreenShareCaptureOptions(
 /// サーバーが受け付けないコーデックは livekit_client が自動で受け付けるものに切り替える。
 lk.VideoPublishOptions buildScreenSharePublishOptions(
   BroadcastSettings settings,
-) {
-  final encoding = _screenShareEncoding(settings);
-  return lk.VideoPublishOptions(
-    simulcast: false,
-    videoCodec: settings.screenShareCodec.name,
-    backupVideoCodec: const lk.BackupVideoCodec(enabled: false),
-    screenShareEncoding: encoding,
-    degradationPreference: lk.DegradationPreference.maintainResolution,
-  );
-}
-
-/// 元の映像（[sourceWidth]×[sourceHeight]）を送信解像度の枠
-/// （[maxWidth]×[maxHeight]、null は制限なし）に収めるための縮小倍率を返す。
-///
-/// 縦横比は保ち、拡大はしない（戻り値は 1 以上）。寸法が分からないときは 1。
-double screenShareScaleResolutionDownBy({
-  required int? sourceWidth,
-  required int? sourceHeight,
-  required int? maxWidth,
-  required int? maxHeight,
-}) {
-  var scale = 1.0;
-  if (sourceWidth != null && sourceWidth > 0 && maxWidth != null) {
-    scale = math.max(scale, sourceWidth / math.max(1, maxWidth));
-  }
-  if (sourceHeight != null && sourceHeight > 0 && maxHeight != null) {
-    scale = math.max(scale, sourceHeight / math.max(1, maxHeight));
-  }
-  return scale;
-}
+) => lk.VideoPublishOptions(
+  simulcast: false,
+  videoCodec: settings.screenShareCodec.name,
+  backupVideoCodec: const lk.BackupVideoCodec(enabled: false),
+  screenShareEncoding: lk.VideoEncoding(
+    maxBitrate:
+        clampScreenShareBitrateKbps(settings.screenShareBitrateKbps) * 1000,
+    maxFramerate: clampScreenShareFps(settings.screenShareFps),
+  ),
+  degradationPreference: lk.DegradationPreference.maintainResolution,
+);
 
 /// [BroadcastSettings] を shared_preferences に保存する。
 class BroadcastSettingsStore {

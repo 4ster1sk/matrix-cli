@@ -4,7 +4,7 @@
 // 省略されずに表示されることを確認する。
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:matrix_voice/features/shell/member_list.dart';
+import 'package:sardry/features/shell/member_list.dart';
 
 void main() {
   group('roomServerName', () {

@@ -2,14 +2,16 @@
 
 import 'dart:convert';
 
-import 'package:meta/meta.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/logging.dart';
 import 'voice_models.dart';
 
-@immutable
-class AudioSettings {
+part 'audio_settings.freezed.dart';
+
+@Freezed(copyWith: false)
+class AudioSettings with _$AudioSettings {
   const AudioSettings({
     this.inputDeviceId,
     this.outputDeviceId,

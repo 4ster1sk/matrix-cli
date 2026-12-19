@@ -1819,6 +1819,12 @@ abstract class AppLocalizations {
   /// **'もう一方のデバイスで検証を受け入れてください。'**
   String get e2eeVerifyWaitingBody;
 
+  /// No description provided for @e2eeVerifyWaitingStartBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'もう一方のデバイスが検証を開始するのを待っています。'**
+  String get e2eeVerifyWaitingStartBody;
+
   /// No description provided for @e2eeUiaCanceled.
   ///
   /// In ja, this message translates to:
@@ -2076,12 +2082,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'ドラッグで移動 ・ ダブルタップでリセット'**
   String get voiceZoomHint;
-
-  /// No description provided for @voiceCloseFocusedStream.
-  ///
-  /// In ja, this message translates to:
-  /// **'配信の拡大表示を閉じる'**
-  String get voiceCloseFocusedStream;
 
   /// No description provided for @voiceChatTooltip.
   ///
@@ -2743,35 +2743,6 @@ abstract class AppLocalizations {
   /// **'2160p（4K）'**
   String get voiceScreenShareResolution2160;
 
-  /// No description provided for @voiceScreenShareResolutionCustom.
-  ///
-  /// In ja, this message translates to:
-  /// **'カスタム'**
-  String get voiceScreenShareResolutionCustom;
-
-  /// No description provided for @voiceScreenShareCustomWidth.
-  ///
-  /// In ja, this message translates to:
-  /// **'幅'**
-  String get voiceScreenShareCustomWidth;
-
-  /// No description provided for @voiceScreenShareCustomHeight.
-  ///
-  /// In ja, this message translates to:
-  /// **'高さ'**
-  String get voiceScreenShareCustomHeight;
-
-  /// 画面共有のカスタム解像度の入力欄の説明
-  ///
-  /// In ja, this message translates to:
-  /// **'{minWidth}×{minHeight}〜{maxWidth}×{maxHeight}。縦横比を保ったまま、この大きさに収まるよう縮小します（拡大はしません）'**
-  String voiceScreenShareCustomSizeNote(
-    int minWidth,
-    int minHeight,
-    int maxWidth,
-    int maxHeight,
-  );
-
   /// No description provided for @voiceScreenShareFpsTitle.
   ///
   /// In ja, this message translates to:
@@ -2823,14 +2794,8 @@ abstract class AppLocalizations {
   /// No description provided for @voiceScreenShareApplyNote.
   ///
   /// In ja, this message translates to:
-  /// **'解像度・ビットレートとフレームレートの引き下げは配信中にもすぐ反映されます。システム音声・カーソル・コーデックとフレームレートの引き上げは、次の共有開始から反映されます'**
+  /// **'解像度・システム音声・カーソル・コーデックとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます'**
   String get voiceScreenShareApplyNote;
-
-  /// No description provided for @voiceScreenShareBitrateInputLabel.
-  ///
-  /// In ja, this message translates to:
-  /// **'数値で入力（kbps）'**
-  String get voiceScreenShareBitrateInputLabel;
 
   /// No description provided for @voiceScreenShareCodecTitle.
   ///
@@ -2843,131 +2808,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'どれも CPU でエンコードします。VP9 は同じビットレートでも VP8 よりきれいになりやすい代わりに、CPU の負荷が上がります。サーバーが対応していないコーデックは自動で別のコーデックに切り替わります'**
   String get voiceScreenShareCodecNote;
-
-  /// No description provided for @voiceScreenShareQualityButton.
-  ///
-  /// In ja, this message translates to:
-  /// **'配信の画質'**
-  String get voiceScreenShareQualityButton;
-
-  /// No description provided for @voiceScreenShareQualityTitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'配信の画質'**
-  String get voiceScreenShareQualityTitle;
-
-  /// No description provided for @voiceScreenShareQualityLiveNote.
-  ///
-  /// In ja, this message translates to:
-  /// **'解像度・ビットレートとフレームレートの引き下げはすぐに反映されます。フレームレートは共有を始めたときの値より上げられません。コーデックは次の共有から反映されます'**
-  String get voiceScreenShareQualityLiveNote;
-
-  /// No description provided for @voiceScreenShareStatsTitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'配信の状態'**
-  String get voiceScreenShareStatsTitle;
-
-  /// No description provided for @voiceScreenShareStatsLoading.
-  ///
-  /// In ja, this message translates to:
-  /// **'送信の状態を取得しています…'**
-  String get voiceScreenShareStatsLoading;
-
-  /// No description provided for @voiceScreenShareStatsEncoder.
-  ///
-  /// In ja, this message translates to:
-  /// **'エンコーダー'**
-  String get voiceScreenShareStatsEncoder;
-
-  /// 配信の状態: 省電力（ハードウェア）エンコーダーと報告されたエンコーダー名
-  ///
-  /// In ja, this message translates to:
-  /// **'{name}（ハードウェア）'**
-  String voiceScreenShareStatsEncoderHardware(String name);
-
-  /// No description provided for @voiceScreenShareStatsCodec.
-  ///
-  /// In ja, this message translates to:
-  /// **'コーデック'**
-  String get voiceScreenShareStatsCodec;
-
-  /// No description provided for @voiceScreenShareStatsResolution.
-  ///
-  /// In ja, this message translates to:
-  /// **'送信解像度'**
-  String get voiceScreenShareStatsResolution;
-
-  /// 配信の状態: 映像の幅×高さ
-  ///
-  /// In ja, this message translates to:
-  /// **'{width}×{height}'**
-  String voiceScreenShareStatsSize(int width, int height);
-
-  /// 配信の状態: 送信している映像の幅×高さと、キャプチャした元の映像の幅×高さ
-  ///
-  /// In ja, this message translates to:
-  /// **'{width}×{height}（元 {sourceWidth}×{sourceHeight}）'**
-  String voiceScreenShareStatsSizeWithSource(
-    int width,
-    int height,
-    int sourceWidth,
-    int sourceHeight,
-  );
-
-  /// No description provided for @voiceScreenShareStatsFps.
-  ///
-  /// In ja, this message translates to:
-  /// **'フレームレート'**
-  String get voiceScreenShareStatsFps;
-
-  /// No description provided for @voiceScreenShareStatsBitrate.
-  ///
-  /// In ja, this message translates to:
-  /// **'ビットレート'**
-  String get voiceScreenShareStatsBitrate;
-
-  /// 配信の状態: 送信ビットレート（Mbps、小数 1 桁の文字列）
-  ///
-  /// In ja, this message translates to:
-  /// **'{value} Mbps'**
-  String voiceScreenShareStatsBitrateValue(String value);
-
-  /// No description provided for @voiceScreenShareStatsLimitation.
-  ///
-  /// In ja, this message translates to:
-  /// **'画質の制限'**
-  String get voiceScreenShareStatsLimitation;
-
-  /// No description provided for @voiceScreenShareStatsLimitationNone.
-  ///
-  /// In ja, this message translates to:
-  /// **'なし'**
-  String get voiceScreenShareStatsLimitationNone;
-
-  /// No description provided for @voiceScreenShareStatsLimitationBandwidth.
-  ///
-  /// In ja, this message translates to:
-  /// **'回線の帯域'**
-  String get voiceScreenShareStatsLimitationBandwidth;
-
-  /// No description provided for @voiceScreenShareStatsLimitationCpu.
-  ///
-  /// In ja, this message translates to:
-  /// **'CPU の負荷'**
-  String get voiceScreenShareStatsLimitationCpu;
-
-  /// No description provided for @voiceScreenShareStatsLimitationOther.
-  ///
-  /// In ja, this message translates to:
-  /// **'その他'**
-  String get voiceScreenShareStatsLimitationOther;
-
-  /// No description provided for @voiceScreenShareStatsUnknown.
-  ///
-  /// In ja, this message translates to:
-  /// **'不明'**
-  String get voiceScreenShareStatsUnknown;
 
   /// No description provided for @voicePttShortcut.
   ///
@@ -3218,7 +3058,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsUpdateStatusDevBuild.
   ///
   /// In ja, this message translates to:
-  /// **'手元でビルドしたアプリなので、新しいビルドは確かめません。'**
+  /// **'Nightly ビルドではないため、新しいビルドは確かめません。'**
   String get settingsUpdateStatusDevBuild;
 
   /// No description provided for @settingsUpdateStatusDisabled.

@@ -16,6 +16,7 @@ import '../features/e2ee/verification_dialog.dart';
 import '../features/voice/voice_providers.dart';
 import '../l10n/generated/app_localizations.dart';
 import 'l10n.dart';
+import 'login_state.dart';
 import 'responsive_shell.dart';
 import 'session_reset.dart';
 import 'theme.dart';
@@ -23,8 +24,8 @@ import 'theme.dart';
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 final rootMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
-class MatrixVoiceApp extends ConsumerWidget {
-  const MatrixVoiceApp({super.key});
+class SardryApp extends ConsumerWidget {
+  const SardryApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,21 +54,20 @@ class _AuthGate extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     ref.listen(loginStateProvider, (prev, next) {
-      final wasLoggedIn = prev?.value == LoginState.loggedIn;
-      final nextState = next.value;
-      if (wasLoggedIn && nextState == LoginState.loggedOut) {
+      final action = loginStateAction(prev?.value, next.value);
+      if (action == LoginStateAction.resetSession) {
         rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
         resetSessionProviders(ref.container);
-      } else if (!wasLoggedIn && nextState == LoginState.loggedIn) {
+      } else if (action == LoginStateAction.refreshCryptoSetup) {
         ref.invalidate(cryptoSetupInfoProvider);
       }
     });
     final login = ref.watch(loginStateProvider);
     return switch (login) {
-      AsyncData(value: LoginState.loggedIn) => const _ClientListeners(
-        child: _E2eeGate(),
-      ),
-      AsyncData() => const LoginPage(),
+      // ソフトログアウト中のトークン更新では画面を切り替えず、シェルを維持する。
+      AsyncData(value: final state) when isLoggedInState(state) =>
+        const _ClientListeners(child: _E2eeGate()),
+      AsyncData(value: LoginState.loggedOut) => const LoginPage(),
       AsyncError(:final error) => Scaffold(
         body: SafeArea(child: Center(child: Text('$error'))),
       ),
@@ -85,15 +85,20 @@ class _E2eeGate extends ConsumerWidget {
     final skipped = ref.watch(e2eeSetupSkippedProvider);
     if (skipped) return const ResponsiveShell();
     final info = ref.watch(cryptoSetupInfoProvider);
-    return switch (info) {
-      AsyncData(value: final s)
-          when s.status == CryptoSetupStatus.ready ||
-              s.status == CryptoSetupStatus.unavailable =>
-        const ResponsiveShell(),
-      AsyncData(value: final s) => BootstrapWizard(info: s),
+    if (info.hasError && !info.hasValue) {
       // 状態の取得に失敗してもチャットは使えるようにする。
-      AsyncError() => const ResponsiveShell(),
-      _ => _Splash(label: context.l10n.appSyncing),
+      return const ResponsiveShell();
+    }
+    // invalidate 後の再取得中も直前の状態（value）を維持し、スプラッシュへ戻さない。
+    final value = info.value;
+    if (value == null) {
+      return _Splash(label: context.l10n.appSyncing);
+    }
+    return switch (value.status) {
+      CryptoSetupStatus.ready ||
+      CryptoSetupStatus.unavailable => const ResponsiveShell(),
+      CryptoSetupStatus.notInitialized ||
+      CryptoSetupStatus.needsRestore => BootstrapWizard(info: value),
     };
   }
 }

@@ -9,24 +9,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/app/theme.dart';
-import 'package:matrix_voice/app/widgets/mv_card.dart';
-import 'package:matrix_voice/core/client_manager.dart';
-import 'package:matrix_voice/features/settings/settings_page.dart';
-import 'package:matrix_voice/features/voice/audio_settings.dart';
-import 'package:matrix_voice/features/voice/broadcast_settings.dart';
-import 'package:matrix_voice/features/voice/screen_share_stats.dart';
-import 'package:matrix_voice/features/voice/ui/screen_share_picker_dialog.dart';
-import 'package:matrix_voice/features/voice/ui/screen_share_quality_controls.dart';
-import 'package:matrix_voice/features/voice/ui/screen_share_settings_page.dart';
-import 'package:matrix_voice/features/voice/ui/video_stream_tile.dart';
-import 'package:matrix_voice/features/voice/ui/voice_channel_view.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
-import 'package:matrix_voice/features/voice/voice_error_format.dart';
-import 'package:matrix_voice/features/voice/voice_models.dart';
-import 'package:matrix_voice/features/voice/voice_providers.dart';
-import 'package:matrix_voice/l10n/generated/app_localizations.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/theme.dart';
+import 'package:sardry/app/widgets/mv_card.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/settings/settings_page.dart';
+import 'package:sardry/features/voice/audio_settings.dart';
+import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/ui/screen_share_picker_dialog.dart';
+import 'package:sardry/features/voice/ui/screen_share_settings_page.dart';
+import 'package:sardry/features/voice/ui/video_stream_tile.dart';
+import 'package:sardry/features/voice/ui/voice_channel_view.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
+import 'package:sardry/features/voice/voice_error_format.dart';
+import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockClient extends Mock implements Client {}
@@ -117,7 +115,6 @@ void main() {
     when(() => controller.setCameraEnabled(any())).thenAnswer((_) async {});
     when(() => controller.switchCamera()).thenAnswer((_) async {});
     when(() => controller.videoTrackFor(any())).thenReturn(null);
-    when(() => controller.setFocusedStream(any())).thenAnswer((_) {});
     when(() => controller.watchStream(any())).thenAnswer((_) {});
     when(() => controller.unwatchStream(any())).thenAnswer((_) {});
     when(() => controller.leave()).thenAnswer((_) async {});
@@ -183,7 +180,6 @@ void main() {
     bool cameraUiSupported = false,
     bool nativePicker = false,
     Size size = const Size(1200, 900),
-    ScreenShareSendStats? screenShareStats,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1.0;
@@ -211,9 +207,6 @@ void main() {
         voiceScreenShareNativePickerProvider.overrideWithValue(nativePicker),
         screenShareNativePreviewBuilderProvider.overrideWithValue(
           (_) => const SizedBox.shrink(),
-        ),
-        screenShareStatsProvider.overrideWith(
-          (ref) => Stream.value(screenShareStats),
         ),
       ],
     );
@@ -349,97 +342,6 @@ void main() {
         matching: find.byType(Scrollable),
       )
       .first;
-
-  group('配信の画質パネル', () {
-    const qualityButton = Key('voiceChannelView.screenShareQualityButton');
-
-    String rowText(WidgetTester tester, String key) =>
-        tester.widget<Text>(find.byKey(Key('screenShareStats.$key'))).data!;
-
-    testWidgets('共有していないときはボタンを出さない', (tester) async {
-      await pumpCall(tester, callState: joinedState());
-      expect(find.byKey(qualityButton), findsNothing);
-    });
-
-    testWidgets('共有中はボタンから開け、統計が無いうちは取得中と表示する', (tester) async {
-      await pumpCall(
-        tester,
-        callState: joinedState(
-          screenShareEnabled: true,
-          streams: [localScreenShare()],
-        ),
-      );
-      expect(find.byKey(qualityButton), findsOneWidget);
-      expect(
-        find.byTooltip(l10n.voiceScreenShareQualityButton),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byKey(qualityButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.byType(ScreenShareQualityPanel), findsOneWidget);
-      expect(find.text(l10n.voiceScreenShareStatsLoading), findsOneWidget);
-      expect(
-        find.byKey(const Key('screenShareQuality.resolution.p1080')),
-        findsOneWidget,
-      );
-      expect(
-        find.byKey(const Key('screenShareQuality.bitrateSlider')),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byKey(const Key('screenShareQuality.closeButton')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(ScreenShareQualityPanel), findsNothing);
-    });
-
-    testWidgets('統計が届くと各行を表示する', (tester) async {
-      await pumpCall(
-        tester,
-        callState: joinedState(
-          screenShareEnabled: true,
-          streams: [localScreenShare()],
-        ),
-        screenShareStats: const ScreenShareSendStats(
-          sample: ScreenShareStatsSample(
-            timestampMs: 0,
-            encoderImplementation: 'libvpx',
-            codecMimeType: 'video/VP9',
-            frameWidth: 1920,
-            frameHeight: 1080,
-            framesPerSecond: 29.6,
-            sourceWidth: 3840,
-            sourceHeight: 2160,
-            qualityLimitation: ScreenShareQualityLimitation.cpu,
-          ),
-          bitrateBps: 2500000,
-        ),
-      );
-      await tester.tap(find.byKey(qualityButton));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.text(l10n.voiceScreenShareStatsLoading), findsNothing);
-      expect(rowText(tester, 'encoder'), 'libvpx');
-      expect(rowText(tester, 'codec'), 'VP9');
-      expect(
-        rowText(tester, 'resolution'),
-        l10n.voiceScreenShareStatsSizeWithSource(1920, 1080, 3840, 2160),
-      );
-      expect(rowText(tester, 'fps'), l10n.voiceScreenShareFpsValue(30));
-      expect(
-        rowText(tester, 'bitrate'),
-        l10n.voiceScreenShareStatsBitrateValue('2.5'),
-      );
-      expect(
-        rowText(tester, 'limitation'),
-        l10n.voiceScreenShareStatsLimitationCpu,
-      );
-    });
-  });
 
   group('通話バーの画面共有ボタン', () {
     testWidgets('非対応環境では表示しない', (tester) async {
@@ -717,6 +619,26 @@ void main() {
     });
   });
 
+  group('配信中の画質パネル・統計', () {
+    testWidgets('共有中も画質パネルを開くボタンや統計を表示しない', (tester) async {
+      await pumpCall(
+        tester,
+        callState: joinedState(
+          screenShareEnabled: true,
+          streams: [localScreenShare()],
+          watched: {localScreenShareId},
+        ),
+      );
+
+      expect(find.byTooltip('配信の画質'), findsNothing);
+      expect(find.byKey(const Key('screenShareStats')), findsNothing);
+      expect(
+        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        findsOneWidget,
+      );
+    });
+  });
+
   group('ローカル配信タイルの停止', () {
     testWidgets('画面共有タイルの × は画面共有だけを停止する', (tester) async {
       await pumpCall(
@@ -814,6 +736,19 @@ void main() {
           find.byKey(const Key('screenSharePicker.startButton')),
         );
 
+    Future<void> reveal(
+      WidgetTester tester,
+      Finder finder, {
+      bool settle = true,
+    }) async {
+      await tester.ensureVisible(finder);
+      if (settle) {
+        await tester.pumpAndSettle();
+      } else {
+        await tester.pump();
+      }
+    }
+
     testWidgets('タブを切り替えると選択が解除され、開始できなくなる', (tester) async {
       when(() => controller.listScreenShareSources())
           .thenAnswer((_) async => [monitor, terminal]);
@@ -897,8 +832,48 @@ void main() {
       );
     });
 
-    testWidgets('解像度・FPS・ビットレート・音声の変更が設定へ保存される', (tester) async {
+    testWidgets('解像度・FPS・ビットレート・コーデック・音声の変更が設定へ保存される', (tester) async {
       final container = await pumpPicker(tester);
+
+      // 解像度はプリセットのみで、カスタム解像度の入力は無い。
+      expect(
+        find.byKey(const Key('screenSharePicker.resolution.custom')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('screenSharePicker.customWidth')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('screenSharePicker.customHeight')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('screenSharePicker.fpsSlider')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('screenSharePicker.bitrateInput')),
+        findsNothing,
+      );
+
+      await tester.tap(
+        find.byKey(const Key('screenSharePicker.resolution.p480')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareResolution,
+        ScreenShareResolution.p480,
+      );
+
+      await tester.tap(
+        find.byKey(const Key('screenSharePicker.resolution.p2160')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareResolution,
+        ScreenShareResolution.p2160,
+      );
 
       await tester.tap(
         find.byKey(const Key('screenSharePicker.resolution.p720')),
@@ -916,18 +891,31 @@ void main() {
         ),
       ).called(1);
 
-      final fpsSlider = find.byKey(const Key('screenSharePicker.fpsSlider'));
-      final fpsRect = tester.getRect(fpsSlider);
-      await tester.tapAt(Offset(fpsRect.right - 4, fpsRect.center.dy));
+      // FPS は 5 / 30 / 60 のボタンのみ。
+      for (final fps in [5, 30, 60]) {
+        expect(find.byKey(Key('screenSharePicker.fps.$fps')), findsOneWidget);
+      }
+      final fps60 = find.byKey(const Key('screenSharePicker.fps.60'));
+      await reveal(tester, fps60);
+      await tester.tap(fps60);
       await tester.pumpAndSettle();
       expect(
         container.read(broadcastSettingsProvider).value?.screenShareFps,
-        kMaxScreenShareFps,
+        60,
+      );
+      final fps5 = find.byKey(const Key('screenSharePicker.fps.5'));
+      await reveal(tester, fps5);
+      await tester.tap(fps5);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareFps,
+        5,
       );
 
       final bitrateSlider = find.byKey(
         const Key('screenSharePicker.bitrateSlider'),
       );
+      await reveal(tester, bitrateSlider);
       final bitrateRect = tester.getRect(bitrateSlider);
       await tester.tapAt(Offset(bitrateRect.right - 4, bitrateRect.center.dy));
       await tester.pumpAndSettle();
@@ -935,8 +923,29 @@ void main() {
         container.read(broadcastSettingsProvider).value?.screenShareBitrateKbps,
         kMaxScreenShareBitrateKbps,
       );
+      expect(kMaxScreenShareBitrateKbps, 20000);
 
-      await tapPickerAudioToggle(tester);
+      for (final codec in ScreenShareCodec.values) {
+        expect(
+          find.byKey(Key('screenSharePicker.codec.${codec.name}')),
+          findsOneWidget,
+        );
+      }
+      final vp9 = find.byKey(const Key('screenSharePicker.codec.vp9'));
+      await reveal(tester, vp9);
+      await tester.tap(vp9);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareCodec,
+        ScreenShareCodec.vp9,
+      );
+
+      final audioSwitch = find.descendant(
+        of: find.byKey(const Key('screenSharePicker.audioToggle')),
+        matching: find.byType(Switch),
+      );
+      await reveal(tester, audioSwitch);
+      await tester.tap(audioSwitch);
       await tester.pumpAndSettle();
       expect(
         container
@@ -1075,13 +1084,23 @@ void main() {
       verify(() => controller.discardPreparedScreenShare(prepared)).called(1);
     });
 
-    testWidgets('ネイティブポータルで選択後、解像度・ビットレートの変更ではトラックを維持し、音声の変更では破棄する', (
+    testWidgets('ネイティブポータルで選択後に解像度や音声を変更すると旧トラックを破棄し、ビットレート変更では維持する', (
       tester,
     ) async {
-      final prepared = PreparedScreenShare(videoTrack: _MockLocalVideoTrack());
-      when(() => controller.prepareScreenShare())
-          .thenAnswer((_) async => prepared);
-      when(() => controller.discardPreparedScreenShare(prepared))
+      final firstPrepared = PreparedScreenShare(
+        videoTrack: _MockLocalVideoTrack(),
+      );
+      final secondPrepared = PreparedScreenShare(
+        videoTrack: _MockLocalVideoTrack(),
+      );
+      var prepareCount = 0;
+      when(() => controller.prepareScreenShare()).thenAnswer((_) async {
+        prepareCount++;
+        return prepareCount == 1 ? firstPrepared : secondPrepared;
+      });
+      when(() => controller.discardPreparedScreenShare(firstPrepared))
+          .thenAnswer((_) async {});
+      when(() => controller.discardPreparedScreenShare(secondPrepared))
           .thenAnswer((_) async {});
 
       await pumpPicker(
@@ -1090,43 +1109,82 @@ void main() {
         nativePreviewBuilder: (_) => const SizedBox.shrink(),
       );
 
+      // 1 回目の選択。
       await tester.tap(
         find.byKey(const Key('screenSharePicker.selectNativeButton')),
       );
       await tester.pumpAndSettle();
 
-      FilledButton startButton() => tester.widget<FilledButton>(
-        find.byKey(const Key('screenSharePicker.startButton')),
-      );
-
-      // ビットレート変更では prepared は維持され、「共有を開始」も有効のまま。
+      // ビットレート・FPS・コーデック変更では prepared は維持され、
+      // 「共有を開始」も有効のまま。
       final bitrateSlider = find.byKey(
         const Key('screenSharePicker.bitrateSlider'),
       );
+      await reveal(tester, bitrateSlider);
       final bitrateRect = tester.getRect(bitrateSlider);
       await tester.tapAt(Offset(bitrateRect.right - 4, bitrateRect.center.dy));
       await tester.pumpAndSettle();
-      verifyNever(() => controller.discardPreparedScreenShare(prepared));
-      expect(startButton().onPressed, isNotNull);
-
-      // 解像度は送信側で縮小するのでキャプチャし直さない（prepared を維持する）。
-      await tester.tap(
-        find.byKey(const Key('screenSharePicker.resolution.p720')),
+      final fps60 = find.byKey(const Key('screenSharePicker.fps.60'));
+      await reveal(tester, fps60);
+      await tester.tap(fps60);
+      await tester.pumpAndSettle();
+      final vp9 = find.byKey(const Key('screenSharePicker.codec.vp9'));
+      await reveal(tester, vp9);
+      await tester.tap(vp9);
+      await tester.pumpAndSettle();
+      verifyNever(() => controller.discardPreparedScreenShare(firstPrepared));
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('screenSharePicker.startButton')),
+            )
+            .onPressed,
+        isNotNull,
       );
-      await tester.pumpAndSettle();
-      verifyNever(() => controller.discardPreparedScreenShare(prepared));
-      expect(startButton().onPressed, isNotNull);
 
-      // システム音声はキャプチャ時に決まるので、変更すると破棄して未選択に戻る。
-      await tapPickerAudioToggle(tester);
+      // 解像度変更で firstPrepared が破棄され未選択に戻る。
+      final p720 = find.byKey(const Key('screenSharePicker.resolution.p720'));
+      await reveal(tester, p720);
+      await tester.tap(p720);
       await tester.pumpAndSettle();
-      verify(() => controller.discardPreparedScreenShare(prepared)).called(1);
-      expect(startButton().onPressed, isNull);
+      verify(() => controller.discardPreparedScreenShare(firstPrepared))
+          .called(1);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('screenSharePicker.startButton')),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      // 再選択後にシステム音声トグルを変更すると secondPrepared も破棄される。
+      final selectNative = find.byKey(
+        const Key('screenSharePicker.selectNativeButton'),
+      );
+      await reveal(tester, selectNative);
+      await tester.tap(selectNative);
+      await tester.pumpAndSettle();
+      final audioSwitch = find.descendant(
+        of: find.byKey(const Key('screenSharePicker.audioToggle')),
+        matching: find.byType(Switch),
+      );
+      await reveal(tester, audioSwitch);
+      await tester.tap(audioSwitch);
+      await tester.pumpAndSettle();
+      verify(() => controller.discardPreparedScreenShare(secondPrepared))
+          .called(1);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('screenSharePicker.startButton')),
+            )
+            .onPressed,
+        isNull,
+      );
     });
 
-    testWidgets('ネイティブポータル選択中に音声を変更すると完了した旧設定トラックを破棄し、解像度の変更では維持する', (
-      tester,
-    ) async {
+    testWidgets('ネイティブポータル選択中に解像度や音声を変更すると完了した旧設定トラックを破棄する', (tester) async {
       final firstCompleter = Completer<PreparedScreenShare>();
       final secondCompleter = Completer<PreparedScreenShare>();
       final firstPrepared = PreparedScreenShare(
@@ -1156,7 +1214,12 @@ void main() {
         find.byKey(const Key('screenSharePicker.selectNativeButton')),
       );
       await tester.pump();
-      await tapPickerAudioToggle(tester);
+      final audioSwitch = find.descendant(
+        of: find.byKey(const Key('screenSharePicker.audioToggle')),
+        matching: find.byType(Switch),
+      );
+      await reveal(tester, audioSwitch, settle: false);
+      await tester.tap(audioSwitch);
       await tester.pump();
       firstCompleter.complete(firstPrepared);
       await tester.pumpAndSettle();
@@ -1172,26 +1235,27 @@ void main() {
         isNull,
       );
 
-      // 2 回目: ポータル選択中に解像度を 720p に変更 → キャプチャには影響しないので維持する。
+      // 2 回目: ポータル選択中に解像度を 720p に変更 → 完了したトラックは破棄される。
       await tester.tap(
         find.byKey(const Key('screenSharePicker.selectNativeButton')),
       );
       await tester.pump();
-      await tester.tap(
-        find.byKey(const Key('screenSharePicker.resolution.p720')),
-      );
+      final p720 = find.byKey(const Key('screenSharePicker.resolution.p720'));
+      await reveal(tester, p720, settle: false);
+      await tester.tap(p720);
       await tester.pump();
       secondCompleter.complete(secondPrepared);
       await tester.pumpAndSettle();
 
-      verifyNever(() => controller.discardPreparedScreenShare(secondPrepared));
+      verify(() => controller.discardPreparedScreenShare(secondPrepared))
+          .called(1);
       expect(
         tester
             .widget<FilledButton>(
               find.byKey(const Key('screenSharePicker.startButton')),
             )
             .onPressed,
-        isNotNull,
+        isNull,
       );
     });
   });
@@ -1215,14 +1279,15 @@ void main() {
       expect(find.text(l10n.voiceScreenShareSettingsTitle), findsOneWidget);
       for (final key in [
         'screenShareSettings.resolution.source',
+        'screenShareSettings.resolution.p480',
         'screenShareSettings.resolution.p720',
         'screenShareSettings.resolution.p1080',
         'screenShareSettings.resolution.p1440',
         'screenShareSettings.resolution.p2160',
-        'screenShareSettings.resolution.custom',
-        'screenShareSettings.fpsSlider',
+        'screenShareSettings.fps.5',
+        'screenShareSettings.fps.30',
+        'screenShareSettings.fps.60',
         'screenShareSettings.bitrateSlider',
-        'screenShareSettings.bitrateInput',
         'screenShareSettings.codec.vp8',
         'screenShareSettings.codec.vp9',
         'screenShareSettings.codec.h264',
@@ -1236,66 +1301,16 @@ void main() {
         );
         expect(find.byKey(Key(key)), findsOneWidget);
       }
-    });
-
-    testWidgets('コーデック・カスタム解像度・ビットレートの入力が保存される', (tester) async {
-      final container = await pumpSettingsPage(
-        tester,
-        screenShareUiSupported: true,
-      );
-      await tester.tap(find.text(l10n.settingsSectionScreenShare));
-      await tester.pumpAndSettle();
-      BroadcastSettings? current() =>
-          container.read(broadcastSettingsProvider).value;
-
-      // カスタムを選ぶと幅・高さの入力欄が出て、範囲外はクランプして保存する。
-      expect(
-        find.byKey(const Key('screenShareSettings.customWidth')),
-        findsNothing,
-      );
-      await tester.tap(
-        find.byKey(const Key('screenShareSettings.resolution.custom')),
-      );
-      await tester.pumpAndSettle();
-      expect(current()?.screenShareResolution, ScreenShareResolution.custom);
-      final widthField = find.byKey(
-        const Key('screenShareSettings.customWidth'),
-      );
-      await tester.enterText(widthField, '99999');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      expect(current()?.screenShareCustomWidth, kMaxScreenShareCustomWidth);
-      final heightField = find.byKey(
-        const Key('screenShareSettings.customHeight'),
-      );
-      await tester.enterText(heightField, '900');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      expect(current()?.screenShareCustomHeight, 900);
-
-      // ビットレートは数値でも入力できる。
-      final bitrateInput = find.byKey(
-        const Key('screenShareSettings.bitrateInput'),
-      );
-      await tester.scrollUntilVisible(
-        bitrateInput,
-        200,
-        scrollable: screenShareSettingsScrollable(),
-      );
-      await tester.enterText(bitrateInput, '12000');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-      expect(current()?.screenShareBitrateKbps, 12000);
-
-      final vp9 = find.byKey(const Key('screenShareSettings.codec.vp9'));
-      await tester.scrollUntilVisible(
-        vp9,
-        200,
-        scrollable: screenShareSettingsScrollable(),
-      );
-      await tester.tap(vp9);
-      await tester.pumpAndSettle();
-      expect(current()?.screenShareCodec, ScreenShareCodec.vp9);
+      // カスタム解像度・FPS スライダー・ビットレートの数値入力は無い。
+      for (final key in [
+        'screenShareSettings.resolution.custom',
+        'screenShareSettings.customWidth',
+        'screenShareSettings.customHeight',
+        'screenShareSettings.fpsSlider',
+        'screenShareSettings.bitrateInput',
+      ]) {
+        expect(find.byKey(Key(key)), findsNothing);
+      }
     });
 
     testWidgets('解像度・システム音声・カーソルの操作が保存される', (tester) async {
@@ -1364,7 +1379,7 @@ void main() {
       ).called(1);
     });
 
-    testWidgets('FPS・ビットレートのスライダー操作が保存される', (tester) async {
+    testWidgets('解像度プリセット・FPS ボタン・ビットレート・コーデックの操作が保存される', (tester) async {
       final container = await pumpSettingsPage(
         tester,
         screenShareUiSupported: true,
@@ -1372,18 +1387,40 @@ void main() {
       await tester.tap(find.text(l10n.settingsSectionScreenShare));
       await tester.pumpAndSettle();
 
-      final fpsSlider = find.byKey(const Key('screenShareSettings.fpsSlider'));
+      await tester.tap(
+        find.byKey(const Key('screenShareSettings.resolution.p480')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareResolution,
+        ScreenShareResolution.p480,
+      );
+      await tester.tap(
+        find.byKey(const Key('screenShareSettings.resolution.p2160')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareResolution,
+        ScreenShareResolution.p2160,
+      );
+
+      final fps60 = find.byKey(const Key('screenShareSettings.fps.60'));
       await tester.scrollUntilVisible(
-        fpsSlider,
+        fps60,
         200,
         scrollable: screenShareSettingsScrollable(),
       );
-      final fpsRect = tester.getRect(fpsSlider);
-      await tester.tapAt(Offset(fpsRect.right - 4, fpsRect.center.dy));
+      await tester.tap(fps60);
       await tester.pumpAndSettle();
       expect(
         container.read(broadcastSettingsProvider).value?.screenShareFps,
-        kMaxScreenShareFps,
+        60,
+      );
+      await tester.tap(find.byKey(const Key('screenShareSettings.fps.5')));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareFps,
+        5,
       );
 
       final bitrateSlider = find.byKey(
@@ -1400,6 +1437,32 @@ void main() {
       expect(
         container.read(broadcastSettingsProvider).value?.screenShareBitrateKbps,
         kMaxScreenShareBitrateKbps,
+      );
+      expect(kMaxScreenShareBitrateKbps, 20000);
+
+      final vp9 = find.byKey(const Key('screenShareSettings.codec.vp9'));
+      await tester.scrollUntilVisible(
+        vp9,
+        200,
+        scrollable: screenShareSettingsScrollable(),
+      );
+      await tester.tap(vp9);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareCodec,
+        ScreenShareCodec.vp9,
+      );
+      final h264 = find.byKey(const Key('screenShareSettings.codec.h264'));
+      await tester.scrollUntilVisible(
+        h264,
+        200,
+        scrollable: screenShareSettingsScrollable(),
+      );
+      await tester.tap(h264);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareCodec,
+        ScreenShareCodec.h264,
       );
     });
 
@@ -1436,15 +1499,4 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
-}
-
-/// ピッカーのシステム音声スイッチを、見える位置までスクロールしてから押す。
-Future<void> tapPickerAudioToggle(WidgetTester tester) async {
-  final toggle = find.descendant(
-    of: find.byKey(const Key('screenSharePicker.audioToggle')),
-    matching: find.byType(Switch),
-  );
-  await tester.ensureVisible(toggle);
-  await tester.pump();
-  await tester.tap(toggle);
 }

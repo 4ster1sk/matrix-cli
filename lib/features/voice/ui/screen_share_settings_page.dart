@@ -4,7 +4,7 @@
 // 画面共有はデスクトップ（Linux / Windows）専用の機能だが、表示制御は
 // SettingsPage 側で行い、このウィジェット自体はプラットフォーム分岐を持たない。
 // 値は [broadcastSettingsProvider] と同期し、変更のたびに保存する
-// （配信中の送信解像度・フレームレート・ビットレートは VoiceController 側で即時反映される）。
+// （配信中のフレームレート・ビットレートは VoiceController 側で即時反映される）。
 
 import 'dart:async';
 
@@ -19,29 +19,21 @@ import '../voice_providers.dart';
 import 'screen_share_quality_controls.dart';
 import 'voice_settings_widgets.dart';
 
-class ScreenShareSettingsPage extends ConsumerStatefulWidget {
+class ScreenShareSettingsPage extends ConsumerWidget {
   const ScreenShareSettingsPage({super.key, this.embedded = false});
 
   /// true のときはスクロール領域だけを返す（設定画面のサブページ用）。
   final bool embedded;
 
   @override
-  ConsumerState<ScreenShareSettingsPage> createState() =>
-      _ScreenShareSettingsPageState();
-}
-
-class _ScreenShareSettingsPageState
-    extends ConsumerState<ScreenShareSettingsPage> {
-  void _update(BroadcastSettings Function(BroadcastSettings) change) {
-    // 変更は即時保存する（画面を離れる前に確定させる）。
-    unawaited(ref.read(broadcastSettingsProvider.notifier).change(change));
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final settings =
         ref.watch(broadcastSettingsProvider).value ?? const BroadcastSettings();
+    void update(BroadcastSettings Function(BroadcastSettings) change) {
+      // 変更は即時保存する（画面を離れる前に確定させる）。
+      unawaited(ref.read(broadcastSettingsProvider.notifier).change(change));
+    }
 
     final body = ListView(
       padding: const EdgeInsets.all(24),
@@ -54,14 +46,24 @@ class _ScreenShareSettingsPageState
         Text(l10n.voiceScreenShareSettingsDescription, style: MvText.dim),
         const SizedBox(height: 20),
         _buildCard(
-          child: const ScreenShareQualityControls(
+          child: ScreenShareQualityControls(
             keyPrefix: 'screenShareSettings',
+            settings: settings,
+            onResolutionChanged: (resolution) =>
+                update((s) => s.copyWith(screenShareResolution: resolution)),
+            onFpsChanged: (fps) =>
+                update((s) => s.copyWith(screenShareFps: fps)),
+            onBitrateChanged: (bitrate) =>
+                update((s) => s.copyWith(screenShareBitrateKbps: bitrate)),
           ),
         ),
         const SizedBox(height: 10),
         _buildCard(
-          child: const ScreenShareCodecControls(
+          child: ScreenShareCodecControls(
             keyPrefix: 'screenShareSettings',
+            value: settings.screenShareCodec,
+            onChanged: (codec) =>
+                update((s) => s.copyWith(screenShareCodec: codec)),
           ),
         ),
         const SizedBox(height: 14),
@@ -72,7 +74,7 @@ class _ScreenShareSettingsPageState
             sub: l10n.voiceScreenShareAudioSub,
             value: settings.screenShareAudioEnabled,
             onChanged: (v) =>
-                _update((s) => s.copyWith(screenShareAudioEnabled: v)),
+                update((s) => s.copyWith(screenShareAudioEnabled: v)),
           ),
         ),
         const SizedBox(height: 10),
@@ -83,7 +85,7 @@ class _ScreenShareSettingsPageState
             sub: l10n.voiceScreenShareCursorSub,
             value: settings.screenShareShowCursor,
             onChanged: (v) =>
-                _update((s) => s.copyWith(screenShareShowCursor: v)),
+                update((s) => s.copyWith(screenShareShowCursor: v)),
           ),
         ),
         const SizedBox(height: 12),
@@ -98,7 +100,7 @@ class _ScreenShareSettingsPageState
         ),
       ],
     );
-    return widget.embedded
+    return embedded
         ? body
         : Center(
             child: ConstrainedBox(

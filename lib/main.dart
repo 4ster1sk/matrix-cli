@@ -35,7 +35,7 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(
       container: container,
-      child: const PlatformIntegration(child: MatrixVoiceApp()),
+      child: const PlatformIntegration(child: SardryApp()),
     ),
   );
 

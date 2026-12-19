@@ -104,9 +104,9 @@ class VoiceChoiceChips<T> extends StatelessWidget {
   }
 }
 
-/// 画面共有の解像度選択肢（元の解像度 / 480p〜2160p / カスタム）のチップ一覧。
+/// 画面共有の解像度選択肢（元の解像度 / 480p〜2160p）のチップ一覧。
 ///
-/// ピッカー・設定画面・配信中の画質パネルで共用する。
+/// ピッカーと設定画面で共用する。
 /// テスト用キーは `'$keyPrefix.resolution.${r.name}'`。
 class ScreenShareResolutionChips extends StatelessWidget {
   const ScreenShareResolutionChips({
@@ -130,7 +130,6 @@ class ScreenShareResolutionChips extends StatelessWidget {
     ScreenShareResolution.p1080 => l10n.voiceScreenShareResolution1080,
     ScreenShareResolution.p1440 => l10n.voiceScreenShareResolution1440,
     ScreenShareResolution.p2160 => l10n.voiceScreenShareResolution2160,
-    ScreenShareResolution.custom => l10n.voiceScreenShareResolutionCustom,
   };
 
   @override
@@ -147,7 +146,64 @@ class ScreenShareResolutionChips extends StatelessWidget {
   }
 }
 
-/// 画面共有の数値設定（フレームレート・ビットレート）の見出し＋スライダー。
+/// 画面共有のフレームレート選択肢（5 / 30 / 60 fps）のチップ一覧。
+///
+/// ピッカーと設定画面で共用する。
+/// テスト用キーは `'$keyPrefix.fps.5'` / `'.30'` / `'.60'`。
+class ScreenShareFpsChips extends StatelessWidget {
+  const ScreenShareFpsChips({
+    super.key,
+    required this.keyPrefix,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String keyPrefix;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return VoiceChoiceChips<int>(
+      keyPrefix: '$keyPrefix.fps',
+      values: kScreenShareFpsOptions,
+      value: value,
+      labelOf: l10n.voiceScreenShareFpsValue,
+      keyOf: (fps) => '$fps',
+      onChanged: onChanged,
+    );
+  }
+}
+
+/// 画面共有のコーデック選択肢（VP8 / VP9 / H.264）のチップ一覧。
+///
+/// ピッカーと設定画面で共用する。
+/// テスト用キーは `'$keyPrefix.codec.<name>'`。
+class ScreenShareCodecChips extends StatelessWidget {
+  const ScreenShareCodecChips({
+    super.key,
+    required this.keyPrefix,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final String keyPrefix;
+  final ScreenShareCodec value;
+  final ValueChanged<ScreenShareCodec> onChanged;
+
+  @override
+  Widget build(BuildContext context) => VoiceChoiceChips<ScreenShareCodec>(
+    keyPrefix: '$keyPrefix.codec',
+    values: ScreenShareCodec.values,
+    value: value,
+    labelOf: (codec) => codec.label,
+    keyOf: (codec) => codec.name,
+    onChanged: onChanged,
+  );
+}
+
+/// 画面共有のビットレート設定の見出し＋スライダー。
 ///
 /// ピッカーと設定画面で共用し、刻み幅やフォーマットのズレを防ぐ。
 class ScreenShareSettingSlider extends StatelessWidget {

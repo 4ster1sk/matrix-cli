@@ -9,11 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:matrix/matrix.dart';
-import 'package:matrix_voice/features/voice/broadcast_settings.dart';
-import 'package:matrix_voice/features/voice/voice_controller.dart';
-import 'package:matrix_voice/features/voice/voice_error_format.dart';
-import 'package:matrix_voice/features/voice/voice_models.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
+import 'package:sardry/features/voice/voice_error_format.dart';
+import 'package:sardry/features/voice/voice_models.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -201,57 +201,12 @@ void main() {
     BroadcastSettings broadcastSettings = const BroadcastSettings(),
     required ScreenShareTracksFactory tracksFactory,
     DesktopSourcesFetcher? sourcesFetcher,
-    double Function()? nowMs,
   }) => VoiceController(
     client,
     broadcastSettings: broadcastSettings,
     screenShareTracksFactory: tracksFactory,
     desktopSourcesFetcher: sourcesFetcher,
-    screenShareNowMs: nowMs,
   );
-
-  /// 送信統計（outbound-rtp + codec + media-source）を返す。
-  List<rtc.StatsReport> senderStats({
-    required int sourceWidth,
-    required int sourceHeight,
-    int bytesSent = 1000,
-    String mimeType = 'video/VP8',
-    String encoder = 'libvpx',
-  }) => [
-    rtc.StatsReport('OT1', 'outbound-rtp', 0, {
-      'kind': 'video',
-      'bytesSent': bytesSent,
-      'codecId': 'C1',
-      'mediaSourceId': 'S1',
-      'encoderImplementation': encoder,
-      'frameWidth': 1920,
-      'frameHeight': 1080,
-      'framesPerSecond': 30.0,
-      'qualityLimitationReason': 'none',
-    }),
-    rtc.StatsReport('C1', 'codec', 0, {'mimeType': mimeType}),
-    rtc.StatsReport('S1', 'media-source', 0, {
-      'kind': 'video',
-      'width': sourceWidth,
-      'height': sourceHeight,
-    }),
-  ];
-
-  /// media-source の寸法が無い送信統計（デスクトップの libwebrtc で起こりうる）。
-  /// 分かるのは送信している映像の寸法だけ。
-  List<rtc.StatsReport> frameOnlyStats({
-    required int frameWidth,
-    required int frameHeight,
-  }) => [
-    rtc.StatsReport('OT1', 'outbound-rtp', 0, {
-      'kind': 'video',
-      'bytesSent': 1000,
-      'mediaSourceId': 'S1',
-      'frameWidth': frameWidth,
-      'frameHeight': frameHeight,
-    }),
-    rtc.StatsReport('S1', 'media-source', 0, {'kind': 'video'}),
-  ];
 
   final localStreamId = '@me:example.org|DEV0|screenShare';
 
@@ -275,17 +230,12 @@ void main() {
 
       await vc.startScreenShare(sourceId: 'screen:1', sourceName: 'モニター 1');
 
-      // 既定の 30fps / カーソルありで、元の解像度のままキャプチャする
-      // （1080p への縮小は送信側で行う）。
+      // 既定の 1080p / 30fps / カーソルありでキャプチャする。
       expect(capturedOptions, isNotNull);
       expect(capturedOptions!.sourceId, 'screen:1');
       expect(capturedOptions!.maxFrameRate, kDefaultScreenShareFps.toDouble());
-      final mandatory =
-          capturedOptions!.toMediaConstraintsMap()['mandatory']
-              as Map<String, dynamic>;
-      expect(mandatory.containsKey('maxWidth'), isFalse);
-      expect(capturedOptions!.params.dimensions.width, 1920);
-      expect(capturedOptions!.params.dimensions.height, 1080);
+      expect(capturedOptions!.maxWidth, 1920);
+      expect(capturedOptions!.maxHeight, 1080);
       expect(capturedOptions!.showCursor, isTrue);
       expect(capturedOptions!.captureScreenAudio, isFalse);
 
@@ -1136,13 +1086,13 @@ void main() {
       await vc.startScreenShare(sourceId: 'screen:1');
       await vc.updateBroadcastSettings(
         const BroadcastSettings(
-          screenShareFps: 50,
+          screenShareFps: 60,
           screenShareBitrateKbps: 8000,
         ),
       );
 
       expect(encoding.maxBitrate, 8000 * 1000);
-      expect(encoding.maxFramerate, 50);
+      expect(encoding.maxFramerate, 60);
       final sent = verify(() => sender.setParameters(captureAny())).captured;
       expect(sent.single, same(parameters));
       expect(vc.state.screenShareEnabled, isTrue);
@@ -1234,7 +1184,7 @@ void main() {
       // 1 回目は拒否される → キャッシュ済み encoding は元の値に戻る。
       await vc.updateBroadcastSettings(
         const BroadcastSettings(
-          screenShareFps: 45,
+          screenShareFps: 60,
           screenShareBitrateKbps: 6000,
         ),
       );
@@ -1244,255 +1194,65 @@ void main() {
       // 別の値へ変えてから同じ値へ戻したときも、changed == true で再試行され成功する。
       await vc.updateBroadcastSettings(
         const BroadcastSettings(
-          screenShareFps: 45,
+          screenShareFps: 60,
           screenShareBitrateKbps: 6000,
         ),
       );
       // 同じ BroadcastSettings だと prev == next でスキップされるため、ビットレートを変えて検証。
       await vc.updateBroadcastSettings(
         const BroadcastSettings(
-          screenShareFps: 45,
+          screenShareFps: 60,
           screenShareBitrateKbps: 6500,
         ),
       );
       expect(callCount, 2);
       expect(encoding.maxBitrate, 6500 * 1000);
-      expect(encoding.maxFramerate, 45);
+      expect(encoding.maxFramerate, 60);
     });
-  });
 
-  group('送信解像度の調整と送信統計', () {
-    ({
-      VoiceController vc,
-      _MockRtpSender sender,
-      rtc.RTCRtpEncoding encoding,
-      _MockScreenShareVideoTrack video,
-    })
-    setUpSharing({
-      BroadcastSettings settings = const BroadcastSettings(),
-      double Function()? nowMs,
-    }) {
+    test('ビットレートは 20Mbps にクランプして送信エンコーディングへ反映する', () async {
       final video = screenShareVideoTrack();
       final publication = videoPublication('TR_SHARE', track: video);
       final sender = _MockRtpSender();
       final encoding = rtc.RTCRtpEncoding(
-        maxBitrate: settings.screenShareBitrateKbps * 1000,
-        maxFramerate: settings.screenShareFps,
+        maxBitrate: kDefaultScreenShareBitrateKbps * 1000,
+        maxFramerate: kDefaultScreenShareFps,
       );
       final parameters = rtc.RTCRtpParameters(encodings: [encoding]);
       when(() => sender.parameters).thenReturn(parameters);
       when(() => sender.setParameters(any())).thenAnswer((_) async => true);
       when(() => video.sender).thenReturn(sender);
+
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(publication);
+      when(() => participant.videoTrackPublications).thenReturn([publication]);
+
+      await vc.startScreenShare(sourceId: 'screen:1');
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(screenShareBitrateKbps: 50000),
+      );
+
+      expect(encoding.maxBitrate, 20000 * 1000);
+      expect(kMaxScreenShareBitrateKbps, 20000);
+    });
+
+    test('選んだコーデックで、backup codec なしで配信を始める', () async {
+      final video = screenShareVideoTrack();
+      final publication = videoPublication('TR_SHARE', track: video);
       final vc = createController(
-        broadcastSettings: settings,
+        broadcastSettings: const BroadcastSettings(
+          screenShareCodec: ScreenShareCodec.vp9,
+        ),
         tracksFactory: (_) async => [video],
-        nowMs: nowMs,
       );
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
       stubPublishVideo(publication);
       when(() => participant.videoTrackPublications).thenReturn([publication]);
-      return (vc: vc, sender: sender, encoding: encoding, video: video);
-    }
 
-    test('統計で分かった元の映像の寸法から、送信解像度の枠へ縮小する', () async {
-      final t = setUpSharing();
-      when(() => t.sender.getStats()).thenAnswer(
-        (_) async => senderStats(sourceWidth: 3840, sourceHeight: 2160),
-      );
-      await t.vc.startScreenShare(sourceId: 'screen:1');
-
-      await t.vc.debugPollScreenShareStats();
-
-      // 4K を既定の 1080p 枠へ: 半分。
-      expect(t.encoding.scaleResolutionDownBy, 2.0);
-      final stats = t.vc.screenShareStats;
-      expect(stats, isNotNull);
-      expect(stats!.sample.encoderImplementation, 'libvpx');
-      expect(stats.sample.sourceWidth, 3840);
-    });
-
-    test('共有中に解像度を変えると、キャプチャし直さずに送信側の倍率だけを変える', () async {
-      final t = setUpSharing();
-      when(() => t.sender.getStats()).thenAnswer(
-        (_) async => senderStats(sourceWidth: 3840, sourceHeight: 2160),
-      );
-      await t.vc.startScreenShare(sourceId: 'screen:1');
-      await t.vc.debugPollScreenShareStats();
-      expect(t.encoding.scaleResolutionDownBy, 2.0);
-
-      // 720p へ下げる → 3 倍。
-      await t.vc.updateBroadcastSettings(
-        const BroadcastSettings(
-          screenShareResolution: ScreenShareResolution.p720,
-        ),
-      );
-      expect(t.encoding.scaleResolutionDownBy, 3.0);
-
-      // 元の解像度へ上げる → 1 倍。
-      await t.vc.updateBroadcastSettings(
-        const BroadcastSettings(
-          screenShareResolution: ScreenShareResolution.source,
-        ),
-      );
-      expect(t.encoding.scaleResolutionDownBy, 1.0);
-
-      // カスタム 1280x1080 → 幅で決まる 3 倍。
-      await t.vc.updateBroadcastSettings(
-        const BroadcastSettings(
-          screenShareResolution: ScreenShareResolution.custom,
-          screenShareCustomWidth: 1280,
-          screenShareCustomHeight: 1080,
-        ),
-      );
-      expect(t.encoding.scaleResolutionDownBy, 3.0);
-
-      // キャプチャ・公開し直していない（公開は開始時の 1 回だけ）。
-      verify(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).called(1);
-      verifyNever(() => participant.removePublishedTrack(any()));
-    });
-
-    test('元の映像の寸法が変わったら（ウィンドウのサイズ変更）倍率を合わせ直す', () async {
-      final t = setUpSharing();
-      var width = 3840;
-      var height = 2160;
-      when(() => t.sender.getStats()).thenAnswer(
-        (_) async => senderStats(sourceWidth: width, sourceHeight: height),
-      );
-      await t.vc.startScreenShare(sourceId: 'screen:1');
-      await t.vc.debugPollScreenShareStats();
-      expect(t.encoding.scaleResolutionDownBy, 2.0);
-
-      width = 1920;
-      height = 1080;
-      await t.vc.debugPollScreenShareStats();
-      expect(t.encoding.scaleResolutionDownBy, 1.0);
-
-      // 変わらなければ setParameters を呼ばない。
-      clearInteractions(t.sender);
-      await t.vc.debugPollScreenShareStats();
-      verifyNever(() => t.sender.setParameters(any()));
-    });
-
-    test('寸法が分からないうちの解像度変更は倍率を変えず、ビットレートだけ反映する', () async {
-      final t = setUpSharing();
-      await t.vc.startScreenShare(sourceId: 'screen:1');
-
-      await t.vc.updateBroadcastSettings(
-        const BroadcastSettings(
-          screenShareResolution: ScreenShareResolution.p720,
-          screenShareBitrateKbps: 9000,
-        ),
-      );
-
-      // 寸法が分からないので倍率は既定の 1 倍のまま。
-      expect(t.encoding.scaleResolutionDownBy, 1.0);
-      expect(t.encoding.maxBitrate, 9000 * 1000);
-    });
-
-    test('media-source に寸法が無くても、送信中の映像の寸法と倍率から元の寸法を推定して縮小する', () async {
-      var now = 0.0;
-      final t = setUpSharing(nowMs: () => now);
-      var frameWidth = 3840;
-      var frameHeight = 2160;
-      when(() => t.sender.getStats()).thenAnswer(
-        (_) async =>
-            frameOnlyStats(frameWidth: frameWidth, frameHeight: frameHeight),
-      );
-      await t.vc.startScreenShare(sourceId: 'screen:1');
-
-      // 倍率 1 で 4K を送っている → 元は 4K と推定し、1080p 枠へ半分にする。
-      await t.vc.debugPollScreenShareStats();
-      expect(t.encoding.scaleResolutionDownBy, 2.0);
-      expect(t.vc.screenShareStats!.sample.sourceWidth, 3840);
-      expect(t.vc.screenShareStats!.sample.sourceHeight, 2160);
-
-      // 倍率を変えた直後は、送信中の映像がまだ 4K でも推定し直さない（4 倍にしない）。
-      now = 500;
-      await t.vc.debugPollScreenShareStats();
-      expect(t.encoding.scaleResolutionDownBy, 2.0);
-
-      // 新しい倍率に追いついた（1920x1080）→ 元は 3840x2160 のままで倍率も変わらない。
-      frameWidth = 1920;
-      frameHeight = 1080;
-      now = 2500;
-      clearInteractions(t.sender);
-      await t.vc.debugPollScreenShareStats();
-      expect(t.encoding.scaleResolutionDownBy, 2.0);
-      verifyNever(() => t.sender.setParameters(any()));
-      expect(t.vc.screenShareStats!.sample.sourceWidth, 3840);
-
-      // 共有中に 720p へ下げる → 推定済みの元の寸法から 3 倍。
-      await t.vc.updateBroadcastSettings(
-        const BroadcastSettings(
-          screenShareResolution: ScreenShareResolution.p720,
-        ),
-      );
-      expect(t.encoding.scaleResolutionDownBy, 3.0);
-
-      // ウィンドウが縮んで、3 倍で 640x360 → 元は 1920x1080 → 720p 枠へ 1.5 倍。
-      frameWidth = 640;
-      frameHeight = 360;
-      now = 5000;
-      await t.vc.debugPollScreenShareStats();
-      expect(t.encoding.scaleResolutionDownBy, 1.5);
-    });
-
-    test('full reconnect で送信側が作り直され倍率が外れたら、次の統計で設定し直す', () async {
-      final t = setUpSharing();
-      when(() => t.sender.getStats()).thenAnswer(
-        (_) async => senderStats(sourceWidth: 3840, sourceHeight: 2160),
-      );
-      await t.vc.startScreenShare(sourceId: 'screen:1');
-      await t.vc.debugPollScreenShareStats();
-      expect(t.encoding.scaleResolutionDownBy, 2.0);
-
-      // rePublishAllTracks で新しい送信側になる（倍率・ビットレートは公開時の値）。
-      final newSender = _MockRtpSender();
-      final newEncoding = rtc.RTCRtpEncoding(
-        maxBitrate: kDefaultScreenShareBitrateKbps * 1000,
-        maxFramerate: kDefaultScreenShareFps,
-      );
-      when(() => newSender.parameters)
-          .thenReturn(rtc.RTCRtpParameters(encodings: [newEncoding]));
-      when(() => newSender.setParameters(any())).thenAnswer((_) async => true);
-      when(() => newSender.getStats()).thenAnswer(
-        (_) async => senderStats(sourceWidth: 3840, sourceHeight: 2160),
-      );
-      when(() => t.video.sender).thenReturn(newSender);
-
-      await t.vc.debugPollScreenShareStats();
-
-      expect(newEncoding.scaleResolutionDownBy, 2.0);
-      verify(() => newSender.setParameters(any())).called(1);
-    });
-
-    test('停止すると送信統計を消す', () async {
-      final t = setUpSharing();
-      when(() => t.sender.getStats()).thenAnswer(
-        (_) async => senderStats(sourceWidth: 1920, sourceHeight: 1080),
-      );
-      await t.vc.startScreenShare(sourceId: 'screen:1');
-      await t.vc.debugPollScreenShareStats();
-      expect(t.vc.screenShareStats, isNotNull);
-
-      await t.vc.stopScreenShare();
-
-      expect(t.vc.screenShareStats, isNull);
-    });
-
-    test('選んだコーデックで、backup codec なしで配信を始める', () async {
-      final t = setUpSharing(
-        settings: const BroadcastSettings(
-          screenShareCodec: ScreenShareCodec.vp9,
-        ),
-      );
-      await t.vc.startScreenShare(sourceId: 'screen:1');
+      await vc.startScreenShare(sourceId: 'screen:1');
       final captured = verify(
         () => participant.publishVideoTrack(
           any(),

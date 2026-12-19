@@ -985,6 +985,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get e2eeVerifyWaitingBody => 'もう一方のデバイスで検証を受け入れてください。';
 
   @override
+  String get e2eeVerifyWaitingStartBody => 'もう一方のデバイスが検証を開始するのを待っています。';
+
+  @override
   String get e2eeUiaCanceled => 'キャンセルしました';
 
   @override
@@ -1134,9 +1137,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceZoomHint => 'ドラッグで移動 ・ ダブルタップでリセット';
-
-  @override
-  String get voiceCloseFocusedStream => '配信の拡大表示を閉じる';
 
   @override
   String get voiceChatTooltip => 'この通話ルームのチャット';
@@ -1484,25 +1484,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceScreenShareResolution2160 => '2160p（4K）';
 
   @override
-  String get voiceScreenShareResolutionCustom => 'カスタム';
-
-  @override
-  String get voiceScreenShareCustomWidth => '幅';
-
-  @override
-  String get voiceScreenShareCustomHeight => '高さ';
-
-  @override
-  String voiceScreenShareCustomSizeNote(
-    int minWidth,
-    int minHeight,
-    int maxWidth,
-    int maxHeight,
-  ) {
-    return '$minWidth×$minHeight〜$maxWidth×$maxHeight。縦横比を保ったまま、この大きさに収まるよう縮小します（拡大はしません）';
-  }
-
-  @override
   String get voiceScreenShareFpsTitle => 'フレームレート';
 
   @override
@@ -1532,10 +1513,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceScreenShareApplyNote =>
-      '解像度・ビットレートとフレームレートの引き下げは配信中にもすぐ反映されます。システム音声・カーソル・コーデックとフレームレートの引き上げは、次の共有開始から反映されます';
-
-  @override
-  String get voiceScreenShareBitrateInputLabel => '数値で入力（kbps）';
+      '解像度・システム音声・カーソル・コーデックとフレームレートの引き上げは次回の共有開始時、ビットレートとフレームレートの引き下げは配信中にも反映されます';
 
   @override
   String get voiceScreenShareCodecTitle => 'コーデック';
@@ -1543,80 +1521,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get voiceScreenShareCodecNote =>
       'どれも CPU でエンコードします。VP9 は同じビットレートでも VP8 よりきれいになりやすい代わりに、CPU の負荷が上がります。サーバーが対応していないコーデックは自動で別のコーデックに切り替わります';
-
-  @override
-  String get voiceScreenShareQualityButton => '配信の画質';
-
-  @override
-  String get voiceScreenShareQualityTitle => '配信の画質';
-
-  @override
-  String get voiceScreenShareQualityLiveNote =>
-      '解像度・ビットレートとフレームレートの引き下げはすぐに反映されます。フレームレートは共有を始めたときの値より上げられません。コーデックは次の共有から反映されます';
-
-  @override
-  String get voiceScreenShareStatsTitle => '配信の状態';
-
-  @override
-  String get voiceScreenShareStatsLoading => '送信の状態を取得しています…';
-
-  @override
-  String get voiceScreenShareStatsEncoder => 'エンコーダー';
-
-  @override
-  String voiceScreenShareStatsEncoderHardware(String name) {
-    return '$name（ハードウェア）';
-  }
-
-  @override
-  String get voiceScreenShareStatsCodec => 'コーデック';
-
-  @override
-  String get voiceScreenShareStatsResolution => '送信解像度';
-
-  @override
-  String voiceScreenShareStatsSize(int width, int height) {
-    return '$width×$height';
-  }
-
-  @override
-  String voiceScreenShareStatsSizeWithSource(
-    int width,
-    int height,
-    int sourceWidth,
-    int sourceHeight,
-  ) {
-    return '$width×$height（元 $sourceWidth×$sourceHeight）';
-  }
-
-  @override
-  String get voiceScreenShareStatsFps => 'フレームレート';
-
-  @override
-  String get voiceScreenShareStatsBitrate => 'ビットレート';
-
-  @override
-  String voiceScreenShareStatsBitrateValue(String value) {
-    return '$value Mbps';
-  }
-
-  @override
-  String get voiceScreenShareStatsLimitation => '画質の制限';
-
-  @override
-  String get voiceScreenShareStatsLimitationNone => 'なし';
-
-  @override
-  String get voiceScreenShareStatsLimitationBandwidth => '回線の帯域';
-
-  @override
-  String get voiceScreenShareStatsLimitationCpu => 'CPU の負荷';
-
-  @override
-  String get voiceScreenShareStatsLimitationOther => 'その他';
-
-  @override
-  String get voiceScreenShareStatsUnknown => '不明';
 
   @override
   String get voicePttShortcut => 'PTT ショートカット';
@@ -1770,7 +1674,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'GitHub Releases の Nightly ビルドを確かめて、新しければ知らせます';
 
   @override
-  String get settingsUpdateStatusDevBuild => '手元でビルドしたアプリなので、新しいビルドは確かめません。';
+  String get settingsUpdateStatusDevBuild => 'Nightly ビルドではないため、新しいビルドは確かめません。';
 
   @override
   String get settingsUpdateStatusDisabled => '新しいビルドを確かめない設定になっています。';

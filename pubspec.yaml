@@ -1,5 +1,5 @@
-name: matrix_voice
-description: "Discord風 Matrix クライアント（音声・チャット）"
+name: sardry
+description: "Matrix クライアント"
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none'
@@ -67,11 +67,12 @@ dependencies:
   pasteboard: ^0.6.2
   dbus: ^0.8.1
   flutter_webrtc: ^1.7.0
+  freezed_annotation: ^3.1.0
 
 dependency_overrides:
   flutter_webrtc:
     git:
-      url: https://github.com/4ster1sk/flutter-webrtc.git
+      url: https://github.com/sardry-dev/flutter-webrtc.git
       ref: 74d6b1403361d36a34da5f9d2e88a08baa351e00
 
 dev_dependencies:
@@ -88,6 +89,8 @@ dev_dependencies:
   fake_async: ^1.3.3
   integration_test:
     sdk: flutter
+  freezed: ^4.0.3
+  build_runner: ^2.17.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
