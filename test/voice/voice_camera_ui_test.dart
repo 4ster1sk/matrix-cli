@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/responsive.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/app/widgets/mv_card.dart';
 import 'package:sardry/core/client_manager.dart';
@@ -142,6 +143,7 @@ void main() {
     WidgetTester tester,
     Widget page, {
     BroadcastSettings broadcastSettings = const BroadcastSettings(),
+    bool isMobile = true,
   }) async {
     tester.view.physicalSize = const Size(900, 1600);
     tester.view.devicePixelRatio = 1.0;
@@ -158,6 +160,7 @@ void main() {
           () => _FixedBroadcastSettingsNotifier(broadcastSettings),
         ),
         voiceCameraUiSupportedProvider.overrideWithValue(true),
+        isMobilePlatformProvider.overrideWithValue(isMobile),
         // このファイルはカメラ UI のテストなので、ホスト OS によって
         // 画面共有ボタンが増えないよう明示的に無効にする。
         voiceScreenShareUiSupportedProvider.overrideWithValue(false),
@@ -183,10 +186,12 @@ void main() {
   Future<ProviderContainer> pumpCameraSettings(
     WidgetTester tester, {
     required BroadcastSettings initial,
+    bool isMobile = true,
   }) => pumpSettingsPage(
     tester,
     const CameraSettingsPage(),
     broadcastSettings: initial,
+    isMobile: isMobile,
   );
 
   Future<ProviderContainer> pumpCall(
@@ -473,6 +478,68 @@ void main() {
       current = container.read(broadcastSettingsProvider).value!;
       expect(current.cameraMobileQuality.bitrateKbps, 400);
       expect(current.cameraWifiQuality.bitrateKbps, 5000);
+    });
+
+    testWidgets('モバイル以外では回線タブを出さず Wi-Fi 側の画質のみ変更できる', (tester) async {
+      final container = await pumpCameraSettings(
+        tester,
+        initial: const BroadcastSettings(),
+        isMobile: false,
+      );
+
+      // 回線タブは表示せず、Wi-Fi 側の見出しだけを表示する。
+      expect(
+        find.byKey(const Key('cameraSettings.networkTab.wifi')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('cameraSettings.networkTab.mobile')),
+        findsNothing,
+      );
+      expect(find.text(l10n.voiceCameraNetworkWifi), findsOneWidget);
+      expect(find.text(l10n.voiceCameraWifiHint), findsOneWidget);
+      expect(find.text(l10n.voiceCameraMobileHint), findsNothing);
+
+      final p1080 = find.byKey(const Key('cameraSettings.resolution.p1080'));
+      await tester.scrollUntilVisible(
+        p1080,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(p1080);
+      await tester.pumpAndSettle();
+
+      final fps60 = find.byKey(const Key('cameraSettings.fps.60'));
+      await tester.tap(fps60);
+      await tester.pumpAndSettle();
+
+      final bitrateFinder = find.byKey(
+        const Key('cameraSettings.bitrateSlider'),
+      );
+      await tester.scrollUntilVisible(
+        bitrateFinder,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      tester.widget<Slider>(bitrateFinder).onChangeEnd?.call(5000);
+      await tester.pumpAndSettle();
+
+      final current = container.read(broadcastSettingsProvider).value!;
+      expect(current.cameraWifiQuality.resolution, CameraResolution.p1080);
+      expect(current.cameraWifiQuality.fps, 60);
+      expect(current.cameraWifiQuality.bitrateKbps, 5000);
+      // モバイル回線側の設定は変更されない。
+      expect(current.cameraMobileQuality, kDefaultCameraMobileQuality);
+
+      // 非モバイル用の注記を表示し、回線自動切替の注記は出さない。
+      final note = find.text(l10n.voiceCameraQualityApplyNoteWifiOnly);
+      await tester.scrollUntilVisible(
+        note,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(note, findsOneWidget);
+      expect(find.text(l10n.voiceCameraQualityApplyNote), findsNothing);
     });
   });
 

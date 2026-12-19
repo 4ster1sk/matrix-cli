@@ -1426,7 +1426,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceCameraQualitySectionTitle => '配信画質';
 
   @override
-  String get voiceCameraNetworkWifi => 'Wi-Fi';
+  String get voiceCameraNetworkWifi => 'Wi-Fi（有線を含む）';
 
   @override
   String get voiceCameraNetworkMobile => 'モバイル回線';
@@ -1460,7 +1460,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get voiceCameraWifiHint => 'Wi-Fi 接続時の配信に適用されます';
+  String get voiceCameraWifiHint => 'Wi-Fi（有線を含む）接続時の配信に適用されます';
 
   @override
   String get voiceCameraMobileHint => 'モバイル回線（4G / 5G 等）での配信に適用されます';
@@ -1468,6 +1468,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get voiceCameraQualityApplyNote =>
       '接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートとフレームレート（引き下げ）は配信中も即時反映されます。解像度やフレームレートの引き上げは次回カメラ開始時から有効になります。';
+
+  @override
+  String get voiceCameraQualityApplyNoteWifiOnly =>
+      'ビットレートとフレームレート（引き下げ）は配信中も即時反映されます。解像度やフレームレートの引き上げは次回カメラ開始時から有効になります。';
 
   @override
   String get voiceCameraBackgroundNote => 'バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。';
