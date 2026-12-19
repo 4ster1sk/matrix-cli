@@ -11,6 +11,8 @@ import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
+import 'emoji_packs.dart';
+import 'emoji_packs_provider.dart';
 import 'message_actions.dart';
 import 'message_body.dart';
 import 'message_grouping.dart';
@@ -58,8 +60,17 @@ class MessageTile extends ConsumerStatefulWidget {
 
 class _MessageTileState extends ConsumerState<MessageTile> {
   bool _hover = false;
+  String? _senderEmotesText;
+  SenderEmoteSet? _senderEmotes;
 
   Event get event => widget.event;
+
+  SenderEmoteSet _senderEmotesOf(String? formattedText) {
+    final cached = _senderEmotes;
+    if (cached != null && _senderEmotesText == formattedText) return cached;
+    _senderEmotesText = formattedText;
+    return _senderEmotes = parseSenderEmotes(formattedText);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,6 +94,9 @@ class _MessageTileState extends ConsumerState<MessageTile> {
       widget.timeline,
       RelationshipTypes.edit,
     );
+    final emojiCatalog = ref.watch(emojiCatalogProvider(event.room.id));
+    // 送信者が formatted_body の img[data-mx-emoticon] で指定した画像を優先する。
+    final senderEmotes = _senderEmotesOf(display.formattedText);
 
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,7 +126,12 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             timeline: widget.timeline,
             eventId: replyId,
           ),
-        MessageBody(event: event, display: display),
+        MessageBody(
+          event: event,
+          display: display,
+          catalog: emojiCatalog,
+          senderEmotes: senderEmotes,
+        ),
         if (!widget.isGroupStart && edited)
           Text(l10n.chatEditedMarker, style: MvText.time),
         if (reactions.isNotEmpty) ...[
@@ -121,6 +140,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             event: event,
             timeline: widget.timeline,
             groups: reactions,
+            catalog: emojiCatalog,
             onPickMore: () => unawaited(actions.react(context)),
           ),
         ],

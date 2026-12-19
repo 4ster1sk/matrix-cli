@@ -29,6 +29,9 @@ const extraImportantStateEvents = {
   EventTypes.RoomPowerLevels,
   EventTypes.RoomTopic,
   EventTypes.RoomJoinRules,
+  // 開いていないルーム（特にスペース）の画像パックも読めるようにする。
+  AppConfig.imagePackEventType,
+  AppConfig.legacyRoomEmotesEventType,
 };
 
 class ClientManager {

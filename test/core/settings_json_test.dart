@@ -3,6 +3,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
+import 'package:sardry/features/settings/general_settings.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
 import 'package:sardry/features/voice/voice_models.dart';
@@ -192,6 +193,68 @@ void main() {
           reason: raw,
         );
       }
+    });
+  });
+
+  group('GeneralSettingsNotifier.build', () {
+    test('Map 以外の JSON や型が不正な imageAutoLoadMode は既定値になる', () async {
+      for (final raw in [
+        '{broken',
+        '[]',
+        '"text"',
+        'null',
+        '{"imageAutoLoadMode": 1}',
+        '{"imageAutoLoadMode": "unknown"}',
+        '{"imageAutoLoadMode": ["wifiOnly"]}',
+      ]) {
+        SharedPreferences.setMockInitialValues({'general_settings.v1': raw});
+        final c = ProviderContainer();
+        addTearDown(c.dispose);
+        expect(
+          (await c.read(generalSettingsProvider.future)).imageAutoLoadMode,
+          ImageAutoLoadMode.always,
+          reason: raw,
+        );
+      }
+    });
+
+    test('autoWatchVideoStreams は JSON 往復でき、欠落・型不正は既定値 false になる', () async {
+      const d = GeneralSettings();
+      expect(d.autoWatchVideoStreams, isFalse);
+
+      final enabled = d.copyWith(autoWatchVideoStreams: true);
+      expect(enabled.toJson()['autoWatchVideoStreams'], isTrue);
+      expect(
+        GeneralSettings.fromJson(enabled.toJson()).autoWatchVideoStreams,
+        isTrue,
+      );
+
+      for (final raw in [
+        '{}',
+        '{"imageAutoLoadMode": "wifiOnly"}',
+        '{"autoWatchVideoStreams": "true"}',
+        '{"autoWatchVideoStreams": 1}',
+        '{"autoWatchVideoStreams": null}',
+      ]) {
+        SharedPreferences.setMockInitialValues({'general_settings.v1': raw});
+        final c = ProviderContainer();
+        addTearDown(c.dispose);
+        expect(
+          (await c.read(generalSettingsProvider.future)).autoWatchVideoStreams,
+          isFalse,
+          reason: raw,
+        );
+      }
+
+      SharedPreferences.setMockInitialValues({
+        'general_settings.v1':
+            '{"imageAutoLoadMode": "never", "autoWatchVideoStreams": true}',
+      });
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      final loaded = await c.read(generalSettingsProvider.future);
+      expect(loaded.imageAutoLoadMode, ImageAutoLoadMode.never);
+      expect(loaded.autoWatchVideoStreams, isTrue);
     });
   });
 }

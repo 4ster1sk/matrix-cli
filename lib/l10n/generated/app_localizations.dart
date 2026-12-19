@@ -163,6 +163,12 @@ abstract class AppLocalizations {
   /// **'設定'**
   String get settingsTitle;
 
+  /// No description provided for @settingsSectionGeneral.
+  ///
+  /// In ja, this message translates to:
+  /// **'一般'**
+  String get settingsSectionGeneral;
+
   /// No description provided for @settingsSectionAccount.
   ///
   /// In ja, this message translates to:
@@ -336,6 +342,72 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'検証を開始できませんでした'**
   String get settingsSecurityVerifyStartFailed;
+
+  /// No description provided for @settingsGeneralImageLoadTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像の読み込み'**
+  String get settingsGeneralImageLoadTitle;
+
+  /// No description provided for @settingsGeneralImageLoadDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'チャット内の画像を自動で読み込む条件を設定します。'**
+  String get settingsGeneralImageLoadDescription;
+
+  /// No description provided for @imageAutoLoadAlwaysLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'常に自動で読み込む'**
+  String get imageAutoLoadAlwaysLabel;
+
+  /// No description provided for @imageAutoLoadAlwaysDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'Wi-Fi・モバイル回線を問わず画像を自動で読み込みます'**
+  String get imageAutoLoadAlwaysDescription;
+
+  /// No description provided for @imageAutoLoadWifiOnlyLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'Wi-Fi 接続時のみ自動で読み込む'**
+  String get imageAutoLoadWifiOnlyLabel;
+
+  /// No description provided for @imageAutoLoadWifiOnlyDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'モバイル回線では画像を自動で読み込まず、ボタンから表示します'**
+  String get imageAutoLoadWifiOnlyDescription;
+
+  /// No description provided for @imageAutoLoadNeverLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'自動で読み込まない'**
+  String get imageAutoLoadNeverLabel;
+
+  /// No description provided for @imageAutoLoadNeverDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'すべての回線で画像を自動で読み込まず、ボタンから表示します'**
+  String get imageAutoLoadNeverDescription;
+
+  /// No description provided for @settingsGeneralVoiceTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ボイスチャット'**
+  String get settingsGeneralVoiceTitle;
+
+  /// No description provided for @settingsGeneralAutoWatchVideoStreams.
+  ///
+  /// In ja, this message translates to:
+  /// **'映像配信が開始されたら自動で再生する'**
+  String get settingsGeneralAutoWatchVideoStreams;
+
+  /// No description provided for @settingsGeneralAutoWatchVideoStreamsSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話中に他の参加者が画面共有やカメラ配信を開始したときに、手動操作なしで視聴を開始します'**
+  String get settingsGeneralAutoWatchVideoStreamsSub;
 
   /// No description provided for @settingsChatSendKeyTitle.
   ///
@@ -1320,6 +1392,18 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'再試行'**
   String get chatAttachmentRetry;
+
+  /// No description provided for @chatImageLoadButton.
+  ///
+  /// In ja, this message translates to:
+  /// **'表示する'**
+  String get chatImageLoadButton;
+
+  /// 未読み込みの添付画像を手動で表示するボタン（ファイルサイズ併記）
+  ///
+  /// In ja, this message translates to:
+  /// **'表示する ({size})'**
+  String chatImageLoadButtonWithSize(String size);
 
   /// No description provided for @chatEncrypted.
   ///

@@ -47,6 +47,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsTitle => '設定';
 
   @override
+  String get settingsSectionGeneral => '一般';
+
+  @override
   String get settingsSectionAccount => 'アカウント';
 
   @override
@@ -137,6 +140,41 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsSecurityVerifyStartFailed => '検証を開始できませんでした';
+
+  @override
+  String get settingsGeneralImageLoadTitle => '画像の読み込み';
+
+  @override
+  String get settingsGeneralImageLoadDescription => 'チャット内の画像を自動で読み込む条件を設定します。';
+
+  @override
+  String get imageAutoLoadAlwaysLabel => '常に自動で読み込む';
+
+  @override
+  String get imageAutoLoadAlwaysDescription => 'Wi-Fi・モバイル回線を問わず画像を自動で読み込みます';
+
+  @override
+  String get imageAutoLoadWifiOnlyLabel => 'Wi-Fi 接続時のみ自動で読み込む';
+
+  @override
+  String get imageAutoLoadWifiOnlyDescription =>
+      'モバイル回線では画像を自動で読み込まず、ボタンから表示します';
+
+  @override
+  String get imageAutoLoadNeverLabel => '自動で読み込まない';
+
+  @override
+  String get imageAutoLoadNeverDescription => 'すべての回線で画像を自動で読み込まず、ボタンから表示します';
+
+  @override
+  String get settingsGeneralVoiceTitle => 'ボイスチャット';
+
+  @override
+  String get settingsGeneralAutoWatchVideoStreams => '映像配信が開始されたら自動で再生する';
+
+  @override
+  String get settingsGeneralAutoWatchVideoStreamsSub =>
+      '通話中に他の参加者が画面共有やカメラ配信を開始したときに、手動操作なしで視聴を開始します';
 
   @override
   String get settingsChatSendKeyTitle => 'メッセージ送信キー';
@@ -709,6 +747,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatAttachmentRetry => '再試行';
+
+  @override
+  String get chatImageLoadButton => '表示する';
+
+  @override
+  String chatImageLoadButtonWithSize(String size) {
+    return '表示する ($size)';
+  }
 
   @override
   String get chatEncrypted => '暗号化';
