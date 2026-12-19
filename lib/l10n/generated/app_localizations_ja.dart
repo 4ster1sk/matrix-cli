@@ -1138,6 +1138,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceCameraSwitchConfirmAction => '切り替える';
 
   @override
+  String get voiceCameraStartConfirmTitle => 'カメラを配信しますか？';
+
+  @override
+  String get voiceCameraStartConfirmBody => '通話中の参加者にカメラの映像が配信されます。';
+
+  @override
+  String get voiceCameraStartConfirmAction => '配信する';
+
+  @override
+  String get voiceCameraNotConnected => '通話に接続していないためカメラを配信できません';
+
+  @override
   String get voiceCameraDisabledTooltip => '設定でカメラが無効になっています';
 
   @override

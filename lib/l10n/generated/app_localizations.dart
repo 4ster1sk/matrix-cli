@@ -2095,6 +2095,30 @@ abstract class AppLocalizations {
   /// **'切り替える'**
   String get voiceCameraSwitchConfirmAction;
 
+  /// No description provided for @voiceCameraStartConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラを配信しますか？'**
+  String get voiceCameraStartConfirmTitle;
+
+  /// No description provided for @voiceCameraStartConfirmBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話中の参加者にカメラの映像が配信されます。'**
+  String get voiceCameraStartConfirmBody;
+
+  /// No description provided for @voiceCameraStartConfirmAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'配信する'**
+  String get voiceCameraStartConfirmAction;
+
+  /// No description provided for @voiceCameraNotConnected.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話に接続していないためカメラを配信できません'**
+  String get voiceCameraNotConnected;
+
   /// No description provided for @voiceCameraDisabledTooltip.
   ///
   /// In ja, this message translates to:
