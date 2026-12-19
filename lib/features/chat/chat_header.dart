@@ -27,7 +27,6 @@ class ChatHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final compact = isCompactLayout(context);
     final isDesktop = ref.watch(isDesktopPlatformProvider);
-    final nav = ref.watch(navProvider);
     final voice = isVoiceRoom(room);
     final title = room.getLocalizedDisplayname();
     return SizedBox(
@@ -96,7 +95,7 @@ class ChatHeader extends ConsumerWidget {
                 onPressed: () =>
                     ref.read(navProvider.notifier).setMainView(MainView.voice),
               ),
-            if (isDesktop && (compact || !nav.showRightPanel)) ...[
+            if (isDesktop) ...[
               if (voice) const SizedBox(width: 6),
               MembersToggle(onOpenMembers: compact ? onOpenMembers : null),
             ],

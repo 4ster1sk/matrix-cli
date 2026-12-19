@@ -6,10 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
-import 'package:sardry/app/responsive.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/core/client_manager.dart';
-import 'package:sardry/features/chat/members_toggle.dart';
 import 'package:sardry/features/shell/member_list.dart';
 import 'package:sardry/features/voice/voice_models.dart';
 import 'package:sardry/features/voice/voice_providers.dart';
@@ -90,7 +88,6 @@ Future<void> _pumpRightColumn(
   final container = ProviderContainer(
     overrides: [
       clientProvider.overrideWithValue(_client(room)),
-      isDesktopPlatformProvider.overrideWithValue(true),
       roomMembersProvider(_roomId).overrideWith((ref) async => const <User>[]),
       voiceCallStateProvider.overrideWith(
         (ref) => Stream.value(const VoiceCallState()),
@@ -147,7 +144,7 @@ void main() {
   });
 
   group('RightColumn', () {
-    testWidgets('デスクトップではヘッダーにメンバータイトルとトグルを表示する', (tester) async {
+    testWidgets('ヘッダーにメンバータイトルを表示する', (tester) async {
       await _pumpRightColumn(
         tester,
         room: _room(),
@@ -155,17 +152,12 @@ void main() {
       );
 
       expect(find.text(l10n.shellMembersTab), findsOneWidget);
-      expect(find.byType(MembersToggle), findsOneWidget);
-      final toggleRect = tester.getRect(find.byType(MembersToggle));
-      final columnRect = tester.getRect(find.byType(RightColumn));
-      expect(columnRect.right - toggleRect.right, closeTo(11, 0.1));
     });
 
-    testWidgets('コンパクトレイアウトではヘッダーにメンバートグルを表示しない', (tester) async {
+    testWidgets('コンパクトレイアウトでもヘッダーにメンバータイトルを表示する', (tester) async {
       await _pumpRightColumn(tester, room: _room(), size: const Size(800, 700));
 
       expect(find.text(l10n.shellMembersTab), findsOneWidget);
-      expect(find.byType(MembersToggle), findsNothing);
     });
   });
 

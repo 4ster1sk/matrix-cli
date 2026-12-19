@@ -98,7 +98,7 @@ void main() {
     expect(headerRect.right - toggleRect.right, closeTo(12, 0.1));
   });
 
-  testWidgets('デスクトップで右パネルが開いているときはヘッダーにメンバーボタンを表示しない', (tester) async {
+  testWidgets('デスクトップで右パネルが開いていてもチャットヘッダー右端にメンバーボタンを表示する', (tester) async {
     await _pumpChatHeader(
       tester,
       room: _room(),
@@ -106,7 +106,10 @@ void main() {
       showRightPanel: true,
     );
 
-    expect(find.byType(MembersToggle), findsNothing);
+    expect(find.byType(MembersToggle), findsOneWidget);
+    final headerRect = tester.getRect(find.byType(ChatHeader));
+    final toggleRect = tester.getRect(find.byType(MembersToggle));
+    expect(headerRect.right - toggleRect.right, closeTo(12, 0.1));
   });
 
   testWidgets('デスクトップのコンパクトレイアウトではメンバーボタンを右端に表示しドロワーを開く', (tester) async {

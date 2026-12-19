@@ -6,12 +6,10 @@ import 'package:matrix/matrix.dart';
 
 import '../../app/l10n.dart';
 import '../../app/navigation.dart';
-import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/client_manager.dart';
-import '../chat/members_toggle.dart';
 import '../chat/thread_panel.dart';
 import '../spaces/space_tree.dart';
 import '../voice/voice_models.dart';
@@ -44,8 +42,6 @@ class RightColumn extends ConsumerWidget {
     final threadRootId = nav.threadRootId;
     final threadOpen =
         nav.rightPanel == RightPanel.thread && threadRootId != null;
-    final compact = isCompactLayout(context);
-    final isDesktop = ref.watch(isDesktopPlatformProvider);
     return SizedBox(
       width: threadOpen ? 380 : MvSize.memberList,
       child: Column(
@@ -83,7 +79,6 @@ class RightColumn extends ConsumerWidget {
                               style: MvText.header,
                             ),
                           ),
-                          if (isDesktop && !compact) const MembersToggle(),
                         ],
                       ),
                     ),
