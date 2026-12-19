@@ -1330,6 +1330,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceMicGain => 'マイク入力ゲイン';
 
   @override
+  String get voiceSoundEffectVolume => '効果音の音量';
+
+  @override
   String get voiceResetGain => '0.0 dB にリセット';
 
   @override

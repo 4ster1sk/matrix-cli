@@ -2443,6 +2443,12 @@ abstract class AppLocalizations {
   /// **'マイク入力ゲイン'**
   String get voiceMicGain;
 
+  /// No description provided for @voiceSoundEffectVolume.
+  ///
+  /// In ja, this message translates to:
+  /// **'効果音の音量'**
+  String get voiceSoundEffectVolume;
+
   /// No description provided for @voiceResetGain.
   ///
   /// In ja, this message translates to:

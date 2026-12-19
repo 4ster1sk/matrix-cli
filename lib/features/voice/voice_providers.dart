@@ -17,6 +17,7 @@ import 'broadcast_settings.dart';
 import 'ptt_service.dart';
 import 'voice_controller.dart';
 import 'voice_models.dart';
+import 'voice_sound_effect_player.dart';
 
 /// アプリ全体で 1 つの VoiceController。
 final voiceControllerProvider = Provider<VoiceController>((ref) {
@@ -24,11 +25,13 @@ final voiceControllerProvider = Provider<VoiceController>((ref) {
   final controller = VoiceController(
     client,
     l10n: () => ref.read(appLocalizationsProvider),
+    soundEffects: SoLoudVoiceSoundEffectPlayer(),
   );
   // 保存済みの配信音声設定（音量・ローカルミュート）およびユーザー別ノイズ除去設定を復元する。
   // 復元が参加より後に完了しても、購読済みトラックには再適用される。
   unawaited(controller.restoreStreamAudioPreferences());
   unawaited(controller.restoreParticipantNoiseSuppressionPreferences());
+  // dispose は効果音プレイヤー（flutter_soloud）の解放も行う。
   ref.onDispose(() => unawaited(controller.dispose()));
   return controller;
 });
