@@ -1,5 +1,6 @@
 // MxcImage 再試行・MvAvatar プロフィールフォールバック・音声参加者プロフィール更新（Issue #24）のテスト。
 
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,15 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../chat/attachment_cache_test_helpers.dart';
 
 class _MockClient extends Mock implements Client {}
+
+class _RecordingCacheManager extends Fake implements BaseCacheManager {
+  final removed = <String>[];
+
+  @override
+  Future<void> removeFile(String key) async {
+    removed.add(key);
+  }
+}
 
 void main() {
   setUpAll(() {
@@ -242,6 +252,176 @@ void main() {
       await tester.pump();
       expect(calls, 2);
       expect(find.text('IMG:https://example.org/media/ok'), findsOneWidget);
+    });
+
+    testWidgets('thumbnailMethod と animated でキャッシュキーが分かれる', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+
+      final keys = <String>[];
+      Widget image(ThumbnailMethod method, bool animated) => MxcImage(
+        uri: Uri.parse('mxc://example.org/shared'),
+        size: 20,
+        thumbnailMethod: method,
+        animated: animated,
+        resolveUri: (_, _, _) async =>
+            Uri.parse('https://example.org/media/shared'),
+        imageBuilder: (_, url, cacheKey, _, _, _) {
+          keys.add(cacheKey);
+          return Text(cacheKey);
+        },
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  image(ThumbnailMethod.crop, false),
+                  image(ThumbnailMethod.scale, false),
+                  image(ThumbnailMethod.scale, true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(keys.toSet(), hasLength(3));
+      expect(keys.any((k) => k.contains('#crop')), isTrue);
+      expect(keys.any((k) => k.contains('#scale')), isTrue);
+      expect(keys.any((k) => k.contains('-animated')), isTrue);
+    });
+
+    testWidgets('animated はサムネイル URI に animated=true を付ける', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.authenticatedMediaSupported())
+          .thenAnswer((_) async => false);
+
+      String? requested;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MxcImage(
+                uri: Uri.parse('mxc://example.org/emoji'),
+                size: 20,
+                thumbnailMethod: ThumbnailMethod.scale,
+                animated: true,
+                imageBuilder: (_, url, _, _, _, _) {
+                  requested = url;
+                  return Text(url);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(requested, isNotNull);
+      final query = Uri.parse(requested!).queryParameters;
+      expect(query['animated'], 'true');
+      expect(query['method'], 'scale');
+    });
+
+    testWidgets('cacheManager を渡すとエラー時のキャッシュ削除に removeFile を使う', (
+      tester,
+    ) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+      final manager = _RecordingCacheManager();
+      var renderCount = 0;
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MxcImage(
+                uri: Uri.parse('mxc://example.org/cached'),
+                size: 40,
+                cacheManager: manager,
+                placeholder: const Text('FALLBACK'),
+                retryDelay: (_) => const Duration(milliseconds: 50),
+                resolveUri: (_, _, _) async =>
+                    Uri.parse('https://example.org/media/cached'),
+                imageBuilder: (_, url, cacheKey, _, fallback, onError) {
+                  renderCount++;
+                  if (renderCount == 1) {
+                    onError();
+                    return fallback;
+                  }
+                  return Text('LOADED:$cacheKey');
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('FALLBACK'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pumpAndSettle();
+
+      expect(manager.removed, hasLength(1));
+      expect(manager.removed.single, contains('mxc://example.org/cached@'));
+      expect(find.textContaining('LOADED:'), findsOneWidget);
+    });
+
+    testWidgets('同じ cacheKey でも別の cacheManager なら重複排除しない', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+      final firstManager = _RecordingCacheManager();
+      final secondManager = _RecordingCacheManager();
+      final errored = <_RecordingCacheManager>{};
+
+      Widget image(_RecordingCacheManager manager) => MxcImage(
+        uri: Uri.parse('mxc://example.org/shared-evict'),
+        size: 40,
+        cacheManager: manager,
+        placeholder: const Text('FALLBACK'),
+        retryDelay: (_) => const Duration(milliseconds: 50),
+        resolveUri: (_, _, _) async =>
+            Uri.parse('https://example.org/media/shared-evict'),
+        imageBuilder: (_, url, cacheKey, _, fallback, onError) {
+          if (errored.add(manager)) onError();
+          return fallback;
+        },
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [image(firstManager), image(secondManager)],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.pump();
+
+      expect(firstManager.removed, hasLength(1));
+      expect(secondManager.removed, hasLength(1));
+      expect(firstManager.removed.single, secondManager.removed.single);
     });
   });
 

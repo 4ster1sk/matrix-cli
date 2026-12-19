@@ -42,6 +42,8 @@ class VoiceSettingsController {
     required void Function() rebuildParticipants,
     required VoiceCameraFacing? Function() activeOrStartingCameraFacing,
     required Future<void> Function(bool enabled) setCameraEnabled,
+    required bool Function() cameraActive,
+    required Future<void> Function(BroadcastSettings) applyCameraEncoding,
     required bool Function() screenShareSharing,
     required Future<void> Function(BroadcastSettings) applyScreenShareEncoding,
     Future<List<lk.MediaDevice>> Function()? audioInputs,
@@ -67,6 +69,8 @@ class VoiceSettingsController {
        _rebuildParticipants = rebuildParticipants,
        _activeOrStartingCameraFacing = activeOrStartingCameraFacing,
        _setCameraEnabled = setCameraEnabled,
+       _cameraActive = cameraActive,
+       _applyCameraEncoding = applyCameraEncoding,
        _screenShareSharing = screenShareSharing,
        _applyScreenShareEncoding = applyScreenShareEncoding,
        _audioInputs = audioInputs,
@@ -94,6 +98,8 @@ class VoiceSettingsController {
   final void Function() _rebuildParticipants;
   final VoiceCameraFacing? Function() _activeOrStartingCameraFacing;
   final Future<void> Function(bool enabled) _setCameraEnabled;
+  final bool Function() _cameraActive;
+  final Future<void> Function(BroadcastSettings) _applyCameraEncoding;
   final bool Function() _screenShareSharing;
   final Future<void> Function(BroadcastSettings) _applyScreenShareEncoding;
   final Future<List<lk.MediaDevice>> Function()? _audioInputs;
@@ -238,6 +244,15 @@ class VoiceSettingsController {
           log('voice').warning('カメラの自動停止に失敗しました', e, s);
         }),
       );
+    }
+    // カメラ配信中にビットレート設定が変わったら、現在の回線に対応する
+    // 送信エンコーディングへ即時反映する（解像度の変更は次回開始時）。
+    if (_cameraActive() &&
+        (prev.cameraWifiQuality.bitrateKbps !=
+                next.cameraWifiQuality.bitrateKbps ||
+            prev.cameraMobileQuality.bitrateKbps !=
+                next.cameraMobileQuality.bitrateKbps)) {
+      await _applyCameraEncoding(next);
     }
     // 画面共有中にフレームレート・ビットレートが変わったら、次回の開始を待たずに
     // 送信エンコーディングへ即時反映する。ただしネイティブのキャプチャ FPS は

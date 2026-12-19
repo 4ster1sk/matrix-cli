@@ -19,3 +19,11 @@ bool isCompactLayout(BuildContext context) =>
 final isDesktopPlatformProvider = Provider<bool>(
   (_) => !kIsWeb && (Platform.isLinux || Platform.isWindows),
 );
+
+/// モバイル（Android / iOS）で動作しているか。
+///
+/// ウィジェット内で `Platform` を直接見るとテストできないため、
+/// このプロバイダー経由で判定する（テストでは override する）。
+final isMobilePlatformProvider = Provider<bool>(
+  (_) => !kIsWeb && (Platform.isAndroid || Platform.isIOS),
+);

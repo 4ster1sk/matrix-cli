@@ -187,7 +187,7 @@ jobs:
           cache: gradle
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+          targets: aarch64-linux-android,x86_64-linux-android
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .fvmrc
@@ -209,7 +209,7 @@ jobs:
           chmod 600 "$RUNNER_TEMP/release.keystore"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
       - name: APK をビルド
-        run: flutter build apk --release --flavor nightly --split-per-abi --build-name=${{ env.MV_BUILD_DATE }} --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_CHANNEL=nightly "--dart-define=MV_APP_NAME=Sardry Nightly" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+        run: flutter build apk --release --flavor nightly --split-per-abi --target-platform android-arm64,android-x64 --build-name=${{ env.MV_BUILD_DATE }} --build-number=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_CHANNEL=nightly "--dart-define=MV_APP_NAME=Sardry Nightly" --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_NUMBER=${{ env.MV_BUILD_NUMBER }} --dart-define=MV_BUILD_SHA=${{ github.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -224,7 +224,6 @@ jobs:
             abi=""
             case "$base" in
               *-arm64-v8a-*) abi="-arm64-v8a" ;;
-              *-armeabi-v7a-*) abi="-armeabi-v7a" ;;
               *-x86_64-*) abi="-x86_64" ;;
             esac
             mv "$apk" "build/app/outputs/flutter-apk/sardry-v${version}${abi}.apk"

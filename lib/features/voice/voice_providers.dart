@@ -13,6 +13,7 @@ import 'package:matrix/matrix.dart';
 import '../../app/l10n.dart';
 import '../../core/client_manager.dart';
 import '../../platform/android_bluetooth_permission.dart';
+import '../settings/general_settings.dart';
 import 'audio_settings.dart';
 import 'broadcast_settings.dart';
 import 'ptt_service.dart';
@@ -25,6 +26,8 @@ final voiceControllerProvider = Provider<VoiceController>((ref) {
   final client = ref.watch(clientProvider);
   final controller = VoiceController(
     client,
+    autoWatchVideoStreams:
+        ref.read(generalSettingsProvider).value?.autoWatchVideoStreams ?? false,
     l10n: () => ref.read(appLocalizationsProvider),
     soundEffects: SoLoudVoiceSoundEffectPlayer(),
   );
@@ -186,6 +189,11 @@ final pttServiceProvider = Provider<PttService>((ref) {
 final voiceRuntimeProvider = Provider<void>((ref) {
   final voice = ref.watch(voiceControllerProvider);
   final service = ref.watch(pttServiceProvider);
+  final general = ref.watch(generalSettingsProvider).value;
+  if (general != null &&
+      voice.autoWatchVideoStreams != general.autoWatchVideoStreams) {
+    voice.setAutoWatchVideoStreams(general.autoWatchVideoStreams);
+  }
   final broadcast = ref.watch(broadcastSettingsProvider).value;
   if (broadcast != null && voice.broadcastSettings != broadcast) {
     unawaited(voice.updateBroadcastSettings(broadcast));

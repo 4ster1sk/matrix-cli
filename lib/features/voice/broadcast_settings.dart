@@ -1,8 +1,9 @@
 // 配信設定のモデルと永続化。
 //
 // カメラ配信の有効な向き・初期向きと、画面共有の解像度・フレームレート・
-// ビットレート・コーデックなどを保持する。画面共有のキャプチャ／
-// 配信オプションの構築もここに置き、UI から切り離した純粋な Dart として保つ。
+// ビットレート・コーデックなどを保持する。カメラ画質のモデルは
+// `camera_quality.dart` に分け、既存の import パスでも使えるよう export する。
+// 画面共有のオプション構築は `screen_share_options.dart` に置く。
 
 import 'dart:convert';
 
@@ -11,7 +12,10 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/logging.dart';
+import 'camera_quality.dart';
 import 'voice_models.dart';
+
+export 'camera_quality.dart';
 
 part 'broadcast_settings.freezed.dart';
 
@@ -130,6 +134,8 @@ class BroadcastSettings with _$BroadcastSettings {
     this.backCameraEnabled = true,
     this.frontCameraEnabled = true,
     this.defaultCameraFacing = VoiceCameraFacing.back,
+    this.cameraWifiQuality = kDefaultCameraWifiQuality,
+    this.cameraMobileQuality = kDefaultCameraMobileQuality,
     this.screenShareResolution = ScreenShareResolution.p1080,
     this.screenShareFps = kDefaultScreenShareFps,
     this.screenShareBitrateKbps = kDefaultScreenShareBitrateKbps,
@@ -146,6 +152,12 @@ class BroadcastSettings with _$BroadcastSettings {
 
   /// カメラ配信開始時の初期カメラ向き。
   final VoiceCameraFacing defaultCameraFacing;
+
+  /// Wi-Fi 接続時のカメラ配信画質。
+  final CameraQualityProfile cameraWifiQuality;
+
+  /// モバイル回線接続時のカメラ配信画質。
+  final CameraQualityProfile cameraMobileQuality;
 
   /// 画面共有の送信解像度。
   final ScreenShareResolution screenShareResolution;
@@ -185,10 +197,28 @@ class BroadcastSettings with _$BroadcastSettings {
     return null;
   }
 
+  /// 回線種別に対応するカメラ画質設定を返す。
+  CameraQualityProfile cameraQualityFor(CameraNetworkType network) =>
+      switch (network) {
+        CameraNetworkType.wifi => cameraWifiQuality,
+        CameraNetworkType.mobile => cameraMobileQuality,
+      };
+
+  /// 指定回線のカメラ画質設定を更新したコピーを返す。
+  BroadcastSettings withCameraQuality(
+    CameraNetworkType network,
+    CameraQualityProfile profile,
+  ) => switch (network) {
+    CameraNetworkType.wifi => copyWith(cameraWifiQuality: profile),
+    CameraNetworkType.mobile => copyWith(cameraMobileQuality: profile),
+  };
+
   BroadcastSettings copyWith({
     bool? backCameraEnabled,
     bool? frontCameraEnabled,
     VoiceCameraFacing? defaultCameraFacing,
+    CameraQualityProfile? cameraWifiQuality,
+    CameraQualityProfile? cameraMobileQuality,
     ScreenShareResolution? screenShareResolution,
     int? screenShareFps,
     int? screenShareBitrateKbps,
@@ -207,6 +237,10 @@ class BroadcastSettings with _$BroadcastSettings {
       backCameraEnabled: back,
       frontCameraEnabled: front,
       defaultCameraFacing: facing,
+      cameraWifiQuality: (cameraWifiQuality ?? this.cameraWifiQuality)
+          .clamped(),
+      cameraMobileQuality: (cameraMobileQuality ?? this.cameraMobileQuality)
+          .clamped(),
       screenShareResolution:
           screenShareResolution ?? this.screenShareResolution,
       screenShareFps: clampScreenShareFps(
@@ -244,6 +278,8 @@ class BroadcastSettings with _$BroadcastSettings {
     'backCameraEnabled': backCameraEnabled,
     'frontCameraEnabled': frontCameraEnabled,
     'defaultCameraFacing': defaultCameraFacing.name,
+    'cameraWifiQuality': cameraWifiQuality.toJson(),
+    'cameraMobileQuality': cameraMobileQuality.toJson(),
     'screenShareResolution': screenShareResolution.name,
     'screenShareFps': screenShareFps,
     'screenShareBitrateKbps': screenShareBitrateKbps,
@@ -262,6 +298,22 @@ class BroadcastSettings with _$BroadcastSettings {
       return null;
     }
 
+    CameraQualityProfile qualityField(
+      String key,
+      CameraQualityProfile defaults,
+    ) {
+      final v = json[key];
+      if (v == null) return defaults;
+      if (v is! Map) {
+        log('voice').fine('配信設定の $key の型が不正なため既定値を使います: ${v.runtimeType}');
+        return defaults;
+      }
+      return CameraQualityProfile.fromJson(
+        v.cast<String, Object?>(),
+        defaults: defaults,
+      );
+    }
+
     final backCameraEnabled =
         field<bool>('backCameraEnabled') ?? d.backCameraEnabled;
     final frontCameraEnabled =
@@ -278,6 +330,11 @@ class BroadcastSettings with _$BroadcastSettings {
       backCameraEnabled: backCameraEnabled,
       frontCameraEnabled: frontCameraEnabled,
       defaultCameraFacing: defaultCameraFacing,
+      cameraWifiQuality: qualityField('cameraWifiQuality', d.cameraWifiQuality),
+      cameraMobileQuality: qualityField(
+        'cameraMobileQuality',
+        d.cameraMobileQuality,
+      ),
       screenShareResolution: ScreenShareResolution.values.firstWhere(
         (r) => r.name == json['screenShareResolution'],
         orElse: () => d.screenShareResolution,
@@ -309,165 +366,47 @@ class BroadcastSettings with _$BroadcastSettings {
   int get hashCode => jsonEncode(toJson()).hashCode;
 }
 
-/// [lk.ScreenShareCaptureOptions] に画面共有独自の制約（解像度上限・カーソル）を足したもの。
+/// [BroadcastSettings] からカメラのキャプチャオプションを組み立てる。
 ///
-/// 親クラスは `sourceId` を `deviceId` として保持し、`toMediaConstraintsMap()` で
-/// desktop 向けの制約を組み立てる。ここでは flutter-webrtc のネイティブ実装が
-/// 実際に解釈する `mandatory.maxWidth` / `mandatory.maxHeight` と `cursor` を追加する。
-class MvScreenShareCaptureOptions extends lk.ScreenShareCaptureOptions {
-  const MvScreenShareCaptureOptions({
-    super.sourceId,
-    super.maxFrameRate,
-    super.params = lk.VideoParametersPresets.screenShareH1080FPS30,
-    super.captureScreenAudio,
-    super.useiOSBroadcastExtension,
-    super.preferCurrentTab,
-    super.selfBrowserSurface,
-    this.maxWidth,
-    this.maxHeight,
-    this.showCursor = true,
-  });
-
-  /// 送信解像度の上限（幅）。null なら制限なし。
-  final int? maxWidth;
-
-  /// 送信解像度の上限（高さ）。null なら制限なし。
-  final int? maxHeight;
-
-  /// キャプチャにマウスカーソルを含めるか。
-  final bool showCursor;
-
-  /// キャプチャ元の ID。親クラスの [deviceId] と同じ。
-  String? get sourceId => deviceId;
-
-  @override
-  Map<String, dynamic> toMediaConstraintsMap() {
-    final map = super.toMediaConstraintsMap();
-
-    // 親実装は desktop のときだけ deviceId を設定する。画面共有は desktop 専用なので
-    // ここでも同じ形（exact 指定）で明示する。
-    if (deviceId != null) {
-      map['deviceId'] = {'exact': deviceId};
-    }
-
-    // カーソル表示は Helper.setScreenCaptureCursor だとプロセス全体に効いてしまうため、
-    // キャプチャ単位の制約として渡す（ネイティブが "always" / "never" を解釈する）。
-    map['cursor'] = showCursor ? 'always' : 'never';
-
-    // 親の mandatory を残しつつ、フレームレートと解像度上限だけを整える。
-    final mandatory = <String, dynamic>{};
-    final parentMandatory = map['mandatory'];
-    if (parentMandatory is Map) {
-      mandatory.addAll(parentMandatory.cast<String, dynamic>());
-    }
-    // 親は maxFrameRate が null でも frameRate: null を入れるので一度落とし、
-    // 非 null かつ 0 でないときだけ設定し直す。
-    mandatory.remove('frameRate');
-    final frameRate = maxFrameRate;
-    if (frameRate != null && frameRate != 0) {
-      mandatory['frameRate'] = frameRate;
-    }
-    if (maxWidth != null) mandatory['maxWidth'] = maxWidth;
-    if (maxHeight != null) mandatory['maxHeight'] = maxHeight;
-    if (mandatory.isEmpty) {
-      map.remove('mandatory');
-    } else {
-      map['mandatory'] = mandatory;
-    }
-    return map;
-  }
-
-  /// `LocalVideoTrack.createScreenShareTracksWithAudio` は内部で
-  /// `copyWith(captureScreenAudio: true)` する。親の copyWith は親クラスを返して
-  /// 解像度上限とカーソル設定を落としてしまうため、ここで上書きして保持する。
-  @override
-  MvScreenShareCaptureOptions copyWith({
-    bool? useiOSBroadcastExtension,
-    bool? captureScreenAudio,
-    lk.VideoParameters? params,
-    String? sourceId,
-    double? maxFrameRate,
-    bool? preferCurrentTab,
-    String? selfBrowserSurface,
-    int? maxWidth,
-    int? maxHeight,
-    bool? showCursor,
-  }) => MvScreenShareCaptureOptions(
-    sourceId: sourceId ?? deviceId,
-    maxFrameRate: maxFrameRate ?? this.maxFrameRate,
-    params: params ?? this.params,
-    captureScreenAudio: captureScreenAudio ?? this.captureScreenAudio,
-    useiOSBroadcastExtension:
-        useiOSBroadcastExtension ?? this.useiOSBroadcastExtension,
-    preferCurrentTab: preferCurrentTab ?? this.preferCurrentTab,
-    selfBrowserSurface: selfBrowserSurface ?? this.selfBrowserSurface,
-    maxWidth: maxWidth ?? this.maxWidth,
-    maxHeight: maxHeight ?? this.maxHeight,
-    showCursor: showCursor ?? this.showCursor,
-  );
-}
-
-/// 選択した解像度に対応する LiveKit の [lk.VideoParameters] を返す。
-///
-/// 実際のビットレートとフレームレートは [buildScreenSharePublishOptions] の
-/// `screenShareEncoding` で上書きするため、ここではキャプチャの寸法を決める
-/// プリセットとしてだけ使う。
-lk.VideoParameters _screenShareVideoParameters(
-  ScreenShareResolution resolution,
-) => switch (resolution) {
-  // 元の解像度でもキャプチャ側の初期値は 1080p プリセットにしておく。
-  // ネイティブのキャプチャはモニターの実解像度で動き、上限制約も付けない。
-  ScreenShareResolution.source || ScreenShareResolution.p1080 =>
-    lk.VideoParametersPresets.screenShareH1080FPS30,
-  ScreenShareResolution.p480 => const lk.VideoParameters(
-    dimensions: lk.VideoDimensions(854, 480),
-    encoding: lk.VideoEncoding(maxBitrate: 1500 * 1000, maxFramerate: 30),
-  ),
-  ScreenShareResolution.p720 => lk.VideoParametersPresets.screenShareH720FPS15,
-  ScreenShareResolution.p1440 =>
-    lk.VideoParametersPresets.screenShareH1440FPS30,
-  ScreenShareResolution.p2160 =>
-    lk.VideoParametersPresets.screenShareH2160FPS30,
-};
-
-/// [BroadcastSettings] から画面共有のキャプチャオプションを組み立てる。
-MvScreenShareCaptureOptions buildScreenShareCaptureOptions(
+/// Android の flutter-webrtc は `frameRate: {'max': ...}`（Map 形式）の解析に
+/// 不具合があるため、[lk.CameraCaptureOptions.maxFrameRate] は指定せず、
+/// [lk.VideoParameters.encoding] の `maxFramerate`（数値）経由で渡す。
+lk.CameraCaptureOptions buildCameraCaptureOptions(
   BroadcastSettings settings, {
-  required String sourceId,
+  required VoiceCameraFacing facing,
+  CameraNetworkType network = CameraNetworkType.wifi,
 }) {
-  final resolution = settings.screenShareResolution;
-  return MvScreenShareCaptureOptions(
-    sourceId: sourceId,
-    maxFrameRate: clampScreenShareFps(settings.screenShareFps).toDouble(),
-    params: _screenShareVideoParameters(resolution),
-    captureScreenAudio: settings.screenShareAudioEnabled,
-    maxWidth: resolution.maxWidth,
-    maxHeight: resolution.maxHeight,
-    showCursor: settings.screenShareShowCursor,
+  final quality = settings.cameraQualityFor(network);
+  final bitrate = clampCameraBitrateKbps(quality.bitrateKbps) * 1000;
+  return lk.CameraCaptureOptions(
+    cameraPosition: facing == VoiceCameraFacing.front
+        ? lk.CameraPosition.front
+        : lk.CameraPosition.back,
+    params: lk.VideoParameters(
+      dimensions: quality.resolution.dimensions,
+      encoding: lk.VideoEncoding(maxBitrate: bitrate, maxFramerate: kCameraFps),
+    ),
   );
 }
 
-/// [BroadcastSettings] から画面共有の配信オプションを組み立てる。
+/// [BroadcastSettings] からカメラの配信オプションを組み立てる。
 ///
-/// 画面共有は解像度を優先し、帯域が詰まっても解像度を落としすぎないよう
-/// `maintainResolution` を指定する。シムキャストは使わない（1 本の高画質配信）。
-///
-/// LiveKit の backup codec は無効にする。VP8 以外では既定で有効になり、再生できない
-/// 視聴者がいると VP8 も並行してエンコードする（エンコーダーが 2 つ動く）ため。
-/// サーバーが受け付けないコーデックは livekit_client が自動で受け付けるものに切り替える。
-lk.VideoPublishOptions buildScreenSharePublishOptions(
-  BroadcastSettings settings,
-) => lk.VideoPublishOptions(
-  simulcast: false,
-  videoCodec: settings.screenShareCodec.name,
-  backupVideoCodec: const lk.BackupVideoCodec(enabled: false),
-  screenShareEncoding: lk.VideoEncoding(
-    maxBitrate:
-        clampScreenShareBitrateKbps(settings.screenShareBitrateKbps) * 1000,
-    maxFramerate: clampScreenShareFps(settings.screenShareFps),
-  ),
-  degradationPreference: lk.DegradationPreference.maintainResolution,
-);
+/// シムキャストを無効にして 1 本のストリームへ指定ビットレートを割り当て、
+/// 帯域低下時は解像度とフレームレートのバランスを取る `balanced` を指定する。
+lk.VideoPublishOptions buildCameraPublishOptions(
+  BroadcastSettings settings, {
+  CameraNetworkType network = CameraNetworkType.wifi,
+}) {
+  final quality = settings.cameraQualityFor(network);
+  return lk.VideoPublishOptions(
+    simulcast: false,
+    videoEncoding: lk.VideoEncoding(
+      maxBitrate: clampCameraBitrateKbps(quality.bitrateKbps) * 1000,
+      maxFramerate: kCameraFps,
+    ),
+    degradationPreference: lk.DegradationPreference.balanced,
+  );
+}
 
 /// [BroadcastSettings] を shared_preferences に保存する。
 class BroadcastSettingsStore {

@@ -41,6 +41,8 @@ VoiceSettingsController _createController({
     rebuildParticipants: () {},
     activeOrStartingCameraFacing: () => null,
     setCameraEnabled: (_) async {},
+    cameraActive: () => false,
+    applyCameraEncoding: (_) async {},
     screenShareSharing: () => false,
     applyScreenShareEncoding: (_) async {},
     audioInputs: audioInputs,
