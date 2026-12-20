@@ -850,6 +850,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatEmojiNoRecents => '最近使った絵文字はありません';
 
   @override
+  String get chatMentionRoomDescription => 'ルーム内の全員に通知';
+
+  @override
   String get chatSend => '送信';
 
   @override
@@ -1186,6 +1189,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceCameraSwitchConfirmAction => '切り替える';
 
   @override
+  String get voiceCameraStartConfirmTitle => 'カメラを配信しますか？';
+
+  @override
+  String get voiceCameraStartConfirmBody => '通話中の参加者にカメラの映像が配信されます。';
+
+  @override
+  String get voiceCameraStartConfirmAction => '配信する';
+
+  @override
+  String get voiceCameraNotConnected => '通話に接続していないためカメラを配信できません';
+
+  @override
   String get voiceCameraDisabledTooltip => '設定でカメラが無効になっています';
 
   @override
@@ -1444,7 +1459,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceCameraSettingsTitle => 'カメラ設定';
 
   @override
-  String get voiceCameraSettingsDescription => 'カメラ配信に使用するカメラと初期の向きを設定します。';
+  String get voiceCameraSettingsDescription => 'カメラ配信に使用するカメラと画質を設定します。';
 
   @override
   String get voiceCameraBackTitle => 'リアカメラ';
@@ -1469,6 +1484,49 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceCameraAllDisabledHint => 'すべてのカメラが無効のため配信できません';
+
+  @override
+  String get voiceCameraQualitySectionTitle => '配信画質';
+
+  @override
+  String get voiceCameraNetworkWifi => 'Wi-Fi（有線を含む）';
+
+  @override
+  String get voiceCameraNetworkMobile => 'モバイル回線';
+
+  @override
+  String get voiceCameraResolutionTitle => '解像度';
+
+  @override
+  String get voiceCameraResolution480 => '480p';
+
+  @override
+  String get voiceCameraResolution720 => '720p';
+
+  @override
+  String get voiceCameraResolution1080 => '1080p';
+
+  @override
+  String get voiceCameraBitrateTitle => 'ビットレート';
+
+  @override
+  String voiceCameraBitrateValue(int value) {
+    return '$value kbps';
+  }
+
+  @override
+  String get voiceCameraWifiHint => 'Wi-Fi（有線を含む）接続時の配信に適用されます';
+
+  @override
+  String get voiceCameraMobileHint => 'モバイル回線（4G / 5G 等）での配信に適用されます';
+
+  @override
+  String get voiceCameraQualityApplyNote =>
+      '接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。';
+
+  @override
+  String get voiceCameraQualityApplyNoteWifiOnly =>
+      'ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。';
 
   @override
   String get voiceCameraBackgroundNote => 'バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。';
@@ -1601,6 +1659,14 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String voiceScreenShareBitrateValue(int value) {
     return '$value kbps';
+  }
+
+  @override
+  String get voiceScreenShareBitrateAutoAction => 'おまかせ';
+
+  @override
+  String voiceScreenShareBitrateAutoTooltip(int value) {
+    return '解像度・フレームレート・コーデックに合わせた推奨値（$value kbps）に設定します';
   }
 
   @override

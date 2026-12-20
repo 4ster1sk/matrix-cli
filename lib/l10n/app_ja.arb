@@ -702,6 +702,7 @@
   "chatAttachFile": "ファイルを添付",
   "chatEmoji": "絵文字",
   "chatEmojiNoRecents": "最近使った絵文字はありません",
+  "chatMentionRoomDescription": "ルーム内の全員に通知",
   "chatSend": "送信",
   "chatSendWithShortcut": "送信 ({shortcut})",
   "@chatSendWithShortcut": {
@@ -880,6 +881,10 @@
   "voiceCameraSwitchConfirmToFront": "配信中の映像がフロントカメラに切り替わります。",
   "voiceCameraSwitchConfirmToBack": "配信中の映像がリアカメラに切り替わります。",
   "voiceCameraSwitchConfirmAction": "切り替える",
+  "voiceCameraStartConfirmTitle": "カメラを配信しますか？",
+  "voiceCameraStartConfirmBody": "通話中の参加者にカメラの映像が配信されます。",
+  "voiceCameraStartConfirmAction": "配信する",
+  "voiceCameraNotConnected": "通話に接続していないためカメラを配信できません",
   "voiceCameraDisabledTooltip": "設定でカメラが無効になっています",
   "voiceStatusConnected": "接続済み",
   "voiceStatusReconnecting": "再接続中",
@@ -1033,7 +1038,7 @@
   "voiceResetGain": "0.0 dB にリセット",
   "voiceMicGainUnsupported": "※ マイク入力ゲインは現在 Linux / Windows のみ対応しています",
   "voiceCameraSettingsTitle": "カメラ設定",
-  "voiceCameraSettingsDescription": "カメラ配信に使用するカメラと初期の向きを設定します。",
+  "voiceCameraSettingsDescription": "カメラ配信に使用するカメラと画質を設定します。",
   "voiceCameraBackTitle": "リアカメラ",
   "voiceCameraBackSub": "背面カメラでの配信を有効にする",
   "voiceCameraFrontTitle": "フロントカメラ",
@@ -1042,6 +1047,27 @@
   "voiceCameraFacingBack": "リア",
   "voiceCameraFacingFront": "フロント",
   "voiceCameraAllDisabledHint": "すべてのカメラが無効のため配信できません",
+  "voiceCameraQualitySectionTitle": "配信画質",
+  "voiceCameraNetworkWifi": "Wi-Fi（有線を含む）",
+  "voiceCameraNetworkMobile": "モバイル回線",
+  "voiceCameraResolutionTitle": "解像度",
+  "voiceCameraResolution480": "480p",
+  "voiceCameraResolution720": "720p",
+  "voiceCameraResolution1080": "1080p",
+  "voiceCameraBitrateTitle": "ビットレート",
+  "voiceCameraBitrateValue": "{value} kbps",
+  "@voiceCameraBitrateValue": {
+    "description": "ビットレートの表示形式（例: 3000 kbps）",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceCameraWifiHint": "Wi-Fi（有線を含む）接続時の配信に適用されます",
+  "voiceCameraMobileHint": "モバイル回線（4G / 5G 等）での配信に適用されます",
+  "voiceCameraQualityApplyNote": "接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。",
+  "voiceCameraQualityApplyNoteWifiOnly": "ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。",
   "voiceCameraBackgroundNote": "バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。",
   "voiceErrorCameraDisabled": "設定でカメラが無効になっています",
   "voiceErrorCameraPermissionDenied": "カメラの権限が許可されていません",
@@ -1102,6 +1128,16 @@
   "voiceScreenShareBitrateValue": "{value} kbps",
   "@voiceScreenShareBitrateValue": {
     "description": "画面共有のビットレートの現在値（ピッカー・設定画面）",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "voiceScreenShareBitrateAutoAction": "おまかせ",
+  "voiceScreenShareBitrateAutoTooltip": "解像度・フレームレート・コーデックに合わせた推奨値（{value} kbps）に設定します",
+  "@voiceScreenShareBitrateAutoTooltip": {
+    "description": "画面共有のビットレートおまかせボタンのツールチップ",
     "placeholders": {
       "value": {
         "type": "int"

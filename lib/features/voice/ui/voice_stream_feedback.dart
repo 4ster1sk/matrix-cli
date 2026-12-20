@@ -71,11 +71,47 @@ Future<void> confirmAndSwitchCamera(
 /// カメラの ON/OFF を実行し、失敗時は SnackBar で理由を表示する。
 ///
 /// 下部バーのカメラボタンとローカル配信タイルの停止（×）で共通に使う。
+/// 配信開始（ON）のときだけ確認ダイアログを出し、了承された場合に実行する。
+/// 配信停止（OFF）は誤操作防止の対象外なので確認せずに即時実行する。
 Future<void> setCameraEnabledWithFeedback(
   BuildContext context,
   WidgetRef ref,
   bool enabled,
 ) async {
+  if (enabled) {
+    final controller = ref.read(voiceControllerProvider);
+    final expectedRoomId = controller.state.roomId;
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.voiceCameraStartConfirmTitle),
+        content: Text(l10n.voiceCameraStartConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.voiceCameraStartConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    // ダイアログ表示中に切断・再接続・別ルーム移動・別操作が起きていることがある。
+    // 確認した時点の通話がまだ配信可能な状態かを再検証する。
+    final current = controller.state;
+    if (current.status != VoiceConnectionStatus.connected ||
+        current.roomId != expectedRoomId) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.voiceCameraNotConnected)),
+      );
+      return;
+    }
+    if (current.cameraEnabled || current.cameraBusy) return;
+  }
   try {
     await ref.read(voiceControllerProvider).setCameraEnabled(enabled);
   } on Object catch (e) {

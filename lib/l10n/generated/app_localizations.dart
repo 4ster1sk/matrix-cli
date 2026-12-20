@@ -1549,6 +1549,12 @@ abstract class AppLocalizations {
   /// **'最近使った絵文字はありません'**
   String get chatEmojiNoRecents;
 
+  /// No description provided for @chatMentionRoomDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'ルーム内の全員に通知'**
+  String get chatMentionRoomDescription;
+
   /// No description provided for @chatSend.
   ///
   /// In ja, this message translates to:
@@ -2167,6 +2173,30 @@ abstract class AppLocalizations {
   /// **'切り替える'**
   String get voiceCameraSwitchConfirmAction;
 
+  /// No description provided for @voiceCameraStartConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'カメラを配信しますか？'**
+  String get voiceCameraStartConfirmTitle;
+
+  /// No description provided for @voiceCameraStartConfirmBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話中の参加者にカメラの映像が配信されます。'**
+  String get voiceCameraStartConfirmBody;
+
+  /// No description provided for @voiceCameraStartConfirmAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'配信する'**
+  String get voiceCameraStartConfirmAction;
+
+  /// No description provided for @voiceCameraNotConnected.
+  ///
+  /// In ja, this message translates to:
+  /// **'通話に接続していないためカメラを配信できません'**
+  String get voiceCameraNotConnected;
+
   /// No description provided for @voiceCameraDisabledTooltip.
   ///
   /// In ja, this message translates to:
@@ -2638,7 +2668,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceCameraSettingsDescription.
   ///
   /// In ja, this message translates to:
-  /// **'カメラ配信に使用するカメラと初期の向きを設定します。'**
+  /// **'カメラ配信に使用するカメラと画質を設定します。'**
   String get voiceCameraSettingsDescription;
 
   /// No description provided for @voiceCameraBackTitle.
@@ -2688,6 +2718,84 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'すべてのカメラが無効のため配信できません'**
   String get voiceCameraAllDisabledHint;
+
+  /// No description provided for @voiceCameraQualitySectionTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'配信画質'**
+  String get voiceCameraQualitySectionTitle;
+
+  /// No description provided for @voiceCameraNetworkWifi.
+  ///
+  /// In ja, this message translates to:
+  /// **'Wi-Fi（有線を含む）'**
+  String get voiceCameraNetworkWifi;
+
+  /// No description provided for @voiceCameraNetworkMobile.
+  ///
+  /// In ja, this message translates to:
+  /// **'モバイル回線'**
+  String get voiceCameraNetworkMobile;
+
+  /// No description provided for @voiceCameraResolutionTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'解像度'**
+  String get voiceCameraResolutionTitle;
+
+  /// No description provided for @voiceCameraResolution480.
+  ///
+  /// In ja, this message translates to:
+  /// **'480p'**
+  String get voiceCameraResolution480;
+
+  /// No description provided for @voiceCameraResolution720.
+  ///
+  /// In ja, this message translates to:
+  /// **'720p'**
+  String get voiceCameraResolution720;
+
+  /// No description provided for @voiceCameraResolution1080.
+  ///
+  /// In ja, this message translates to:
+  /// **'1080p'**
+  String get voiceCameraResolution1080;
+
+  /// No description provided for @voiceCameraBitrateTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ビットレート'**
+  String get voiceCameraBitrateTitle;
+
+  /// ビットレートの表示形式（例: 3000 kbps）
+  ///
+  /// In ja, this message translates to:
+  /// **'{value} kbps'**
+  String voiceCameraBitrateValue(int value);
+
+  /// No description provided for @voiceCameraWifiHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'Wi-Fi（有線を含む）接続時の配信に適用されます'**
+  String get voiceCameraWifiHint;
+
+  /// No description provided for @voiceCameraMobileHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'モバイル回線（4G / 5G 等）での配信に適用されます'**
+  String get voiceCameraMobileHint;
+
+  /// No description provided for @voiceCameraQualityApplyNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。'**
+  String get voiceCameraQualityApplyNote;
+
+  /// No description provided for @voiceCameraQualityApplyNoteWifiOnly.
+  ///
+  /// In ja, this message translates to:
+  /// **'ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。'**
+  String get voiceCameraQualityApplyNoteWifiOnly;
 
   /// No description provided for @voiceCameraBackgroundNote.
   ///
@@ -2940,6 +3048,18 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'{value} kbps'**
   String voiceScreenShareBitrateValue(int value);
+
+  /// No description provided for @voiceScreenShareBitrateAutoAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'おまかせ'**
+  String get voiceScreenShareBitrateAutoAction;
+
+  /// 画面共有のビットレートおまかせボタンのツールチップ
+  ///
+  /// In ja, this message translates to:
+  /// **'解像度・フレームレート・コーデックに合わせた推奨値（{value} kbps）に設定します'**
+  String voiceScreenShareBitrateAutoTooltip(int value);
 
   /// No description provided for @voiceScreenShareAudioTitle.
   ///
