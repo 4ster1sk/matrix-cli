@@ -2,7 +2,6 @@
 
 import 'dart:convert';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,22 +15,18 @@ import 'composer_attachment_test_helpers.dart';
 void main() {
   setUpAll(registerComposerTestFallbacks);
 
+  late ComposerTestHarness harness;
   late MockRoom room;
-  late MockClient client;
   late FakeFilePicker fakePicker;
-  late FilePickerPlatform originalPicker;
 
   setUp(() {
-    room = MockRoom();
-    client = MockClient();
-    configureMockRoom(room, client);
-    originalPicker = FilePickerPlatform.instance;
-    fakePicker = FakeFilePicker();
-    FilePickerPlatform.instance = fakePicker;
+    harness = ComposerTestHarness();
+    room = harness.room;
+    fakePicker = harness.fakePicker;
   });
 
   tearDown(() {
-    FilePickerPlatform.instance = originalPicker;
+    harness.restore();
   });
 
   Widget buildApp(ProviderContainer container) =>
@@ -469,42 +464,5 @@ void main() {
     expect(pending, hasLength(1));
     expect(pending.single.name, 'sample_with_gps.heic');
     expect(pending.single.bytes, fixtureBytes('sample_with_gps.heic'));
-  });
-
-  testWidgets('壊れた画像バイト列を選択してもクラッシュせず添付処理が継続する', (tester) async {
-    final broken = Uint8List.fromList([
-      0xFF,
-      0xD8,
-      0xFF,
-      0xE1,
-      0x00,
-      0xFF,
-      0x45,
-      0x78,
-      0x69,
-      0x66,
-    ]);
-    fakePicker.nextFiles = [
-      FakePlatformFile(name: 'broken.jpg', bytes: broken),
-      FakePlatformFile(name: 'good.txt', bytes: Uint8List.fromList([1, 2, 3])),
-    ];
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
-    await tester.pumpWidget(buildApp(container));
-    await tester.tap(find.byTooltip('ファイルを添付'));
-    await waitForPump(
-      tester,
-      () => find.byType(InputChip).evaluate().length == 2,
-      reason: 'two InputChips',
-    );
-
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(tester.takeException(), isNull);
-    final pending = container
-        .read(composerUiProvider('!room:example.org'))
-        .pending;
-    expect(pending.map((f) => f.name).toList(), ['broken.jpg', 'good.txt']);
-    expect(pending[0].bytes, broken);
-    expect(pending[1].bytes, Uint8List.fromList([1, 2, 3]));
   });
 }

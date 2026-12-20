@@ -3,7 +3,6 @@
 import 'dart:convert';
 
 import 'package:desktop_drop/desktop_drop.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,22 +16,16 @@ import 'composer_attachment_test_helpers.dart';
 void main() {
   setUpAll(registerComposerTestFallbacks);
 
+  late ComposerTestHarness harness;
   late MockRoom room;
-  late MockClient client;
-  late FakeFilePicker fakePicker;
-  late FilePickerPlatform originalPicker;
 
   setUp(() {
-    room = MockRoom();
-    client = MockClient();
-    configureMockRoom(room, client);
-    originalPicker = FilePickerPlatform.instance;
-    fakePicker = FakeFilePicker();
-    FilePickerPlatform.instance = fakePicker;
+    harness = ComposerTestHarness();
+    room = harness.room;
   });
 
   tearDown(() {
-    FilePickerPlatform.instance = originalPicker;
+    harness.restore();
   });
 
   Widget buildApp(ProviderContainer container) =>

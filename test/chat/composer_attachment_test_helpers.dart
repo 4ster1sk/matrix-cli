@@ -1,6 +1,5 @@
 // Composer 添付テスト用の共通モック・ヘルパー。
 
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -16,24 +15,9 @@ import 'package:sardry/app/app.dart';
 import 'package:sardry/features/chat/composer.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 
-/// sardry_image_tools パッケージのテスト用フィクスチャを読み込む。
-///
-/// フィクスチャはライブラリ側の `test/fixtures/` にあり、git 依存でも
-/// パッケージのチェックアウトに含まれるため、package_config.json から
-/// パッケージルートを解決して読み込む。
-Uint8List fixtureBytes(String name) {
-  final packageConfigFile = File('.dart_tool/package_config.json');
-  final config =
-      jsonDecode(packageConfigFile.readAsStringSync()) as Map<String, dynamic>;
-  final packages = (config['packages'] as List<dynamic>)
-      .cast<Map<String, dynamic>>();
-  final package = packages.firstWhere((p) => p['name'] == 'sardry_image_tools');
-  final rootUri = package['rootUri'] as String;
-  final normalizedRoot = rootUri.endsWith('/') ? rootUri : '$rootUri/';
-  final packageRoot = packageConfigFile.absolute.uri.resolve(normalizedRoot);
-  final fixtureUri = packageRoot.resolve('test/fixtures/$name');
-  return File.fromUri(fixtureUri).readAsBytesSync();
-}
+/// アプリ側のテスト用フィクスチャを読み込む。
+Uint8List fixtureBytes(String name) =>
+    File('test/chat/fixtures/$name').readAsBytesSync();
 
 /// Isolate を使う前処理が完了するまで実時間を進めながら pump する。
 Future<void> waitForPump(
@@ -55,6 +39,10 @@ Future<void> waitForPump(
 class MockRoom extends Mock implements Room {}
 
 class MockClient extends Mock implements Client {}
+
+class MockEvent extends Mock implements Event {}
+
+class MockUser extends Mock implements User {}
 
 class FakeMatrixFile extends Fake implements MatrixFile {}
 
@@ -114,6 +102,24 @@ class FakeFilePicker extends Fake
   }) async {
     if (pickError != null) throw pickError!;
     return nextFiles;
+  }
+}
+
+/// Composer テスト用のモック Room / Client と FakeFilePicker を管理する。
+class ComposerTestHarness {
+  ComposerTestHarness() {
+    configureMockRoom(room, client);
+    originalPicker = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = fakePicker;
+  }
+
+  final MockRoom room = MockRoom();
+  final MockClient client = MockClient();
+  final FakeFilePicker fakePicker = FakeFilePicker();
+  late final FilePickerPlatform originalPicker;
+
+  void restore() {
+    FilePickerPlatform.instance = originalPicker;
   }
 }
 

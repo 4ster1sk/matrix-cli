@@ -70,7 +70,7 @@ extension _ComposerAttachments on _ComposerState {
   Future<void> _attachFiles(List<RawAttachment> files) async {
     if (files.isEmpty || !mounted) return;
     try {
-      final prepared = await prepareAttachmentsForComposer(
+      final prepared = await ref.read(attachmentPreprocessorProvider)(
         files,
         context: context,
         heicConverter: ref.read(heicConverterProvider),
@@ -81,6 +81,10 @@ extension _ComposerAttachments on _ComposerState {
       }
     } on Object catch (e, s) {
       log('chat').warning('添付ファイルの前処理に失敗しました', e, s);
+      if (!mounted) return;
+      rootMessengerKey.currentState?.showSnackBar(
+        SnackBar(content: Text(context.l10n.chatAttachPrepareFailed('$e'))),
+      );
     }
   }
 
