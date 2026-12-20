@@ -1,7 +1,6 @@
 // Issue #48: 通話参加時の初期ミュート設定（VoiceJoinMuteMode / AudioSettings / VoiceController / VoiceSettingsPage）のテスト。
 
 import 'dart:async';
-import 'dart:ui' show Locale;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
