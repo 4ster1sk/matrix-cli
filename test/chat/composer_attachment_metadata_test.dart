@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
 import 'package:sardry/features/chat/composer_ui_state.dart';
+import 'package:sardry/platform/heic_converter.dart';
 
 import 'composer_attachment_test_helpers.dart';
 
@@ -242,6 +243,88 @@ void main() {
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      container.read(composerUiProvider('!room:example.org')).pending,
+      isEmpty,
+    );
+  });
+
+  testWidgets('HEIC 変換後の JPEG が破損している場合は .jpg 名で確認され変換後バイトを添付する', (
+    tester,
+  ) async {
+    Future<Uint8List?> converter(Uint8List bytes, {int quality = 90}) async =>
+        brokenJpeg;
+    fakePicker.nextFiles = [
+      FakePlatformFile(
+        name: 'photo.heic',
+        bytes: fixtureBytes('sample_with_gps.heic'),
+      ),
+    ];
+    final container = ProviderContainer(
+      overrides: [heicConverterProvider.overrideWithValue(converter)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    await tester.tap(find.byTooltip('ファイルを添付'));
+    await waitForPump(
+      tester,
+      () => find.byType(AlertDialog).evaluate().isNotEmpty,
+      reason: 'AlertDialog',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('画像をそのまま添付しますか？'), findsOneWidget);
+    expect(
+      find.textContaining('「photo.jpg」から位置情報（GPS）などの EXIF 情報を削除できませんでした'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('そのまま添付'));
+    await tester.pumpAndSettle();
+    final pending = container
+        .read(composerUiProvider('!room:example.org'))
+        .pending;
+    expect(pending, hasLength(1));
+    expect(pending.single.name, 'photo.jpg');
+    expect(pending.single.bytes, brokenJpeg);
+  });
+
+  testWidgets('未変換 HEIC を除外した後のメタデータ失敗確認は他の添付が無いためキャンセル表示になる', (tester) async {
+    Future<Uint8List?> converter(Uint8List bytes, {int quality = 90}) async =>
+        null;
+    fakePicker.nextFiles = [
+      FakePlatformFile(
+        name: 'photo.heic',
+        bytes: fixtureBytes('sample_with_gps.heic'),
+      ),
+      FakePlatformFile(name: 'broken.jpg', bytes: brokenJpeg),
+    ];
+    final container = ProviderContainer(
+      overrides: [heicConverterProvider.overrideWithValue(converter)],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    await tester.tap(find.byTooltip('ファイルを添付'));
+    await waitForPump(
+      tester,
+      () => find.text('HEIC 画像をそのまま添付しますか？').evaluate().isNotEmpty,
+      reason: 'HEIC AlertDialog',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('HEIC を除外'), findsOneWidget);
+
+    await tester.tap(find.text('HEIC を除外'));
+    await waitForPump(
+      tester,
+      () => find.text('画像をそのまま添付しますか？').evaluate().isNotEmpty,
+      reason: 'metadata AlertDialog',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('画像を除外'), findsNothing);
+    expect(find.text('キャンセル'), findsOneWidget);
+
+    await tester.tap(find.text('キャンセル'));
+    await tester.pumpAndSettle();
     expect(
       container.read(composerUiProvider('!room:example.org')).pending,
       isEmpty,
