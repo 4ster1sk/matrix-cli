@@ -246,8 +246,8 @@ void main() {
       applyRemoteAudio: (identity, track, {required source}) async {},
       forgetPendingSid: (_) {},
       clearPendingForRoom: (_) {},
-      syncParticipant: (_, __) {},
-      syncPublication: (_, __, ___) {},
+      syncParticipant: (_, _) {},
+      syncPublication: (_, _, _) {},
       syncAllSubscriptions: () {},
       rebuildParticipants: () {},
       roomFactory: lkRoomFactory,
@@ -354,8 +354,12 @@ void main() {
       expect(appliedRooms, hasLength(1));
       expect(listeners, hasLength(1));
 
-      listeners.single(
-        lk.RoomDisconnectedEvent(reason: lk.DisconnectReason.duplicateIdentity),
+      await Future<void>.sync(
+        () => listeners.single(
+          lk.RoomDisconnectedEvent(
+            reason: lk.DisconnectReason.duplicateIdentity,
+          ),
+        ),
       );
       await secondApplied.future.timeout(const Duration(seconds: 2));
 

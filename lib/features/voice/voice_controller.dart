@@ -166,6 +166,7 @@ class VoiceController {
            isAudioBackendAvailable ?? (() => audioBackendAvailable),
        sessions = sessionManager ?? MatrixRtcSessionManager(client),
        _ownsSessions = sessionManager == null,
+       // ignore: prefer_initializing_formals
        _lkRoomFactory = lkRoomFactory {
     _state = VoiceCallState(inputMode: settings.inputMode);
     _audioOutput =
