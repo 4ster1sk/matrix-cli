@@ -1435,6 +1435,78 @@ abstract class AppLocalizations {
   /// **'ファイルを選択できませんでした: {error}'**
   String chatFilePickFailed(String error);
 
+  /// 添付ファイルの前処理に失敗したときの通知
+  ///
+  /// In ja, this message translates to:
+  /// **'添付ファイルを処理できませんでした: {error}'**
+  String chatAttachPrepareFailed(String error);
+
+  /// No description provided for @chatHeicAttachConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'HEIC 画像をそのまま添付しますか？'**
+  String get chatHeicAttachConfirmTitle;
+
+  /// 未変換 HEIC が 1 件のときの添付確認ダイアログ本文
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末では「{name}」を JPEG に変換できないため、位置情報（GPS）などの EXIF 情報を削除できません。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。'**
+  String chatHeicAttachConfirmMessageSingle(String name);
+
+  /// 未変換 HEIC が複数件のときの添付確認ダイアログ本文
+  ///
+  /// In ja, this message translates to:
+  /// **'この端末では位置情報（GPS）などの EXIF 情報を削除できない HEIC 画像が {count} 件含まれています（{names}）。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。'**
+  String chatHeicAttachConfirmMessageMultiple(int count, String names);
+
+  /// No description provided for @chatHeicAttachExcludeAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'HEIC を除外'**
+  String get chatHeicAttachExcludeAction;
+
+  /// No description provided for @chatMetadataStripConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像をそのまま添付しますか？'**
+  String get chatMetadataStripConfirmTitle;
+
+  /// メタデータ除去に失敗した画像が 1 件のときの添付確認ダイアログ本文
+  ///
+  /// In ja, this message translates to:
+  /// **'「{name}」から位置情報（GPS）などの EXIF 情報を削除できませんでした。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。'**
+  String chatMetadataStripConfirmMessageSingle(String name);
+
+  /// メタデータ除去に失敗した画像が複数件のときの添付確認ダイアログ本文
+  ///
+  /// In ja, this message translates to:
+  /// **'位置情報（GPS）などの EXIF 情報を削除できない画像が {count} 件含まれています（{names}）。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。'**
+  String chatMetadataStripConfirmMessageMultiple(int count, String names);
+
+  /// No description provided for @chatMetadataStripExcludeAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像を除外'**
+  String get chatMetadataStripExcludeAction;
+
+  /// 添付確認ダイアログで表示するファイル名が 3 件を超える場合の省略表示
+  ///
+  /// In ja, this message translates to:
+  /// **'{names} ほか {remaining} 件'**
+  String chatAttachConfirmNamesOverflow(String names, int remaining);
+
+  /// 添付確認ダイアログでファイル名を区切る文字
+  ///
+  /// In ja, this message translates to:
+  /// **'、'**
+  String get chatAttachConfirmNamesSeparator;
+
+  /// No description provided for @chatAttachConfirmAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'そのまま添付'**
+  String get chatAttachConfirmAction;
+
   /// メッセージ送信の失敗
   ///
   /// In ja, this message translates to:
@@ -1476,6 +1548,12 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'最近使った絵文字はありません'**
   String get chatEmojiNoRecents;
+
+  /// No description provided for @chatMentionRoomDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'ルーム内の全員に通知'**
+  String get chatMentionRoomDescription;
 
   /// No description provided for @chatSend.
   ///
@@ -2970,6 +3048,18 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'{value} kbps'**
   String voiceScreenShareBitrateValue(int value);
+
+  /// No description provided for @voiceScreenShareBitrateAutoAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'おまかせ'**
+  String get voiceScreenShareBitrateAutoAction;
+
+  /// 画面共有のビットレートおまかせボタンのツールチップ
+  ///
+  /// In ja, this message translates to:
+  /// **'解像度・フレームレート・コーデックに合わせた推奨値（{value} kbps）に設定します'**
+  String voiceScreenShareBitrateAutoTooltip(int value);
 
   /// No description provided for @voiceScreenShareAudioTitle.
   ///

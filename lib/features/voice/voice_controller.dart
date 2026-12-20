@@ -67,6 +67,7 @@ import 'package:meta/meta.dart';
 
 import '../../core/logging.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../platform/android_bluetooth_permission.dart';
 import 'audio_backend.dart';
 import 'audio_settings.dart';
 import 'broadcast_settings.dart';
@@ -111,12 +112,16 @@ export 'controller/voice_screen_share_controller.dart'
         desktopCaptureSourceTypes;
 
 /// リモート音声トラックの音量適用関数（テスト差し替え用）。
+///
+/// [volume] には知覚音量から変換済みのリニア振幅倍率（0.0〜2.0）が渡される。
 typedef RemoteAudioVolumeApplier = Future<void> Function(
   double volume,
   rtc.MediaStreamTrack track,
 );
 
 /// リモート音声トラックのノイズ除去適用関数（テスト差し替え用）。
+///
+/// [volume] には知覚音量から変換済みのリニア振幅倍率（0.0〜2.0）が渡される。
 typedef RemoteAudioNoiseSuppressionApplier = Future<bool> Function(
   bool enabled,
   rtc.MediaStreamTrack track, {
@@ -147,6 +152,7 @@ class VoiceController {
     VoiceSoundEffectPlayer? soundEffects,
     AppLocalizations Function()? l10n,
     VoiceAudioOutputController? audioOutput,
+    Future<bool> Function()? requestBluetoothPermission,
     bool Function()? isAudioBackendAvailable,
     @visibleForTesting lk.Room Function(lk.RoomOptions options)? lkRoomFactory,
   }) : _settings = settings,
@@ -162,6 +168,8 @@ class VoiceController {
        _applyRemoteNoiseSuppression =
            applyRemoteNoiseSuppression ??
            rtc.Helper.setRemoteAudioNoiseSuppression,
+       _requestBluetoothPermission =
+           requestBluetoothPermission ?? androidBluetoothPermission.request,
        _isAudioBackendAvailable =
            isAudioBackendAvailable ?? (() => audioBackendAvailable),
        sessions = sessionManager ?? MatrixRtcSessionManager(client),
@@ -319,6 +327,7 @@ class VoiceController {
       screenShareSharing: () => _screenShare.isSharing,
       applyScreenShareEncoding: _screenShare.applyEncoding,
       audioOutput: _audioOutput,
+      isAudioBackendAvailable: _isAudioBackendAvailable,
     );
     _participants = VoiceParticipantSyncController(
       builder: _participantBuilder,
@@ -403,6 +412,7 @@ class VoiceController {
   final bool _ownsHttp;
   final RemoteAudioVolumeApplier _applyRemoteVolume;
   final RemoteAudioNoiseSuppressionApplier _applyRemoteNoiseSuppression;
+  final Future<bool> Function() _requestBluetoothPermission;
   final bool Function() _isAudioBackendAvailable;
 
   AudioSettings _settings;
@@ -579,6 +589,13 @@ class VoiceController {
   }
 
   Future<void> _connect(int gen, Room room) async {
+    // Android 12+ では BLUETOOTH_CONNECT がないと Bluetooth ヘッドセットを
+    // 列挙できず、SCO も開始できない。拒否されても Bluetooth なしで続行する。
+    final bluetoothGranted = await _requestBluetoothPermission();
+    _checkGen(gen);
+    if (!bluetoothGranted) {
+      log('voice').info('BLUETOOTH_CONNECT が許可されていません。Bluetooth なしで続行します');
+    }
     if (!_isAudioBackendAvailable()) throw const NoAudioBackendException();
     final userId = client.userID;
     final deviceId = client.deviceID;

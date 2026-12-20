@@ -777,6 +777,54 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String chatAttachPrepareFailed(String error) {
+    return '添付ファイルを処理できませんでした: $error';
+  }
+
+  @override
+  String get chatHeicAttachConfirmTitle => 'HEIC 画像をそのまま添付しますか？';
+
+  @override
+  String chatHeicAttachConfirmMessageSingle(String name) {
+    return 'この端末では「$name」を JPEG に変換できないため、位置情報（GPS）などの EXIF 情報を削除できません。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。';
+  }
+
+  @override
+  String chatHeicAttachConfirmMessageMultiple(int count, String names) {
+    return 'この端末では位置情報（GPS）などの EXIF 情報を削除できない HEIC 画像が $count 件含まれています（$names）。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。';
+  }
+
+  @override
+  String get chatHeicAttachExcludeAction => 'HEIC を除外';
+
+  @override
+  String get chatMetadataStripConfirmTitle => '画像をそのまま添付しますか？';
+
+  @override
+  String chatMetadataStripConfirmMessageSingle(String name) {
+    return '「$name」から位置情報（GPS）などの EXIF 情報を削除できませんでした。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。';
+  }
+
+  @override
+  String chatMetadataStripConfirmMessageMultiple(int count, String names) {
+    return '位置情報（GPS）などの EXIF 情報を削除できない画像が $count 件含まれています（$names）。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。';
+  }
+
+  @override
+  String get chatMetadataStripExcludeAction => '画像を除外';
+
+  @override
+  String chatAttachConfirmNamesOverflow(String names, int remaining) {
+    return '$names ほか $remaining 件';
+  }
+
+  @override
+  String get chatAttachConfirmNamesSeparator => '、';
+
+  @override
+  String get chatAttachConfirmAction => 'そのまま添付';
+
+  @override
   String chatSendFailedWithError(String error) {
     return '送信できませんでした: $error';
   }
@@ -800,6 +848,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatEmojiNoRecents => '最近使った絵文字はありません';
+
+  @override
+  String get chatMentionRoomDescription => 'ルーム内の全員に通知';
 
   @override
   String get chatSend => '送信';
@@ -1608,6 +1659,14 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String voiceScreenShareBitrateValue(int value) {
     return '$value kbps';
+  }
+
+  @override
+  String get voiceScreenShareBitrateAutoAction => 'おまかせ';
+
+  @override
+  String voiceScreenShareBitrateAutoTooltip(int value) {
+    return '解像度・フレームレート・コーデックに合わせた推奨値（$value kbps）に設定します';
   }
 
   @override
