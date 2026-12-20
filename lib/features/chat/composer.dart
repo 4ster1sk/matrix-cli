@@ -19,6 +19,8 @@ import '../../app/app.dart';
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../core/logging.dart';
+import '../../platform/heic_converter.dart';
+import 'attachment_preprocessor.dart';
 import 'attachments.dart';
 import 'chat_settings.dart';
 import 'composer_state.dart';
@@ -30,6 +32,8 @@ import 'reactions.dart';
 import 'target_bar.dart';
 
 export 'pending_file.dart';
+
+part 'composer_attachments.dart';
 
 class Composer extends ConsumerStatefulWidget {
   const Composer({
@@ -279,67 +283,6 @@ class _ComposerState extends ConsumerState<Composer> {
     );
     _ui.clearMentionCandidates();
     _focus.requestFocus();
-  }
-
-  // ---- 添付 ----
-
-  Future<void> _pickFiles() async {
-    final l10n = context.l10n;
-    try {
-      final files = await FilePicker.pickFiles(
-        dialogTitle: l10n.chatChooseAttachFile,
-      );
-      if (!mounted || files.isEmpty) return;
-      final added = <PendingFile>[];
-      for (final f in files) {
-        try {
-          final bytes = await f.readAsBytes();
-          if (!mounted) return;
-          added.add(PendingFile(f.name, bytes));
-        } catch (e, s) {
-          log('chat').warning('選択したファイルを読めません: ${f.name}', e, s);
-          if (!mounted) return;
-          rootMessengerKey.currentState?.showSnackBar(
-            SnackBar(content: Text(l10n.chatFileReadFailed(f.name, '$e'))),
-          );
-        }
-      }
-      if (mounted) _ui.addPendingFiles(added);
-    } catch (e, s) {
-      log('chat').warning('ファイル選択に失敗しました', e, s);
-      if (!mounted) return;
-      rootMessengerKey.currentState?.showSnackBar(
-        SnackBar(content: Text(l10n.chatFilePickFailed('$e'))),
-      );
-    }
-  }
-
-  Future<void> _pasteImage() async {
-    try {
-      final image = await Pasteboard.image;
-      if (image == null || image.isEmpty) return;
-      if (!mounted) return;
-      _ui.addPending(
-        PendingFile(
-          'pasted_${DateTime.now().millisecondsSinceEpoch}.png',
-          image,
-        ),
-      );
-    } catch (e) {
-      log('chat').fine('クリップボードの画像を読めません: $e');
-    }
-  }
-
-  Future<void> _onDrop(DropDoneDetails details) async {
-    final added = <PendingFile>[];
-    for (final f in details.files) {
-      try {
-        added.add(PendingFile(f.name, await f.readAsBytes()));
-      } catch (e) {
-        log('chat').warning('ドロップしたファイルを読めません: ${f.name}', e);
-      }
-    }
-    if (mounted) _ui.finishDrop(added);
   }
 
   // ---- 送信 ----

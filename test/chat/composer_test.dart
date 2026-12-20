@@ -2,133 +2,39 @@
 
 import 'dart:async';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
-// ignore: depend_on_referenced_packages
-import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:sardry/app/app.dart';
-import 'package:sardry/features/chat/composer.dart';
+import 'package:sardry/features/chat/attachment_preprocessor.dart';
 import 'package:sardry/features/chat/composer_state.dart';
 import 'package:sardry/features/chat/mention_list.dart';
-import 'package:sardry/l10n/generated/app_localizations.dart';
 
-class _MockRoom extends Mock implements Room {}
-
-class _MockClient extends Mock implements Client {}
-
-class _MockEvent extends Mock implements Event {}
-
-class _MockUser extends Mock implements User {}
-
-class _FakeMatrixFile extends Fake implements MatrixFile {}
-
-class _FakeMatrixLocalizations extends Fake implements MatrixLocalizations {}
-
-final class _FakePlatformFile extends PlatformFile {
-  _FakePlatformFile({required this.name, this.bytes, this.readError});
-
-  @override
-  final String name;
-  final Uint8List? bytes;
-  final Object? readError;
-
-  @override
-  Uri get uri => Uri.file('/tmp/$name');
-
-  @override
-  Never get xFile => throw UnimplementedError();
-
-  @override
-  int? lengthSync() => bytes?.length;
-
-  @override
-  Future<int?> length() async => bytes?.length;
-
-  @override
-  Future<Uint8List> readAsBytes() async {
-    if (readError != null) throw readError!;
-    return bytes!;
-  }
-
-  @override
-  Stream<Uint8List> readAsByteStream() async* {
-    yield await readAsBytes();
-  }
-}
-
-class _FakeFilePicker extends Fake
-    with MockPlatformInterfaceMixin
-    implements FilePickerPlatform {
-  List<PlatformFile> nextFiles = const [];
-  Object? pickError;
-
-  @override
-  Future<List<PlatformFile>> pickFiles({
-    String? dialogTitle,
-    String? initialDirectory,
-    FileType type = FileType.any,
-    List<String>? allowedExtensions,
-    Function(FilePickerStatus)? onFileLoading,
-    int compressionQuality = 0,
-    AndroidOptions androidOptions = const AndroidOptions(),
-    DarwinOptions darwinOptions = const DarwinOptions(),
-    WindowsOptions windowsOptions = const WindowsOptions(),
-    LinuxOptions linuxOptions = const LinuxOptions(),
-    WebOptions webOptions = const WebOptions(),
-  }) async {
-    if (pickError != null) throw pickError!;
-    return nextFiles;
-  }
-}
+import 'composer_attachment_test_helpers.dart';
 
 void main() {
-  setUpAll(() {
-    registerFallbackValue(_FakeMatrixFile());
-    registerFallbackValue(_FakeMatrixLocalizations());
-  });
+  setUpAll(registerComposerTestFallbacks);
 
-  late _MockRoom room;
-  late _MockClient client;
-  late _FakeFilePicker fakePicker;
-  late FilePickerPlatform originalPicker;
+  late ComposerTestHarness harness;
+  late MockRoom room;
+  late FakeFilePicker fakePicker;
 
   setUp(() {
-    room = _MockRoom();
-    client = _MockClient();
-    when(() => room.id).thenReturn(const RoomId('!room:example.org'));
-    when(() => room.client).thenReturn(client);
-    when(() => room.canSendDefaultMessages).thenReturn(true);
-    when(() => room.encrypted).thenReturn(false);
-    when(() => room.getLocalizedDisplayname()).thenReturn('general');
-    when(() => room.getParticipants(any())).thenReturn([]);
-    when(() => room.requestParticipants(any(), any()))
-        .thenAnswer((_) async => []);
-    when(
-      () => room.canSendNotification(
-        any(),
-        notificationType: any(named: 'notificationType'),
-      ),
-    ).thenReturn(false);
-    when(() => client.userID).thenReturn(const UserId('@me:example.org'));
-    when(() => client.encryptionEnabled).thenReturn(true);
-
-    originalPicker = FilePickerPlatform.instance;
-    fakePicker = _FakeFilePicker();
-    FilePickerPlatform.instance = fakePicker;
+    harness = ComposerTestHarness();
+    room = harness.room;
+    fakePicker = harness.fakePicker;
   });
 
   tearDown(() {
-    FilePickerPlatform.instance = originalPicker;
+    harness.restore();
   });
 
-  _MockEvent mockEvent(String id, String body, {String senderName = 'Alice'}) {
-    final ev = _MockEvent();
-    final user = _MockUser();
+  MockEvent mockEvent(String id, String body, {String senderName = 'Alice'}) {
+    final ev = MockEvent();
+    final user = MockUser();
     when(() => user.calcDisplayname()).thenReturn(senderName);
     when(() => ev.eventId).thenReturn(EventId(id));
     when(() => ev.body).thenReturn(body);
@@ -144,18 +50,8 @@ void main() {
     return ev;
   }
 
-  Widget buildApp(ProviderContainer container) {
-    return UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        scaffoldMessengerKey: rootMessengerKey,
-        locale: const Locale('ja'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: Composer(room: room)),
-      ),
-    );
-  }
+  Widget buildApp(ProviderContainer container) =>
+      buildComposerApp(container, room);
 
   testWidgets('テキスト送信失敗時に本文と返信先が復元される', (tester) async {
     final replyEvent = mockEvent(r'$reply1', '元のメッセージ');
@@ -230,8 +126,8 @@ void main() {
 
   testWidgets('複数添付の 2 件目で失敗した場合、未送信の 2 件目と本文のみ復元される', (tester) async {
     fakePicker.nextFiles = [
-      _FakePlatformFile(name: 'first.png', bytes: Uint8List.fromList([1, 2])),
-      _FakePlatformFile(name: 'second.png', bytes: Uint8List.fromList([3, 4])),
+      FakePlatformFile(name: 'first.png', bytes: Uint8List.fromList([1, 2])),
+      FakePlatformFile(name: 'second.png', bytes: Uint8List.fromList([3, 4])),
     ];
 
     var callCount = 0;
@@ -275,7 +171,7 @@ void main() {
 
   testWidgets('送信成功時は本文と添付ファイルがクリアされる', (tester) async {
     fakePicker.nextFiles = [
-      _FakePlatformFile(name: 'ok.txt', bytes: Uint8List.fromList([65, 66])),
+      FakePlatformFile(name: 'ok.txt', bytes: Uint8List.fromList([65, 66])),
     ];
     when(
       () => room.sendFileEvent(
@@ -315,8 +211,8 @@ void main() {
 
   testWidgets('ファイル選択時に一部ファイル読込が失敗しても他ファイルは添付されエラー通知される', (tester) async {
     fakePicker.nextFiles = [
-      _FakePlatformFile(name: 'bad.bin', readError: Exception('read error')),
-      _FakePlatformFile(name: 'good.txt', bytes: Uint8List.fromList([7, 8, 9])),
+      FakePlatformFile(name: 'bad.bin', readError: Exception('read error')),
+      FakePlatformFile(name: 'good.txt', bytes: Uint8List.fromList([7, 8, 9])),
     ];
 
     final container = ProviderContainer();
@@ -373,7 +269,7 @@ void main() {
     final replyEvent = mockEvent(r'$reply1', '元のメッセージ');
     final completer = Completer<EventId?>();
     fakePicker.nextFiles = [
-      _FakePlatformFile(name: 'old.png', bytes: Uint8List.fromList([1, 2])),
+      FakePlatformFile(name: 'old.png', bytes: Uint8List.fromList([1, 2])),
     ];
     when(
       () => room.sendFileEvent(
@@ -402,7 +298,7 @@ void main() {
     // 送信中にユーザーが新しい本文と添付ファイルを追加する。
     await tester.enterText(find.byKey(const Key('composer.input')), '新しい入力');
     fakePicker.nextFiles = [
-      _FakePlatformFile(name: 'new.png', bytes: Uint8List.fromList([9, 9])),
+      FakePlatformFile(name: 'new.png', bytes: Uint8List.fromList([9, 9])),
     ];
     await tester.tap(find.byTooltip('ファイルを添付'));
     await tester.pumpAndSettle();
@@ -427,7 +323,7 @@ void main() {
   ) async {
     final replyEvent = mockEvent(r'$reply2', '返信対象');
     fakePicker.nextFiles = [
-      _FakePlatformFile(name: 'sent.png', bytes: Uint8List.fromList([1, 2])),
+      FakePlatformFile(name: 'sent.png', bytes: Uint8List.fromList([1, 2])),
     ];
     when(
       () => room.sendFileEvent(
@@ -476,7 +372,7 @@ void main() {
   testWidgets('空白のみの本文＋添付ありで失敗した場合、空白文字列や編集対象は復元されない', (tester) async {
     final editEvent = mockEvent(r'$edit2', '元本文');
     fakePicker.nextFiles = [
-      _FakePlatformFile(name: 'only_file.png', bytes: Uint8List.fromList([1])),
+      FakePlatformFile(name: 'only_file.png', bytes: Uint8List.fromList([1])),
     ];
     when(
       () => room.sendFileEvent(
@@ -532,9 +428,32 @@ void main() {
     expect(find.textContaining('ファイルを選択できませんでした'), findsOneWidget);
   });
 
+  testWidgets('添付前処理が例外を投げた場合 SnackBar でエラーを通知する', (tester) async {
+    fakePicker.nextFiles = [
+      FakePlatformFile(name: 'photo.jpg', bytes: Uint8List.fromList([1, 2, 3])),
+    ];
+    final container = ProviderContainer(
+      overrides: [
+        attachmentPreprocessorProvider.overrideWithValue(
+          (files, {required context, required heicConverter}) async =>
+              throw StateError('preprocess failed'),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(buildApp(container));
+    await tester.tap(find.byTooltip('ファイルを添付'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('添付ファイルを処理できませんでした'), findsOneWidget);
+    expect(find.textContaining('preprocess failed'), findsOneWidget);
+    expect(find.byType(InputChip), findsNothing);
+  });
+
   group('メンション補完', () {
-    _MockUser mockUser(String id, String displayName) {
-      final u = _MockUser();
+    MockUser mockUser(String id, String displayName) {
+      final u = MockUser();
       when(() => u.id).thenReturn(UserId(id));
       when(() => u.calcDisplayname()).thenReturn(displayName);
       when(() => u.avatarUrl).thenReturn(null);
