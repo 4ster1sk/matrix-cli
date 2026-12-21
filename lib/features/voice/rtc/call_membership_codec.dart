@@ -89,6 +89,7 @@ Map<String, Object?> buildRtcMembershipContent({
   String application = kCallApplication,
   String callId = kRoomCallId,
   String? intent = 'm.audio',
+  Map<String, Object?>? applicationData,
 }) {
   final published = <Map<String, Object?>>[];
   for (final t in transports) {
@@ -96,6 +97,7 @@ Map<String, Object?> buildRtcMembershipContent({
     if (!published.any((p) => deepEquals(p, j))) published.add(j);
   }
   return {
+    ...?applicationData,
     'application': {'type': application, 'intent': ?intent},
     'slot_id': '$application#$callId',
     'transports': {

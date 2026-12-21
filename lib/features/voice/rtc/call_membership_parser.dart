@@ -115,6 +115,8 @@ List<RtcTransport> _parseTransports(
 
 int? _int(Object? v) => v is int ? v : (v is num ? v.toInt() : null);
 
+bool _boolFlag(Map<String, Object?> data, String key) => data[key] == true;
+
 /// membershipData/session.ts の checkSessionsMembershipData。
 RtcCallMembership _parseSession(
   Map<String, Object?> data, {
@@ -172,6 +174,9 @@ RtcCallMembership _parseSession(
     callIntent: data['m.call.intent'] is String
         ? data['m.call.intent'] as String
         : null,
+    isMuted: _boolFlag(data, kSardryMutedField),
+    isDeafened: _boolFlag(data, kSableDeafenedField),
+    isStreaming: _boolFlag(data, kSableScreenSharingField),
   );
 }
 
@@ -230,6 +235,9 @@ List<RtcCallMembership> _parseLegacyArray(
         transports: List.unmodifiable(transports),
         membershipIdField: data['membershipID'] as String?,
         scope: data['scope'] is String ? data['scope'] as String : null,
+        isMuted: _boolFlag(data, kSardryMutedField),
+        isDeafened: _boolFlag(data, kSableDeafenedField),
+        isStreaming: _boolFlag(data, kSableScreenSharingField),
       ),
     );
   }
@@ -332,5 +340,8 @@ RtcCallMembership _parseRtc(
     transports: List.unmodifiable(transports),
     membershipIdField: m['id'] as String?,
     callIntent: intent is String ? intent : null,
+    isMuted: _boolFlag(data, kSardryMutedField),
+    isDeafened: _boolFlag(data, kSableDeafenedField),
+    isStreaming: _boolFlag(data, kSableScreenSharingField),
   );
 }
