@@ -111,6 +111,12 @@ dev_dependencies:
 flutter:
   generate: true
 
+  # macOS の依存管理は CocoaPods（macos/Podfile）に固定する。
+  # Swift Package Manager を有効にすると初回ビルドで Xcode プロジェクトが
+  # 自動書き換えされるため、Linux ホストでは検証できない現状では無効にする。
+  config:
+    enable-swift-package-manager: false
+
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
   # the material Icons class.
