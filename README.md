@@ -43,7 +43,7 @@ Android の arm64-v8a 向け Nightly は、自前の F-Droid リポジトリ `ht
 
 Linux 向け Nightly は、tar.gz に加えて Debian 12（bookworm）以降で使える `.deb`（amd64 / arm64）も配布しています。パッケージ名は `sardry-nightly` で、`sardry` などほかのチャンネルと並べてインストールできます。
 
-macOS 向け Nightly は、Apple Silicon と Intel の両方で動く universal ビルドの `.app` をまとめた dmg（`sardry-v<バージョン>-macos-universal.dmg`）で配布しています。dmg をマウントし、実行中の Sardry を終了してから `Sardry.app` を Applications にドラッグするとインストールできます（既存の Sardry がある場合は Finder が置き換えを確認します）。完了後は dmg をイジェクトしてください。macOS は PR / Nightly / Release で表示名とアプリ ID が共通（`Sardry` / `com.tomadoi.app.sardry`）のため、同じ Mac に複数チャンネルを並べて入れると上書きされます。アドホック署名のみで公証はしていないため、初回起動時に Gatekeeper の警告が出ます（システム設定 > プライバシーとセキュリティ から許可してください）。
+macOS 向け Nightly は、Apple Silicon（arm64）向けの `.app` をまとめた dmg（`sardry-v<バージョン>-macos-arm64.dmg`）で配布しています。dmg をマウントし、実行中の Sardry を終了してから `Sardry.app` を Applications にドラッグするとインストールできます（既存の Sardry がある場合は Finder が置き換えを確認します）。完了後は dmg をイジェクトしてください。Intel Mac では起動できません（Intel 向け universal 版の配布は終了しました）。macOS は PR / Nightly / Release で表示名とアプリ ID が共通（`Sardry` / `com.tomadoi.app.sardry`）のため、同じ Mac に複数チャンネルを並べて入れると上書きされます。アドホック署名のみで公証はしていないため、初回起動時に Gatekeeper の警告が出ます（システム設定 > プライバシーとセキュリティ から許可してください）。
 
 以前のアプリ（アプリ ID `dev.ast.matrixvoice`）からは自動更新されず、別アプリとしてインストールされます。ログイン状態や E2EE の鍵は引き継がれないため、必要なら先にバックアップし、旧アプリをアンインストールしてください。
 

@@ -311,7 +311,7 @@ jobs:
           echo "MV_BUILD_VERSION_NAME=$version" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: aarch64-apple-darwin
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: .fvmrc
@@ -329,7 +329,9 @@ jobs:
         shell: bash
         run: |
           : "${MV_BUILD_VERSION_NAME:?MV_BUILD_VERSION_NAME が未設定です}"
-          dmg="sardry-v${MV_BUILD_VERSION_NAME}-macos-universal.dmg"
+          dmg="sardry-v${MV_BUILD_VERSION_NAME}-macos-arm64.dmg"
+          archs="$(lipo -archs "build/macos/Build/Products/Release/Sardry.app/Contents/MacOS/Sardry")"
+          test "$archs" = "arm64"
           staging="$(mktemp -d)"
           mountpoint="$(mktemp -d)"
           trap 'hdiutil detach "$mountpoint" >/dev/null 2>&1 || true; rm -rf "$staging" "$mountpoint"' EXIT
@@ -345,6 +347,6 @@ jobs:
           test -L "$mountpoint/Applications"
       - uses: actions/upload-artifact@v4
         with:
-          name: sardry-pr-macos-universal
-          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-macos-universal.dmg
+          name: sardry-pr-macos-arm64
+          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-macos-arm64.dmg
           if-no-files-found: error
