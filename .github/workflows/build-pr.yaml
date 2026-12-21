@@ -298,3 +298,40 @@ jobs:
         with:
           name: sardry-pr-windows-x64
           path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-windows-x64.zip
+
+  build-macos:
+    needs: analyze-test
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: pubspec のバージョンを読む
+        shell: bash
+        run: |
+          version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          echo "MV_BUILD_VERSION_NAME=$version" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - name: macOS のアプリをビルド
+        shell: bash
+        run: |
+          flutter build macos --release \
+            --dart-define=MV_BUILD_CHANNEL=debug \
+            "--dart-define=MV_APP_NAME=Sardry Debug" \
+            "--dart-define=MV_BUILD_VERSION_NAME=${MV_BUILD_VERSION_NAME}" \
+            "--dart-define=MV_BUILD_SHA=${{ github.sha }}" \
+            "--dart-define=MV_BUILD_REPO=${{ github.repository }}"
+      - name: zip を作成
+        shell: bash
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            "build/macos/Build/Products/Release/Sardry.app" \
+            "sardry-v${MV_BUILD_VERSION_NAME}-macos-universal.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sardry-pr-macos-universal
+          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-macos-universal.zip

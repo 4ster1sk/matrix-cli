@@ -15,6 +15,7 @@
 - Flutter: `.fvmrc` で固定したバージョン（3.50.3）を使う。FVM があれば `fvm install`（SDK は FVM のキャッシュに入り、`.fvm/flutter_sdk` はそこへの symlink）、なければ `~/sdk/flutter` に同じバージョンを置く
 - Rust: rustup（`flutter_vodozemac` のビルドに必要）
 - Android SDK: `~/sdk/android`
+- macOS 向けビルド: Xcode と CocoaPods が必要。Apple 向け Rust ターゲット（`aarch64-apple-darwin` / `x86_64-apple-darwin`）を追加する。SPM は `pubspec.yaml` の `flutter: config: enable-swift-package-manager: false` で無効化し、`macos/Podfile` を正とする。Linux ホストでは macOS 向けにビルドできない（`flutter analyze` / `flutter test` は動く）
 
 ```bash
 # FVM を使わない環境（~/sdk/flutter）では先に PATH を通す
