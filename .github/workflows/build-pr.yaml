@@ -325,13 +325,26 @@ jobs:
             "--dart-define=MV_BUILD_VERSION_NAME=${MV_BUILD_VERSION_NAME}" \
             "--dart-define=MV_BUILD_SHA=${{ github.sha }}" \
             "--dart-define=MV_BUILD_REPO=${{ github.repository }}"
-      - name: zip を作成
+      - name: dmg を作成して検証
         shell: bash
         run: |
-          ditto -c -k --sequesterRsrc --keepParent \
+          : "${MV_BUILD_VERSION_NAME:?MV_BUILD_VERSION_NAME が未設定です}"
+          dmg="sardry-v${MV_BUILD_VERSION_NAME}-macos-universal.dmg"
+          staging="$(mktemp -d)"
+          mountpoint="$(mktemp -d)"
+          trap 'hdiutil detach "$mountpoint" >/dev/null 2>&1 || true; rm -rf "$staging" "$mountpoint"' EXIT
+          ditto \
             "build/macos/Build/Products/Release/Sardry.app" \
-            "sardry-v${MV_BUILD_VERSION_NAME}-macos-universal.zip"
+            "$staging/Sardry.app"
+          ln -s /Applications "$staging/Applications"
+          hdiutil create -volname "Sardry Debug" -srcfolder "$staging" \
+            -ov -format UDZO "$dmg"
+          hdiutil verify "$dmg"
+          hdiutil attach -nobrowse -readonly -mountpoint "$mountpoint" "$dmg"
+          test -d "$mountpoint/Sardry.app"
+          test -L "$mountpoint/Applications"
       - uses: actions/upload-artifact@v4
         with:
           name: sardry-pr-macos-universal
-          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-macos-universal.zip
+          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-macos-universal.dmg
+          if-no-files-found: error
