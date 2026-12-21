@@ -1,4 +1,5 @@
-// メッセージ通知（Linux: freedesktop 通知 / Windows: トースト / Android: 通知チャンネル）。
+// メッセージ通知（Linux: freedesktop 通知 / Windows: トースト /
+// macOS: 通知センター / Android: 通知チャンネル）。
 //
 // SDK の onNotification（プッシュルールで notify と判定された新着イベント）を受けて、
 // 設定・表示中のルーム・ウィンドウのフォーカスで絞り込んでから表示する。
@@ -70,6 +71,11 @@ class NotificationService {
                 appName: AppConfig.appName,
                 appUserModelId: AppConfig.channelPackageId,
                 guid: AppConfig.windowsNotificationGuid,
+              ),
+              macOS: const DarwinInitializationSettings(
+                requestAlertPermission: true,
+                requestSoundPermission: true,
+                requestBadgePermission: true,
               ),
             ),
             onDidReceiveNotificationResponse: (r) {
@@ -145,6 +151,7 @@ class NotificationService {
           windows: WindowsNotificationDetails(
             audio: sound ? null : WindowsNotificationAudio.silent(),
           ),
+          macOS: DarwinNotificationDetails(presentSound: sound),
         ),
       );
     } on Object catch (e, s) {
