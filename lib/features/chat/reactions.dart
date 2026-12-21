@@ -14,6 +14,10 @@ import 'package:matrix/matrix.dart';
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../app/ui_action.dart';
+import '../../app/widgets/mxc_image.dart';
+import 'custom_emoji_cache.dart';
+import 'custom_emoji_view.dart';
+import 'emoji_packs.dart';
 
 class ReactionGroup {
   ReactionGroup(this.key);
@@ -69,12 +73,14 @@ class ReactionChips extends StatelessWidget {
     required this.timeline,
     required this.groups,
     required this.onPickMore,
+    this.catalog,
   });
 
   final Event event;
   final Timeline timeline;
   final List<ReactionGroup> groups;
   final VoidCallback onPickMore;
+  final EmojiCatalog? catalog;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +96,7 @@ class ReactionChips extends StatelessWidget {
                 .join('、'),
             child: _ReactionPill(
               label: g.key,
+              catalog: catalog,
               count: g.count,
               mine: g.mine != null,
               onTap: () => unawaited(
@@ -115,16 +122,42 @@ class _ReactionPill extends StatelessWidget {
     required this.count,
     required this.mine,
     required this.onTap,
+    this.catalog,
   });
 
   final String label;
   final int count;
   final bool mine;
   final VoidCallback onTap;
+  final EmojiCatalog? catalog;
 
   @override
   Widget build(BuildContext context) {
-    final isUrl = label.startsWith('mxc://');
+    final mxc = label.startsWith('mxc://') ? Uri.tryParse(label) : null;
+    final Widget leading;
+    if (mxc != null && mxc.scheme == 'mxc') {
+      final known = catalog?.resolveByMxc(mxc);
+      leading = known != null
+          ? CustomEmoteImage.of(known, size: 18, tooltip: false)
+          : SizedBox(
+              width: 18,
+              height: 18,
+              child: MxcImage(
+                uri: mxc,
+                size: 18,
+                fit: BoxFit.contain,
+                thumbnailMethod: ThumbnailMethod.scale,
+                cacheManager: CustomEmojiCache.instance.manager,
+                placeholder: const Icon(
+                  Icons.image_outlined,
+                  size: 15,
+                  color: MvColors.textMuted,
+                ),
+              ),
+            );
+    } else {
+      leading = Text(label, style: const TextStyle(fontSize: 14));
+    }
     return Material(
       color: mine ? MvColors.accentSurface : MvColors.input,
       shape: StadiumBorder(
@@ -141,7 +174,7 @@ class _ReactionPill extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(isUrl ? '🖼' : label, style: const TextStyle(fontSize: 14)),
+              leading,
               const SizedBox(width: 6),
               Text(
                 '$count',

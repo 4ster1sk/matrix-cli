@@ -1,4 +1,4 @@
-// 設定画面（アカウント・暗号化・チャット・言語・音声・カメラ・画面共有・通知・ログアウト）。
+// 設定画面（一般・アカウント・暗号化・チャット・言語・音声・カメラ・画面共有・通知・ログアウト）。
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +14,7 @@ import '../voice/voice_providers.dart';
 import 'settings_about_section.dart';
 import 'settings_account_section.dart';
 import 'settings_chat_section.dart';
+import 'settings_general_section.dart';
 import 'settings_notification_section.dart';
 
 export 'settings_account_section.dart' show confirmLogout;
@@ -26,6 +27,7 @@ Future<void> openSettings(BuildContext context, {SettingsSection? section}) =>
     );
 
 enum SettingsSection {
+  general,
   account,
   security,
   chat,
@@ -46,7 +48,7 @@ class SettingsPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsPageState extends ConsumerState<SettingsPage> {
-  SettingsSection _section = SettingsSection.account;
+  SettingsSection _section = SettingsSection.general;
 
   @override
   void initState() {
@@ -83,7 +85,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     ];
     final initialSection = widget.initialSection;
     // 非対応プラットフォームのセクションが指定された場合は直接表示せず、
-    // 狭い画面ではメニュー一覧、広い画面ではアカウント節へフォールバックする。
+    // 狭い画面ではメニュー一覧、広い画面では一般節へフォールバックする。
     if (!wide && initialSection != null && isSupported(initialSection)) {
       // 狭い画面でセクション指定がある場合は、設定メニュー一覧を挟まず
       // 詳細ページを直接表示する（戻るボタンで呼び出し元へ戻る）。
@@ -101,7 +103,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     }
     final selected = sections.contains(_section)
         ? _section
-        : SettingsSection.account;
+        : SettingsSection.general;
     final nav = _Nav(
       selected: selected,
       sections: sections,
@@ -157,6 +159,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   }
 
   Widget _content(SettingsSection s) => switch (s) {
+    SettingsSection.general => const SettingsGeneralSection(),
     SettingsSection.account => const SettingsAccountSection(),
     SettingsSection.security => const SettingsSecuritySection(),
     SettingsSection.chat => const SettingsChatSection(),
@@ -172,6 +175,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 }
 
 String _titleOf(AppLocalizations l10n, SettingsSection s) => switch (s) {
+  SettingsSection.general => l10n.settingsSectionGeneral,
   SettingsSection.account => l10n.settingsSectionAccount,
   SettingsSection.security => l10n.settingsSectionSecurity,
   SettingsSection.chat => l10n.settingsSectionChat,
@@ -199,6 +203,7 @@ class _Nav extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     const icons = {
+      SettingsSection.general: Icons.tune,
       SettingsSection.account: Icons.person_outline,
       SettingsSection.security: Icons.lock_outline,
       SettingsSection.chat: Icons.chat_bubble_outline,

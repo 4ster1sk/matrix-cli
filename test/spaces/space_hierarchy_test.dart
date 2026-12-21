@@ -5,6 +5,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/spaces/space_actions.dart';
@@ -24,6 +26,8 @@ SpaceRoomsChunk$2 _room(String id, {String? name}) => SpaceRoomsChunk$2(
 
 void main() {
   late _MockClient client;
+  late CachedStreamController<({String roomId, StrippedStateEvent state})>
+  roomStateController;
 
   setUpAll(() {
     registerFallbackValue(const RoomId('!fallback:example.org'));
@@ -32,6 +36,13 @@ void main() {
 
   setUp(() {
     client = _MockClient();
+    roomStateController = CachedStreamController();
+    when(() => client.onRoomState).thenReturn(roomStateController);
+    when(() => client.getRoomById(any())).thenReturn(null);
+  });
+
+  tearDown(() async {
+    await roomStateController.close();
   });
 
   void stubPages(Map<String?, GetSpaceHierarchyResponse> pages) {
@@ -191,6 +202,19 @@ void main() {
 
     expect(requests, 1);
     expect(result.keys, {'!page1:example.org'});
+  });
+
+  test('1 ページ目から失敗した場合は例外を呼び出し側へ伝える', () async {
+    when(
+      () => client.getSpaceHierarchy(
+        any(),
+        maxDepth: any(named: 'maxDepth'),
+        limit: any(named: 'limit'),
+        from: any(named: 'from'),
+      ),
+    ).thenAnswer((_) async => throw Exception('server error'));
+
+    await expectLater(fetchSpaceHierarchy(client, _spaceId), throwsException);
   });
 
   test('プロバイダーは途中ページのエラーでも取得済みの結果を返す', () async {

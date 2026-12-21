@@ -9,7 +9,7 @@
 - 公開先（GitHub Pages のプロジェクトサイト）: <https://sardry-dev.github.io/sardry/>
 - リポジトリの `repo_url`: `https://sardry-dev.github.io/sardry/repo`
 - F-Droid で配布する APK: `arm64-v8a` のみ
-- それ以外の ABI（`armeabi-v7a`、`x86_64`）の APK は従来どおり GitHub Releases の `nightly` に置かれます
+- それ以外の ABI（`x86_64`）の APK は従来どおり GitHub Releases の `nightly` に置かれます
 
 `fdroidserver` は `repo_url` が `/repo` で終わることを要求するため、生成された `repo/` ディレクトリは Pages サイトの `/sardry/repo/` 以下にデプロイされます。
 
@@ -101,4 +101,4 @@ https://sardry-dev.github.io/sardry/repo
 - `publish-fdroid` は `publish-nightly` が `nightly` を公開した場合だけ実行されます。さらに Pages デプロイ直前に `origin` の `nightly` タグを取得し、タグが `$GITHUB_SHA` より新しい子孫コミットを指している場合は、古いビルドで Pages を上書きしないようにデプロイをスキップします。
 - GitHub Pages のデプロイは `concurrency.group: pages`（`cancel-in-progress: false`）で直列化しています。ただし、これだけで「後から始まった古いビルドが新しいビルドを上書きしない」ことまでは保証しないため、上記のタグの鮮度チェックで最新の `nightly` より古いビルドのデプロイを防いでいます。
 - このリポジトリは自前運用のため、公式の f-droid.org のような審査や一覧掲載はありません。APK のビルド元は GitHub 上の Sardry リポジトリで、Nightly の APK は Android リリース鍵で署名されています。
-- 配布対象は arm64-v8a のみです。32 ビット ARM や x86_64 の端末・エミュレーターでは、GitHub Releases の `nightly` から該当 ABI の APK を入手してください。
+- 配布対象は arm64-v8a のみです。x86_64（エミュレーターなど）向けの APK は GitHub Releases の `nightly` から入手してください。

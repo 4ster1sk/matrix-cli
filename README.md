@@ -16,7 +16,7 @@ Flutter で書かれ、Linux・Windows・Android で動きます。
 |---|---|
 | ログイン | OAuth 2.0（次世代認証 / MAS、MSC2964・2966）、SSO、パスワード。ホームサーバーは `.well-known` から自動で検出します。 |
 | 暗号化 | E2EE（vodozemac）、リカバリーキーの発行と復元、絵文字 SAS による端末の検証、クロス署名 |
-| チャット | Markdown、返信、編集、削除、リアクション、添付ファイル（D&D・画像の貼り付け）、スレッド、@メンションの補完、未読とメンションのバッジ |
+| チャット | Markdown、返信、編集、削除、リアクション、添付ファイル（D&D・画像の貼り付け）、スレッド、@メンションの補完、未読とメンションのバッジ、カスタム絵文字（画像パック）の表示 |
 | 通話 | ボイスチャンネル（`org.matrix.msc3417.call`）と通常ルームでの通話、メディアの E2EE、発話中の表示、参加者ごとの音量 |
 | 音声 | 入出力デバイスの選択、VAD（入力感度のゲート）、Push-to-Talk（グローバルホットキー）、ノイズ抑制・エコー抑制・自動ゲイン |
 | OS 連携 | トレイ常駐（ミュート・切断・終了）、デスクトップ通知、Android のフォアグラウンドサービス（通知からミュート・切断） |
@@ -38,7 +38,7 @@ Flutter で書かれ、Linux・Windows・Android で動きます。
 
 main の最新のコミットからビルドしたテスト版を、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）で配布しています。ダウンロードに GitHub のログインは要りません。Nightly は表示名 `Sardry Nightly`、アプリ ID `com.tomadoi.app.sardry.nightly` で、バージョンは `YYYY.MM.DD+<コミット数>` です。
 
-Android の arm64-v8a 向け Nightly は、自前の F-Droid リポジトリ `https://sardry-dev.github.io/sardry/repo` からもインストール・更新できます。F-Droid で配布するのは arm64-v8a のみで、それ以外の ABI は GitHub Releases の `nightly` に置かれます。設定と注意点は [docs/fdroid-repo.md](docs/fdroid-repo.md) を参照してください。
+Android の arm64-v8a 向け Nightly は、自前の F-Droid リポジトリ `https://sardry-dev.github.io/sardry/repo` からもインストール・更新できます。F-Droid で配布するのは arm64-v8a のみで、それ以外の ABI（x86_64）は GitHub Releases の `nightly` に置かれます。設定と注意点は [docs/fdroid-repo.md](docs/fdroid-repo.md) を参照してください。
 
 Linux 向け Nightly は、tar.gz に加えて Debian 12（bookworm）以降で使える `.deb`（amd64 / arm64）も配布しています。パッケージ名は `sardry-nightly` で、`sardry` などほかのチャンネルと並べてインストールできます。
 
@@ -83,3 +83,9 @@ WebRTC は、送信トラックがすべて無効になると、マイクの録�
 - 通話のメンバーシップは、Element Call と同じレガシー形式（`org.matrix.msc3401.call.member`）で送ります。新しい `m.rtc.member`（sticky events）は受信だけに対応しています。
 - LiveKit の JWT は `/sfu/get` を先に試し、だめなら `/get_token` を使います。Element Call の参加者を `user:device` の形で識別するためです。
 - OAuth のリダイレクトは、ループバックアドレス（`http://127.0.0.1:<port>`、RFC 8252）で受け取ります。
+
+## ライセンス
+
+Sardry は [GNU Affero General Public License v3.0](LICENSE)（AGPL-3.0）で配布しています。
+
+`lib/features/voice/rtc/` の一部は [matrix-js-sdk](https://github.com/matrix-org/matrix-js-sdk)（Apache License 2.0）や [Element Call](https://github.com/element-hq/element-call)（AGPL-3.0-only または商用ライセンス）を Dart に移植・参考にしたコードを含みます。Apache License 2.0 の全文は [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt)、帰属表示と移植元ファイルの一覧は [NOTICE](NOTICE) を参照してください。

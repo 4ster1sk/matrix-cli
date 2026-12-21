@@ -47,6 +47,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsTitle => '設定';
 
   @override
+  String get settingsSectionGeneral => '一般';
+
+  @override
   String get settingsSectionAccount => 'アカウント';
 
   @override
@@ -139,6 +142,45 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsSecurityVerifyStartFailed => '検証を開始できませんでした';
 
   @override
+  String get settingsGeneralImageLoadTitle => '画像の読み込み';
+
+  @override
+  String get settingsGeneralImageLoadDescription => 'チャット内の画像を自動で読み込む条件を設定します。';
+
+  @override
+  String get imageAutoLoadAlwaysLabel => '常に自動で読み込む';
+
+  @override
+  String get imageAutoLoadAlwaysDescription => 'Wi-Fi・モバイル回線を問わず画像を自動で読み込みます';
+
+  @override
+  String get imageAutoLoadWifiOnlyLabel => 'Wi-Fi 接続時のみ自動で読み込む';
+
+  @override
+  String get imageAutoLoadWifiOnlyDescription =>
+      'モバイル回線では画像を自動で読み込まず、ボタンから表示します';
+
+  @override
+  String get imageAutoLoadWifiOnlyMobileOnly =>
+      'モバイル端末（Android / iOS）でのみ選択できます';
+
+  @override
+  String get imageAutoLoadNeverLabel => '自動で読み込まない';
+
+  @override
+  String get imageAutoLoadNeverDescription => 'すべての回線で画像を自動で読み込まず、ボタンから表示します';
+
+  @override
+  String get settingsGeneralVoiceTitle => 'ボイスチャット';
+
+  @override
+  String get settingsGeneralAutoWatchVideoStreams => '映像配信が開始されたら自動で再生する';
+
+  @override
+  String get settingsGeneralAutoWatchVideoStreamsSub =>
+      '通話中に他の参加者が画面共有やカメラ配信を開始したときに、手動操作なしで視聴を開始します';
+
+  @override
   String get settingsChatSendKeyTitle => 'メッセージ送信キー';
 
   @override
@@ -198,6 +240,41 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAboutOpenSourceLicenses => 'オープンソースライセンス';
+
+  @override
+  String get settingsAboutCacheTitle => 'キャッシュ';
+
+  @override
+  String get settingsAboutCacheDescription =>
+      '画像などのキャッシュを保存しています。使用量は「使用量を計算」を押したときに計算します。';
+
+  @override
+  String get settingsAboutCacheUsageUncalculated => 'まだ計算していません';
+
+  @override
+  String get settingsAboutCacheUsageCalculating => '計算中…';
+
+  @override
+  String get settingsAboutCacheCalculate => '使用量を計算';
+
+  @override
+  String get settingsAboutCacheClear => 'キャッシュをクリア';
+
+  @override
+  String get settingsAboutCacheClearing => 'クリアしています…';
+
+  @override
+  String get settingsAboutCacheCleared => 'キャッシュをクリアしました';
+
+  @override
+  String settingsAboutCacheFailed(String error) {
+    return 'キャッシュをクリアできませんでした: $error';
+  }
+
+  @override
+  String settingsAboutCacheCalculateFailed(String error) {
+    return 'キャッシュの使用量を計算できませんでした: $error';
+  }
 
   @override
   String get shellWelcomeTitle => 'チャンネルを選んでください';
@@ -711,6 +788,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatAttachmentRetry => '再試行';
 
   @override
+  String get chatImageLoadButton => '表示する';
+
+  @override
+  String chatImageLoadButtonWithSize(String size) {
+    return '表示する ($size)';
+  }
+
+  @override
   String get chatEncrypted => '暗号化';
 
   @override
@@ -725,6 +810,54 @@ class AppLocalizationsJa extends AppLocalizations {
   String chatFilePickFailed(String error) {
     return 'ファイルを選択できませんでした: $error';
   }
+
+  @override
+  String chatAttachPrepareFailed(String error) {
+    return '添付ファイルを処理できませんでした: $error';
+  }
+
+  @override
+  String get chatHeicAttachConfirmTitle => 'HEIC 画像をそのまま添付しますか？';
+
+  @override
+  String chatHeicAttachConfirmMessageSingle(String name) {
+    return 'この端末では「$name」を JPEG に変換できないため、位置情報（GPS）などの EXIF 情報を削除できません。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。';
+  }
+
+  @override
+  String chatHeicAttachConfirmMessageMultiple(int count, String names) {
+    return 'この端末では位置情報（GPS）などの EXIF 情報を削除できない HEIC 画像が $count 件含まれています（$names）。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。';
+  }
+
+  @override
+  String get chatHeicAttachExcludeAction => 'HEIC を除外';
+
+  @override
+  String get chatMetadataStripConfirmTitle => '画像をそのまま添付しますか？';
+
+  @override
+  String chatMetadataStripConfirmMessageSingle(String name) {
+    return '「$name」から位置情報（GPS）などの EXIF 情報を削除できませんでした。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。';
+  }
+
+  @override
+  String chatMetadataStripConfirmMessageMultiple(int count, String names) {
+    return '位置情報（GPS）などの EXIF 情報を削除できない画像が $count 件含まれています（$names）。そのまま添付すると、位置情報などが含まれたまま送信される可能性があります。';
+  }
+
+  @override
+  String get chatMetadataStripExcludeAction => '画像を除外';
+
+  @override
+  String chatAttachConfirmNamesOverflow(String names, int remaining) {
+    return '$names ほか $remaining 件';
+  }
+
+  @override
+  String get chatAttachConfirmNamesSeparator => '、';
+
+  @override
+  String get chatAttachConfirmAction => 'そのまま添付';
 
   @override
   String chatSendFailedWithError(String error) {
@@ -750,6 +883,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatEmojiNoRecents => '最近使った絵文字はありません';
+
+  @override
+  String get chatMentionRoomDescription => 'ルーム内の全員に通知';
 
   @override
   String get chatSend => '送信';
@@ -1088,6 +1224,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceCameraSwitchConfirmAction => '切り替える';
 
   @override
+  String get voiceCameraStartConfirmTitle => 'カメラを配信しますか？';
+
+  @override
+  String get voiceCameraStartConfirmBody => '通話中の参加者にカメラの映像が配信されます。';
+
+  @override
+  String get voiceCameraStartConfirmAction => '配信する';
+
+  @override
+  String get voiceCameraNotConnected => '通話に接続していないためカメラを配信できません';
+
+  @override
   String get voiceCameraDisabledTooltip => '設定でカメラが無効になっています';
 
   @override
@@ -1346,7 +1494,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceCameraSettingsTitle => 'カメラ設定';
 
   @override
-  String get voiceCameraSettingsDescription => 'カメラ配信に使用するカメラと初期の向きを設定します。';
+  String get voiceCameraSettingsDescription => 'カメラ配信に使用するカメラと画質を設定します。';
 
   @override
   String get voiceCameraBackTitle => 'リアカメラ';
@@ -1371,6 +1519,49 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceCameraAllDisabledHint => 'すべてのカメラが無効のため配信できません';
+
+  @override
+  String get voiceCameraQualitySectionTitle => '配信画質';
+
+  @override
+  String get voiceCameraNetworkWifi => 'Wi-Fi（有線を含む）';
+
+  @override
+  String get voiceCameraNetworkMobile => 'モバイル回線';
+
+  @override
+  String get voiceCameraResolutionTitle => '解像度';
+
+  @override
+  String get voiceCameraResolution480 => '480p';
+
+  @override
+  String get voiceCameraResolution720 => '720p';
+
+  @override
+  String get voiceCameraResolution1080 => '1080p';
+
+  @override
+  String get voiceCameraBitrateTitle => 'ビットレート';
+
+  @override
+  String voiceCameraBitrateValue(int value) {
+    return '$value kbps';
+  }
+
+  @override
+  String get voiceCameraWifiHint => 'Wi-Fi（有線を含む）接続時の配信に適用されます';
+
+  @override
+  String get voiceCameraMobileHint => 'モバイル回線（4G / 5G 等）での配信に適用されます';
+
+  @override
+  String get voiceCameraQualityApplyNote =>
+      '接続中の回線（Wi-Fi / モバイル）に応じて自動切替され、ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。';
+
+  @override
+  String get voiceCameraQualityApplyNoteWifiOnly =>
+      'ビットレートは配信中も即時反映されます。解像度の変更は次回カメラ開始時から有効になります。';
 
   @override
   String get voiceCameraBackgroundNote => 'バックグラウンド遷移時はカメラを自動停止し、音声通話のみ継続します。';
@@ -1503,6 +1694,14 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String voiceScreenShareBitrateValue(int value) {
     return '$value kbps';
+  }
+
+  @override
+  String get voiceScreenShareBitrateAutoAction => 'おまかせ';
+
+  @override
+  String voiceScreenShareBitrateAutoTooltip(int value) {
+    return '解像度・フレームレート・コーデックに合わせた推奨値（$value kbps）に設定します';
   }
 
   @override

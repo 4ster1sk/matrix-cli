@@ -11,6 +11,7 @@ import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
 import 'package:sardry/features/chat/composer.dart';
 import 'package:sardry/features/settings/settings_page.dart';
+import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/voice_providers.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -18,6 +19,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _MockRoom extends Mock implements Room {}
 
 class _MockClient extends Mock implements Client {}
+
+/// 保存済み設定を読まずに既定値を返す（一般節は音声設定を watch するだけ）。
+class _FixedAudioSettingsNotifier extends AudioSettingsNotifier {
+  @override
+  Future<AudioSettings> build() async => const AudioSettings();
+}
 
 void main() {
   late _MockRoom room;
@@ -32,7 +39,15 @@ void main() {
     when(() => room.canSendDefaultMessages).thenReturn(true);
     when(() => room.encrypted).thenReturn(false);
     when(() => room.getLocalizedDisplayname()).thenReturn('general');
-    when(() => room.getParticipants()).thenReturn([]);
+    when(() => room.getParticipants(any())).thenReturn([]);
+    when(() => room.requestParticipants(any(), any()))
+        .thenAnswer((_) async => []);
+    when(
+      () => room.canSendNotification(
+        any(),
+        notificationType: any(named: 'notificationType'),
+      ),
+    ).thenReturn(false);
     when(() => client.userID).thenReturn(const UserId('@me:example.org'));
     when(() => client.encryptionEnabled).thenReturn(true);
     when(
@@ -263,6 +278,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         clientProvider.overrideWithValue(client),
+        audioSettingsProvider.overrideWith(_FixedAudioSettingsNotifier.new),
         // このファイルはチャット節のテストなので、ホスト OS によって画面共有の
         // 節が増えないよう明示的に無効にする。
         voiceScreenShareUiSupportedProvider.overrideWithValue(false),
@@ -315,6 +331,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         clientProvider.overrideWithValue(client),
+        audioSettingsProvider.overrideWith(_FixedAudioSettingsNotifier.new),
         // ホスト OS によって画面共有の節が増えないよう明示的に無効にする。
         voiceScreenShareUiSupportedProvider.overrideWithValue(false),
       ],

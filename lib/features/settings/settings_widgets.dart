@@ -13,6 +13,7 @@ class SettingsChoiceCard extends StatelessWidget {
     required this.onTap,
     this.subtitle,
     this.tapKey,
+    this.enabled = true,
   });
 
   final bool selected;
@@ -23,11 +24,15 @@ class SettingsChoiceCard extends StatelessWidget {
   /// タップ対象（InkWell）に付けるテスト用キー。
   final Key? tapKey;
 
+  /// 選択肢を選べるか。false の場合はタップ不可・無効表示になる。
+  final bool enabled;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 8),
     child: Semantics(
       checked: selected,
+      enabled: enabled,
       inMutuallyExclusiveGroup: true,
       child: Material(
         color: selected
@@ -40,7 +45,7 @@ class SettingsChoiceCard extends StatelessWidget {
         child: InkWell(
           key: tapKey,
           borderRadius: MvRadius.brLg,
-          onTap: onTap,
+          onTap: enabled ? onTap : null,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Row(
@@ -50,7 +55,11 @@ class SettingsChoiceCard extends StatelessWidget {
                       ? Icons.radio_button_checked
                       : Icons.radio_button_unchecked,
                   size: 20,
-                  color: selected ? MvColors.accentBright : MvColors.textMuted,
+                  color: !enabled
+                      ? MvColors.textMuted
+                      : selected
+                      ? MvColors.accentBright
+                      : MvColors.textMuted,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -59,14 +68,22 @@ class SettingsChoiceCard extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w600,
+                          color: enabled ? null : MvColors.textMuted,
                         ),
                       ),
                       if (subtitle != null) ...[
                         const SizedBox(height: 2),
-                        Text(subtitle!, style: MvText.handle),
+                        Text(
+                          subtitle!,
+                          style: enabled
+                              ? MvText.handle
+                              : MvText.handle.copyWith(
+                                  color: MvColors.textMuted,
+                                ),
+                        ),
                       ],
                     ],
                   ),

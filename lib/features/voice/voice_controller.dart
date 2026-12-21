@@ -67,6 +67,7 @@ import 'package:meta/meta.dart';
 
 import '../../core/logging.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../../platform/android_bluetooth_permission.dart';
 import 'audio_backend.dart';
 import 'audio_settings.dart';
 import 'broadcast_settings.dart';
@@ -98,7 +99,8 @@ import 'voice_error_format.dart';
 import 'voice_models.dart';
 import 'voice_sound_effect_player.dart';
 
-export 'controller/voice_camera_controller.dart' show CameraTrackFactory;
+export 'controller/voice_camera_controller.dart'
+    show CameraNetworkMonitor, CameraTrackFactory;
 export 'controller/voice_capture.dart';
 export 'controller/voice_screen_share_controller.dart'
     show
@@ -109,12 +111,16 @@ export 'controller/voice_screen_share_controller.dart'
         desktopCaptureSourceTypes;
 
 /// リモート音声トラックの音量適用関数（テスト差し替え用）。
+///
+/// [volume] には知覚音量から変換済みのリニア振幅倍率（0.0〜2.0）が渡される。
 typedef RemoteAudioVolumeApplier = Future<void> Function(
   double volume,
   rtc.MediaStreamTrack track,
 );
 
 /// リモート音声トラックのノイズ除去適用関数（テスト差し替え用）。
+///
+/// [volume] には知覚音量から変換済みのリニア振幅倍率（0.0〜2.0）が渡される。
 typedef RemoteAudioNoiseSuppressionApplier = Future<bool> Function(
   bool enabled,
   rtc.MediaStreamTrack track, {
@@ -126,6 +132,7 @@ class VoiceController {
     this.client, {
     AudioSettings settings = const AudioSettings(),
     BroadcastSettings broadcastSettings = const BroadcastSettings(),
+    bool autoWatchVideoStreams = false,
     http.Client? httpClient,
     MatrixRtcSessionManager? sessionManager,
     this.tokenEndpointOrder = const [
@@ -138,14 +145,19 @@ class VoiceController {
     RemoteAudioVolumeApplier? applyRemoteVolume,
     RemoteAudioNoiseSuppressionApplier? applyRemoteNoiseSuppression,
     CameraTrackFactory? cameraTrackFactory,
+    CameraNetworkMonitor? cameraNetworkMonitor,
     ScreenShareTracksFactory? screenShareTracksFactory,
     DesktopSourcesFetcher? desktopSourcesFetcher,
     VoiceSoundEffectPlayer? soundEffects,
     AppLocalizations Function()? l10n,
+    Future<bool> Function()? requestBluetoothPermission,
+    bool Function()? isAudioBackendAvailable,
   }) : _settings = settings,
        // 公開引数名を broadcastSettings に保つため、フィールドは非公開のまま初期化する。
        // ignore: prefer_initializing_formals
        _broadcastSettings = broadcastSettings,
+       // ignore: prefer_initializing_formals
+       _autoWatchVideoStreams = autoWatchVideoStreams,
        _l10n = l10n ?? (() => lookupAppLocalizations(const Locale('ja'))),
        _http = httpClient ?? http.Client(),
        _ownsHttp = httpClient == null,
@@ -153,6 +165,10 @@ class VoiceController {
        _applyRemoteNoiseSuppression =
            applyRemoteNoiseSuppression ??
            rtc.Helper.setRemoteAudioNoiseSuppression,
+       _requestBluetoothPermission =
+           requestBluetoothPermission ?? androidBluetoothPermission.request,
+       _isAudioBackendAvailable =
+           isAudioBackendAvailable ?? (() => audioBackendAvailable),
        sessions = sessionManager ?? MatrixRtcSessionManager(client),
        _ownsSessions = sessionManager == null {
     _state = VoiceCallState(inputMode: settings.inputMode);
@@ -166,6 +182,7 @@ class VoiceController {
     );
     _camera = VoiceCameraController(
       trackFactory: cameraTrackFactory ?? lk.LocalVideoTrack.createCameraTrack,
+      networkMonitor: cameraNetworkMonitor,
       room: () => _lkRoom,
       isConnected: () => _state.status == VoiceConnectionStatus.connected,
       generation: () => _generation,
@@ -298,8 +315,11 @@ class VoiceController {
       rebuildParticipants: _rebuildParticipants,
       activeOrStartingCameraFacing: () => _camera.activeOrStartingFacing,
       setCameraEnabled: _camera.setEnabled,
+      cameraActive: () => _camera.isActive,
+      applyCameraEncoding: _camera.applyEncoding,
       screenShareSharing: () => _screenShare.isSharing,
       applyScreenShareEncoding: _screenShare.applyEncoding,
+      isAudioBackendAvailable: _isAudioBackendAvailable,
     );
     _participants = VoiceParticipantSyncController(
       builder: _participantBuilder,
@@ -317,6 +337,7 @@ class VoiceController {
       room: () => _room,
       primaryLkRoom: () => _lkRoom,
       lkRooms: () => _allLkRooms,
+      settlingLkRooms: () => _subscriberSfuManager.settlingRooms,
       memberships: () => _session?.memberships ?? const <RtcCallMembership>[],
       membershipsForRoom: (room) => sessions.sessionFor(room).memberships,
       ownUserId: () => client.userID,
@@ -331,6 +352,7 @@ class VoiceController {
       effectiveNoiseSuppression: effectiveParticipantNoiseSuppression,
       migrateStreamAudioKeys: _audioControl.migrateStreamAudioKeys,
       syncTrackSubscriptions: _syncTrackSubscriptions,
+      autoWatchVideoStreams: () => _autoWatchVideoStreams,
       soundEffects: _soundEffects,
       notifyRoomChanged: (roomId) {
         if (!_roomChanged.isClosed) _roomChanged.add(roomId);
@@ -382,12 +404,22 @@ class VoiceController {
   final bool _ownsHttp;
   final RemoteAudioVolumeApplier _applyRemoteVolume;
   final RemoteAudioNoiseSuppressionApplier _applyRemoteNoiseSuppression;
+  final Future<bool> Function() _requestBluetoothPermission;
+  final bool Function() _isAudioBackendAvailable;
 
   AudioSettings _settings;
   AudioSettings get settings => _settings;
 
   BroadcastSettings _broadcastSettings;
   BroadcastSettings get broadcastSettings => _broadcastSettings;
+
+  bool _autoWatchVideoStreams;
+  bool get autoWatchVideoStreams => _autoWatchVideoStreams;
+
+  /// 通話中に新しく開始された映像配信を自動で視聴するかを設定する。
+  void setAutoWatchVideoStreams(bool enabled) {
+    _autoWatchVideoStreams = enabled;
+  }
 
   late VoiceCallState _state;
   VoiceCallState get state => _state;
@@ -545,7 +577,14 @@ class VoiceController {
   }
 
   Future<void> _connect(int gen, Room room) async {
-    if (!audioBackendAvailable) throw const NoAudioBackendException();
+    // Android 12+ では BLUETOOTH_CONNECT がないと Bluetooth ヘッドセットを
+    // 列挙できず、SCO も開始できない。拒否されても Bluetooth なしで続行する。
+    final bluetoothGranted = await _requestBluetoothPermission();
+    _checkGen(gen);
+    if (!bluetoothGranted) {
+      log('voice').info('BLUETOOTH_CONNECT が許可されていません。Bluetooth なしで続行します');
+    }
+    if (!_isAudioBackendAvailable()) throw const NoAudioBackendException();
     final userId = client.userID;
     final deviceId = client.deviceID;
     final homeserver = client.homeserver;
@@ -743,12 +782,15 @@ class VoiceController {
     _checkGen(gen);
     membership.onMembershipsChanged(session.memberships);
     _encryption?.onMembershipsUpdate();
-    _subscriberSfuManager.sync(gen, session.memberships);
+    _subscriberSfuManager.sync(gen, session.memberships, initialJoin: true);
 
     _emit(
       _state.copyWith(status: VoiceConnectionStatus.connected, error: null),
     );
     _rebuildParticipants();
+    _subscriptions.seedStreamBaseline(
+      _state.videoStreams.map((s) => s.streamId),
+    );
     _soundEffects.onConnected(
       streamIds: _state.videoStreams.map((s) => s.streamId),
       participantKeys: _state.participants.map((p) => p.key),
@@ -1199,13 +1241,24 @@ class VoiceController {
   @visibleForTesting
   void debugSetSessionForTest(MatrixRtcSession session) => _session = session;
 
-  /// テスト用: 接続成功相当として効果音の通話中状態を有効にする。
+  /// テスト用: 接続成功相当として効果音の通話中状態と自動視聴ベースラインを有効にする。
   @visibleForTesting
   void debugActivateSoundEffectsForTest() {
+    _subscriptions.seedStreamBaseline(
+      _state.videoStreams.map((s) => s.streamId),
+    );
     _soundEffects.onConnected(
       streamIds: _state.videoStreams.map((s) => s.streamId),
       participantKeys: _state.participants.map((p) => p.key),
       localParticipantKey: _ownParticipantKey,
+    );
+  }
+
+  /// テスト用: 現在の配信一覧を自動視聴のベースライン（参加前からの配信）として登録する。
+  @visibleForTesting
+  void debugSeedStreamBaselineForTest() {
+    _subscriptions.seedStreamBaseline(
+      _state.videoStreams.map((s) => s.streamId),
     );
   }
 

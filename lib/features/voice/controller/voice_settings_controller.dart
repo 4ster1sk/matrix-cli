@@ -42,8 +42,14 @@ class VoiceSettingsController {
     required void Function() rebuildParticipants,
     required VoiceCameraFacing? Function() activeOrStartingCameraFacing,
     required Future<void> Function(bool enabled) setCameraEnabled,
+    required bool Function() cameraActive,
+    required Future<void> Function(BroadcastSettings) applyCameraEncoding,
     required bool Function() screenShareSharing,
     required Future<void> Function(BroadcastSettings) applyScreenShareEncoding,
+    Future<List<lk.MediaDevice>> Function()? audioInputs,
+    Future<List<lk.MediaDevice>> Function()? audioOutputs,
+    Future<List<lk.MediaDevice>> Function()? enumerateAudioDevices,
+    bool Function()? isAudioBackendAvailable,
   }) : _settings = settings,
        _setSettings = setSettings,
        _broadcastSettings = broadcastSettings,
@@ -63,8 +69,15 @@ class VoiceSettingsController {
        _rebuildParticipants = rebuildParticipants,
        _activeOrStartingCameraFacing = activeOrStartingCameraFacing,
        _setCameraEnabled = setCameraEnabled,
+       _cameraActive = cameraActive,
+       _applyCameraEncoding = applyCameraEncoding,
        _screenShareSharing = screenShareSharing,
-       _applyScreenShareEncoding = applyScreenShareEncoding;
+       _applyScreenShareEncoding = applyScreenShareEncoding,
+       _audioInputs = audioInputs,
+       _audioOutputs = audioOutputs,
+       _enumerateAudioDevices = enumerateAudioDevices,
+       _isAudioBackendAvailable =
+           isAudioBackendAvailable ?? (() => audioBackendAvailable);
 
   final AudioSettings Function() _settings;
   final void Function(AudioSettings) _setSettings;
@@ -85,8 +98,14 @@ class VoiceSettingsController {
   final void Function() _rebuildParticipants;
   final VoiceCameraFacing? Function() _activeOrStartingCameraFacing;
   final Future<void> Function(bool enabled) _setCameraEnabled;
+  final bool Function() _cameraActive;
+  final Future<void> Function(BroadcastSettings) _applyCameraEncoding;
   final bool Function() _screenShareSharing;
   final Future<void> Function(BroadcastSettings) _applyScreenShareEncoding;
+  final Future<List<lk.MediaDevice>> Function()? _audioInputs;
+  final Future<List<lk.MediaDevice>> Function()? _audioOutputs;
+  final Future<List<lk.MediaDevice>> Function()? _enumerateAudioDevices;
+  final bool Function() _isAudioBackendAvailable;
 
   MvAudioCaptureOptions captureOptions() =>
       buildAudioCaptureOptions(_settings());
@@ -226,6 +245,15 @@ class VoiceSettingsController {
         }),
       );
     }
+    // カメラ配信中にビットレート設定が変わったら、現在の回線に対応する
+    // 送信エンコーディングへ即時反映する（解像度の変更は次回開始時）。
+    if (_cameraActive() &&
+        (prev.cameraWifiQuality.bitrateKbps !=
+                next.cameraWifiQuality.bitrateKbps ||
+            prev.cameraMobileQuality.bitrateKbps !=
+                next.cameraMobileQuality.bitrateKbps)) {
+      await _applyCameraEncoding(next);
+    }
     // 画面共有中にフレームレート・ビットレートが変わったら、次回の開始を待たずに
     // 送信エンコーディングへ即時反映する。ただしネイティブのキャプチャ FPS は
     // 開始時に固定されるため、フレームレートは開始時の値以下への引き下げのみ効く。
@@ -239,33 +267,44 @@ class VoiceSettingsController {
   }
 
   Future<lk.MediaDevice?> findDevice(String id, {required bool input}) async {
-    if (!audioBackendAvailable) return null;
-    final list = input
-        ? await lk.Hardware.instance.audioInputs()
-        : await lk.Hardware.instance.audioOutputs();
-    for (final d in list) {
-      if (d.deviceId == id) return d;
+    if (!_isAudioBackendAvailable()) return null;
+    try {
+      final list = input
+          ? await (_audioInputs ?? lk.Hardware.instance.audioInputs)()
+          : await (_audioOutputs ?? lk.Hardware.instance.audioOutputs)();
+      for (final d in list) {
+        if (d.deviceId == id) return d;
+      }
+    } on Object catch (e, s) {
+      log('voice').warning('音声デバイスの検索に失敗しました', e, s);
     }
     return null;
   }
 
   /// 入出力デバイスの一覧。
   Future<List<VoiceAudioDevice>> listAudioDevices() async {
-    if (!audioBackendAvailable) return const [];
-    final all = await lk.Hardware.instance.enumerateDevices();
-    return [
-      for (final d in all)
-        if (d.kind == 'audioinput' || d.kind == 'audiooutput')
-          VoiceAudioDevice(
-            id: d.deviceId,
-            label: d.label,
-            isInput: d.kind == 'audioinput',
-          ),
-    ];
+    if (!_isAudioBackendAvailable()) return const [];
+    try {
+      final all =
+          await (_enumerateAudioDevices ??
+              lk.Hardware.instance.enumerateDevices)();
+      return [
+        for (final d in all)
+          if (d.kind == 'audioinput' || d.kind == 'audiooutput')
+            VoiceAudioDevice(
+              id: d.deviceId,
+              label: d.label,
+              isInput: d.kind == 'audioinput',
+            ),
+      ];
+    } on Object catch (e, s) {
+      log('voice').warning('音声デバイスの列挙に失敗しました', e, s);
+      return const [];
+    }
   }
 
   /// デバイスの抜き差し。
-  Stream<void> get audioDevicesChanged => audioBackendAvailable
+  Stream<void> get audioDevicesChanged => _isAudioBackendAvailable()
       ? lk.Hardware.instance.onDeviceChange.stream.map((_) {})
       : const Stream<void>.empty();
 

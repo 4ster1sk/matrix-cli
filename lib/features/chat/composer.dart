@@ -19,6 +19,8 @@ import '../../app/app.dart';
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../core/logging.dart';
+import '../../platform/heic_converter.dart';
+import 'attachment_preprocessor.dart';
 import 'attachments.dart';
 import 'chat_settings.dart';
 import 'composer_state.dart';
@@ -30,6 +32,8 @@ import 'reactions.dart';
 import 'target_bar.dart';
 
 export 'pending_file.dart';
+
+part 'composer_attachments.dart';
 
 class Composer extends ConsumerStatefulWidget {
   const Composer({
@@ -54,6 +58,8 @@ class Composer extends ConsumerStatefulWidget {
 class _ComposerState extends ConsumerState<Composer> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
+  bool _requestedParticipants = false;
+  List<User>? _fetchedParticipants;
 
   String get _key => composerKey(widget.room.id, widget.threadRootId);
 
@@ -64,6 +70,15 @@ class _ComposerState extends ConsumerState<Composer> {
     super.initState();
     _controller.addListener(_updateMentions);
     _focus.onKeyEvent = _onKey;
+  }
+
+  @override
+  void didUpdateWidget(Composer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.room.id != widget.room.id) {
+      _requestedParticipants = false;
+      _fetchedParticipants = null;
+    }
   }
 
   @override
@@ -105,7 +120,9 @@ class _ComposerState extends ConsumerState<Composer> {
           (e.logicalKey == LogicalKeyboardKey.enter ||
               e.logicalKey == LogicalKeyboardKey.numpadEnter ||
               e.logicalKey == LogicalKeyboardKey.tab)) {
-        _insertMention(ui.mentionCandidates[ui.mentionIndex]);
+        if (e is KeyDownEvent) {
+          _insertMention(ui.mentionCandidates[ui.mentionIndex]);
+        }
         return KeyEventResult.handled;
       }
       if (e.logicalKey == LogicalKeyboardKey.escape) {
@@ -179,105 +196,93 @@ class _ComposerState extends ConsumerState<Composer> {
 
   // ---- メンション補完 ----
 
+  Future<void> _fetchParticipants() async {
+    final roomId = widget.room.id;
+    try {
+      final fetched = await widget.room.requestParticipants(const [
+        Membership.join,
+      ], true);
+      if (!mounted || widget.room.id != roomId) return;
+      _fetchedParticipants = fetched;
+      _updateMentions();
+    } catch (e, s) {
+      if (!mounted || widget.room.id != roomId) return;
+      _requestedParticipants = false;
+      log('chat').fine('メンション補完用のメンバー取得に失敗しました', e, s);
+    }
+  }
+
+  Iterable<User> _joinedParticipants() {
+    final byId = <String, User>{};
+    for (final u in _fetchedParticipants ?? const <User>[]) {
+      byId[u.id] = u;
+    }
+    for (final u in widget.room.getParticipants(const [Membership.join])) {
+      byId[u.id] = u;
+    }
+    return byId.values;
+  }
+
   void _updateMentions() {
     final sel = _controller.selection;
-    if (!sel.isValid || !sel.isCollapsed) {
+    final text = _controller.text;
+    if (!sel.isValid ||
+        !sel.isCollapsed ||
+        sel.baseOffset < 0 ||
+        sel.baseOffset > text.length) {
       _ui.clearMentionCandidates();
       return;
     }
-    final before = _controller.text.substring(0, sel.baseOffset);
+    final before = text.substring(0, sel.baseOffset);
     final m = RegExp(r'(?:^|\s)@([^\s@]*)$').firstMatch(before);
     if (m == null) {
       _ui.clearMentionCandidates();
       return;
     }
+    if (!_requestedParticipants) {
+      _requestedParticipants = true;
+      unawaited(_fetchParticipants());
+    }
     final q = m.group(1)!.toLowerCase();
-    final users = widget.room
-        .getParticipants()
-        .where((u) => u.id != widget.room.client.userID)
-        .where(
-          (u) =>
-              u.id.toLowerCase().contains(q) ||
-              u.calcDisplayname().toLowerCase().contains(q),
-        )
-        .take(8)
-        .toList();
-    _ui.setMentionCandidates(users);
+    final me = widget.room.client.userID;
+    final canMentionRoom =
+        me != null && widget.room.canSendNotification(UserId(me));
+    final candidates = <MentionCandidate>[
+      if (canMentionRoom && q.isNotEmpty && 'room'.startsWith(q))
+        const RoomMentionCandidate(),
+      ..._joinedParticipants()
+          .where((u) => u.id != me)
+          .where(
+            (u) =>
+                u.id.toLowerCase().contains(q) ||
+                u.calcDisplayname().toLowerCase().contains(q),
+          )
+          .map(UserMentionCandidate.new),
+    ].take(8).toList();
+    _ui.setMentionCandidates(candidates);
   }
 
-  void _insertMention(User user) {
+  void _insertMention(MentionCandidate candidate) {
     final sel = _controller.selection;
     final text = _controller.text;
+    if (!sel.isValid || sel.baseOffset < 0 || sel.baseOffset > text.length) {
+      _ui.clearMentionCandidates();
+      return;
+    }
     final before = text.substring(0, sel.baseOffset);
     final start = before.lastIndexOf('@');
-    final inserted = '${user.id} ';
+    if (start < 0) {
+      _ui.clearMentionCandidates();
+      return;
+    }
+    final inserted = '${candidate.insertText} ';
     final newText = text.replaceRange(start, sel.baseOffset, inserted);
     _controller.value = TextEditingValue(
       text: newText,
       selection: TextSelection.collapsed(offset: start + inserted.length),
     );
     _ui.clearMentionCandidates();
-  }
-
-  // ---- 添付 ----
-
-  Future<void> _pickFiles() async {
-    final l10n = context.l10n;
-    try {
-      final files = await FilePicker.pickFiles(
-        dialogTitle: l10n.chatChooseAttachFile,
-      );
-      if (!mounted || files.isEmpty) return;
-      final added = <PendingFile>[];
-      for (final f in files) {
-        try {
-          final bytes = await f.readAsBytes();
-          if (!mounted) return;
-          added.add(PendingFile(f.name, bytes));
-        } catch (e, s) {
-          log('chat').warning('選択したファイルを読めません: ${f.name}', e, s);
-          if (!mounted) return;
-          rootMessengerKey.currentState?.showSnackBar(
-            SnackBar(content: Text(l10n.chatFileReadFailed(f.name, '$e'))),
-          );
-        }
-      }
-      if (mounted) _ui.addPendingFiles(added);
-    } catch (e, s) {
-      log('chat').warning('ファイル選択に失敗しました', e, s);
-      if (!mounted) return;
-      rootMessengerKey.currentState?.showSnackBar(
-        SnackBar(content: Text(l10n.chatFilePickFailed('$e'))),
-      );
-    }
-  }
-
-  Future<void> _pasteImage() async {
-    try {
-      final image = await Pasteboard.image;
-      if (image == null || image.isEmpty) return;
-      if (!mounted) return;
-      _ui.addPending(
-        PendingFile(
-          'pasted_${DateTime.now().millisecondsSinceEpoch}.png',
-          image,
-        ),
-      );
-    } catch (e) {
-      log('chat').fine('クリップボードの画像を読めません: $e');
-    }
-  }
-
-  Future<void> _onDrop(DropDoneDetails details) async {
-    final added = <PendingFile>[];
-    for (final f in details.files) {
-      try {
-        added.add(PendingFile(f.name, await f.readAsBytes()));
-      } catch (e) {
-        log('chat').warning('ドロップしたファイルを読めません: ${f.name}', e);
-      }
-    }
-    if (mounted) _ui.finishDrop(added);
+    _focus.requestFocus();
   }
 
   // ---- 送信 ----
@@ -543,7 +548,7 @@ class _ComposerState extends ConsumerState<Composer> {
       children: [
         if (ui.mentionCandidates.isNotEmpty)
           MentionList(
-            users: ui.mentionCandidates,
+            candidates: ui.mentionCandidates,
             selected: ui.mentionIndex,
             onSelect: _insertMention,
           ),

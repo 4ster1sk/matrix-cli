@@ -3,87 +3,42 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:file/file.dart' as pfile;
-import 'package:file/local.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:matrix/matrix.dart';
 import 'package:meta/meta.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import '../../core/lazy_cache_file_system.dart';
 import '../../core/logging.dart';
 
-const _cacheKey = 'sardryAttachments';
+/// 添付画像キャッシュのメタデータ DB / JSON 名。
+const attachmentCacheKey = 'sardryAttachments';
+
+/// 添付画像キャッシュを保存するサブディレクトリ名。
+const attachmentCacheDirectoryName = 'attachments';
 const _thumbnailMaxAge = Duration(days: 7);
 const _fullImageMaxAge = Duration(days: 2);
 
 BaseCacheManager _createCacheManager() => CacheManager(
   Config(
-    _cacheKey,
+    attachmentCacheKey,
     stalePeriod: const Duration(days: 7),
     maxNrOfCacheObjects: 300,
-    fileSystem: AttachmentFileSystem(_cacheKey),
+    fileSystem: AttachmentFileSystem(attachmentCacheDirectoryName),
   ),
 );
 
 Future<void> _deleteCacheDirectoryDefault() async {
-  final baseDir = await getTemporaryDirectory();
-  final directory = Directory(p.join(baseDir.path, _cacheKey));
+  final directory = Directory(
+    await appCacheSubdirectory(attachmentCacheDirectoryName),
+  );
   if (await directory.exists()) {
     await directory.delete(recursive: true);
   }
 }
 
 /// キャッシュディレクトリを遅延作成する FileSystem。
-///
-/// テストなどで path_provider が使えない環境でも、`Config` の生成時に
-/// ディレクトリ作成を開始して未処理の例外にならないようにする。
-class AttachmentFileSystem implements FileSystem {
-  AttachmentFileSystem(
-    this.cacheKey, {
-    Future<Directory> Function()? baseDirectory,
-  }) : _baseDirectory = baseDirectory ?? getTemporaryDirectory;
-
-  final String cacheKey;
-  final Future<Directory> Function() _baseDirectory;
-  Future<Directory>? _directory;
-
-  Future<Directory> _ensureDirectory() async {
-    final existing = _directory;
-    if (existing != null) {
-      try {
-        return await existing;
-      } catch (_) {
-        if (identical(_directory, existing)) _directory = null;
-        rethrow;
-      }
-    }
-    final future = _createDirectory();
-    _directory = future;
-    try {
-      return await future;
-    } catch (_) {
-      if (identical(_directory, future)) _directory = null;
-      rethrow;
-    }
-  }
-
-  Future<Directory> _createDirectory() async {
-    final baseDir = await _baseDirectory();
-    final directory = Directory(p.join(baseDir.path, cacheKey));
-    await directory.create(recursive: true);
-    return directory;
-  }
-
-  @override
-  Future<pfile.File> createFile(String name) async {
-    var directory = await _ensureDirectory();
-    if (!await directory.exists()) {
-      _directory = null;
-      directory = await _ensureDirectory();
-    }
-    return const LocalFileSystem().directory(directory.path).childFile(name);
-  }
+class AttachmentFileSystem extends LazyCacheFileSystem {
+  AttachmentFileSystem(super.subdirectory, {super.baseDirectory});
 }
 
 /// 復号済みの添付画像をディスクにキャッシュし、同時リクエストを 1 回の
@@ -127,6 +82,19 @@ class AttachmentCache {
 
     _serial = run();
     return completer.future;
+  }
+
+  /// ネットワーク通信を行わず、有効なキャッシュ済みファイルがあれば返す。
+  Future<File?> getCachedFile(Event event, {required bool thumbnail}) async {
+    if (_cacheInvalidated) return null;
+    final useThumbnail = thumbnail && event.hasThumbnail;
+    final key = _attachmentKey(event, useThumbnail: useThumbnail);
+    final generation = _generation;
+    final cached = await _synchronized(
+      () async => _cacheInvalidated ? null : _cachedFile(key),
+    );
+    if (generation != _generation) return null;
+    return cached;
   }
 
   Future<File> load(
@@ -289,6 +257,10 @@ String _fileExtension(MatrixFile file) {
   }
   return 'img';
 }
+
+/// ネットワーク通信を行わず、キャッシュ済みの添付画像があれば返す。
+Future<File?> getCachedAttachmentFile(Event event, {required bool thumbnail}) =>
+    AttachmentCache.instance.getCachedFile(event, thumbnail: thumbnail);
 
 /// 添付画像を取得する。同じイベント・種別のキャッシュがあれば再利用する。
 Future<File> loadAttachmentFile(
