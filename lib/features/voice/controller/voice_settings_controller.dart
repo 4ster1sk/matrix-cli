@@ -10,6 +10,7 @@ import '../audio_backend.dart';
 import '../audio_settings.dart';
 import '../broadcast_settings.dart';
 import '../voice_models.dart';
+import 'voice_audio_output_controller.dart';
 import 'voice_capture.dart';
 import 'voice_mic_meter_controller.dart';
 
@@ -46,6 +47,7 @@ class VoiceSettingsController {
     required Future<void> Function(BroadcastSettings) applyCameraEncoding,
     required bool Function() screenShareSharing,
     required Future<void> Function(BroadcastSettings) applyScreenShareEncoding,
+    required VoiceAudioOutputController audioOutput,
     Future<List<lk.MediaDevice>> Function()? audioInputs,
     Future<List<lk.MediaDevice>> Function()? audioOutputs,
     Future<List<lk.MediaDevice>> Function()? enumerateAudioDevices,
@@ -73,6 +75,7 @@ class VoiceSettingsController {
        _applyCameraEncoding = applyCameraEncoding,
        _screenShareSharing = screenShareSharing,
        _applyScreenShareEncoding = applyScreenShareEncoding,
+       _audioOutput = audioOutput,
        _audioInputs = audioInputs,
        _audioOutputs = audioOutputs,
        _enumerateAudioDevices = enumerateAudioDevices,
@@ -102,6 +105,7 @@ class VoiceSettingsController {
   final Future<void> Function(BroadcastSettings) _applyCameraEncoding;
   final bool Function() _screenShareSharing;
   final Future<void> Function(BroadcastSettings) _applyScreenShareEncoding;
+  final VoiceAudioOutputController _audioOutput;
   final Future<List<lk.MediaDevice>> Function()? _audioInputs;
   final Future<List<lk.MediaDevice>> Function()? _audioOutputs;
   final Future<List<lk.MediaDevice>> Function()? _enumerateAudioDevices;
@@ -183,18 +187,10 @@ class VoiceSettingsController {
       await rtc.Helper.setMicInputGain(nextOpts.inputGainDb);
     }
     if (prev.outputDeviceId != next.outputDeviceId) {
-      final outId = next.outputDeviceId;
-      final dev = outId == null ? null : await findDevice(outId, input: false);
-      if (dev != null) {
-        final rooms = _allLkRooms().toList();
-        if (rooms.isNotEmpty) {
-          for (final r in rooms) {
-            await r.setAudioOutputDevice(dev);
-          }
-        } else {
-          await lk.Hardware.instance.selectAudioOutput(dev);
-        }
-      }
+      await _audioOutput.apply(
+        outputDeviceId: next.outputDeviceId,
+        rooms: _allLkRooms(),
+      );
     }
     if (prev.inputMode != next.inputMode) {
       _micMeter.resetGate();

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/controller/voice_audio_output_controller.dart';
 import 'package:sardry/features/voice/controller/voice_mic_meter_controller.dart';
 import 'package:sardry/features/voice/controller/voice_settings_controller.dart';
 import 'package:sardry/features/voice/voice_models.dart';
@@ -45,6 +46,9 @@ VoiceSettingsController _createController({
     applyCameraEncoding: (_) async {},
     screenShareSharing: () => false,
     applyScreenShareEncoding: (_) async {},
+    audioOutput: VoiceAudioOutputController(
+      findDevice: (_, {required input}) async => null,
+    ),
     audioInputs: audioInputs,
     audioOutputs: audioOutputs,
     enumerateAudioDevices: enumerateAudioDevices,
