@@ -196,28 +196,20 @@ class _RemoveAttachmentButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final deleteTooltip = MaterialLocalizations.of(context).deleteButtonTooltip;
 
-    return Semantics(
-      key: buttonKey,
-      button: true,
-      label: deleteTooltip,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: Tooltip(
-        message: deleteTooltip,
-        excludeFromSemantics: true,
-        child: Material(
-          color: colors.background.withValues(alpha: 0.82),
-          shape: CircleBorder(side: BorderSide(color: colors.borderStrong)),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox.square(
-              dimension: 20,
-              child: Icon(Icons.close, size: 12, color: colors.textStrong),
-            ),
+    return Tooltip(
+      message: MaterialLocalizations.of(context).deleteButtonTooltip,
+      child: Material(
+        color: colors.background.withValues(alpha: 0.82),
+        shape: CircleBorder(side: BorderSide(color: colors.borderStrong)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: buttonKey,
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox.square(
+            dimension: 20,
+            child: Icon(Icons.close, size: 12, color: colors.textStrong),
           ),
         ),
       ),

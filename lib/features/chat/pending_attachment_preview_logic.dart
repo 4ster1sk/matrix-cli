@@ -59,14 +59,9 @@ List<PendingFile> extractPreviewableImages(List<PendingFile> files) => [
     if (isPreviewableImageName(file.name)) file,
 ];
 
-/// [images] 内の [target] の位置を返す。
-///
-/// 同一インスタンスを優先し、見つからなければ値等価の `indexOf` にフォールバックする。
+/// [images] 内の [target]（同一インスタンス）の位置を返す。見つからなければ 0。
 int indexOfPendingFile(List<PendingFile> images, PendingFile target) {
-  for (var i = 0; i < images.length; i++) {
-    if (identical(images[i], target)) return i;
-  }
-  final index = images.indexOf(target);
+  final index = images.indexWhere((file) => identical(file, target));
   return index >= 0 ? index : 0;
 }
 

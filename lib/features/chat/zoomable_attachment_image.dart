@@ -129,8 +129,8 @@ class ZoomableAttachmentImageState
     );
   }
 
-  void _endPointerInteraction({required bool decrementPointers}) {
-    _pointersCount = decrementPointers ? math.max(0, _pointersCount - 1) : 0;
+  void _endPointerInteraction() {
+    _pointersCount = math.max(0, _pointersCount - 1);
     if (_isDoubleTap) {
       setState(() => _isDoubleTap = false);
     }
@@ -140,13 +140,9 @@ class ZoomableAttachmentImageState
     _notifyInteraction();
   }
 
-  void _onPointerUp(PointerUpEvent event) {
-    _endPointerInteraction(decrementPointers: true);
-  }
+  void _onPointerUp(PointerUpEvent event) => _endPointerInteraction();
 
-  void _onPointerCancel(PointerCancelEvent event) {
-    _endPointerInteraction(decrementPointers: true);
-  }
+  void _onPointerCancel(PointerCancelEvent event) => _endPointerInteraction();
 
   void _onDoubleTapDown(TapDownDetails details) {
     _lastScale = _scale;

@@ -21,7 +21,6 @@ Future<void> showPendingAttachmentPreview(
   required ValueChanged<PendingFile> onRemove,
   PreviewThumbnailZoomBehavior thumbnailZoomBehavior =
       kDefaultPreviewThumbnailZoomBehavior,
-  List<Widget> Function(BuildContext, PendingFile)? extraTopActionsBuilder,
 }) {
   final images = extractPreviewableImages(files);
   if (images.isEmpty) return Future<void>.value();
@@ -40,7 +39,6 @@ Future<void> showPendingAttachmentPreview(
         initialIndex: initialIndex,
         onRemove: onRemove,
         thumbnailZoomBehavior: thumbnailZoomBehavior,
-        extraTopActionsBuilder: extraTopActionsBuilder,
       ),
       transitionsBuilder: (_, animation, _, child) =>
           FadeTransition(opacity: animation, child: child),
@@ -55,15 +53,12 @@ class PendingAttachmentPreview extends StatefulWidget {
     required this.initialIndex,
     required this.onRemove,
     this.thumbnailZoomBehavior = kDefaultPreviewThumbnailZoomBehavior,
-    this.extraTopActionsBuilder,
   });
 
   final List<PendingFile> initialFiles;
   final int initialIndex;
   final ValueChanged<PendingFile> onRemove;
   final PreviewThumbnailZoomBehavior thumbnailZoomBehavior;
-  final List<Widget> Function(BuildContext, PendingFile)?
-  extraTopActionsBuilder;
 
   @override
   State<PendingAttachmentPreview> createState() =>
@@ -208,16 +203,13 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
       _pointersCount = 0;
       _thumbnailsVisible = true;
     });
-    // フレーム前に PageController の位置を新しいインデックスへ同期する。
+    // フレーム前に PageController の位置を新しいインデックスへ同期し、
     // 末尾削除時に範囲外ページが一瞬残るのを防ぐ。
     if (_pageController.hasClients) {
       _pageController.jumpToPage(nextIndex);
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (_pageController.hasClients) {
-        _pageController.jumpToPage(nextIndex);
-      }
       _imageKeys[nextFile]?.currentState?.resetZoom();
     });
   }
@@ -282,9 +274,6 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
                   total: _files.length,
                   onClose: _close,
                   onRemove: _removeCurrent,
-                  extraActions:
-                      widget.extraTopActionsBuilder?.call(context, current) ??
-                      const [],
                 ),
               ),
               if (!compact && _files.length > 1) ...[

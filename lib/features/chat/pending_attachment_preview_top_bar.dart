@@ -10,7 +10,7 @@ import 'pending_file.dart';
 
 enum _PreviewMenuAction { remove }
 
-/// プレビュー上部の固定バー（閉じる・ファイル情報・将来のアクション・メニュー）。
+/// プレビュー上部の固定バー（閉じる・ファイル情報・メニュー）。
 class PendingAttachmentPreviewTopBar extends StatelessWidget {
   const PendingAttachmentPreviewTopBar({
     super.key,
@@ -19,7 +19,6 @@ class PendingAttachmentPreviewTopBar extends StatelessWidget {
     required this.total,
     required this.onClose,
     required this.onRemove,
-    this.extraActions = const [],
   });
 
   final PendingFile file;
@@ -27,7 +26,6 @@ class PendingAttachmentPreviewTopBar extends StatelessWidget {
   final int total;
   final VoidCallback onClose;
   final VoidCallback onRemove;
-  final List<Widget> extraActions;
 
   @override
   Widget build(BuildContext context) {
@@ -122,7 +120,6 @@ class PendingAttachmentPreviewTopBar extends StatelessWidget {
         const SizedBox(width: 8),
         _TopBarPill(text: sizeText),
       ],
-      ...extraActions,
       menuButton,
     ];
 
