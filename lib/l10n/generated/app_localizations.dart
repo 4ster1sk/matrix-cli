@@ -1681,6 +1681,54 @@ abstract class AppLocalizations {
   /// **'保存 ({shortcut})'**
   String chatSaveWithShortcut(String shortcut);
 
+  /// No description provided for @chatDetailedComposerOpen.
+  ///
+  /// In ja, this message translates to:
+  /// **'詳細入力画面を開く'**
+  String get chatDetailedComposerOpen;
+
+  /// No description provided for @chatDetailedComposerClose.
+  ///
+  /// In ja, this message translates to:
+  /// **'通常入力に戻る'**
+  String get chatDetailedComposerClose;
+
+  /// 詳細入力画面の上部バーに表示するルームへの投稿先
+  ///
+  /// In ja, this message translates to:
+  /// **'#{room}'**
+  String chatDetailedComposerDestinationRoom(String room);
+
+  /// 詳細入力画面の上部バーに表示する DM の投稿先
+  ///
+  /// In ja, this message translates to:
+  /// **'@{name}'**
+  String chatDetailedComposerDestinationDirect(String name);
+
+  /// No description provided for @chatDetailedComposerDestinationThread.
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッドへ返信'**
+  String get chatDetailedComposerDestinationThread;
+
+  /// No description provided for @chatInsertMention.
+  ///
+  /// In ja, this message translates to:
+  /// **'メンションを入力'**
+  String get chatInsertMention;
+
+  /// 添付ファイルの件数表示
+  ///
+  /// In ja, this message translates to:
+  /// **'添付ファイル {count} 件'**
+  String chatPendingAttachmentsCount(int count);
+
+  /// No description provided for @chatPendingAttachmentAdd.
+  ///
+  /// In ja, this message translates to:
+  /// **'追加'**
+  String get chatPendingAttachmentAdd;
+
   /// No description provided for @chatEditingMessage.
   ///
   /// In ja, this message translates to:

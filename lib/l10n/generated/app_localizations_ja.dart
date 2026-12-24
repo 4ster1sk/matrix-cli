@@ -930,6 +930,36 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get chatDetailedComposerOpen => '詳細入力画面を開く';
+
+  @override
+  String get chatDetailedComposerClose => '通常入力に戻る';
+
+  @override
+  String chatDetailedComposerDestinationRoom(String room) {
+    return '#$room';
+  }
+
+  @override
+  String chatDetailedComposerDestinationDirect(String name) {
+    return '@$name';
+  }
+
+  @override
+  String get chatDetailedComposerDestinationThread => 'スレッドへ返信';
+
+  @override
+  String get chatInsertMention => 'メンションを入力';
+
+  @override
+  String chatPendingAttachmentsCount(int count) {
+    return '添付ファイル $count 件';
+  }
+
+  @override
+  String get chatPendingAttachmentAdd => '追加';
+
+  @override
   String get chatEditingMessage => 'メッセージを編集中（Esc でキャンセル）';
 
   @override
