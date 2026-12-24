@@ -817,7 +817,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatAttachmentRetry => '再試行';
 
   @override
-  String get chatPendingPreviewMenu => 'メニュー';
+  String get chatImagePreviewMenu => 'メニュー';
 
   @override
   String get chatPendingPreviewRemove => 'この添付を削除';

@@ -1,15 +1,12 @@
-// 送信待ち添付画像 1 ページ分のズーム操作（ダブルタップ・ダブルタップ上下スワイプ）。
+// 添付画像プレビューのズーム操作（ダブルタップ・ダブルタップ上下スワイプ）。
 
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/l10n.dart';
 import '../../app/responsive.dart';
-import '../../app/theme.dart';
-import 'pending_attachment_preview_logic.dart';
-import 'pending_file.dart';
+import 'image_preview_logic.dart';
 import 'scale_gated_interactive_viewer.dart';
 
 /// ダブルタップ後の上下ドラッグをスワイプズームとみなす最小移動量（px）。
@@ -21,24 +18,23 @@ typedef PreviewInteractionStateChanged = void Function({
   required int pointersCount,
 });
 
-/// 1 枚の添付画像をフルスクリーンで表示し、ズーム操作を扱う。
-class ZoomableAttachmentImage extends ConsumerStatefulWidget {
-  const ZoomableAttachmentImage({
+/// 任意のコンテンツをフルスクリーンで表示し、ズーム操作を扱う。
+class ZoomableImageViewport extends ConsumerStatefulWidget {
+  const ZoomableImageViewport({
     super.key,
-    required this.file,
+    required this.child,
     this.onInteractionStateChanged,
   });
 
-  final PendingFile file;
+  final Widget child;
   final PreviewInteractionStateChanged? onInteractionStateChanged;
 
   @override
-  ConsumerState<ZoomableAttachmentImage> createState() =>
-      ZoomableAttachmentImageState();
+  ConsumerState<ZoomableImageViewport> createState() =>
+      ZoomableImageViewportState();
 }
 
-class ZoomableAttachmentImageState
-    extends ConsumerState<ZoomableAttachmentImage> {
+class ZoomableImageViewportState extends ConsumerState<ZoomableImageViewport> {
   final _controller = TransformationController();
   double _scale = kPreviewMinScale;
   bool _isDoubleTap = false;
@@ -208,44 +204,11 @@ class ZoomableAttachmentImageState
               canChangeScale: !_isDoubleTap,
               disableScaleGesturesAtMinScale: isDesktop,
               onScaleChanged: _onScaleChanged,
-              child: _AttachmentImageContent(file: widget.file),
+              child: widget.child,
             ),
           ),
         );
       },
-    );
-  }
-}
-
-class _AttachmentImageContent extends StatelessWidget {
-  const _AttachmentImageContent({required this.file});
-
-  final PendingFile file;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Image.memory(
-      file.bytes,
-      fit: BoxFit.contain,
-      gaplessPlayback: true,
-      errorBuilder: (context, error, stackTrace) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.broken_image_outlined,
-              color: colors.textMuted,
-              size: 40,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              context.l10n.chatAttachmentLoadFailed,
-              style: TextStyle(fontSize: 13, color: colors.text),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

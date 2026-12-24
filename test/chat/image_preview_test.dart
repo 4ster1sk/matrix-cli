@@ -1,113 +1,28 @@
-// 送信待ち添付画像プレビューのロジックと Widget のテスト。
+// 添付画像プレビュー（送信待ち・タイムライン）のロジックと Widget のテスト。
 
 import 'dart:async';
+import 'dart:io';
 
-import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:sardry/app/responsive.dart';
+import 'package:matrix/matrix.dart';
+import 'package:sardry/features/chat/attachment_lightbox.dart';
+import 'package:sardry/features/chat/attachments.dart' show formatBytes;
 import 'package:sardry/features/chat/composer_ui_state.dart';
+import 'package:sardry/features/chat/image_preview_logic.dart';
+import 'package:sardry/features/chat/image_preview_scaffold.dart';
+import 'package:sardry/features/chat/image_preview_top_bar.dart';
 import 'package:sardry/features/chat/pending_attachment_preview.dart';
-import 'package:sardry/features/chat/pending_attachment_preview_logic.dart';
 import 'package:sardry/features/chat/pending_attachment_strip.dart';
 import 'package:sardry/features/chat/pending_file.dart';
 import 'package:sardry/features/chat/scale_gated_interactive_viewer.dart';
-import 'package:sardry/features/chat/zoomable_attachment_image.dart';
+import 'package:sardry/features/chat/zoomable_image_viewport.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 
 import 'composer_attachment_test_helpers.dart';
-
-PendingFile _imageFile(String name) =>
-    PendingFile(name, fixtureBytes('sample_exif_orient3.png'));
-
-Future<void> _pumpComposerWithPendingFiles(
-  WidgetTester tester,
-  ProviderContainer container,
-  MockRoom room,
-  List<PendingFile> files,
-) async {
-  await tester.pumpWidget(buildComposerApp(container, room));
-  container
-      .read(composerUiProvider('!room:example.org').notifier)
-      .addPendingFiles(files);
-  await tester.pump();
-}
-
-Future<void> _openPreviewFromTile(WidgetTester tester, int index) async {
-  await tester.tap(find.byKey(Key('composer.pendingAttachment.tile.$index')));
-  await tester.pumpAndSettle();
-}
-
-/// プレビュー本体だけを直接マウントする（配線テスト以外の高速化）。
-Future<void> _pumpDirectPreview(
-  WidgetTester tester, {
-  required List<PendingFile> files,
-  int initialIndex = 0,
-  ValueChanged<PendingFile>? onRemove,
-  bool isDesktop = false,
-}) async {
-  if (isDesktop) {
-    tester.view.physicalSize = const Size(1200, 800);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-  }
-  final container = ProviderContainer(
-    overrides: [isDesktopPlatformProvider.overrideWithValue(isDesktop)],
-  );
-  addTearDown(container.dispose);
-  await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        locale: const Locale('ja'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: PendingAttachmentPreview(
-          initialFiles: files,
-          initialIndex: initialIndex,
-          onRemove: onRemove ?? (_) {},
-        ),
-      ),
-    ),
-  );
-  await tester.pump();
-}
-
-Future<void> _scrollAt(
-  WidgetTester tester,
-  Offset position,
-  Offset delta,
-) async {
-  final pointer = TestPointer(1, PointerDeviceKind.mouse);
-  pointer.hover(position);
-  await tester.sendEventToBinding(pointer.scroll(delta));
-  await tester.pump();
-}
-
-Future<void> _doubleTapAt(WidgetTester tester, Offset position) async {
-  await tester.tapAt(position);
-  await tester.pump(const Duration(milliseconds: 50));
-  await tester.tapAt(position);
-  await tester.pumpAndSettle();
-}
-
-Future<void> _removeFromMenu(WidgetTester tester) async {
-  final l10n = lookupAppLocalizations(const Locale('ja'));
-  await tester.tap(find.byKey(const Key('pendingAttachmentPreview.menu')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(l10n.chatPendingPreviewRemove));
-  await tester.pump();
-}
-
-double _currentPage(WidgetTester tester) =>
-    tester.widget<PageView>(find.byType(PageView)).controller!.page!;
-
-Finder _zoomableNamed(String name) => find.byWidgetPredicate(
-  (widget) => widget is ZoomableAttachmentImage && widget.file.name == name,
-);
+import 'image_preview_test_helpers.dart';
 
 void main() {
   setUpAll(registerComposerTestFallbacks);
@@ -209,9 +124,9 @@ void main() {
     });
 
     test('画像抽出・インデックス検索・削除後の次位置算出', () {
-      final a = _imageFile('a.png');
+      final a = previewImageFile('a.png');
       final pdf = PendingFile('b.pdf', a.bytes);
-      final c = _imageFile('c.JPG');
+      final c = previewImageFile('c.JPG');
       expect(extractPreviewableImages([a, pdf, c]), [a, c]);
       expect(indexOfPendingFile([a, c], c), 1);
       expect(indexOfPendingFile([a, c], PendingFile('z.png', a.bytes)), 0);
@@ -227,6 +142,114 @@ void main() {
         nextPreviewIndexAfterRemoval(currentIndex: 0, remainingCount: 0),
         isNull,
       );
+    });
+
+    test('previewDismissBackdropOpacity は進捗に応じて 1.0→0.0 に減衰する', () {
+      expect(previewDismissBackdropOpacity(0.0), 1.0);
+      expect(previewDismissBackdropOpacity(0.4), closeTo(0.6, 1e-9));
+      expect(previewDismissBackdropOpacity(1.0), 0.0);
+      expect(previewDismissBackdropOpacity(-0.5), 1.0);
+      expect(previewDismissBackdropOpacity(1.5), 0.0);
+    });
+  });
+
+  group('image preview scaffold', () {
+    testWidgets('上部バーの × 連打と Esc でも onClose は 1 回だけ呼ばれる', (tester) async {
+      var closeCalls = 0;
+      await pumpPreviewHost(
+        tester,
+        home: (_) => ImagePreviewScaffold(
+          onClose: () => closeCalls++,
+          topBarBuilder: (context, close) => ImagePreviewTopBar(
+            title: 'photo.png',
+            onClose: close,
+            menuButton: const SizedBox.shrink(),
+          ),
+          body: const SizedBox.expand(),
+        ),
+      );
+      await tester.pump();
+      final closeFinder = find.byKey(const Key('imagePreview.close'));
+      await tester.tap(closeFinder);
+      await tester.pump();
+      await tester.tap(closeFinder);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(closeCalls, 1);
+    });
+
+    testWidgets('途中で離した縦ドラッグは背景不透明度が 1.0 に戻る', (tester) async {
+      await pumpPreviewHost(
+        tester,
+        home: (_) => ImagePreviewScaffold(
+          onClose: () {},
+          topBarBuilder: (_, _) => const SizedBox.shrink(),
+          body: const SizedBox.expand(),
+        ),
+      );
+      await tester.pump();
+      final backdropFinder = find.byKey(
+        const ValueKey('imagePreview.backdrop'),
+      );
+      double backdropAlpha() =>
+          tester.widget<ColoredBox>(backdropFinder).color.a;
+      expect(backdropAlpha(), closeTo(1.0, 1e-6));
+
+      final gesture = await tester.startGesture(const Offset(400, 300));
+      await gesture.moveBy(const Offset(0, 120));
+      await tester.pump();
+      expect(backdropAlpha(), lessThan(1.0));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(backdropAlpha(), closeTo(1.0, 1e-6));
+    });
+
+    testWidgets('ドラッグ中に canVerticalDismiss が false になると背景と方向が戻る', (
+      tester,
+    ) async {
+      final canDismiss = ValueNotifier<bool>(true);
+      addTearDown(canDismiss.dispose);
+      await pumpPreviewHost(
+        tester,
+        home: (_) => ValueListenableBuilder<bool>(
+          valueListenable: canDismiss,
+          builder: (_, enabled, _) => ImagePreviewScaffold(
+            onClose: () {},
+            canVerticalDismiss: enabled,
+            topBarBuilder: (_, _) => const SizedBox.shrink(),
+            body: const SizedBox.expand(),
+          ),
+        ),
+      );
+      await tester.pump();
+      final backdropFinder = find.byKey(
+        const ValueKey('imagePreview.backdrop'),
+      );
+      final dismissibleFinder = find.byKey(
+        const ValueKey('imagePreview.dismissible'),
+      );
+      double backdropAlpha() =>
+          tester.widget<ColoredBox>(backdropFinder).color.a;
+      expect(backdropAlpha(), closeTo(1.0, 1e-6));
+
+      final gesture = await tester.startGesture(const Offset(400, 300));
+      await gesture.moveBy(const Offset(0, 120));
+      await tester.pump();
+      expect(backdropAlpha(), lessThan(1.0));
+
+      canDismiss.value = false;
+      await tester.pump();
+      expect(backdropAlpha(), closeTo(1.0, 1e-6));
+      expect(
+        tester.widget<Dismissible>(dismissibleFinder).direction,
+        DismissDirection.none,
+      );
+      expect(tester.takeException(), isNull);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -247,8 +270,8 @@ void main() {
       final handle = tester.ensureSemantics();
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      final image = _imageFile('photo.png');
-      await _pumpComposerWithPendingFiles(tester, container, room, [
+      final image = previewImageFile('photo.png');
+      await pumpComposerWithPendingFiles(tester, container, room, [
         image,
         PendingFile('doc.pdf', image.bytes),
       ]);
@@ -262,11 +285,11 @@ void main() {
       expect(tileSemantics.label, contains('photo.png'));
       handle.dispose();
 
-      await _openPreviewFromTile(tester, 0);
+      await openPreviewFromTile(tester, 0);
       expect(find.byType(PendingAttachmentPreview), findsOneWidget);
       expect(find.text('photo.png'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('pendingAttachmentPreview.close')));
+      await tester.tap(find.byKey(const Key('imagePreview.close')));
       await tester.pumpAndSettle();
       expect(find.byType(PendingAttachmentPreview), findsNothing);
 
@@ -298,7 +321,7 @@ void main() {
       final container = ProviderContainer();
       addTearDown(container.dispose);
       final bytes = fixtureBytes('sample_exif_orient3.png');
-      await _pumpComposerWithPendingFiles(tester, container, room, [
+      await pumpComposerWithPendingFiles(tester, container, room, [
         PendingFile('a.png', bytes),
         PendingFile('b.png', bytes),
         PendingFile('c.png', bytes),
@@ -306,11 +329,11 @@ void main() {
       ]);
 
       // 先頭削除 → b.png（index 0）へ同期
-      await _openPreviewFromTile(tester, 0);
-      await _removeFromMenu(tester);
+      await openPreviewFromTile(tester, 0);
+      await removePendingFromMenu(tester);
       expect(find.text('b.png'), findsOneWidget);
-      expect(_currentPage(tester), closeTo(0, 1e-6));
-      expect(_zoomableNamed('b.png'), findsWidgets);
+      expect(currentPreviewPage(tester), closeTo(0, 1e-6));
+      expect(find.byType(ZoomableImageViewport), findsWidgets);
       await tester.pumpAndSettle();
 
       // 末尾（d.png）へ移動して削除 → c.png（index 1）へ同期
@@ -319,18 +342,18 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('d.png'), findsOneWidget);
-      await _removeFromMenu(tester);
+      await removePendingFromMenu(tester);
       expect(find.text('c.png'), findsOneWidget);
-      expect(_currentPage(tester), closeTo(1, 1e-6));
+      expect(currentPreviewPage(tester), closeTo(1, 1e-6));
       await tester.pumpAndSettle();
 
       // 残り 2 枚（c.png → b.png）を連続削除して自動で閉じる
-      await _removeFromMenu(tester);
+      await removePendingFromMenu(tester);
       expect(find.text('b.png'), findsOneWidget);
-      expect(_currentPage(tester), closeTo(0, 1e-6));
+      expect(currentPreviewPage(tester), closeTo(0, 1e-6));
       await tester.pumpAndSettle();
 
-      await _removeFromMenu(tester);
+      await removePendingFromMenu(tester);
       await tester.pumpAndSettle();
       expect(find.byType(PendingAttachmentPreview), findsNothing);
       expect(
@@ -342,23 +365,8 @@ void main() {
     testWidgets('showPendingAttachmentPreview は別ダイアログ前面時・非画像時は開かない', (
       tester,
     ) async {
-      late BuildContext hostContext;
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('ja'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                hostContext = context;
-                return const SizedBox.shrink();
-              },
-            ),
-          ),
-        ),
-      );
-      final image = _imageFile('photo.png');
+      final hostContext = await pumpPreviewHost(tester);
+      final image = previewImageFile('photo.png');
       final pdf = PendingFile('doc.pdf', image.bytes);
 
       await showPendingAttachmentPreview(
@@ -393,43 +401,15 @@ void main() {
     testWidgets('Desktop / Mobile ともに × は左側にあり、Desktop は Esc で閉じる', (
       tester,
     ) async {
-      await _pumpDirectPreview(tester, files: [_imageFile('photo.png')]);
-      final closeFinder = find.byKey(
-        const Key('pendingAttachmentPreview.close'),
-      );
+      await pumpDirectPreview(tester, files: [previewImageFile('photo.png')]);
+      final closeFinder = find.byKey(const Key('imagePreview.close'));
       final mobileWidth =
           tester.view.physicalSize.width / tester.view.devicePixelRatio;
       expect(tester.getCenter(closeFinder).dx, lessThan(mobileWidth / 2));
 
       // Desktop では route 上で開き、左側配置と Esc クローズを確認する。
-      tester.view.physicalSize = const Size(1200, 800);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final container = ProviderContainer(
-        overrides: [isDesktopPlatformProvider.overrideWithValue(true)],
-      );
-      addTearDown(container.dispose);
-      late BuildContext hostContext;
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            locale: const Locale('ja'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: Scaffold(
-              body: Builder(
-                builder: (context) {
-                  hostContext = context;
-                  return const SizedBox.shrink();
-                },
-              ),
-            ),
-          ),
-        ),
-      );
-      final image = _imageFile('photo.png');
+      final hostContext = await pumpPreviewHost(tester, isDesktop: true);
+      final image = previewImageFile('photo.png');
       unawaited(
         showPendingAttachmentPreview(
           hostContext,
@@ -446,9 +426,13 @@ void main() {
     });
 
     testWidgets('拡大で下部サムネイルが非表示になり、1.0x 復帰後も維持されページ切替で再表示される', (tester) async {
-      await _pumpDirectPreview(
+      await pumpDirectPreview(
         tester,
-        files: [_imageFile('a.png'), _imageFile('b.png'), _imageFile('c.png')],
+        files: [
+          previewImageFile('a.png'),
+          previewImageFile('b.png'),
+          previewImageFile('c.png'),
+        ],
         isDesktop: true,
       );
       final opacityFinder = find.byKey(
@@ -462,11 +446,11 @@ void main() {
 
       final viewerFinder = find.byType(ScaleGatedInteractiveViewer).first;
       final center = tester.getCenter(viewerFinder);
-      await _scrollAt(tester, center, const Offset(0, -120));
+      await scrollPreviewAt(tester, center, const Offset(0, -120));
       expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
       expect(tester.widget<IgnorePointer>(ignoreFinder).ignoring, isTrue);
 
-      await _scrollAt(tester, center, const Offset(0, 400));
+      await scrollPreviewAt(tester, center, const Offset(0, 400));
       expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
       expect(tester.widget<IgnorePointer>(ignoreFinder).ignoring, isTrue);
 
@@ -476,7 +460,7 @@ void main() {
       expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 1.0);
       expect(tester.widget<IgnorePointer>(ignoreFinder).ignoring, isFalse);
 
-      await _scrollAt(tester, center, const Offset(0, -120));
+      await scrollPreviewAt(tester, center, const Offset(0, -120));
       expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
       await tester.tap(find.byKey(const Key('pendingAttachmentPreview.next')));
       await tester.pumpAndSettle();
@@ -485,9 +469,9 @@ void main() {
     });
 
     testWidgets('モバイルで 1.0x 復帰後にフリック切替するとサムネイルが再表示される', (tester) async {
-      await _pumpDirectPreview(
+      await pumpDirectPreview(
         tester,
-        files: [_imageFile('a.png'), _imageFile('b.png')],
+        files: [previewImageFile('a.png'), previewImageFile('b.png')],
       );
       final opacityFinder = find.byKey(
         const Key('pendingAttachmentPreview.thumbnails.opacity'),
@@ -495,9 +479,9 @@ void main() {
       final center = tester.getCenter(
         find.byType(ScaleGatedInteractiveViewer).first,
       );
-      await _scrollAt(tester, center, const Offset(0, -120));
+      await scrollPreviewAt(tester, center, const Offset(0, -120));
       expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
-      await _scrollAt(tester, center, const Offset(0, 400));
+      await scrollPreviewAt(tester, center, const Offset(0, 400));
       expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
 
       await tester.drag(find.byType(PageView), const Offset(-500, 0));
@@ -509,9 +493,9 @@ void main() {
     testWidgets('デスクトップ等倍時はスケールジェスチャーが無効で、ホイール拡大で有効になりパン・縮小できる', (
       tester,
     ) async {
-      await _pumpDirectPreview(
+      await pumpDirectPreview(
         tester,
-        files: [_imageFile('photo.png')],
+        files: [previewImageFile('photo.png')],
         isDesktop: true,
       );
       final viewerFinder = find.byType(ScaleGatedInteractiveViewer);
@@ -524,7 +508,7 @@ void main() {
       expect(innerDetector().onScaleStart, isNull);
 
       final center = tester.getCenter(viewerFinder);
-      await _scrollAt(tester, center, const Offset(0, -120));
+      await scrollPreviewAt(tester, center, const Offset(0, -120));
       final controller = tester
           .widget<ScaleGatedInteractiveViewer>(viewerFinder)
           .controller;
@@ -536,16 +520,16 @@ void main() {
       await tester.pump();
       expect(controller.value.storage[12], greaterThan(beforePan));
 
-      await _scrollAt(tester, center, const Offset(0, 1000));
+      await scrollPreviewAt(tester, center, const Offset(0, 1000));
       expect(controller.value, equals(Matrix4.identity()));
       expect(innerDetector().onScaleStart, isNull);
       await tester.pump(const Duration(milliseconds: 50));
     });
 
     testWidgets('外部 controller リセットで慣性が止まり再ズーム後も移動しない', (tester) async {
-      await _pumpDirectPreview(
+      await pumpDirectPreview(
         tester,
-        files: [_imageFile('photo.png')],
+        files: [previewImageFile('photo.png')],
         isDesktop: true,
       );
       final viewerFinder = find.byType(ScaleGatedInteractiveViewer);
@@ -554,7 +538,7 @@ void main() {
           .widget<ScaleGatedInteractiveViewer>(viewerFinder)
           .controller;
       for (var i = 0; i < 3; i++) {
-        await _scrollAt(tester, center, const Offset(0, -120));
+        await scrollPreviewAt(tester, center, const Offset(0, -120));
       }
 
       await tester.fling(viewerFinder, const Offset(-60, 0), 800);
@@ -565,27 +549,27 @@ void main() {
 
       controller.value = Matrix4.identity();
       await tester.pump();
-      await _scrollAt(tester, center, const Offset(0, -120));
+      await scrollPreviewAt(tester, center, const Offset(0, -120));
       final zoomedTx = controller.value.storage[12];
       await tester.pump(const Duration(milliseconds: 200));
       expect(controller.value.storage[12], closeTo(zoomedTx, 1e-6));
     });
 
     testWidgets('ダブルタップ 3.0x ⇔ 1.0x と上下スワイプ拡大・元の高さへの復帰', (tester) async {
-      await _pumpDirectPreview(tester, files: [_imageFile('photo.png')]);
+      await pumpDirectPreview(tester, files: [previewImageFile('photo.png')]);
       final controller = tester
           .widget<ScaleGatedInteractiveViewer>(
             find.byType(ScaleGatedInteractiveViewer),
           )
           .controller;
-      final center = tester.getCenter(find.byType(ZoomableAttachmentImage));
+      final center = tester.getCenter(find.byType(ZoomableImageViewport));
 
-      await _doubleTapAt(tester, center);
+      await doubleTapPreviewAt(tester, center);
       expect(
         controller.value.getMaxScaleOnAxis(),
         closeTo(kPreviewDoubleTapScale, 0.01),
       );
-      await _doubleTapAt(tester, center);
+      await doubleTapPreviewAt(tester, center);
       expect(controller.value.getMaxScaleOnAxis(), closeTo(1.0, 0.01));
 
       // ダブルタップ → 下へスワイプで拡大 → 元の高さへ戻して 1.0x 復帰
@@ -605,14 +589,14 @@ void main() {
     });
 
     testWidgets('ダブルタップスワイプで端クランプ後も開始行列基準で位置が戻る', (tester) async {
-      await _pumpDirectPreview(tester, files: [_imageFile('photo.png')]);
+      await pumpDirectPreview(tester, files: [previewImageFile('photo.png')]);
       final controller = tester
           .widget<ScaleGatedInteractiveViewer>(
             find.byType(ScaleGatedInteractiveViewer),
           )
           .controller;
-      final size = tester.getSize(find.byType(ZoomableAttachmentImage));
-      await _doubleTapAt(tester, Offset(2, size.height / 2));
+      final size = tester.getSize(find.byType(ZoomableImageViewport));
+      await doubleTapPreviewAt(tester, Offset(2, size.height / 2));
       final startTx = controller.value.storage[12];
       final startTy = controller.value.storage[13];
 
@@ -633,15 +617,15 @@ void main() {
     });
 
     testWidgets('ダブルタップのキャンセルや 2 本指遷移でポインタ数・PageView が破綻しない', (tester) async {
-      await _pumpDirectPreview(
+      await pumpDirectPreview(
         tester,
-        files: [_imageFile('a.png'), _imageFile('b.png')],
+        files: [previewImageFile('a.png'), previewImageFile('b.png')],
       );
       final viewerFinder = find.byType(ScaleGatedInteractiveViewer);
       final controller = tester
           .widget<ScaleGatedInteractiveViewer>(viewerFinder)
           .controller;
-      final center = tester.getCenter(find.byType(ZoomableAttachmentImage));
+      final center = tester.getCenter(find.byType(ZoomableImageViewport));
 
       // 横移動でダブルタップがキャンセルされてもポインタ数が二重に減らない。
       await tester.tapAt(center);
@@ -687,7 +671,7 @@ void main() {
       await g1.up();
       await tester.pumpAndSettle();
       for (var i = 0; i < 3; i++) {
-        await _scrollAt(tester, center, const Offset(0, 600));
+        await scrollPreviewAt(tester, center, const Offset(0, 600));
       }
       expect(controller.value.getMaxScaleOnAxis(), closeTo(1.0, 1e-6));
       expect(
@@ -697,16 +681,13 @@ void main() {
     });
 
     testWidgets('旧ページの resetZoom がアクティブページの状態を上書きしない', (tester) async {
-      await _pumpDirectPreview(
-        tester,
-        files: [_imageFile('a.png'), _imageFile('b.png')],
-      );
+      final a = PendingFile('a.png', fixtureBytes('sample_exif_orient3.png'));
+      final b = PendingFile('b.png', fixtureBytes('sample_exif_orient8.webp'));
+      await pumpDirectPreview(tester, files: [a, b]);
       final size = tester.getSize(find.byType(PageView));
-      final oldState = tester
-          .stateList<ZoomableAttachmentImageState>(
-            find.byType(ZoomableAttachmentImage),
-          )
-          .firstWhere((state) => state.widget.file.name == 'a.png');
+      final oldState = tester.state<ZoomableImageViewportState>(
+        zoomableForFile(a),
+      );
 
       final gesture = await tester.startGesture(
         Offset(size.width / 2, size.height / 2),
@@ -721,7 +702,7 @@ void main() {
       final page1Controller = tester
           .widget<ScaleGatedInteractiveViewer>(
             find.descendant(
-              of: _zoomableNamed('b.png'),
+              of: zoomableForFile(b),
               matching: find.byType(ScaleGatedInteractiveViewer),
             ),
           )
@@ -746,6 +727,205 @@ void main() {
       await tester.pump();
       await gesture.up();
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('等倍時は上下スワイプで閉じ、拡大中は Dismissible が無効になる', (tester) async {
+      await pumpPendingPreviewRoute(
+        tester,
+        files: [previewImageFile('photo.png')],
+        isDesktop: true,
+      );
+      final dismissible = find.byKey(
+        const ValueKey('imagePreview.dismissible'),
+      );
+      final viewer = find.byType(ScaleGatedInteractiveViewer);
+      final center = tester.getCenter(viewer);
+      await scrollPreviewAt(tester, center, const Offset(0, -120));
+      expect(
+        tester.widget<Dismissible>(dismissible).direction,
+        DismissDirection.none,
+      );
+      await tester.drag(
+        find.byType(ZoomableImageViewport),
+        const Offset(0, 400),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PendingAttachmentPreview), findsOneWidget);
+
+      await scrollPreviewAt(tester, center, const Offset(0, 1000));
+      expect(
+        tester.widget<Dismissible>(dismissible).direction,
+        DismissDirection.vertical,
+      );
+      await tester.drag(
+        find.byType(ZoomableImageViewport),
+        const Offset(0, 400),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PendingAttachmentPreview), findsNothing);
+
+      await pumpPendingPreviewRoute(
+        tester,
+        files: [previewImageFile('photo.png')],
+        isDesktop: true,
+      );
+      await tester.drag(
+        find.byType(ZoomableImageViewport),
+        const Offset(0, -400),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(PendingAttachmentPreview), findsNothing);
+    });
+  });
+
+  group('attachment lightbox', () {
+    testWidgets('非同期ロード後に画像・ファイル名・容量を表示し、メニューの保存で onSave が呼ばれる', (
+      tester,
+    ) async {
+      final completer = Completer<File>();
+      var saved = 0;
+      await openLightbox(
+        tester,
+        event: attachmentEvent(),
+        fileLoader: (e, {required thumbnail, bool forceRefresh = false}) =>
+            completer.future,
+        onSave: (_) => saved++,
+        settle: false,
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      completer.complete(lightboxFixtureFile);
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ZoomableImageViewport),
+          matching: find.byType(Image),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('photo.png'), findsOneWidget);
+      expect(find.text(formatBytes(2048)), findsOneWidget);
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      await tester.tap(find.byKey(const Key('imagePreview.menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.commonSave));
+      await tester.pump();
+      expect(saved, 1);
+    });
+
+    testWidgets('ダブルタップ・ホイールズームと拡大中のスワイプ無効・等倍時の下スワイプクローズ', (tester) async {
+      final loader = lightboxLoader(lightboxFixtureFile);
+      final event = attachmentEvent();
+      await openLightbox(
+        tester,
+        event: event,
+        fileLoader: loader,
+        isDesktop: true,
+      );
+      final controller = tester
+          .widget<ScaleGatedInteractiveViewer>(
+            find.byType(ScaleGatedInteractiveViewer),
+          )
+          .controller;
+      final center = tester.getCenter(find.byType(ZoomableImageViewport));
+      await doubleTapPreviewAt(tester, center);
+      expect(
+        controller.value.getMaxScaleOnAxis(),
+        closeTo(kPreviewDoubleTapScale, 0.01),
+      );
+      await doubleTapPreviewAt(tester, center);
+      expect(controller.value.getMaxScaleOnAxis(), closeTo(1.0, 0.01));
+      await scrollPreviewAt(tester, center, const Offset(0, -120));
+      expect(controller.value.getMaxScaleOnAxis(), greaterThan(1.0));
+      final dismissible = find.byKey(
+        const ValueKey('imagePreview.dismissible'),
+      );
+      expect(
+        tester.widget<Dismissible>(dismissible).direction,
+        DismissDirection.none,
+      );
+      await tester.drag(
+        find.byType(ZoomableImageViewport),
+        const Offset(0, 400),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AttachmentLightbox), findsOneWidget);
+      await scrollPreviewAt(tester, center, const Offset(0, 1000));
+      expect(
+        tester.widget<Dismissible>(dismissible).direction,
+        DismissDirection.vertical,
+      );
+      await tester.drag(
+        find.byType(ZoomableImageViewport),
+        const Offset(0, 400),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AttachmentLightbox), findsNothing);
+    });
+
+    testWidgets('filename が空のときは event.body をタイトルに使う', (tester) async {
+      await openLightbox(
+        tester,
+        event: attachmentEvent(filename: ''),
+        fileLoader: lightboxLoader(lightboxFixtureFile),
+      );
+      expect(find.text('fallback'), findsOneWidget);
+    });
+
+    testWidgets('eventId が変わるとファイルを読み直しタイトルも更新する', (tester) async {
+      var calls = 0;
+      Future<File> loader(
+        Event event, {
+        required bool thumbnail,
+        bool forceRefresh = false,
+      }) async {
+        calls++;
+        return lightboxFixtureFile;
+      }
+
+      final events = ValueNotifier<MockEvent>(
+        attachmentEvent(filename: 'first.png', eventId: r'$first'),
+      );
+      addTearDown(events.dispose);
+      await pumpPreviewHost(
+        tester,
+        home: (_) => ValueListenableBuilder<MockEvent>(
+          valueListenable: events,
+          builder: (_, event, _) => AttachmentLightbox(
+            event: event,
+            onSave: (_) {},
+            fileLoader: loader,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 1);
+      expect(find.text('first.png'), findsOneWidget);
+
+      events.value = attachmentEvent(
+        filename: 'second.png',
+        eventId: r'$second',
+      );
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(find.text('first.png'), findsNothing);
+      expect(find.text('second.png'), findsOneWidget);
+    });
+
+    testWidgets('Esc と左の × ボタンで閉じる', (tester) async {
+      final loader = lightboxLoader(lightboxFixtureFile);
+      final event = attachmentEvent();
+      await openLightbox(tester, event: event, fileLoader: loader);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(AttachmentLightbox), findsNothing);
+      await openLightbox(tester, event: event, fileLoader: loader);
+      final closeFinder = find.byKey(const Key('imagePreview.close'));
+      expect(tester.getCenter(closeFinder).dx, lessThan(400));
+      await tester.tap(closeFinder);
+      await tester.pumpAndSettle();
+      expect(find.byType(AttachmentLightbox), findsNothing);
     });
   });
 }

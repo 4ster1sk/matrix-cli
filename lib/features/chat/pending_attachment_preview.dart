@@ -6,12 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/l10n.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
-import 'pending_attachment_preview_logic.dart';
+import 'attachments.dart' show formatBytes;
+import 'image_preview_logic.dart';
+import 'image_preview_scaffold.dart';
+import 'image_preview_top_bar.dart';
 import 'pending_attachment_preview_thumbnails.dart';
-import 'pending_attachment_preview_top_bar.dart';
 import 'pending_attachment_strip.dart' show isPreviewableImageName;
 import 'pending_file.dart';
-import 'zoomable_attachment_image.dart';
+import 'zoomable_image_viewport.dart';
 
 /// 送信待ち添付画像のフルスクリーンプレビューを開く。
 Future<void> showPendingAttachmentPreview(
@@ -25,23 +27,15 @@ Future<void> showPendingAttachmentPreview(
   final images = extractPreviewableImages(files);
   if (images.isEmpty) return Future<void>.value();
   if (!isPreviewableImageName(initialFile.name)) return Future<void>.value();
-  final route = ModalRoute.of(context);
-  if (route == null || !route.isCurrent) return Future<void>.value();
   final initialIndex = indexOfPendingFile(images, initialFile);
-  return Navigator.of(context, rootNavigator: true).push<void>(
-    PageRouteBuilder<void>(
-      settings: const RouteSettings(name: 'pending-attachment-preview'),
-      opaque: true,
-      transitionDuration: const Duration(milliseconds: 150),
-      reverseTransitionDuration: const Duration(milliseconds: 150),
-      pageBuilder: (_, _, _) => PendingAttachmentPreview(
-        initialFiles: images,
-        initialIndex: initialIndex,
-        onRemove: onRemove,
-        thumbnailZoomBehavior: thumbnailZoomBehavior,
-      ),
-      transitionsBuilder: (_, animation, _, child) =>
-          FadeTransition(opacity: animation, child: child),
+  return pushImagePreviewRoute(
+    context,
+    routeName: 'pending-attachment-preview',
+    builder: (_) => PendingAttachmentPreview(
+      initialFiles: images,
+      initialIndex: initialIndex,
+      onRemove: onRemove,
+      thumbnailZoomBehavior: thumbnailZoomBehavior,
     ),
   );
 }
@@ -69,8 +63,9 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
   late List<PendingFile> _files;
   late int _index;
   late final PageController _pageController;
-  final _imageKeys = <PendingFile, GlobalKey<ZoomableAttachmentImageState>>{};
+  final _imageKeys = <PendingFile, GlobalKey<ZoomableImageViewportState>>{};
   bool _thumbnailsVisible = true;
+  bool _closing = false;
   double _currentScale = kPreviewMinScale;
   bool _isDoubleTap = false;
   int _pointersCount = 0;
@@ -91,13 +86,12 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
     super.dispose();
   }
 
-  GlobalKey<ZoomableAttachmentImageState> _keyFor(PendingFile file) =>
-      _imageKeys.putIfAbsent(
-        file,
-        () => GlobalKey<ZoomableAttachmentImageState>(),
-      );
+  GlobalKey<ZoomableImageViewportState> _keyFor(PendingFile file) => _imageKeys
+      .putIfAbsent(file, () => GlobalKey<ZoomableImageViewportState>());
 
   void _close() {
+    if (_closing || !mounted) return;
+    _closing = true;
     Navigator.of(context).pop();
   }
 
@@ -191,7 +185,7 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
     );
     _imageKeys.remove(removed);
     if (nextIndex == null) {
-      Navigator.of(context).pop();
+      _close();
       return;
     }
     final nextFile = remaining[nextIndex];
@@ -214,17 +208,50 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
     });
   }
 
+  Widget _buildMenuButton(BuildContext context) {
+    final colors = context.appColors;
+    final l10n = context.l10n;
+    return PopupMenuButton<_PreviewMenuAction>(
+      key: const Key('imagePreview.menu'),
+      tooltip: l10n.chatImagePreviewMenu,
+      color: colors.cardRaised,
+      icon: Icon(Icons.more_vert, size: 20, color: colors.textStrong),
+      onSelected: (action) {
+        if (action == _PreviewMenuAction.remove) _removeCurrent();
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem<_PreviewMenuAction>(
+          value: _PreviewMenuAction.remove,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.delete_outline, size: 18, color: colors.danger),
+              const SizedBox(width: 8),
+              Text(
+                l10n.chatPendingPreviewRemove,
+                style: TextStyle(fontSize: 13, color: colors.danger),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     final compact = isCompactLayout(context);
     final l10n = context.l10n;
     if (_files.isEmpty) {
       return const SizedBox.shrink();
     }
     final current = _files[_index];
-    final bindings = <ShortcutActivator, VoidCallback>{
-      const SingleActivator(LogicalKeyboardKey.escape): _close,
+    final canSwipe = canSwipePreviewPage(
+      isDoubleTap: _isDoubleTap,
+      scale: _currentScale,
+      pointersCount: _pointersCount,
+    );
+    final extraShortcuts = <ShortcutActivator, VoidCallback>{
       if (_files.length > 1) ...{
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
             _goToPage(_index - 1),
@@ -233,95 +260,77 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
       },
     };
 
-    return CallbackShortcuts(
-      bindings: bindings,
-      child: Focus(
-        autofocus: true,
-        child: Scaffold(
-          backgroundColor: colors.background,
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: PageView.builder(
-                  controller: _pageController,
-                  itemCount: _files.length,
-                  physics:
-                      canSwipePreviewPage(
-                        isDoubleTap: _isDoubleTap,
-                        scale: _currentScale,
-                        pointersCount: _pointersCount,
-                      )
-                      ? const PageScrollPhysics()
-                      : const NeverScrollableScrollPhysics(),
-                  onPageChanged: _onPageChanged,
-                  itemBuilder: (context, i) {
-                    final file = _files[i];
-                    return ZoomableAttachmentImage(
-                      key: _keyFor(file),
-                      file: file,
-                      onInteractionStateChanged: _interactionHandler(i, file),
-                    );
-                  },
-                ),
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: PendingAttachmentPreviewTopBar(
-                  file: current,
-                  index: _index,
-                  total: _files.length,
-                  onClose: _close,
-                  onRemove: _removeCurrent,
-                ),
-              ),
-              if (!compact && _files.length > 1) ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 12),
-                    child: _buildNavButton(
-                      key: const Key('pendingAttachmentPreview.previous'),
-                      icon: Icons.chevron_left,
-                      tooltip: l10n.chatPendingPreviewPrevious,
-                      onPressed: _index > 0
-                          ? () => _goToPage(_index - 1)
-                          : null,
-                    ),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: _buildNavButton(
-                      key: const Key('pendingAttachmentPreview.next'),
-                      icon: Icons.chevron_right,
-                      tooltip: l10n.chatPendingPreviewNext,
-                      onPressed: _index < _files.length - 1
-                          ? () => _goToPage(_index + 1)
-                          : null,
-                    ),
-                  ),
-                ),
-              ],
-              if (_files.length > 1)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: PendingAttachmentPreviewThumbnailStrip(
-                    files: _files,
-                    selectedIndex: _index,
-                    visible: _thumbnailsVisible,
-                    onSelect: _goToPage,
-                  ),
-                ),
-            ],
-          ),
-        ),
+    return ImagePreviewScaffold(
+      onClose: _close,
+      canVerticalDismiss: canSwipe,
+      extraShortcuts: extraShortcuts,
+      topBarBuilder: (context, close) => ImagePreviewTopBar(
+        title: current.name,
+        sizeText: formatBytes(current.bytes.length),
+        pageLabel: _files.length > 1
+            ? '${_index + 1} / ${_files.length}'
+            : null,
+        onClose: close,
+        menuButton: _buildMenuButton(context),
       ),
+      body: PageView.builder(
+        controller: _pageController,
+        itemCount: _files.length,
+        physics: canSwipe
+            ? const PageScrollPhysics()
+            : const NeverScrollableScrollPhysics(),
+        onPageChanged: _onPageChanged,
+        itemBuilder: (context, i) {
+          final file = _files[i];
+          return ZoomableImageViewport(
+            key: _keyFor(file),
+            onInteractionStateChanged: _interactionHandler(i, file),
+            child: _PendingAttachmentImageContent(file: file),
+          );
+        },
+      ),
+      overlays: [
+        if (!compact && _files.length > 1) ...[
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 12),
+              child: _buildNavButton(
+                key: const Key('pendingAttachmentPreview.previous'),
+                icon: Icons.chevron_left,
+                tooltip: l10n.chatPendingPreviewPrevious,
+                onPressed: _index > 0 ? () => _goToPage(_index - 1) : null,
+              ),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: _buildNavButton(
+                key: const Key('pendingAttachmentPreview.next'),
+                icon: Icons.chevron_right,
+                tooltip: l10n.chatPendingPreviewNext,
+                onPressed: _index < _files.length - 1
+                    ? () => _goToPage(_index + 1)
+                    : null,
+              ),
+            ),
+          ),
+        ],
+        if (_files.length > 1)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: PendingAttachmentPreviewThumbnailStrip(
+              files: _files,
+              selectedIndex: _index,
+              visible: _thumbnailsVisible,
+              onSelect: _goToPage,
+            ),
+          ),
+      ],
     );
   }
 
@@ -342,6 +351,41 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
         foregroundColor: colors.textStrong,
         disabledForegroundColor: colors.textDim,
         side: BorderSide(color: colors.border),
+      ),
+    );
+  }
+}
+
+enum _PreviewMenuAction { remove }
+
+class _PendingAttachmentImageContent extends StatelessWidget {
+  const _PendingAttachmentImageContent({required this.file});
+
+  final PendingFile file;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    return Image.memory(
+      file.bytes,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      errorBuilder: (context, error, stackTrace) => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.broken_image_outlined,
+              color: colors.textMuted,
+              size: 40,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              context.l10n.chatAttachmentLoadFailed,
+              style: TextStyle(fontSize: 13, color: colors.text),
+            ),
+          ],
+        ),
       ),
     );
   }

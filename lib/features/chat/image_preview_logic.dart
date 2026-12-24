@@ -1,4 +1,4 @@
-// 送信待ち添付画像プレビューの純粋ロジックと表示ポリシー。
+// 添付画像プレビューの純粋ロジックと表示ポリシー。
 
 import 'dart:math' as math;
 import 'dart:ui' show Offset, Size;
@@ -158,3 +158,7 @@ bool canSwipePreviewPage({
   required double scale,
   required int pointersCount,
 }) => !isDoubleTap && !isPreviewZoomed(scale) && pointersCount <= 1;
+
+/// 上下スワイプクローズ進捗（0.0〜1.0）に応じた背景の不透明度を返す。
+double previewDismissBackdropOpacity(double progress) =>
+    1.0 - progress.clamp(0.0, 1.0);

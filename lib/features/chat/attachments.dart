@@ -385,13 +385,10 @@ class _ImageAttachmentState extends ConsumerState<_ImageAttachment> {
 
 void _openLightbox(BuildContext context, Event event) {
   unawaited(
-    showDialog<void>(
-      context: context,
-      barrierColor: const Color(0xE6000000),
-      builder: (_) => AttachmentLightbox(
-        event: event,
-        onSave: (l10n) => unawaited(saveAttachment(event, l10n)),
-      ),
+    showAttachmentLightbox(
+      context,
+      event: event,
+      onSave: (l10n) => unawaited(saveAttachment(event, l10n)),
     ),
   );
 }

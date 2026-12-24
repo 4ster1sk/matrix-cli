@@ -12,7 +12,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'pending_attachment_preview_logic.dart';
+import 'image_preview_logic.dart';
 
 /// マウスホイール 1 ノッチあたりのズーム倍率。
 const double _kWheelZoomStep = 1.18;

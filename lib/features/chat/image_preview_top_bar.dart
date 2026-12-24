@@ -1,71 +1,41 @@
-// 送信待ち添付画像プレビューの上部固定バー。
+// 添付画像プレビューの上部固定バー。
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/l10n.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
-import 'attachments.dart' show formatBytes;
-import 'pending_file.dart';
-
-enum _PreviewMenuAction { remove }
 
 /// プレビュー上部の固定バー（閉じる・ファイル情報・メニュー）。
-class PendingAttachmentPreviewTopBar extends StatelessWidget {
-  const PendingAttachmentPreviewTopBar({
+class ImagePreviewTopBar extends StatelessWidget {
+  const ImagePreviewTopBar({
     super.key,
-    required this.file,
-    required this.index,
-    required this.total,
+    required this.title,
     required this.onClose,
-    required this.onRemove,
+    required this.menuButton,
+    this.sizeText = '',
+    this.pageLabel,
   });
 
-  final PendingFile file;
-  final int index;
-  final int total;
+  final String title;
   final VoidCallback onClose;
-  final VoidCallback onRemove;
+  final Widget menuButton;
+  final String sizeText;
+  final String? pageLabel;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final compact = isCompactLayout(context);
     final l10n = context.l10n;
-    final sizeText = formatBytes(file.bytes.length);
+    final page = pageLabel;
 
     final closeButton = IconButton(
-      key: const Key('pendingAttachmentPreview.close'),
+      key: const Key('imagePreview.close'),
       tooltip: l10n.commonClose,
       onPressed: onClose,
       visualDensity: VisualDensity.compact,
       icon: Icon(Icons.close, size: 20, color: colors.textStrong),
-    );
-
-    final menuButton = PopupMenuButton<_PreviewMenuAction>(
-      key: const Key('pendingAttachmentPreview.menu'),
-      tooltip: l10n.chatPendingPreviewMenu,
-      color: colors.cardRaised,
-      icon: Icon(Icons.more_vert, size: 20, color: colors.textStrong),
-      onSelected: (action) {
-        if (action == _PreviewMenuAction.remove) onRemove();
-      },
-      itemBuilder: (context) => [
-        PopupMenuItem<_PreviewMenuAction>(
-          value: _PreviewMenuAction.remove,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.delete_outline, size: 18, color: colors.danger),
-              const SizedBox(width: 8),
-              Text(
-                l10n.chatPendingPreviewRemove,
-                style: TextStyle(fontSize: 13, color: colors.danger),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
 
     final children = <Widget>[
@@ -79,7 +49,7 @@ class PendingAttachmentPreviewTopBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  file.name,
+                  title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -88,26 +58,28 @@ class PendingAttachmentPreviewTopBar extends StatelessWidget {
                     color: colors.textStrong,
                   ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  total > 1 ? '${index + 1} / $total ・ $sizeText' : sizeText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: colors.textMuted),
-                ),
+                if (_compactSubtitle(page, sizeText) case final subtitle?) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, color: colors.textMuted),
+                  ),
+                ],
               ],
             ),
           ),
         )
       else ...[
-        if (total > 1) ...[
+        if (page != null && page.isNotEmpty) ...[
           const SizedBox(width: 4),
-          _TopBarPill(text: '${index + 1} / $total'),
+          _TopBarPill(text: page),
         ],
         const SizedBox(width: 10),
         Expanded(
           child: Text(
-            file.name,
+            title,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -117,8 +89,10 @@ class PendingAttachmentPreviewTopBar extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        _TopBarPill(text: sizeText),
+        if (sizeText.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          _TopBarPill(text: sizeText),
+        ],
       ],
       menuButton,
     ];
@@ -139,6 +113,15 @@ class PendingAttachmentPreviewTopBar extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String? _compactSubtitle(String? page, String size) {
+    final hasPage = page != null && page.isNotEmpty;
+    final hasSize = size.isNotEmpty;
+    if (hasPage && hasSize) return '$page ・ $size';
+    if (hasPage) return page;
+    if (hasSize) return size;
+    return null;
   }
 }
 
