@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,8 @@ import 'package:mocktail/mocktail.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:sardry/app/app.dart';
 import 'package:sardry/features/chat/composer.dart';
+import 'package:sardry/features/chat/composer_ui_state.dart';
+import 'package:sardry/features/chat/zoomable_attachment_image.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 
 final _fixtureBytesCache = <String, Uint8List>{};
@@ -164,3 +167,74 @@ Widget buildComposerApp(ProviderContainer container, MockRoom room) {
     ),
   );
 }
+
+/// Composer を表示し、送信待ち添付ファイルを設定して描画する。
+Future<void> pumpComposerWithPendingFiles(
+  WidgetTester tester,
+  ProviderContainer container,
+  MockRoom room,
+  List<PendingFile> files,
+) async {
+  await tester.pumpWidget(buildComposerApp(container, room));
+  container
+      .read(composerUiProvider('!room:example.org').notifier)
+      .addPendingFiles(files);
+  await tester.pump();
+}
+
+/// コンポーザの添付タイルをタップしてプレビューを開く。
+Future<void> openPendingPreviewFromTile(
+  WidgetTester tester,
+  int tileIndex,
+) async {
+  await tester.tap(
+    find.byKey(Key('composer.pendingAttachment.tile.$tileIndex')),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// マウスホイールのスクロールイベントを [position] に送る。
+Future<void> scrollAt(
+  WidgetTester tester,
+  Offset position,
+  Offset delta,
+) async {
+  final pointer = TestPointer(1, PointerDeviceKind.mouse);
+  pointer.hover(position);
+  await tester.sendEventToBinding(pointer.scroll(delta));
+  await tester.pump();
+}
+
+/// デスクトップ幅のテストビューポートを設定する。
+Future<void> setDesktopTestViewport(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1200, 800);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+/// 指定位置をダブルタップしてプレビューのズームを切り替える。
+Future<void> doubleTapPreviewAt(WidgetTester tester, Offset position) async {
+  await tester.tapAt(position);
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.tapAt(position);
+  await tester.pumpAndSettle();
+}
+
+/// プレビューのメニューを開いて現在の添付を削除する。
+Future<void> removeCurrentPreviewFromMenu(WidgetTester tester) async {
+  final l10n = lookupAppLocalizations(const Locale('ja'));
+  await tester.tap(find.byKey(const Key('pendingAttachmentPreview.menu')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(l10n.chatPendingPreviewRemove));
+  await tester.pump();
+}
+
+/// プレビューの PageView が現在表示しているページ番号を返す。
+double previewPageViewPage(WidgetTester tester) =>
+    tester.widget<PageView>(find.byType(PageView)).controller!.page!;
+
+/// 指定したファイル名の [ZoomableAttachmentImage] を探す。
+Finder zoomableAttachmentNamed(String name) => find.byWidgetPredicate(
+  (widget) => widget is ZoomableAttachmentImage && widget.file.name == name,
+);

@@ -817,6 +817,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatAttachmentRetry => '再試行';
 
   @override
+  String get chatPendingPreviewMenu => 'メニュー';
+
+  @override
+  String get chatPendingPreviewRemove => 'この添付を削除';
+
+  @override
+  String get chatPendingPreviewPrevious => '前の画像';
+
+  @override
+  String get chatPendingPreviewNext => '次の画像';
+
+  @override
   String get chatImageLoadButton => '表示する';
 
   @override

@@ -27,6 +27,7 @@ import 'composer_state.dart';
 import 'composer_ui_state.dart';
 import 'mention_list.dart';
 import 'message_tile.dart';
+import 'pending_attachment_preview.dart';
 import 'pending_attachment_strip.dart';
 import 'pending_file.dart';
 import 'reactions.dart';
@@ -467,6 +468,16 @@ class _ComposerState extends ConsumerState<Composer> {
             PendingAttachmentStrip(
               files: ui.pending,
               onRemove: _ui.removePending,
+              onTapImage: (file) {
+                unawaited(
+                  showPendingAttachmentPreview(
+                    context,
+                    files: ui.pending,
+                    initialFile: file,
+                    onRemove: _ui.removePending,
+                  ),
+                );
+              },
             ),
           TextField(
             key: const Key('composer.input'),

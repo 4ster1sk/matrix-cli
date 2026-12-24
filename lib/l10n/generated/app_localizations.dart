@@ -1507,6 +1507,30 @@ abstract class AppLocalizations {
   /// **'再試行'**
   String get chatAttachmentRetry;
 
+  /// No description provided for @chatPendingPreviewMenu.
+  ///
+  /// In ja, this message translates to:
+  /// **'メニュー'**
+  String get chatPendingPreviewMenu;
+
+  /// No description provided for @chatPendingPreviewRemove.
+  ///
+  /// In ja, this message translates to:
+  /// **'この添付を削除'**
+  String get chatPendingPreviewRemove;
+
+  /// No description provided for @chatPendingPreviewPrevious.
+  ///
+  /// In ja, this message translates to:
+  /// **'前の画像'**
+  String get chatPendingPreviewPrevious;
+
+  /// No description provided for @chatPendingPreviewNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'次の画像'**
+  String get chatPendingPreviewNext;
+
   /// No description provided for @chatImageLoadButton.
   ///
   /// In ja, this message translates to:
