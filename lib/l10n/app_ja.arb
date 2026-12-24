@@ -765,7 +765,10 @@
     }
   },
   "chatDetailedComposerOpen": "詳細入力画面を開く",
-  "chatDetailedComposerClose": "通常入力に戻る",
+  "chatDetailedComposerClose": "詳細入力を閉じる",
+  "chatDetailedComposerDiscardConfirmTitle": "入力中の内容を破棄しますか？",
+  "chatDetailedComposerDiscardConfirmBody": "入力中の本文・添付ファイル・返信/編集先は破棄され、元に戻せません。",
+  "chatDetailedComposerDiscardConfirmAction": "破棄して閉じる",
   "chatDetailedComposerDestinationRoom": "#{room}",
   "@chatDetailedComposerDestinationRoom": {
     "description": "詳細入力画面の上部バーに表示するルームへの投稿先",

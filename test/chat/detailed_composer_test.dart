@@ -72,7 +72,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('詳細入力の開閉で本文・添付・返信先を共有し、閉じると通常入力へフォーカスが戻る', (tester) async {
+  IconButton detailedIconButton(WidgetTester tester, String tooltip) {
+    return tester.widget<IconButton>(
+      inDetailed(
+        find.byWidgetPredicate(
+          (widget) => widget is IconButton && widget.tooltip == tooltip,
+        ),
+      ),
+    );
+  }
+
+  testWidgets('詳細入力の開閉で本文・添付・返信先を共有し、確認後に破棄して閉じる', (tester) async {
     fakePicker.nextFiles = [
       FakePlatformFile(name: 'note.txt', bytes: Uint8List.fromList([1, 2])),
     ];
@@ -124,18 +134,107 @@ void main() {
 
     await tester.tap(find.byKey(const Key('detailedComposer.close')));
     await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    await tester.tap(find.text(l10n.commonCancel));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('detailedComposer.input')), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    final afterCancelTf = tester.widget<TextField>(
+      find.byKey(const Key('detailedComposer.input')),
+    );
+    expect(afterCancelTf.controller!.text, '詳細モードで編集');
+    expect(afterCancelTf.focusNode!.hasFocus, isTrue);
+    expect(find.byType(PendingAttachmentList), findsOneWidget);
+    expect(container.read(composerTargetProvider(roomKey)).replyTo, replyEvent);
+
+    await tester.tap(find.byKey(const Key('detailedComposer.close')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.chatDetailedComposerDiscardConfirmAction));
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('detailedComposer.input')), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
     final normalAfter = tester.widget<TextField>(
       find.byKey(const Key('composer.input')),
     );
-    expect(normalAfter.controller!.text, '詳細モードで編集');
+    expect(normalAfter.controller!.text, isEmpty);
     expect(normalAfter.focusNode!.hasFocus, isTrue);
-    expect(
-      container.read(composerUiProvider(roomKey)).pending.single.name,
-      'note.txt',
+    expect(container.read(composerUiProvider(roomKey)).pending, isEmpty);
+    expect(container.read(composerTargetProvider(roomKey)).isEmpty, isTrue);
+  });
+
+  testWidgets('入力が空なら確認ダイアログを出さず即座に詳細入力を閉じる', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+    expect(find.byType(DetailedComposerView), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('detailedComposer.close')));
+    await tester.pump();
+    expect(find.byType(AlertDialog), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.byType(DetailedComposerView), findsNothing);
+  });
+
+  testWidgets('本文・添付・返信のいずれかがあれば閉じる前に確認ダイアログを表示する', (tester) async {
+    Future<void> expectConfirmOnClose(
+      Future<void> Function(ProviderContainer container) prepare,
+      void Function() expectDraftRetained,
+    ) async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await tester.pumpWidget(buildApp(container));
+      await prepare(container);
+      await tester.pump();
+      await openDetailed(tester);
+
+      await tester.tap(find.byKey(const Key('detailedComposer.close')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      await tester.tap(find.text(l10n.commonCancel));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(DetailedComposerView), findsOneWidget);
+      expectDraftRetained();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    }
+
+    await expectConfirmOnClose(
+      (_) async {
+        await tester.enterText(find.byKey(const Key('composer.input')), '本文');
+      },
+      () => expect(
+        tester
+            .widget<TextField>(find.byKey(const Key('detailedComposer.input')))
+            .controller!
+            .text,
+        '本文',
+      ),
     );
-    expect(container.read(composerTargetProvider(roomKey)).replyTo, replyEvent);
+
+    await expectConfirmOnClose((_) async {
+      fakePicker.nextFiles = [
+        FakePlatformFile(name: 'note.txt', bytes: Uint8List.fromList([1])),
+      ];
+      await tester.tap(find.byTooltip(l10n.chatAttachFile));
+      await waitForPump(
+        tester,
+        () => find.byType(PendingAttachmentTile).evaluate().isNotEmpty,
+        reason: 'PendingAttachmentTile',
+      );
+    }, () => expect(find.byType(PendingAttachmentList), findsOneWidget));
+
+    await expectConfirmOnClose((container) async {
+      container
+          .read(composerTargetProvider(roomKey).notifier)
+          .reply(mockEvent(r'$reply1', '元のメッセージ'));
+    }, () => expect(inDetailed(find.byType(TargetBar)), findsOneWidget));
   });
 
   testWidgets('投稿不可ルームでは展開ボタンが無効で詳細入力画面を開けない', (tester) async {
@@ -175,6 +274,32 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(DetailedComposerView), findsNothing);
+
+    // 破棄確認ダイアログを開いた状態でも、背面 Composer の破棄と一緒に
+    // ダイアログと詳細画面が残らず閉じる。
+    await openDetailed(tester);
+    await tester.enterText(
+      find.byKey(const Key('detailedComposer.input')),
+      '破棄されない下書き',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('detailedComposer.close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    await tester.pumpWidget(
+      buildComposerApp(
+        container,
+        room,
+        composerKey: const ValueKey('composer-after-dialog'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(DetailedComposerView), findsNothing);
   });
 
@@ -212,11 +337,41 @@ void main() {
     await tester.pump();
 
     expect(tester.widget<FilledButton>(sendFinder).onPressed, isNull);
+    expect(
+      tester
+          .widget<IconButton>(find.byKey(const Key('detailedComposer.close')))
+          .onPressed,
+      isNull,
+    );
+    expect(detailedIconButton(tester, l10n.chatAttachFile).onPressed, isNull);
+    expect(detailedIconButton(tester, l10n.chatEmoji).onPressed, isNull);
+    expect(
+      detailedIconButton(tester, l10n.chatInsertMention).onPressed,
+      isNull,
+    );
+    expect(find.byType(AlertDialog), findsNothing);
+
+    final inputFinder = find.byKey(const Key('detailedComposer.input'));
+    final inputTf = tester.widget<TextField>(inputFinder);
+    inputTf.focusNode!.requestFocus();
+    await tester.pump();
+    expect(inputTf.focusNode!.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(inputFinder, findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(inputFinder, findsOneWidget);
 
     completer.complete(const EventId(r'$sent'));
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('detailedComposer.input')), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
     verify(
       () => room.sendTextEvent(
         '送信成功する本文',
@@ -348,37 +503,17 @@ void main() {
     await tester.pumpWidget(buildApp(container));
     await openDetailed(tester);
 
-    final mobileScaffold = find.descendant(
-      of: find.byType(DetailedComposerView),
-      matching: find.byType(Scaffold),
-    );
+    final mobileScaffold = inDetailed(find.byType(Scaffold));
     expect(mobileScaffold, findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(DetailedComposerView),
-        matching: find.byType(SafeArea),
-      ),
-      findsOneWidget,
-    );
+    expect(inDetailed(find.byType(SafeArea)), findsOneWidget);
     expect(find.byKey(const Key('detailedComposer.modal')), findsNothing);
     expect(tester.getRect(mobileScaffold), Offset.zero & const Size(800, 900));
 
     tester.view.physicalSize = const Size(1200, 900);
     await tester.pumpAndSettle();
 
-    expect(
-      find.descendant(
-        of: find.byType(DetailedComposerView),
-        matching: find.byType(Scaffold),
-      ),
-      findsNothing,
-    );
     final modalFinder = find.byKey(const Key('detailedComposer.modal'));
     expect(modalFinder, findsOneWidget);
-    expect(
-      find.ancestor(of: modalFinder, matching: find.byType(Center)),
-      findsWidgets,
-    );
     final modalRect = tester.getRect(modalFinder);
     const screenRect = Rect.fromLTWH(0, 0, 1200, 900);
     expect(screenRect.contains(modalRect.topLeft), isTrue);
@@ -387,7 +522,7 @@ void main() {
     expect(modalRect.height, lessThan(screenRect.height));
   });
 
-  testWidgets('詳細入力でもメンション補完でき、Esc で下書きを保持して通常モードへ戻る', (tester) async {
+  testWidgets('詳細入力でもメンション補完でき、本文がある状態で Esc を押すと破棄確認を表示する', (tester) async {
     final alice = MockUser();
     when(() => alice.id).thenReturn(const UserId('@alice:example.org'));
     when(() => alice.calcDisplayname()).thenReturn('Alice');
@@ -415,11 +550,105 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('detailedComposer.input')), findsNothing);
-    final normalTf = tester.widget<TextField>(
-      find.byKey(const Key('composer.input')),
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text(l10n.commonCancel));
+    await tester.pumpAndSettle();
+
+    expect(inputFinder, findsOneWidget);
+    final detailedTfAfter = tester.widget<TextField>(inputFinder);
+    expect(detailedTfAfter.controller!.text, '@alice:example.org ');
+    expect(detailedTfAfter.focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('編集中は 1 回目の Esc で対象をキャンセルして詳細画面に留まり、2 回目の Esc で閉じる', (
+    tester,
+  ) async {
+    final editEvent = mockEvent(r'$edit1', '編集前の本文');
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    container.read(composerTargetProvider(roomKey).notifier).edit(editEvent);
+    await tester.pump();
+    await openDetailed(tester);
+
+    expect(inDetailed(find.byType(TargetBar)), findsOneWidget);
+    final inputFinder = find.byKey(const Key('detailedComposer.input'));
+    expect(tester.widget<TextField>(inputFinder).controller!.text, '編集前の本文');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(inputFinder, findsOneWidget);
+    expect(container.read(composerTargetProvider(roomKey)).isEmpty, isTrue);
+    expect(tester.widget<TextField>(inputFinder).controller!.text, isEmpty);
+    expect(tester.widget<TextField>(inputFinder).focusNode!.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(inputFinder, findsNothing);
+  });
+
+  testWidgets('デスクトップでは送信失敗の SnackBar が詳細画面の Scaffold 上に表示される', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    when(
+      () => room.sendTextEvent(
+        any(),
+        inReplyTo: any(named: 'inReplyTo'),
+        editEventId: any(named: 'editEventId'),
+        threadRootEventId: any(named: 'threadRootEventId'),
+        threadLastEventId: any(named: 'threadLastEventId'),
+      ),
+    ).thenThrow(Exception('send failed'));
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+    await tester.enterText(
+      find.byKey(const Key('detailedComposer.input')),
+      '失敗する本文',
     );
-    expect(normalTf.controller!.text, '@alice:example.org ');
+    await tester.tap(find.byKey(const Key('detailedComposer.send')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('detailedComposer.input')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(DetailedComposerView),
+        matching: find.byType(SnackBar),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('デスクトップの幅 1200px でキーボード表示時もモーダルがキーボード上端より上に収まる', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    const keyboardHeight = 320.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: keyboardHeight);
+    await tester.pumpAndSettle();
+
+    final modalRect = tester.getRect(
+      find.byKey(const Key('detailedComposer.modal')),
+    );
+    expect(modalRect.width, lessThanOrEqualTo(720));
+    expect(modalRect.top, greaterThanOrEqualTo(0));
+    expect(modalRect.bottom, lessThanOrEqualTo(900 - keyboardHeight));
   });
 
   testWidgets('詳細入力でも設定された送信キーで送信できる', (tester) async {

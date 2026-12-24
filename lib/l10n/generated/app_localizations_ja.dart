@@ -933,7 +933,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatDetailedComposerOpen => '詳細入力画面を開く';
 
   @override
-  String get chatDetailedComposerClose => '通常入力に戻る';
+  String get chatDetailedComposerClose => '詳細入力を閉じる';
+
+  @override
+  String get chatDetailedComposerDiscardConfirmTitle => '入力中の内容を破棄しますか？';
+
+  @override
+  String get chatDetailedComposerDiscardConfirmBody =>
+      '入力中の本文・添付ファイル・返信/編集先は破棄され、元に戻せません。';
+
+  @override
+  String get chatDetailedComposerDiscardConfirmAction => '破棄して閉じる';
 
   @override
   String chatDetailedComposerDestinationRoom(String room) {

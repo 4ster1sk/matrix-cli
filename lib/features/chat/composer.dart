@@ -120,7 +120,10 @@ class _ComposerState extends ConsumerState<Composer> {
         _cancelTarget();
         return true;
       },
-      onPasteImage: () => unawaited(_pasteImage()),
+      onPasteImage: () {
+        if (ui.sending) return;
+        unawaited(_pasteImage());
+      },
       // 空の状態で ↑ を押すと、自分の最後のメッセージを編集する（Discord と同じ）。
       onArrowUpEmpty: () {
         final last = _lastOwnMessage();
@@ -304,9 +307,16 @@ class _ComposerState extends ConsumerState<Composer> {
             onSelect: _insertMention,
           ),
         DropTarget(
-          onDragEntered: (_) => _ui.setDragging(true),
+          onDragEntered: (_) {
+            if (ref.read(composerUiProvider(_key)).sending) return;
+            _ui.setDragging(true);
+          },
           onDragExited: (_) => _ui.setDragging(false),
-          onDragDone: (d) => unawaited(_onDrop(d)),
+          onDragDone: (d) {
+            _ui.setDragging(false);
+            if (ref.read(composerUiProvider(_key)).sending) return;
+            unawaited(_onDrop(d));
+          },
           child: box,
         ),
       ],

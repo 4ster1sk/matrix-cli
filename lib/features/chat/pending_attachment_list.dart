@@ -38,6 +38,7 @@ class PendingAttachmentList extends StatelessWidget {
     required this.onRemove,
     required this.onReorder,
     this.onAddAttachment,
+    this.enabled = true,
   });
 
   final List<PendingFile> files;
@@ -47,6 +48,9 @@ class PendingAttachmentList extends StatelessWidget {
   /// [oldIndex] の要素を削除した後の最終挿入インデックスが [newIndex] として渡される。
   final ReorderCallback onReorder;
   final VoidCallback? onAddAttachment;
+
+  /// 追加・削除・並び替えを許可するか。送信中は無効化する。
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +77,7 @@ class PendingAttachmentList extends StatelessWidget {
               if (onAddAttachment != null)
                 TextButton.icon(
                   key: const Key('detailedComposer.addAttachment'),
-                  onPressed: onAddAttachment,
+                  onPressed: enabled ? onAddAttachment : null,
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
                     padding: const EdgeInsets.symmetric(
@@ -93,7 +97,7 @@ class PendingAttachmentList extends StatelessWidget {
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
             itemCount: files.length,
-            onReorderItem: onReorder,
+            onReorderItem: enabled ? onReorder : (_, _) {},
             proxyDecorator: (child, index, animation) {
               return AnimatedBuilder(
                 animation: animation,
@@ -118,6 +122,7 @@ class PendingAttachmentList extends StatelessWidget {
               return ReorderableDelayedDragStartListener(
                 key: ObjectKey(file),
                 index: index,
+                enabled: enabled,
                 child: _buildRow(context, index, file),
               );
             },
@@ -148,6 +153,7 @@ class PendingAttachmentList extends StatelessWidget {
             children: [
               ReorderableDragStartListener(
                 index: index,
+                enabled: enabled,
                 child: Padding(
                   padding: const EdgeInsets.all(6),
                   child: Icon(
@@ -187,7 +193,7 @@ class PendingAttachmentList extends StatelessWidget {
               IconButton(
                 key: Key('detailedComposer.pendingAttachment.remove.$index'),
                 tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-                onPressed: () => onRemove(file),
+                onPressed: enabled ? () => onRemove(file) : null,
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.close, size: 18, color: colors.textMuted),
               ),

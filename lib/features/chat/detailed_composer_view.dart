@@ -12,17 +12,33 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../app/l10n.dart';
-import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'chat_settings.dart';
 import 'composer_keyboard.dart';
 import 'composer_state.dart';
 import 'composer_ui_state.dart';
+import 'detailed_composer_discard_dialog.dart';
+import 'detailed_composer_frame.dart';
+import 'detailed_composer_toolbar.dart';
 import 'mention_list.dart';
 import 'pending_attachment_list.dart';
 import 'reactions.dart';
 import 'target_bar.dart';
+
+/// 詳細ルートを除去し、上に開いているダイアログ等も閉じる。
+///
+/// 上のルートを pop してアニメーション中にすると、その下の詳細ルートを
+/// 即座に破棄できない。詳細ルートを先に removeRoute してから上のルートを
+/// 閉じることで、背面 Composer の controller 破棄前に詳細画面を確実に外す。
+void _dismissRoute(NavigatorState navigator, Route<dynamic> route) {
+  if (!route.isActive) return;
+  final wasCurrent = route.isCurrent;
+  navigator.removeRoute(route);
+  if (!wasCurrent) {
+    navigator.popUntil((r) => r.isFirst);
+  }
+}
 
 /// 詳細入力画面のセッション。背面の Composer が破棄されたときに安全に閉じる。
 class DetailedComposerSession {
@@ -40,8 +56,7 @@ class DetailedComposerSession {
   void close() {
     if (_closeRequested) return;
     _closeRequested = true;
-    if (!_route.isActive) return;
-    _navigator.removeRoute(_route);
+    _dismissRoute(_navigator, _route);
   }
 }
 
@@ -122,6 +137,7 @@ class DetailedComposerView extends ConsumerStatefulWidget {
 
 class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
   final _focus = FocusNode();
+  bool _confirmingClose = false;
 
   String get _key => widget.composerKey;
 
@@ -159,17 +175,59 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
       onClearMentionCandidates: _ui.clearMentionCandidates,
       onSend: () => unawaited(_handleSend()),
       onEscape: () {
-        _close();
+        final target = ref.read(composerTargetProvider(_key));
+        if (!target.isEmpty) {
+          widget.onCancelTarget();
+          _focus.requestFocus();
+          return true;
+        }
+        unawaited(_requestClose());
         return true;
       },
-      onPasteImage: () => unawaited(widget.onPasteImage()),
+      onPasteImage: () {
+        if (ui.sending) return;
+        unawaited(widget.onPasteImage());
+      },
     );
   }
 
   void _close() {
     final route = ModalRoute.of(context);
-    if (route == null || !route.isCurrent) return;
-    Navigator.of(context).pop();
+    if (route == null) return;
+    _dismissRoute(Navigator.of(context, rootNavigator: true), route);
+  }
+
+  Future<void> _requestClose() async {
+    if (_confirmingClose) return;
+    if (ref.read(composerUiProvider(_key)).sending) return;
+    final target = ref.read(composerTargetProvider(_key));
+    final ui = ref.read(composerUiProvider(_key));
+    final hasDraft =
+        widget.controller.text.isNotEmpty ||
+        ui.pending.isNotEmpty ||
+        !target.isEmpty;
+    if (!hasDraft) {
+      _close();
+      return;
+    }
+
+    _confirmingClose = true;
+    final bool? discard;
+    try {
+      discard = await showDetailedComposerDiscardDialog(context);
+    } finally {
+      _confirmingClose = false;
+    }
+    if (!mounted) return;
+    if (discard == true) {
+      widget.controller.clear();
+      _ui.clearPending();
+      ref.read(composerTargetProvider(_key).notifier).clear();
+      _ui.clearMentionCandidates();
+      _close();
+    } else {
+      _focus.requestFocus();
+    }
   }
 
   Future<void> _handleSend() async {
@@ -221,7 +279,6 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.appColors;
     final target = ref.watch(composerTargetProvider(_key));
     final ui = ref.watch(composerUiProvider(_key));
     final chatSettings =
@@ -231,10 +288,14 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
     });
 
     final panel = DropTarget(
-      onDragEntered: (_) => _ui.setDragging(true),
+      onDragEntered: (_) {
+        if (ref.read(composerUiProvider(_key)).sending) return;
+        _ui.setDragging(true);
+      },
       onDragExited: (_) => _ui.setDragging(false),
       onDragDone: (details) {
         _ui.setDragging(false);
+        if (ref.read(composerUiProvider(_key)).sending) return;
         unawaited(widget.onDrop(details));
       },
       child: _buildPanel(
@@ -245,32 +306,9 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
       ),
     );
 
-    if (isCompactLayout(context)) {
-      return Scaffold(
-        backgroundColor: colors.base,
-        resizeToAvoidBottomInset: true,
-        body: SafeArea(child: panel),
-      );
-    }
-
-    return ColoredBox(
-      color: colors.background.withValues(alpha: 0.72),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 720,
-            maxHeight: MediaQuery.sizeOf(context).height * 0.86,
-          ),
-          child: Material(
-            key: const Key('detailedComposer.modal'),
-            color: colors.card,
-            elevation: 12,
-            borderRadius: MvRadius.brCard,
-            clipBehavior: Clip.antiAlias,
-            child: panel,
-          ),
-        ),
-      ),
+    return DetailedComposerFrame(
+      onRequestClose: () => unawaited(_requestClose()),
+      child: panel,
     );
   }
 
@@ -292,7 +330,8 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
         : widget.room.encrypted && !widget.room.client.encryptionEnabled
         ? l10n.chatCannotPostNoEncryption
         : l10n.chatCannotPost;
-    final canSubmit = widget.canSend && !ui.sending;
+    final canEdit = widget.canSend && !ui.sending;
+    final canSubmit = canEdit;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -304,8 +343,8 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
               IconButton(
                 key: const Key('detailedComposer.close'),
                 tooltip: l10n.chatDetailedComposerClose,
-                onPressed: _close,
-                icon: const Icon(Icons.close_fullscreen, size: 20),
+                onPressed: canEdit ? () => unawaited(_requestClose()) : null,
+                icon: const Icon(Icons.close, size: 20),
               ),
               const SizedBox(width: 4),
               Expanded(
@@ -414,7 +453,12 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                             ),
                           ),
                         ),
-                      _buildToolbar(l10n),
+                      DetailedComposerToolbar(
+                        canEdit: canEdit,
+                        onPickFiles: () => unawaited(widget.onPickFiles()),
+                        onPickEmoji: () => unawaited(_pickEmoji()),
+                        onInsertMention: _insertMentionTrigger,
+                      ),
                     ],
                   ),
                 ),
@@ -423,6 +467,7 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                     flex: 2,
                     child: PendingAttachmentList(
                       files: ui.pending,
+                      enabled: canEdit,
                       onRemove: _ui.removePending,
                       onReorder: _ui.reorderPending,
                       onAddAttachment: widget.canSend
@@ -435,31 +480,6 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildToolbar(AppLocalizations l10n) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 6, 0, 8),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: l10n.chatAttachFile,
-            onPressed: widget.canSend ? widget.onPickFiles : null,
-            icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
-          ),
-          IconButton(
-            tooltip: l10n.chatEmoji,
-            onPressed: widget.canSend ? _pickEmoji : null,
-            icon: const Icon(Icons.emoji_emotions_outlined, size: 20),
-          ),
-          IconButton(
-            tooltip: l10n.chatInsertMention,
-            onPressed: widget.canSend ? _insertMentionTrigger : null,
-            icon: const Icon(Icons.alternate_email, size: 20),
-          ),
-        ],
-      ),
     );
   }
 }

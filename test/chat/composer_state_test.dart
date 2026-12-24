@@ -160,6 +160,24 @@ void main() {
       notifier.reorderPending(0, 3);
       expect(names(), ['a.txt', 'b.txt', 'c.txt']);
     });
+
+    test('clearPending は添付だけを空にし、他の状態を保持する', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final sub = container.listen(composerUiProvider(key), (_, _) {});
+      addTearDown(sub.close);
+      final notifier = container.read(composerUiProvider(key).notifier);
+      notifier.addPendingFiles([
+        PendingFile('a.txt', Uint8List.fromList([1])),
+        PendingFile('b.txt', Uint8List.fromList([2])),
+      ]);
+      notifier.setDragging(true);
+
+      notifier.clearPending();
+
+      expect(container.read(composerUiProvider(key)).pending, isEmpty);
+      expect(container.read(composerUiProvider(key)).dragging, isTrue);
+    });
   });
 
   group('添付ファイル表示用の整形', () {

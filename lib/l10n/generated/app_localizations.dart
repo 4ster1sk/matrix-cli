@@ -1690,8 +1690,26 @@ abstract class AppLocalizations {
   /// No description provided for @chatDetailedComposerClose.
   ///
   /// In ja, this message translates to:
-  /// **'通常入力に戻る'**
+  /// **'詳細入力を閉じる'**
   String get chatDetailedComposerClose;
+
+  /// No description provided for @chatDetailedComposerDiscardConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'入力中の内容を破棄しますか？'**
+  String get chatDetailedComposerDiscardConfirmTitle;
+
+  /// No description provided for @chatDetailedComposerDiscardConfirmBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'入力中の本文・添付ファイル・返信/編集先は破棄され、元に戻せません。'**
+  String get chatDetailedComposerDiscardConfirmBody;
+
+  /// No description provided for @chatDetailedComposerDiscardConfirmAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'破棄して閉じる'**
+  String get chatDetailedComposerDiscardConfirmAction;
 
   /// 詳細入力画面の上部バーに表示するルームへの投稿先
   ///
