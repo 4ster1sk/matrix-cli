@@ -181,7 +181,7 @@ Future<void> openLightbox(
   WidgetTester tester, {
   required MockEvent event,
   required AttachmentFileLoader fileLoader,
-  void Function(AppLocalizations l10n)? onSave,
+  AttachmentSaveCallback? onSave,
   bool isDesktop = false,
   bool settle = true,
 }) async {
@@ -190,7 +190,7 @@ Future<void> openLightbox(
     showAttachmentLightbox(
       hostContext,
       event: event,
-      onSave: onSave ?? (_) {},
+      onSave: onSave ?? (_, {isCancelled}) async {},
       fileLoader: fileLoader,
     ),
   );

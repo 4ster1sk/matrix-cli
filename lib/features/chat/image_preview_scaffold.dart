@@ -34,6 +34,7 @@ class ImagePreviewScaffold extends StatefulWidget {
     required this.body,
     required this.topBarBuilder,
     required this.onClose,
+    this.showTopBar = true,
     this.canVerticalDismiss = true,
     this.extraShortcuts = const {},
     this.overlays = const [],
@@ -43,6 +44,7 @@ class ImagePreviewScaffold extends StatefulWidget {
   final Widget Function(BuildContext context, VoidCallback onClose)
   topBarBuilder;
   final VoidCallback onClose;
+  final bool showTopBar;
   final bool canVerticalDismiss;
   final Map<ShortcutActivator, VoidCallback> extraShortcuts;
   final List<Widget> overlays;
@@ -119,7 +121,19 @@ class _ImagePreviewScaffoldState extends State<ImagePreviewScaffold> {
                           top: 0,
                           left: 0,
                           right: 0,
-                          child: widget.topBarBuilder(context, _handleClose),
+                          child: IgnorePointer(
+                            key: const Key('imagePreview.topBar.ignorePointer'),
+                            ignoring: !widget.showTopBar,
+                            child: AnimatedOpacity(
+                              key: const Key('imagePreview.topBar.opacity'),
+                              opacity: widget.showTopBar ? 1.0 : 0.0,
+                              duration: const Duration(milliseconds: 180),
+                              child: widget.topBarBuilder(
+                                context,
+                                _handleClose,
+                              ),
+                            ),
+                          ),
                         ),
                         ...widget.overlays,
                       ],

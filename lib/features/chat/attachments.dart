@@ -388,26 +388,36 @@ void _openLightbox(BuildContext context, Event event) {
     showAttachmentLightbox(
       context,
       event: event,
-      onSave: (l10n) => unawaited(saveAttachment(event, l10n)),
+      onSave: (l10n, {isCancelled}) =>
+          saveAttachment(event, l10n, isCancelled: isCancelled),
     ),
   );
 }
 
 /// 添付を保存する（保存先はダイアログで選ぶ）。
-Future<void> saveAttachment(Event event, AppLocalizations l10n) async {
+///
+/// [isCancelled] が `true` を返した場合は、ダウンロード完了後の保存先ダイアログ表示や
+/// エラー通知を抑止する。
+Future<void> saveAttachment(
+  Event event,
+  AppLocalizations l10n, {
+  bool Function()? isCancelled,
+}) async {
   try {
     final file = await event.downloadAndDecryptAttachment();
+    if (isCancelled?.call() ?? false) return;
     final saved = await FilePicker.saveFile(
       dialogTitle: l10n.chatChooseSaveLocation,
       fileName: file.name,
       bytes: file.bytes,
       mimeType: file.mimeType,
     );
-    if (saved == null) return;
+    if (saved == null || (isCancelled?.call() ?? false)) return;
     rootMessengerKey.currentState?.showSnackBar(
       SnackBar(content: Text(l10n.chatSavedFile(file.name))),
     );
   } catch (e, s) {
+    if (isCancelled?.call() ?? false) return;
     log('chat').warning('添付を保存できません', e, s);
     rootMessengerKey.currentState?.showSnackBar(
       SnackBar(content: Text(l10n.chatSaveFileFailed('$e'))),

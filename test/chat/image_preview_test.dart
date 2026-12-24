@@ -456,11 +456,24 @@ void main() {
 
       final viewerFinder = find.byType(ScaleGatedInteractiveViewer).first;
       final center = tester.getCenter(viewerFinder);
+      final topBarOpacity = find.byKey(
+        const Key('imagePreview.topBar.opacity'),
+      );
+      final topBarIgnore = find.byKey(
+        const Key('imagePreview.topBar.ignorePointer'),
+      );
+      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 1.0);
+      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isFalse);
+
       await scrollPreviewAt(tester, center, const Offset(0, -120));
+      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 0.0);
+      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isTrue);
       expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
       expect(tester.widget<IgnorePointer>(ignoreFinder).ignoring, isTrue);
 
       await scrollPreviewAt(tester, center, const Offset(0, 400));
+      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 1.0);
+      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isFalse);
       expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
       expect(tester.widget<IgnorePointer>(ignoreFinder).ignoring, isTrue);
 
@@ -861,7 +874,9 @@ void main() {
         event: attachmentEvent(),
         fileLoader: (e, {required thumbnail, bool forceRefresh = false}) =>
             completer.future,
-        onSave: (_) => saved++,
+        onSave: (_, {isCancelled}) async {
+          saved++;
+        },
         settle: false,
       );
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
@@ -901,15 +916,31 @@ void main() {
           )
           .controller;
       final center = tester.getCenter(find.byType(ZoomableImageViewport));
+      final topBarOpacity = find.byKey(
+        const Key('imagePreview.topBar.opacity'),
+      );
+      final topBarIgnore = find.byKey(
+        const Key('imagePreview.topBar.ignorePointer'),
+      );
+      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 1.0);
+      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isFalse);
+
       await doubleTapPreviewAt(tester, center);
       expect(
         controller.value.getMaxScaleOnAxis(),
         closeTo(kPreviewDoubleTapScale, 0.01),
       );
+      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 0.0);
+      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isTrue);
+
       await doubleTapPreviewAt(tester, center);
       expect(controller.value.getMaxScaleOnAxis(), closeTo(1.0, 0.01));
+      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 1.0);
+      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isFalse);
+
       await scrollPreviewAt(tester, center, const Offset(0, -120));
       expect(controller.value.getMaxScaleOnAxis(), greaterThan(1.0));
+      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 0.0);
       final dismissible = find.byKey(
         const ValueKey('imagePreview.dismissible'),
       );
@@ -966,7 +997,7 @@ void main() {
           valueListenable: events,
           builder: (_, event, _) => AttachmentLightbox(
             event: event,
-            onSave: (_) {},
+            onSave: (_, {isCancelled}) async {},
             fileLoader: loader,
           ),
         ),
@@ -983,6 +1014,105 @@ void main() {
       expect(calls, 2);
       expect(find.text('first.png'), findsNothing);
       expect(find.text('second.png'), findsOneWidget);
+    });
+
+    testWidgets('保存中はローディング表示で連打を防ぎ、キャンセルボタンと Esc で取り消せる', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      final completers = <Completer<void>>[];
+      final cancelChecks = <bool Function()?>[];
+      await openLightbox(
+        tester,
+        event: attachmentEvent(),
+        fileLoader: lightboxLoader(lightboxFixtureFile),
+        onSave: (_, {isCancelled}) {
+          final c = Completer<void>();
+          completers.add(c);
+          cancelChecks.add(isCancelled);
+          return c.future;
+        },
+      );
+
+      Future<void> triggerSave() async {
+        await tester.tap(find.byKey(const Key('imagePreview.menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(l10n.commonSave));
+        await tester.pump();
+      }
+
+      // 1 回目: 保存開始 → ローディング表示・連打ブロック・スワイプ無効
+      await triggerSave();
+      expect(completers, hasLength(1));
+      expect(
+        find.byKey(const Key('attachmentLightbox.savingOverlay')),
+        findsOneWidget,
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.text(l10n.chatSavingFile), findsOneWidget);
+      expect(
+        tester
+            .widget<Dismissible>(
+              find.byKey(const ValueKey('imagePreview.dismissible')),
+            )
+            .direction,
+        DismissDirection.none,
+      );
+      // オーバーレイ越しにメニューをタップしても再実行されない。
+      await tester.tap(
+        find.byKey(const Key('imagePreview.menu')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      expect(completers, hasLength(1));
+      expect(cancelChecks[0]?.call(), isFalse);
+
+      // キャンセルボタンで即座にローディングを解除し、キャンセルフラグが立つ。
+      await tester.tap(find.byKey(const Key('attachmentLightbox.cancelSave')));
+      await tester.pump();
+      expect(
+        find.byKey(const Key('attachmentLightbox.savingOverlay')),
+        findsNothing,
+      );
+      expect(cancelChecks[0]?.call(), isTrue);
+
+      // 2 回目: 再度保存を開始し、Esc ではプレビューを閉じず保存だけキャンセル。
+      await triggerSave();
+      expect(completers, hasLength(2));
+      expect(
+        find.byKey(const Key('attachmentLightbox.savingOverlay')),
+        findsOneWidget,
+      );
+      // 1 回目の古い処理が完了しても 2 回目のローディングは消えない。
+      completers[0].complete();
+      await tester.pump();
+      expect(
+        find.byKey(const Key('attachmentLightbox.savingOverlay')),
+        findsOneWidget,
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(find.byType(AttachmentLightbox), findsOneWidget);
+      expect(
+        find.byKey(const Key('attachmentLightbox.savingOverlay')),
+        findsNothing,
+      );
+      expect(cancelChecks[1]?.call(), isTrue);
+
+      // 3 回目: 正常完了でローディングが閉じる。
+      await triggerSave();
+      expect(completers, hasLength(3));
+      expect(
+        find.byKey(const Key('attachmentLightbox.savingOverlay')),
+        findsOneWidget,
+      );
+      completers[2].complete();
+      await tester.pump();
+      expect(
+        find.byKey(const Key('attachmentLightbox.savingOverlay')),
+        findsNothing,
+      );
+      completers[1].complete();
+      await tester.pump();
     });
 
     testWidgets('Esc と左の × ボタンで閉じる', (tester) async {

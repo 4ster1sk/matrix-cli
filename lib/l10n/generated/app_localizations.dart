@@ -1483,6 +1483,12 @@ abstract class AppLocalizations {
   /// **'保存先を選択'**
   String get chatChooseSaveLocation;
 
+  /// No description provided for @chatSavingFile.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存中…'**
+  String get chatSavingFile;
+
   /// 添付ファイルの保存成功
   ///
   /// In ja, this message translates to:

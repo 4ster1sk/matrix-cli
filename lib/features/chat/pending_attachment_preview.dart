@@ -262,6 +262,7 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
 
     return ImagePreviewScaffold(
       onClose: _close,
+      showTopBar: !isPreviewZoomed(_currentScale),
       canVerticalDismiss: canSwipe,
       extraShortcuts: extraShortcuts,
       topBarBuilder: (context, close) => ImagePreviewTopBar(

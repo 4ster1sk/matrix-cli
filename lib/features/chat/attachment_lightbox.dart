@@ -1,7 +1,9 @@
 // 添付画像のライトボックス表示。
 
+import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -21,11 +23,16 @@ typedef AttachmentFileLoader = Future<File> Function(
   bool forceRefresh,
 });
 
+typedef AttachmentSaveCallback = Future<void> Function(
+  AppLocalizations l10n, {
+  bool Function()? isCancelled,
+});
+
 /// タイムラインの添付画像プレビューを開く。
 Future<void> showAttachmentLightbox(
   BuildContext context, {
   required Event event,
-  required void Function(AppLocalizations l10n) onSave,
+  required AttachmentSaveCallback onSave,
   AttachmentFileLoader fileLoader = loadAttachmentFile,
 }) => pushImagePreviewRoute(
   context,
@@ -45,7 +52,7 @@ class AttachmentLightbox extends StatefulWidget {
   });
 
   final Event event;
-  final void Function(AppLocalizations l10n) onSave;
+  final AttachmentSaveCallback onSave;
   final AttachmentFileLoader fileLoader;
 
   @override
@@ -56,6 +63,9 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
   late Future<File> _future;
   final _zoomKey = GlobalKey<ZoomableImageViewportState>();
   bool _closing = false;
+  bool _saving = false;
+  int _saveGeneration = 0;
+  VoidCallback? _cancelSave;
   double _currentScale = kPreviewMinScale;
   bool _isDoubleTap = false;
   int _pointersCount = 0;
@@ -70,6 +80,8 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
   void didUpdateWidget(covariant AttachmentLightbox oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.event.eventId != oldWidget.event.eventId) {
+      _cancelCurrentSave(updateUi: false);
+      _saving = false;
       _future = widget.fileLoader(widget.event, thumbnail: false);
       _currentScale = kPreviewMinScale;
       _isDoubleTap = false;
@@ -77,10 +89,48 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
     }
   }
 
+  @override
+  void dispose() {
+    _cancelCurrentSave(updateUi: false);
+    super.dispose();
+  }
+
   void _close() {
     if (_closing || !mounted) return;
+    _cancelCurrentSave(updateUi: false);
     _closing = true;
     Navigator.of(context).pop();
+  }
+
+  void _cancelCurrentSave({bool updateUi = true}) {
+    final cancel = _cancelSave;
+    _cancelSave = null;
+    if (cancel != null) {
+      cancel();
+    }
+    if (updateUi && _saving && mounted) {
+      setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _startSave(AppLocalizations l10n) async {
+    if (_saving || !mounted) return;
+    final gen = ++_saveGeneration;
+    var cancelled = false;
+    _cancelSave = () {
+      cancelled = true;
+    };
+    setState(() => _saving = true);
+    try {
+      await widget.onSave(l10n, isCancelled: () => cancelled || !mounted);
+    } finally {
+      if (mounted && _saveGeneration == gen) {
+        setState(() {
+          _saving = false;
+          _cancelSave = null;
+        });
+      }
+    }
   }
 
   void _onInteractionStateChanged({
@@ -121,14 +171,18 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
     return PopupMenuButton<_LightboxMenuAction>(
       key: const Key('imagePreview.menu'),
       tooltip: l10n.chatImagePreviewMenu,
+      enabled: !_saving,
       color: colors.cardRaised,
       icon: Icon(Icons.more_vert, size: 20, color: colors.textStrong),
       onSelected: (action) {
-        if (action == _LightboxMenuAction.save) widget.onSave(l10n);
+        if (action == _LightboxMenuAction.save) {
+          unawaited(_startSave(l10n));
+        }
       },
       itemBuilder: (context) => [
         PopupMenuItem<_LightboxMenuAction>(
           value: _LightboxMenuAction.save,
+          enabled: !_saving,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -156,11 +210,18 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
 
     return ImagePreviewScaffold(
       onClose: _close,
-      canVerticalDismiss: canSwipePreviewPage(
-        isDoubleTap: _isDoubleTap,
-        scale: _currentScale,
-        pointersCount: _pointersCount,
-      ),
+      showTopBar: !isPreviewZoomed(_currentScale),
+      canVerticalDismiss:
+          !_saving &&
+          canSwipePreviewPage(
+            isDoubleTap: _isDoubleTap,
+            scale: _currentScale,
+            pointersCount: _pointersCount,
+          ),
+      extraShortcuts: {
+        if (_saving)
+          const SingleActivator(LogicalKeyboardKey.escape): _cancelCurrentSave,
+      },
       topBarBuilder: (context, close) => ImagePreviewTopBar(
         title: title,
         sizeText: sizeText,
@@ -189,6 +250,62 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
           }
           return const Center(child: CircularProgressIndicator());
         },
+      ),
+      overlays: [
+        if (_saving)
+          Positioned.fill(
+            child: _LightboxSavingOverlay(onCancel: _cancelCurrentSave),
+          ),
+      ],
+    );
+  }
+}
+
+class _LightboxSavingOverlay extends StatelessWidget {
+  const _LightboxSavingOverlay({required this.onCancel});
+
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final l10n = context.l10n;
+    return GestureDetector(
+      key: const Key('attachmentLightbox.savingOverlay'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () {},
+      child: ColoredBox(
+        color: colors.background.withValues(alpha: 0.65),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            decoration: BoxDecoration(
+              color: colors.cardRaised,
+              borderRadius: MvRadius.brLg,
+              border: Border.all(color: colors.border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox.square(
+                  dimension: 28,
+                  child: CircularProgressIndicator(strokeWidth: 2.5),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.chatSavingFile,
+                  style: TextStyle(fontSize: 13, color: colors.text),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  key: const Key('attachmentLightbox.cancelSave'),
+                  onPressed: onCancel,
+                  child: Text(l10n.commonCancel),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

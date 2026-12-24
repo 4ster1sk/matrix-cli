@@ -801,6 +801,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatChooseSaveLocation => '保存先を選択';
 
   @override
+  String get chatSavingFile => '保存中…';
+
+  @override
   String chatSavedFile(String name) {
     return '保存しました: $name';
   }

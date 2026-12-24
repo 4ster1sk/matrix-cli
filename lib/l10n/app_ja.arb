@@ -596,6 +596,7 @@
   },
   "chatDownload": "ダウンロード",
   "chatChooseSaveLocation": "保存先を選択",
+  "chatSavingFile": "保存中…",
   "chatSavedFile": "保存しました: {name}",
   "@chatSavedFile": {
     "description": "添付ファイルの保存成功",
