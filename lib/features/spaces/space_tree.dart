@@ -1,18 +1,18 @@
-// スペースの階層を Discord 風の「カテゴリ → チャンネル」に変換する。
+// スペースの階層を「カテゴリ → ルーム」に変換する。
 //
-// - スペース直下のルーム → 既定カテゴリ「テキストチャンネル」「ボイスチャンネル」
+// - スペース直下のルーム → 既定カテゴリ「テキストルーム」「ボイスルーム」
 // - 子スペース → カテゴリ（1 階層だけ展開。孫スペースはそのカテゴリ内では無視）
 // - 並び順: m.space.child の order（辞書順）→ order なし → 名前順
-// - type: org.matrix.msc3417.call のルーム → ボイスチャンネル
+// - type: org.matrix.msc3417.call のルーム → ボイスルーム
 //
-// テストしやすいように、変換本体（buildChannelTree）は SDK の型に依存しない。
+// テストしやすいように、変換本体（buildRoomTree）は SDK の型に依存しない。
 
 import 'package:matrix/matrix.dart';
 
 import '../../core/app_config.dart';
 import '../../l10n/generated/app_localizations.dart';
 
-enum ChannelKind { text, voice }
+enum RoomKind { text, voice }
 
 const _maxCachedIdLength = 255;
 const _maxCachedViaLength = 255;
@@ -164,8 +164,8 @@ class SpaceChildRef {
   }
 }
 
-class ChannelEntry {
-  const ChannelEntry({
+class RoomEntry {
+  const RoomEntry({
     required this.roomId,
     required this.name,
     required this.kind,
@@ -182,7 +182,7 @@ class ChannelEntry {
 
   final String roomId;
   final String name;
-  final ChannelKind kind;
+  final RoomKind kind;
 
   /// 参加していないルーム（スペース階層 API から得たもの）。
   final bool joined;
@@ -194,7 +194,7 @@ class ChannelEntry {
   /// m.space.child の `via`（参加時に使うホームサーバー名）。
   final List<String> via;
 
-  /// 子スペース配下のチャンネルのとき、その子スペースのルーム ID。
+  /// 子スペース配下のルームのとき、その子スペースのルーム ID。
   final String? parentSpaceId;
 
   /// 親が既定カテゴリまたは参加済みの子スペースなら true。
@@ -205,29 +205,29 @@ class ChannelEntry {
   final List<String> parentSpaceVia;
 
   @override
-  String toString() => '${kind == ChannelKind.voice ? '🔊' : '#'}$name';
+  String toString() => '${kind == RoomKind.voice ? '🔊' : '#'}$name';
 }
 
-class ChannelCategory {
-  const ChannelCategory({
+class RoomCategory {
+  const RoomCategory({
     required this.id,
     required this.name,
-    required this.channels,
+    required this.rooms,
     this.kind,
   });
 
   /// 子スペースの ID。既定カテゴリでは `default:text` / `default:voice`。
   final String id;
   final String name;
-  final List<ChannelEntry> channels;
+  final List<RoomEntry> rooms;
 
-  /// 既定カテゴリの場合の種類（+ ボタンで作るチャンネルの種類に使う）。
-  final ChannelKind? kind;
+  /// 既定カテゴリの場合の種類（+ ボタンで作るルームの種類に使う）。
+  final RoomKind? kind;
 
   bool get isDefault => id.startsWith('default:');
 
   @override
-  String toString() => '$name$channels';
+  String toString() => '$name$rooms';
 }
 
 /// m.space.child の order の妥当性（仕様: 0x20〜0x7E の 50 文字以下）。
@@ -266,22 +266,22 @@ int compareSpaceChildren(
 }
 
 /// ツリー変換の本体。[lookup] は ID からルーム情報を返す（知らないルームは null）。
-List<ChannelCategory> buildChannelTree(
+List<RoomCategory> buildRoomTree(
   SpaceRoomInfo space,
   SpaceRoomInfo? Function(String roomId) lookup, {
   bool includeUnjoined = true,
   required AppLocalizations l10n,
 }) {
-  ChannelEntry toEntry(
+  RoomEntry toEntry(
     SpaceRoomInfo r, {
     List<String> via = const [],
     String? parentSpaceId,
     bool parentSpaceJoined = true,
     List<String> parentSpaceVia = const [],
-  }) => ChannelEntry(
+  }) => RoomEntry(
     roomId: r.id,
     name: r.name,
-    kind: r.isVoice ? ChannelKind.voice : ChannelKind.text,
+    kind: r.isVoice ? RoomKind.voice : RoomKind.text,
     joined: r.joined,
     unread: r.unread,
     highlight: r.highlight,
@@ -312,14 +312,14 @@ List<ChannelCategory> buildChannelTree(
     return list;
   }
 
-  final text = <ChannelEntry>[];
-  final voice = <ChannelEntry>[];
-  final subCategories = <ChannelCategory>[];
+  final text = <RoomEntry>[];
+  final voice = <RoomEntry>[];
+  final subCategories = <RoomCategory>[];
 
   for (final (childRef, child) in sortedChildren(space)) {
     if (child.isSpace) {
       if (child.id == space.id) continue;
-      final channels = [
+      final rooms = [
         for (final (grandRef, grand) in sortedChildren(child))
           if (!grand.isSpace)
             toEntry(
@@ -331,7 +331,7 @@ List<ChannelCategory> buildChannelTree(
             ),
       ];
       subCategories.add(
-        ChannelCategory(id: child.id, name: child.name, channels: channels),
+        RoomCategory(id: child.id, name: child.name, rooms: rooms),
       );
     } else {
       (child.isVoice ? voice : text).add(toEntry(child, via: childRef.via));
@@ -339,17 +339,17 @@ List<ChannelCategory> buildChannelTree(
   }
 
   return [
-    ChannelCategory(
+    RoomCategory(
       id: 'default:text',
       name: l10n.spacesDefaultTextCategory,
-      channels: text,
-      kind: ChannelKind.text,
+      rooms: text,
+      kind: RoomKind.text,
     ),
-    ChannelCategory(
+    RoomCategory(
       id: 'default:voice',
       name: l10n.spacesDefaultVoiceCategory,
-      channels: voice,
-      kind: ChannelKind.voice,
+      rooms: voice,
+      kind: RoomKind.voice,
     ),
     ...subCategories,
   ];
@@ -421,7 +421,7 @@ SpaceRoomInfo? spaceRoomInfo(
   }
   // 招待中の Room は invite_state（stripped state）だけで、通常は
   // m.space.child を含まない。先に階層 API の結果を使わないと、招待中の
-  // 子スペース配下のチャンネルがツリーから消える。
+  // 子スペース配下のルームがツリーから消える。
   final info = hierarchy[id];
   if (info != null) return info;
   if (room != null && room.membership == Membership.invite) {
@@ -431,13 +431,13 @@ SpaceRoomInfo? spaceRoomInfo(
 }
 
 /// SDK の Room からツリーを作る。[hierarchy] はスペース階層 API の結果（未参加ルームの補完用）。
-List<ChannelCategory> buildSpaceTree(
+List<RoomCategory> buildSpaceTree(
   Room space,
   Client client, {
   required AppLocalizations l10n,
   Map<String, SpaceRoomInfo> hierarchy = const {},
 }) {
-  return buildChannelTree(
+  return buildRoomTree(
     roomToInfo(space),
     (id) => spaceRoomInfo(client, hierarchy, id),
     l10n: l10n,

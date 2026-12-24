@@ -119,7 +119,7 @@ enum MemberRoleGroup { admin, moderator, member }
 /// メンバー一覧で通話参加中表示を収集する対象ルームを返す。
 ///
 /// スペースを選択中なら、そのスペース直下と参加済み子スペース直下の
-/// 参加済み非スペースルームを返す（[buildChannelTree] と同じ 1 階層展開）。
+/// 参加済み非スペースルームを返す（[buildRoomTree] と同じ 1 階層展開）。
 /// ただし現在開いている [roomId] がその範囲に含まれない場合は、
 /// [roomId] 自身だけを返す。
 /// ホーム（[spaceId] が null）やスペースが見つからない・未参加の場合も、
@@ -139,7 +139,7 @@ List<Room> voicePresenceScopeRooms(
     result.add(room);
   }
 
-  // 子（孫）を buildChannelTree と同じ順序（order → 名前 → ID）で並べる。
+  // 子（孫）を buildRoomTree と同じ順序（order → 名前 → ID）で並べる。
   List<({String? order, Room room})> sortedChildren(Room parent) {
     final children = <({String? order, Room room})>[];
     final childIds = <String>{};

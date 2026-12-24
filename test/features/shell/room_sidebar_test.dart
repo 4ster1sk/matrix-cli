@@ -1,4 +1,4 @@
-// チャンネルサイドバーのカテゴリ折りたたみ状態に関する回帰テスト。
+// ルームサイドバーのカテゴリ折りたたみ状態に関する回帰テスト。
 //
 // カテゴリの並び順が変わったときや、別のスペースへ切り替えたときに、
 // 折りたたみ状態が別のカテゴリへ移らないことを確認する（Issue #27）。
@@ -16,7 +16,7 @@ import 'package:matrix/src/utils/space_child.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
 import 'package:sardry/core/client_manager.dart';
-import 'package:sardry/features/shell/channel_sidebar.dart';
+import 'package:sardry/features/shell/room_sidebar.dart';
 import 'package:sardry/features/spaces/space_actions.dart';
 import 'package:sardry/features/spaces/space_hierarchy_cache.dart';
 import 'package:sardry/features/spaces/space_tree.dart';
@@ -35,9 +35,9 @@ const _spaceA = '!space-a:example.org';
 const _spaceB = '!space-b:example.org';
 const _categoryB = '!category-b:example.org';
 const _categoryC = '!category-c:example.org';
-const _channelA = '!channel-a:example.org';
-const _channelB = '!channel-b:example.org';
-const _channelC = '!channel-c:example.org';
+const _roomA = '!room-a:example.org';
+const _roomB = '!room-b:example.org';
+const _roomC = '!room-c:example.org';
 
 /// スペースの `m.space.child` 1 件分。子ルームの情報自体は
 /// `spaceHierarchyProvider` の override から供給する。
@@ -66,8 +66,8 @@ _MockRoom _spaceRoom(String id, String name, List<SpaceChild> children) {
   return room;
 }
 
-/// 参加済みの通常ルーム（チャンネル）。
-_MockRoom _joinedChannelRoom(String id, String name) {
+/// 参加済みの通常ルーム。
+_MockRoom _joinedRoom(String id, String name) {
   final room = _MockRoom();
   when(() => room.id).thenReturn(RoomId(id));
   when(() => room.membership).thenReturn(Membership.join);
@@ -130,7 +130,7 @@ Future<ProviderContainer> _pumpSidebar(
         locale: Locale('ja'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: ChannelSidebar()),
+        home: Scaffold(body: RoomSidebar()),
       ),
     ),
   );
@@ -163,16 +163,16 @@ void main() {
           id: _categoryB,
           name: 'B',
           isSpace: true,
-          children: [SpaceChildRef(_channelB)],
+          children: [SpaceChildRef(_roomB)],
         ),
         _categoryC: const SpaceRoomInfo(
           id: _categoryC,
           name: 'C',
           isSpace: true,
-          children: [SpaceChildRef(_channelC)],
+          children: [SpaceChildRef(_roomC)],
         ),
-        _channelB: const SpaceRoomInfo(id: _channelB, name: 'B のチャンネル'),
-        _channelC: const SpaceRoomInfo(id: _channelC, name: 'C のチャンネル'),
+        _roomB: const SpaceRoomInfo(id: _roomB, name: 'B のルーム'),
+        _roomC: const SpaceRoomInfo(id: _roomC, name: 'C のルーム'),
       },
     };
 
@@ -186,15 +186,15 @@ void main() {
     // 初期状態は 展開: B → 展開: C の順。
     expect(find.text('▼ B'), findsOneWidget);
     expect(find.text('▼ C'), findsOneWidget);
-    expect(find.text('B のチャンネル'), findsOneWidget);
-    expect(find.text('C のチャンネル'), findsOneWidget);
+    expect(find.text('B のルーム'), findsOneWidget);
+    expect(find.text('C のルーム'), findsOneWidget);
 
     // C を折りたたむ。
     await tester.tap(find.text('▼ C'));
     await tester.pumpAndSettle();
     expect(find.text('▶ C'), findsOneWidget);
-    expect(find.text('C のチャンネル'), findsNothing);
-    expect(find.text('B のチャンネル'), findsOneWidget);
+    expect(find.text('C のルーム'), findsNothing);
+    expect(find.text('B のルーム'), findsOneWidget);
 
     // 同期で order が入れ替わった（B: 'b', C: 'a'）状態を作る。
     final reordered = [
@@ -207,9 +207,9 @@ void main() {
 
     // 折りたたんだ C は折りたたまれたまま、B は展開されたまま。
     expect(find.text('▶ C'), findsOneWidget);
-    expect(find.text('C のチャンネル'), findsNothing);
+    expect(find.text('C のルーム'), findsNothing);
     expect(find.text('▼ B'), findsOneWidget);
-    expect(find.text('B のチャンネル'), findsOneWidget);
+    expect(find.text('B のルーム'), findsOneWidget);
 
     // 実際に並び順が C → B に入れ替わっている。
     expect(
@@ -234,16 +234,12 @@ void main() {
   });
 
   testWidgets('別のスペースに切り替えると折りたたみ状態は引き継がれない', (tester) async {
-    final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_channelA, 'a')]);
-    final spaceB = _spaceRoom(_spaceB, 'スペース B', [_spaceChild(_channelB, 'a')]);
+    final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_roomA, 'a')]);
+    final spaceB = _spaceRoom(_spaceB, 'スペース B', [_spaceChild(_roomB, 'a')]);
     final client = _clientWith({_spaceA: spaceA, _spaceB: spaceB});
     final hierarchies = <String, Map<String, SpaceRoomInfo>>{
-      _spaceA: {
-        _channelA: const SpaceRoomInfo(id: _channelA, name: 'A のチャンネル'),
-      },
-      _spaceB: {
-        _channelB: const SpaceRoomInfo(id: _channelB, name: 'B のチャンネル'),
-      },
+      _spaceA: {_roomA: const SpaceRoomInfo(id: _roomA, name: 'A のルーム')},
+      _spaceB: {_roomB: const SpaceRoomInfo(id: _roomB, name: 'B のルーム')},
     };
 
     final container = await _pumpSidebar(
@@ -254,13 +250,13 @@ void main() {
     );
 
     expect(find.text('スペース A'), findsOneWidget);
-    expect(find.text('A のチャンネル'), findsOneWidget);
+    expect(find.text('A のルーム'), findsOneWidget);
 
     // スペース A の既定テキストカテゴリを折りたたむ。
     await tester.tap(find.text('▼ $defaultText'));
     await tester.pumpAndSettle();
     expect(find.text('▶ $defaultText'), findsOneWidget);
-    expect(find.text('A のチャンネル'), findsNothing);
+    expect(find.text('A のルーム'), findsNothing);
 
     // スペース B へ切り替える。
     container.read(navProvider.notifier).selectSpace(_spaceB);
@@ -269,8 +265,8 @@ void main() {
     expect(find.text('スペース B'), findsOneWidget);
     // スペース B の既定テキストカテゴリは展開されている。
     expect(find.text('▼ $defaultText'), findsOneWidget);
-    expect(find.text('B のチャンネル'), findsOneWidget);
-    expect(find.text('A のチャンネル'), findsNothing);
+    expect(find.text('B のルーム'), findsOneWidget);
+    expect(find.text('A のルーム'), findsNothing);
   });
 
   testWidgets('スペースを切り替えるとスクロール位置は先頭に戻る', (tester) async {
@@ -278,7 +274,7 @@ void main() {
     // コンテンツが短いせいで 0 にクランプされる偽陽性を避ける。
     const count = 18;
     String categoryId(String space, int i) => '!$space-category-$i:example.org';
-    String channelId(String space, int i) => '!$space-channel-$i:example.org';
+    String roomId(String space, int i) => '!$space-room-$i:example.org';
 
     List<SpaceChild> spaceChildren(String space) => [
       for (var i = 0; i < count; i++) _spaceChild(categoryId(space, i), 'o$i'),
@@ -290,12 +286,12 @@ void main() {
           id: categoryId(space, i),
           name: '$space カテゴリ $i',
           isSpace: true,
-          children: [SpaceChildRef(channelId(space, i))],
+          children: [SpaceChildRef(roomId(space, i))],
         ),
       for (var i = 0; i < count; i++)
-        channelId(space, i): SpaceRoomInfo(
-          id: channelId(space, i),
-          name: '$space チャンネル $i',
+        roomId(space, i): SpaceRoomInfo(
+          id: roomId(space, i),
+          name: '$space ルーム $i',
         ),
     };
 
@@ -316,7 +312,7 @@ void main() {
 
     expect(find.text('スペース A'), findsOneWidget);
     final scrollable = find.descendant(
-      of: find.byType(ChannelSidebar),
+      of: find.byType(RoomSidebar),
       matching: find.byType(Scrollable),
     );
     expect(scrollable, findsOneWidget);
@@ -352,12 +348,12 @@ void main() {
     final space = _spaceRoom(_spaceA, 'スペース A', [
       // 参加済みを order 'b'、未参加を order 'a' にして、参加済みだけを
       // 先に描画した場合に並び順が崩れる状態を作る。
-      _spaceChild(_channelA, 'b'),
-      _spaceChild(_channelB, 'a'),
+      _spaceChild(_roomA, 'b'),
+      _spaceChild(_roomB, 'a'),
     ]);
     final client = _clientWith({
       _spaceA: space,
-      _channelA: _joinedChannelRoom(_channelA, '参加済みチャンネル'),
+      _roomA: _joinedRoom(_roomA, '参加済みルーム'),
     });
     final completer = Completer<Map<String, SpaceRoomInfo>>();
 
@@ -372,27 +368,27 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.text('スペース A'), findsOneWidget);
-    expect(find.text('参加済みチャンネル'), findsNothing);
+    expect(find.text('参加済みルーム'), findsNothing);
 
     completer.complete({
-      _channelB: const SpaceRoomInfo(id: _channelB, name: '未参加チャンネル'),
+      _roomB: const SpaceRoomInfo(id: _roomB, name: '未参加ルーム'),
     });
     await tester.pumpAndSettle();
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('参加済みチャンネル'), findsOneWidget);
-    expect(find.text('未参加チャンネル'), findsOneWidget);
+    expect(find.text('参加済みルーム'), findsOneWidget);
+    expect(find.text('未参加ルーム'), findsOneWidget);
     // 取得完了後は order 順どおり未参加ルームが上に来る。
     expect(
-      tester.getTopLeft(find.text('未参加チャンネル')).dy,
-      lessThan(tester.getTopLeft(find.text('参加済みチャンネル')).dy),
+      tester.getTopLeft(find.text('未参加ルーム')).dy,
+      lessThan(tester.getTopLeft(find.text('参加済みルーム')).dy),
     );
   });
 
   testWidgets('キャッシュがある場合は取得完了を待たずに描画し、取得後に最新データへ更新する', (tester) async {
     final space = _spaceRoom(_spaceA, 'スペース A', [
-      _spaceChild(_channelA, 'a'),
-      _spaceChild(_channelB, 'b'),
+      _spaceChild(_roomA, 'a'),
+      _spaceChild(_roomB, 'b'),
     ]);
     final client = _clientWith({_spaceA: space});
     final completer = Completer<Map<String, SpaceRoomInfo>>();
@@ -405,8 +401,8 @@ void main() {
       loadHierarchy: (_) => completer.future,
       prepare: (container) {
         container.read(spaceHierarchyCacheProvider.notifier).put(_spaceA, {
-          _channelA: const SpaceRoomInfo(id: _channelA, name: 'キャッシュ A'),
-          _channelB: const SpaceRoomInfo(id: _channelB, name: 'キャッシュ B'),
+          _roomA: const SpaceRoomInfo(id: _roomA, name: 'キャッシュ A'),
+          _roomB: const SpaceRoomInfo(id: _roomB, name: 'キャッシュ B'),
         });
       },
       settle: false,
@@ -417,8 +413,8 @@ void main() {
     expect(find.text('キャッシュ B'), findsOneWidget);
 
     completer.complete({
-      _channelA: const SpaceRoomInfo(id: _channelA, name: '最新 A'),
-      _channelB: const SpaceRoomInfo(id: _channelB, name: '最新 B'),
+      _roomA: const SpaceRoomInfo(id: _roomA, name: '最新 A'),
+      _roomB: const SpaceRoomInfo(id: _roomB, name: '最新 B'),
     });
     await tester.pumpAndSettle();
 
@@ -430,13 +426,13 @@ void main() {
 
   testWidgets('全ルーム参加済みのスペースはキャッシュが無くても取得完了を待たずに描画する', (tester) async {
     final space = _spaceRoom(_spaceA, 'スペース A', [
-      _spaceChild(_channelA, 'a'),
-      _spaceChild(_channelB, 'b'),
+      _spaceChild(_roomA, 'a'),
+      _spaceChild(_roomB, 'b'),
     ]);
     final client = _clientWith({
       _spaceA: space,
-      _channelA: _joinedChannelRoom(_channelA, '参加済み A'),
-      _channelB: _joinedChannelRoom(_channelB, '参加済み B'),
+      _roomA: _joinedRoom(_roomA, '参加済み A'),
+      _roomB: _joinedRoom(_roomB, '参加済み B'),
     });
     final completer = Completer<Map<String, SpaceRoomInfo>>();
 
@@ -458,15 +454,15 @@ void main() {
   });
 
   testWidgets('別スペースへの切り替え時も取得完了まで参加済みルームを描画しない', (tester) async {
-    final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_channelA, 'a')]);
+    final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_roomA, 'a')]);
     final spaceB = _spaceRoom(_spaceB, 'スペース B', [
-      _spaceChild(_channelB, 'a'),
-      _spaceChild(_channelC, 'b'),
+      _spaceChild(_roomB, 'a'),
+      _spaceChild(_roomC, 'b'),
     ]);
     final client = _clientWith({
       _spaceA: spaceA,
       _spaceB: spaceB,
-      _channelB: _joinedChannelRoom(_channelB, 'B の参加済み'),
+      _roomB: _joinedRoom(_roomB, 'B の参加済み'),
     });
     final completerB = Completer<Map<String, SpaceRoomInfo>>();
 
@@ -478,7 +474,7 @@ void main() {
       loadHierarchy: (id) {
         if (id == _spaceA) {
           return Future.value({
-            _channelA: const SpaceRoomInfo(id: _channelA, name: 'A の未参加'),
+            _roomA: const SpaceRoomInfo(id: _roomA, name: 'A の未参加'),
           });
         }
         return completerB.future;
@@ -496,7 +492,7 @@ void main() {
     expect(find.text('A の未参加'), findsNothing);
 
     completerB.complete({
-      _channelC: const SpaceRoomInfo(id: _channelC, name: 'B の未参加'),
+      _roomC: const SpaceRoomInfo(id: _roomC, name: 'B の未参加'),
     });
     await tester.pumpAndSettle();
 
@@ -507,12 +503,12 @@ void main() {
 
   testWidgets('再取得中は直前のルーム一覧を維持する', (tester) async {
     final space = _spaceRoom(_spaceA, 'スペース A', [
-      _spaceChild(_channelA, 'a'),
-      _spaceChild(_channelB, 'b'),
+      _spaceChild(_roomA, 'a'),
+      _spaceChild(_roomB, 'b'),
     ]);
     final client = _clientWith({
       _spaceA: space,
-      _channelA: _joinedChannelRoom(_channelA, '参加済みチャンネル'),
+      _roomA: _joinedRoom(_roomA, '参加済みルーム'),
     });
     var calls = 0;
     final refreshCompleter = Completer<Map<String, SpaceRoomInfo>>();
@@ -526,25 +522,25 @@ void main() {
         calls++;
         if (calls == 1) {
           return Future.value({
-            _channelB: const SpaceRoomInfo(id: _channelB, name: '未参加・旧名'),
+            _roomB: const SpaceRoomInfo(id: _roomB, name: '未参加・旧名'),
           });
         }
         return refreshCompleter.future;
       },
     );
 
-    expect(find.text('参加済みチャンネル'), findsOneWidget);
+    expect(find.text('参加済みルーム'), findsOneWidget);
     expect(find.text('未参加・旧名'), findsOneWidget);
 
     container.invalidate(spaceHierarchyProvider(_spaceA));
     await tester.pump();
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('参加済みチャンネル'), findsOneWidget);
+    expect(find.text('参加済みルーム'), findsOneWidget);
     expect(find.text('未参加・旧名'), findsOneWidget);
 
     refreshCompleter.complete({
-      _channelB: const SpaceRoomInfo(id: _channelB, name: '未参加・新名'),
+      _roomB: const SpaceRoomInfo(id: _roomB, name: '未参加・新名'),
     });
     await tester.pumpAndSettle();
 
@@ -554,12 +550,12 @@ void main() {
 
   testWidgets('初回取得に失敗した場合は参加済みルームでフォールバックする', (tester) async {
     final space = _spaceRoom(_spaceA, 'スペース A', [
-      _spaceChild(_channelA, 'a'),
-      _spaceChild(_channelB, 'b'),
+      _spaceChild(_roomA, 'a'),
+      _spaceChild(_roomB, 'b'),
     ]);
     final client = _clientWith({
       _spaceA: space,
-      _channelA: _joinedChannelRoom(_channelA, '参加済みチャンネル'),
+      _roomA: _joinedRoom(_roomA, '参加済みルーム'),
     });
     var calls = 0;
     final retryCompleter = Completer<Map<String, SpaceRoomInfo>>();
@@ -578,8 +574,8 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.byType(RefreshIndicator), findsOneWidget);
-    expect(find.text('参加済みチャンネル'), findsOneWidget);
-    expect(find.text('未参加チャンネル'), findsNothing);
+    expect(find.text('参加済みルーム'), findsOneWidget);
+    expect(find.text('未参加ルーム'), findsNothing);
 
     // Pull-to-Refresh で再取得を開始し、完了を保留する。
     await tester.fling(find.byType(ListView), const Offset(0, 300), 1000);
@@ -590,21 +586,21 @@ void main() {
     expect(find.byType(RefreshIndicator), findsOneWidget);
     expect(find.byType(RefreshProgressIndicator), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    expect(find.text('参加済みチャンネル'), findsOneWidget);
-    expect(find.text('未参加チャンネル'), findsNothing);
+    expect(find.text('参加済みルーム'), findsOneWidget);
+    expect(find.text('未参加ルーム'), findsNothing);
 
     retryCompleter.complete({
-      _channelB: const SpaceRoomInfo(id: _channelB, name: '未参加チャンネル'),
+      _roomB: const SpaceRoomInfo(id: _roomB, name: '未参加ルーム'),
     });
     await tester.pumpAndSettle();
 
-    expect(find.text('参加済みチャンネル'), findsOneWidget);
-    expect(find.text('未参加チャンネル'), findsOneWidget);
+    expect(find.text('参加済みルーム'), findsOneWidget);
+    expect(find.text('未参加ルーム'), findsOneWidget);
   });
 
   testWidgets('スペース A の更新中にスペース B へ切り替えると B 側に更新表示が残らない', (tester) async {
-    final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_channelA, 'a')]);
-    final spaceB = _spaceRoom(_spaceB, 'スペース B', [_spaceChild(_channelB, 'a')]);
+    final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_roomA, 'a')]);
+    final spaceB = _spaceRoom(_spaceB, 'スペース B', [_spaceChild(_roomB, 'a')]);
     final client = _clientWith({_spaceA: spaceA, _spaceB: spaceB});
     var aCalls = 0;
     final refreshCompleter = Completer<Map<String, SpaceRoomInfo>>();
@@ -619,13 +615,13 @@ void main() {
           aCalls++;
           if (aCalls == 1) {
             return Future.value({
-              _channelA: const SpaceRoomInfo(id: _channelA, name: 'A の未参加'),
+              _roomA: const SpaceRoomInfo(id: _roomA, name: 'A の未参加'),
             });
           }
           return refreshCompleter.future;
         }
         return Future.value({
-          _channelB: const SpaceRoomInfo(id: _channelB, name: 'B の未参加'),
+          _roomB: const SpaceRoomInfo(id: _roomB, name: 'B の未参加'),
         });
       },
     );
@@ -665,8 +661,8 @@ void main() {
   });
 
   testWidgets('スペース退出時にそのスペースのキャッシュだけをメモリと保存先から削除する', (tester) async {
-    final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_channelA, 'a')]);
-    final spaceB = _spaceRoom(_spaceB, 'スペース B', [_spaceChild(_channelB, 'a')]);
+    final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_roomA, 'a')]);
+    final spaceB = _spaceRoom(_spaceB, 'スペース B', [_spaceChild(_roomB, 'a')]);
     when(() => spaceA.leave()).thenAnswer((_) async {});
     final client = _clientWith({_spaceA: spaceA, _spaceB: spaceB});
     when(() => client.rooms).thenReturn(const []);
@@ -679,10 +675,10 @@ void main() {
       prepare: (container) {
         final cache = container.read(spaceHierarchyCacheProvider.notifier);
         cache.put(_spaceA, {
-          _channelA: const SpaceRoomInfo(id: _channelA, name: 'A キャッシュ'),
+          _roomA: const SpaceRoomInfo(id: _roomA, name: 'A キャッシュ'),
         });
         cache.put(_spaceB, {
-          _channelB: const SpaceRoomInfo(id: _channelB, name: 'B キャッシュ'),
+          _roomB: const SpaceRoomInfo(id: _roomB, name: 'B キャッシュ'),
         });
       },
     );
@@ -707,8 +703,8 @@ void main() {
   });
 
   testWidgets('スペース退出に失敗した場合はキャッシュを残す', (tester) async {
-    final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_channelA, 'a')]);
-    final spaceB = _spaceRoom(_spaceB, 'スペース B', [_spaceChild(_channelB, 'a')]);
+    final spaceA = _spaceRoom(_spaceA, 'スペース A', [_spaceChild(_roomA, 'a')]);
+    final spaceB = _spaceRoom(_spaceB, 'スペース B', [_spaceChild(_roomB, 'a')]);
     when(() => spaceA.leave())
         .thenAnswer((_) async => throw Exception('leave failed'));
     final client = _clientWith({_spaceA: spaceA, _spaceB: spaceB});
@@ -721,10 +717,10 @@ void main() {
       prepare: (container) {
         final cache = container.read(spaceHierarchyCacheProvider.notifier);
         cache.put(_spaceA, {
-          _channelA: const SpaceRoomInfo(id: _channelA, name: 'A キャッシュ'),
+          _roomA: const SpaceRoomInfo(id: _roomA, name: 'A キャッシュ'),
         });
         cache.put(_spaceB, {
-          _channelB: const SpaceRoomInfo(id: _channelB, name: 'B キャッシュ'),
+          _roomB: const SpaceRoomInfo(id: _roomB, name: 'B キャッシュ'),
         });
       },
     );

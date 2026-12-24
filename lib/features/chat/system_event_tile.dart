@@ -76,7 +76,7 @@ class SystemEventTile extends StatelessWidget {
     CallPresenceChange change,
     AppLocalizations l10n,
   ) {
-    // ボイスチャンネルでは「ボイスチャット」、DM などの通話では「通話」と呼ぶ。
+    // ボイスルームでは「ボイスチャット」、DM などの通話では「通話」と呼ぶ。
     final voiceRoom = isVoiceRoom(event.room);
     return switch (change) {
       CallPresenceChange.joined => (

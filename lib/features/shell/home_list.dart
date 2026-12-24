@@ -77,16 +77,16 @@ class HomeList extends ConsumerWidget {
           name,
           overflow: TextOverflow.ellipsis,
           style: selected
-              ? text.channel.copyWith(
+              ? text.room.copyWith(
                   color: colors.accentText,
                   fontWeight: FontWeight.w700,
                 )
               : u.unread
-              ? text.channel.copyWith(
+              ? text.room.copyWith(
                   color: colors.textStrong,
                   fontWeight: FontWeight.w700,
                 )
-              : text.channel,
+              : text.room,
         ),
         trailing: [if (u.mentions > 0) MvCountBadge(u.mentions)],
       );

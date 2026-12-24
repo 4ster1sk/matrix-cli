@@ -160,7 +160,7 @@ SpaceRoomsChunk$2 _chunk(String roomId, String name) =>
 void main() {
   const spaceId = '!space:example.org';
   const roomId = '!voice:example.org';
-  const unjoinedChannelId = '!unjoined:example.org';
+  const unjoinedRoomId = '!unjoined:example.org';
 
   late _MockClient client;
   late _MockRoom room;
@@ -192,7 +192,7 @@ void main() {
     roomStateController = CachedStreamController();
 
     when(() => room.id).thenReturn(const RoomId(roomId));
-    when(() => room.getLocalizedDisplayname()).thenReturn('旧チャンネル');
+    when(() => room.getLocalizedDisplayname()).thenReturn('旧ルーム');
     when(() => client.getRoomById(any())).thenAnswer((invocation) {
       final id = invocation.positionalArguments.first as RoomId;
       return id == const RoomId(roomId) ? room : null;
@@ -235,7 +235,7 @@ void main() {
   testWidgets(
     'sync tick で通話中ルーム名が変わったらデスクトップと Android の update が新しい名前で呼ばれ、変わっていなければ追加更新しない',
     (tester) async {
-      var currentName = '旧チャンネル';
+      var currentName = '旧ルーム';
       when(() => room.getLocalizedDisplayname()).thenAnswer((_) => currentName);
 
       final container = ProviderContainer(
@@ -253,16 +253,16 @@ void main() {
 
       callStates.add(connectedCall);
       await tester.pumpAndSettle();
-      expect(desktop.updates.map((s) => s.roomName).toList(), ['旧チャンネル']);
-      expect(android.updates.map((s) => s.roomName).toList(), ['旧チャンネル']);
+      expect(desktop.updates.map((s) => s.roomName).toList(), ['旧ルーム']);
+      expect(android.updates.map((s) => s.roomName).toList(), ['旧ルーム']);
 
       desktop.updates.clear();
       android.updates.clear();
-      currentName = '新チャンネル';
+      currentName = '新ルーム';
       syncTicks.add(1);
       await tester.pumpAndSettle();
-      expect(desktop.updates.map((s) => s.roomName).toList(), ['新チャンネル']);
-      expect(android.updates.map((s) => s.roomName).toList(), ['新チャンネル']);
+      expect(desktop.updates.map((s) => s.roomName).toList(), ['新ルーム']);
+      expect(android.updates.map((s) => s.roomName).toList(), ['新ルーム']);
       expect(android.updates.single.inCall, isTrue);
 
       // ルーム名が変わっていない sync tick では追加の update を呼ばない。
@@ -383,7 +383,7 @@ void main() {
     ).thenAnswer((_) async {
       callCount++;
       return GetSpaceHierarchyResponse(
-        rooms: [_chunk(unjoinedChannelId, 'チャンネル$callCount')],
+        rooms: [_chunk(unjoinedRoomId, 'ルーム$callCount')],
       );
     });
 
@@ -410,8 +410,8 @@ void main() {
     expect(
       (await container.read(
         spaceHierarchyProvider(spaceId).future,
-      ))[unjoinedChannelId]?.name,
-      'チャンネル1',
+      ))[unjoinedRoomId]?.name,
+      'ルーム1',
     );
     expect(callCount, 1);
 
@@ -422,9 +422,9 @@ void main() {
     expect(
       container
           .read(spaceHierarchyProvider(spaceId))
-          .value?[unjoinedChannelId]
+          .value?[unjoinedRoomId]
           ?.name,
-      'チャンネル2',
+      'ルーム2',
     );
   });
 }

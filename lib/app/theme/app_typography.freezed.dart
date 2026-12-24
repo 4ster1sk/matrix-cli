@@ -27,20 +27,20 @@ $AppTypographyCopyWith<AppTypography> get copyWith => _$AppTypographyCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as AppTypography;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppTypography&&(identical(other.header, _this.header) || other.header == _this.header)&&(identical(other.category, _this.category) || other.category == _this.category)&&(identical(other.channel, _this.channel) || other.channel == _this.channel)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.message, _this.message) || other.message == _this.message)&&(identical(other.time, _this.time) || other.time == _this.time)&&(identical(other.dim, _this.dim) || other.dim == _this.dim)&&(identical(other.section, _this.section) || other.section == _this.section)&&(identical(other.handle, _this.handle) || other.handle == _this.handle)&&(identical(other.code, _this.code) || other.code == _this.code));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppTypography&&(identical(other.header, _this.header) || other.header == _this.header)&&(identical(other.category, _this.category) || other.category == _this.category)&&(identical(other.room, _this.room) || other.room == _this.room)&&(identical(other.user, _this.user) || other.user == _this.user)&&(identical(other.message, _this.message) || other.message == _this.message)&&(identical(other.time, _this.time) || other.time == _this.time)&&(identical(other.dim, _this.dim) || other.dim == _this.dim)&&(identical(other.section, _this.section) || other.section == _this.section)&&(identical(other.handle, _this.handle) || other.handle == _this.handle)&&(identical(other.code, _this.code) || other.code == _this.code));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AppTypography;
-  return Object.hash(runtimeType,_this.header,_this.category,_this.channel,_this.user,_this.message,_this.time,_this.dim,_this.section,_this.handle,_this.code);
+  return Object.hash(runtimeType,_this.header,_this.category,_this.room,_this.user,_this.message,_this.time,_this.dim,_this.section,_this.handle,_this.code);
 }
 
 @override
 String toString() {
   final _this = this as AppTypography;
-  return 'AppTypography(header: ${_this.header}, category: ${_this.category}, channel: ${_this.channel}, user: ${_this.user}, message: ${_this.message}, time: ${_this.time}, dim: ${_this.dim}, section: ${_this.section}, handle: ${_this.handle}, code: ${_this.code})';
+  return 'AppTypography(header: ${_this.header}, category: ${_this.category}, room: ${_this.room}, user: ${_this.user}, message: ${_this.message}, time: ${_this.time}, dim: ${_this.dim}, section: ${_this.section}, handle: ${_this.handle}, code: ${_this.code})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $AppTypographyCopyWith<$Res>  {
   factory $AppTypographyCopyWith(AppTypography value, $Res Function(AppTypography) _then) = _$AppTypographyCopyWithImpl;
 @useResult
 $Res call({
- TextStyle header, TextStyle category, TextStyle channel, TextStyle user, TextStyle message, TextStyle time, TextStyle dim, TextStyle section, TextStyle handle, TextStyle code
+ TextStyle header, TextStyle category, TextStyle room, TextStyle user, TextStyle message, TextStyle time, TextStyle dim, TextStyle section, TextStyle handle, TextStyle code
 });
 
 
@@ -68,11 +68,11 @@ class _$AppTypographyCopyWithImpl<$Res>
 
 /// Create a copy of AppTypography
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? header = null,Object? category = null,Object? channel = null,Object? user = null,Object? message = null,Object? time = null,Object? dim = null,Object? section = null,Object? handle = null,Object? code = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? header = null,Object? category = null,Object? room = null,Object? user = null,Object? message = null,Object? time = null,Object? dim = null,Object? section = null,Object? handle = null,Object? code = null,}) {
   return _then(AppTypography(
 header: null == header ? _self.header : header // ignore: cast_nullable_to_non_nullable
 as TextStyle,category: null == category ? _self.category : category // ignore: cast_nullable_to_non_nullable
-as TextStyle,channel: null == channel ? _self.channel : channel // ignore: cast_nullable_to_non_nullable
+as TextStyle,room: null == room ? _self.room : room // ignore: cast_nullable_to_non_nullable
 as TextStyle,user: null == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
 as TextStyle,message: null == message ? _self.message : message // ignore: cast_nullable_to_non_nullable
 as TextStyle,time: null == time ? _self.time : time // ignore: cast_nullable_to_non_nullable

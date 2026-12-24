@@ -109,7 +109,7 @@ class ControlsState extends ConsumerState<Controls> {
         padding: const EdgeInsets.only(bottom: 18, top: 6),
         child: Center(
           child: FilledButton.icon(
-            key: const Key('voiceChannelView.joinButton'),
+            key: const Key('voiceRoomView.joinButton'),
             onPressed: _joining ? null : () => unawaited(_handleJoin()),
             icon: const Icon(Icons.call),
             label: Text(
@@ -178,7 +178,7 @@ class ControlsState extends ConsumerState<Controls> {
             Opacity(
               opacity: cameraDisabled ? 0.4 : 1,
               child: MvRoundButton(
-                key: const Key('voiceChannelView.cameraButton'),
+                key: const Key('voiceRoomView.cameraButton'),
                 icon: call.cameraEnabled
                     ? Icons.videocam
                     : Icons.videocam_off_outlined,
@@ -204,7 +204,7 @@ class ControlsState extends ConsumerState<Controls> {
             Opacity(
               opacity: screenShareDisabled ? 0.4 : 1,
               child: MvRoundButton(
-                key: const Key('voiceChannelView.screenShareButton'),
+                key: const Key('voiceRoomView.screenShareButton'),
                 icon: call.screenShareEnabled
                     ? Icons.stop_screen_share_outlined
                     : Icons.screen_share_outlined,

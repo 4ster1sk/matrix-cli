@@ -19,7 +19,7 @@ import 'package:sardry/features/voice/ui/stream_grid_layout.dart';
 import 'package:sardry/features/voice/ui/stream_selector_layout.dart';
 import 'package:sardry/features/voice/ui/stream_stage_tile.dart';
 import 'package:sardry/features/voice/ui/video_stream_tile.dart';
-import 'package:sardry/features/voice/ui/voice_channel_view.dart';
+import 'package:sardry/features/voice/ui/voice_room_view.dart';
 import 'package:sardry/features/voice/ui/watched_streams_layout.dart';
 import 'package:sardry/features/voice/ui/zoomable_video_viewport.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
@@ -207,7 +207,7 @@ void main() {
           locale: const Locale('ja'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(body: VoiceChannelView(roomId: roomId)),
+          home: const Scaffold(body: VoiceRoomView(roomId: roomId)),
         ),
       ),
     );

@@ -101,7 +101,7 @@ void main() {
         topic: 'トピック',
         children: [
           SpaceChildRef(
-            '!ch:example.org',
+            '!room:example.org',
             order: 'a',
             suggested: true,
             via: ['hs.example.org'],
@@ -122,7 +122,7 @@ void main() {
       expect(restored.encrypted, isFalse);
       expect(restored.children, hasLength(1));
       final child = restored.children.single;
-      expect(child.roomId, '!ch:example.org');
+      expect(child.roomId, '!room:example.org');
       expect(child.order, 'a');
       expect(child.suggested, isTrue);
       expect(child.via, ['hs.example.org']);
@@ -715,20 +715,20 @@ void main() {
 
   group('hasAllKnownChildrenJoined', () {
     const spaceId = '!space:example.org';
-    const channelA = '!channel-a:example.org';
-    const channelB = '!channel-b:example.org';
+    const roomA = '!room-a:example.org';
+    const roomB = '!room-b:example.org';
     const childSpaceId = '!child-space:example.org';
 
     test('全ルームが参加済みなら true', () {
       final space = _room(
         spaceId,
         isSpace: true,
-        children: [_spaceChild(channelA), _spaceChild(channelB)],
+        children: [_spaceChild(roomA), _spaceChild(roomB)],
       );
       final client = _clientWith({
         spaceId: space,
-        channelA: _room(channelA),
-        channelB: _room(channelB),
+        roomA: _room(roomA),
+        roomB: _room(roomB),
       });
 
       expect(hasAllKnownChildrenJoined(space, client), isTrue);
@@ -745,12 +745,12 @@ void main() {
       final space = _room(
         spaceId,
         isSpace: true,
-        children: [_spaceChild(channelA), _spaceChild(channelB)],
+        children: [_spaceChild(roomA), _spaceChild(roomB)],
       );
       final client = _clientWith({
         spaceId: space,
-        channelA: _room(channelA),
-        channelB: _room(channelB, membership: Membership.invite),
+        roomA: _room(roomA),
+        roomB: _room(roomB, membership: Membership.invite),
       });
 
       expect(hasAllKnownChildrenJoined(space, client), isFalse);
@@ -760,9 +760,9 @@ void main() {
       final space = _room(
         spaceId,
         isSpace: true,
-        children: [_spaceChild(channelA), _spaceChild(channelB)],
+        children: [_spaceChild(roomA), _spaceChild(roomB)],
       );
-      final client = _clientWith({spaceId: space, channelA: _room(channelA)});
+      final client = _clientWith({spaceId: space, roomA: _room(roomA)});
 
       expect(hasAllKnownChildrenJoined(space, client), isFalse);
     });
@@ -796,9 +796,9 @@ void main() {
         childSpaceId: _room(
           childSpaceId,
           isSpace: true,
-          children: [_spaceChild(channelA), _spaceChild(channelB)],
+          children: [_spaceChild(roomA), _spaceChild(roomB)],
         ),
-        channelA: _room(channelA),
+        roomA: _room(roomA),
       });
 
       expect(hasAllKnownChildrenJoined(space, client), isFalse);
@@ -815,10 +815,10 @@ void main() {
         childSpaceId: _room(
           childSpaceId,
           isSpace: true,
-          children: [_spaceChild(channelA), _spaceChild(channelB)],
+          children: [_spaceChild(roomA), _spaceChild(roomB)],
         ),
-        channelA: _room(channelA),
-        channelB: _room(channelB),
+        roomA: _room(roomA),
+        roomB: _room(roomB),
       });
 
       expect(hasAllKnownChildrenJoined(space, client), isTrue);
@@ -828,9 +828,9 @@ void main() {
       final space = _room(
         spaceId,
         isSpace: true,
-        children: [_spaceChild(spaceId), _spaceChild(channelA)],
+        children: [_spaceChild(spaceId), _spaceChild(roomA)],
       );
-      final client = _clientWith({spaceId: space, channelA: _room(channelA)});
+      final client = _clientWith({spaceId: space, roomA: _room(roomA)});
 
       expect(hasAllKnownChildrenJoined(space, client), isTrue);
     });

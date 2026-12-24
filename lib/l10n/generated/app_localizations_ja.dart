@@ -231,7 +231,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsNotificationsMentionsOnlySub =>
-      'グループのチャンネルは @メンションされたときだけ通知します';
+      'グループのルームは @メンションされたときだけ通知します';
 
   @override
   String get settingsNotificationsSound => '通知音';
@@ -247,7 +247,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'ウィンドウを閉じてもアプリと通話を続けます（終了はトレイのメニューから）';
 
   @override
-  String get settingsNotificationsFocusedNote => '表示中のチャンネルにフォーカスがあるときは通知しません。';
+  String get settingsNotificationsFocusedNote => '表示中のルームにフォーカスがあるときは通知しません。';
 
   @override
   String get settingsAboutDescription => 'Discord 風の Matrix クライアント（チャット・音声通話）。';
@@ -298,10 +298,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get shellWelcomeTitle => 'チャンネルを選んでください';
+  String get shellWelcomeTitle => 'ルームを選んでください';
 
   @override
-  String get shellWelcomeBody => '左のサイドバーからチャンネルまたは DM を開きます';
+  String get shellWelcomeBody => '左のサイドバーからルームまたは DM を開きます';
 
   @override
   String get authTagline => 'Matrix のチャットと音声通話';
@@ -399,31 +399,31 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authMissingLoginToken => 'ログイントークンを受け取れませんでした';
 
   @override
-  String spacesCreateChannelTitle(String space) {
-    return '「$space」にチャンネルを作成';
+  String spacesCreateRoomTitle(String space) {
+    return '「$space」にルームを作成';
   }
 
   @override
-  String get spacesChannelKindText => 'テキスト';
+  String get spacesRoomKindText => 'テキスト';
 
   @override
-  String get spacesChannelKindVoice => 'ボイス';
+  String get spacesRoomKindVoice => 'ボイス';
 
   @override
-  String get spacesChannelNameHint => 'チャンネル名';
+  String get spacesRoomNameHint => 'ルーム名';
 
   @override
-  String get spacesChannelEncrypted => 'エンドツーエンド暗号化';
+  String get spacesRoomEncrypted => 'エンドツーエンド暗号化';
 
   @override
-  String get spacesChannelEncryptionIrreversible => 'あとから無効にはできません';
+  String get spacesRoomEncryptionIrreversible => 'あとから無効にはできません';
 
   @override
   String get spacesCreate => '作成';
 
   @override
-  String spacesCreateChannelFailed(String error) {
-    return 'チャンネルを作成できませんでした: $error';
+  String spacesCreateRoomFailed(String error) {
+    return 'ルームを作成できませんでした: $error';
   }
 
   @override
@@ -464,10 +464,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get spacesDefaultTextCategory => 'テキストチャンネル';
+  String get spacesDefaultTextCategory => 'テキストルーム';
 
   @override
-  String get spacesDefaultVoiceCategory => 'ボイスチャンネル';
+  String get spacesDefaultVoiceCategory => 'ボイスルーム';
 
   @override
   String get shellSpaceNotFound => 'スペースが見つかりません';
@@ -485,16 +485,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shellLeaveSpaceFailed => 'スペースから退出できませんでした';
 
   @override
-  String get shellCreateTextChannel => 'テキストチャンネルを作成';
+  String get shellCreateTextRoom => 'テキストルームを作成';
 
   @override
-  String get shellCreateVoiceChannel => 'ボイスチャンネルを作成';
+  String get shellCreateVoiceRoom => 'ボイスルームを作成';
 
   @override
   String get shellLeaveSpace => 'スペースから退出';
 
   @override
-  String get shellJoinChannelFailed => 'チャンネルに参加できませんでした';
+  String get shellJoinRoomFailed => 'ルームに参加できませんでした';
 
   @override
   String get shellJoin => '参加';
@@ -769,7 +769,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get chatRoomStartBody => 'ここがこのチャンネルの始まりです。';
+  String get chatRoomStartBody => 'ここがこのルームの始まりです。';
 
   @override
   String get chatInviteBody => 'このルームに招待されています。';
@@ -899,10 +899,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get chatCannotPostNoEncryption => '暗号化が利用できないため、このチャンネルには投稿できません';
+  String get chatCannotPostNoEncryption => '暗号化が利用できないため、このルームには投稿できません';
 
   @override
-  String get chatCannotPost => 'このチャンネルには投稿できません';
+  String get chatCannotPost => 'このルームには投稿できません';
 
   @override
   String get chatAttachFile => 'ファイルを添付';
@@ -2075,16 +2075,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get settingsThemeEditorPreviewChannelGeneral => '一般';
+  String get settingsThemeEditorPreviewRoomGeneral => '一般';
 
   @override
-  String get settingsThemeEditorPreviewChannelRandom => '雑談';
+  String get settingsThemeEditorPreviewRoomRandom => '雑談';
 
   @override
-  String get settingsThemeEditorPreviewChannelNotice => 'お知らせ';
+  String get settingsThemeEditorPreviewRoomNotice => 'お知らせ';
 
   @override
-  String get settingsThemeEditorPreviewChannelVoice => 'ボイス';
+  String get settingsThemeEditorPreviewRoomVoice => 'ボイス';
 
   @override
   String get settingsThemeEditorPreviewUser => 'ユーザー';
@@ -2240,7 +2240,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsThemeEditorExport => 'ファイルに書き出す';
 
   @override
-  String get settingsThemeEditorPreviewChannelLounge => 'ラウンジ';
+  String get settingsThemeEditorPreviewRoomLounge => 'ラウンジ';
 
   @override
   String get settingsThemeExportDialogTitle => 'テーマを書き出す';

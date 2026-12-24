@@ -14,7 +14,7 @@ class AppTypography with _$AppTypography {
   const AppTypography({
     required this.header,
     required this.category,
-    required this.channel,
+    required this.room,
     required this.user,
     required this.message,
     required this.time,
@@ -36,7 +36,7 @@ class AppTypography with _$AppTypography {
       color: p.textDim,
       letterSpacing: 0.5,
     ),
-    channel: TextStyle(
+    room: TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w500,
       color: p.textMuted,
@@ -60,7 +60,7 @@ class AppTypography with _$AppTypography {
 
   final TextStyle header;
   final TextStyle category;
-  final TextStyle channel;
+  final TextStyle room;
   final TextStyle user;
   final TextStyle message;
   final TextStyle time;
@@ -73,7 +73,7 @@ class AppTypography with _$AppTypography {
       AppTypography(
         header: TextStyle.lerp(a.header, b.header, t) ?? b.header,
         category: TextStyle.lerp(a.category, b.category, t) ?? b.category,
-        channel: TextStyle.lerp(a.channel, b.channel, t) ?? b.channel,
+        room: TextStyle.lerp(a.room, b.room, t) ?? b.room,
         user: TextStyle.lerp(a.user, b.user, t) ?? b.user,
         message: TextStyle.lerp(a.message, b.message, t) ?? b.message,
         time: TextStyle.lerp(a.time, b.time, t) ?? b.time,

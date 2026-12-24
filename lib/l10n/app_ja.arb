@@ -88,12 +88,12 @@
   "settingsNotificationsShow": "通知を表示",
   "settingsNotificationsShowSub": "新着メッセージをデスクトップ / 端末の通知で知らせます",
   "settingsNotificationsMentionsOnly": "メンションと DM だけ",
-  "settingsNotificationsMentionsOnlySub": "グループのチャンネルは @メンションされたときだけ通知します",
+  "settingsNotificationsMentionsOnlySub": "グループのルームは @メンションされたときだけ通知します",
   "settingsNotificationsSound": "通知音",
   "settingsNotificationsSoundSub": "通知と一緒に音を鳴らします",
   "settingsNotificationsCloseToTray": "閉じるとトレイに格納",
   "settingsNotificationsCloseToTraySub": "ウィンドウを閉じてもアプリと通話を続けます（終了はトレイのメニューから）",
-  "settingsNotificationsFocusedNote": "表示中のチャンネルにフォーカスがあるときは通知しません。",
+  "settingsNotificationsFocusedNote": "表示中のルームにフォーカスがあるときは通知しません。",
   "settingsAboutDescription": "Discord 風の Matrix クライアント（チャット・音声通話）。",
   "settingsAboutLicense": "ライセンス: AGPL-3.0-or-later",
   "settingsAboutCredits": "matrix Dart SDK（AGPL-3.0）、livekit_client（Apache-2.0）ほかを使用しています。",
@@ -124,8 +124,8 @@
       }
     }
   },
-  "shellWelcomeTitle": "チャンネルを選んでください",
-  "shellWelcomeBody": "左のサイドバーからチャンネルまたは DM を開きます",
+  "shellWelcomeTitle": "ルームを選んでください",
+  "shellWelcomeBody": "左のサイドバーからルームまたは DM を開きます",
   "authTagline": "Matrix のチャットと音声通話",
   "authHomeserverLabel": "ホームサーバー",
   "authHomeserverHelp": "matrix.org などの公開サーバー、または自分のサーバーのアドレス",
@@ -187,24 +187,24 @@
   },
   "authMissingAuthCode": "認可コードを受け取れませんでした",
   "authMissingLoginToken": "ログイントークンを受け取れませんでした",
-  "spacesCreateChannelTitle": "「{space}」にチャンネルを作成",
-  "@spacesCreateChannelTitle": {
-    "description": "チャンネル作成ダイアログのタイトル",
+  "spacesCreateRoomTitle": "「{space}」にルームを作成",
+  "@spacesCreateRoomTitle": {
+    "description": "ルーム作成ダイアログのタイトル",
     "placeholders": {
       "space": {
         "type": "String"
       }
     }
   },
-  "spacesChannelKindText": "テキスト",
-  "spacesChannelKindVoice": "ボイス",
-  "spacesChannelNameHint": "チャンネル名",
-  "spacesChannelEncrypted": "エンドツーエンド暗号化",
-  "spacesChannelEncryptionIrreversible": "あとから無効にはできません",
+  "spacesRoomKindText": "テキスト",
+  "spacesRoomKindVoice": "ボイス",
+  "spacesRoomNameHint": "ルーム名",
+  "spacesRoomEncrypted": "エンドツーエンド暗号化",
+  "spacesRoomEncryptionIrreversible": "あとから無効にはできません",
   "spacesCreate": "作成",
-  "spacesCreateChannelFailed": "チャンネルを作成できませんでした: {error}",
-  "@spacesCreateChannelFailed": {
-    "description": "チャンネル作成が例外で失敗したときのスナックバー",
+  "spacesCreateRoomFailed": "ルームを作成できませんでした: {error}",
+  "@spacesCreateRoomFailed": {
+    "description": "ルーム作成が例外で失敗したときのスナックバー",
     "placeholders": {
       "error": {
         "type": "String"
@@ -238,21 +238,21 @@
       }
     }
   },
-  "spacesDefaultTextCategory": "テキストチャンネル",
-  "spacesDefaultVoiceCategory": "ボイスチャンネル",
+  "spacesDefaultTextCategory": "テキストルーム",
+  "spacesDefaultVoiceCategory": "ボイスルーム",
   "shellSpaceNotFound": "スペースが見つかりません",
   "shellSpaceMenu": "スペースのメニュー",
   "shellInviteLink": "招待リンク",
   "shellClose": "閉じる",
   "shellLeaveSpaceFailed": "スペースから退出できませんでした",
-  "shellCreateTextChannel": "テキストチャンネルを作成",
-  "shellCreateVoiceChannel": "ボイスチャンネルを作成",
+  "shellCreateTextRoom": "テキストルームを作成",
+  "shellCreateVoiceRoom": "ボイスルームを作成",
   "shellLeaveSpace": "スペースから退出",
-  "shellJoinChannelFailed": "チャンネルに参加できませんでした",
+  "shellJoinRoomFailed": "ルームに参加できませんでした",
   "shellJoin": "参加",
   "shellParticipantCount": "{count}人",
   "@shellParticipantCount": {
-    "description": "ボイスチャンネルの参加人数",
+    "description": "ボイスルームの参加人数",
     "placeholders": {
       "count": {
         "type": "int"
@@ -571,14 +571,14 @@
   "chatLoadOlderMessages": "過去のメッセージを読み込む",
   "chatRoomWelcome": "#{room} へようこそ",
   "@chatRoomWelcome": {
-    "description": "チャンネル冒頭のようこそ表示",
+    "description": "ルーム冒頭のようこそ表示",
     "placeholders": {
       "room": {
         "type": "String"
       }
     }
   },
-  "chatRoomStartBody": "ここがこのチャンネルの始まりです。",
+  "chatRoomStartBody": "ここがこのルームの始まりです。",
   "chatInviteBody": "このルームに招待されています。",
   "chatDeclineInviteFailed": "招待を辞退できませんでした",
   "chatDeclineInvite": "辞退",
@@ -739,8 +739,8 @@
       }
     }
   },
-  "chatCannotPostNoEncryption": "暗号化が利用できないため、このチャンネルには投稿できません",
-  "chatCannotPost": "このチャンネルには投稿できません",
+  "chatCannotPostNoEncryption": "暗号化が利用できないため、このルームには投稿できません",
+  "chatCannotPost": "このルームには投稿できません",
   "chatAttachFile": "ファイルを添付",
   "chatEmoji": "絵文字",
   "chatEmojiNoRecents": "最近使った絵文字はありません",
@@ -1302,7 +1302,7 @@
   },
   "chatVoiceChatJoined": "{who} がボイスチャットに参加しました",
   "@chatVoiceChatJoined": {
-    "description": "ボイスチャンネルの通話への参加をタイムラインに表示する",
+    "description": "ボイスルームの通話への参加をタイムラインに表示する",
     "placeholders": {
       "who": {
         "type": "String"
@@ -1311,7 +1311,7 @@
   },
   "chatVoiceChatLeft": "{who} がボイスチャットから退出しました",
   "@chatVoiceChatLeft": {
-    "description": "ボイスチャンネルの通話からの退出をタイムラインに表示する",
+    "description": "ボイスルームの通話からの退出をタイムラインに表示する",
     "placeholders": {
       "who": {
         "type": "String"
@@ -1487,10 +1487,10 @@
       }
     }
   },
-  "settingsThemeEditorPreviewChannelGeneral": "一般",
-  "settingsThemeEditorPreviewChannelRandom": "雑談",
-  "settingsThemeEditorPreviewChannelNotice": "お知らせ",
-  "settingsThemeEditorPreviewChannelVoice": "ボイス",
+  "settingsThemeEditorPreviewRoomGeneral": "一般",
+  "settingsThemeEditorPreviewRoomRandom": "雑談",
+  "settingsThemeEditorPreviewRoomNotice": "お知らせ",
+  "settingsThemeEditorPreviewRoomVoice": "ボイス",
   "settingsThemeEditorPreviewUser": "ユーザー",
   "settingsThemeEditorPreviewMessage": "こんにちは、サンプルメッセージです",
   "settingsThemeEditorPreviewInput": "メッセージを送信",
@@ -1564,7 +1564,7 @@
     }
   },
   "settingsThemeEditorExport": "ファイルに書き出す",
-  "settingsThemeEditorPreviewChannelLounge": "ラウンジ",
+  "settingsThemeEditorPreviewRoomLounge": "ラウンジ",
   "settingsThemeExportDialogTitle": "テーマを書き出す",
   "settingsThemeExportSuccess": "{fileName} を書き出しました",
   "@settingsThemeExportSuccess": {

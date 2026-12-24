@@ -78,7 +78,7 @@ class SpaceList extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
           children: [
             for (final cat in tree)
-              if (cat.channels.isNotEmpty || (cat.isDefault && canManage))
+              if (cat.rooms.isNotEmpty || (cat.isDefault && canManage))
                 CategorySection(
                   key: ValueKey((spaceId, cat.id)),
                   category: cat,
@@ -118,13 +118,13 @@ class SpaceHeader extends ConsumerWidget {
       onSelected: (v) async {
         switch (v) {
           case 'text':
-            await showCreateChannelDialog(context, ref, parent: space);
+            await showCreateRoomDialog(context, ref, parent: space);
           case 'voice':
-            await showCreateChannelDialog(
+            await showCreateRoomDialog(
               context,
               ref,
               parent: space,
-              kind: ChannelKind.voice,
+              kind: RoomKind.voice,
             );
           case 'invite':
             final link = await space.matrixToInviteLink();
@@ -157,14 +157,8 @@ class SpaceHeader extends ConsumerWidget {
       },
       itemBuilder: (_) => [
         if (space.canChangeStateEvent(EventTypes.SpaceChild)) ...[
-          PopupMenuItem(
-            value: 'text',
-            child: Text(l10n.shellCreateTextChannel),
-          ),
-          PopupMenuItem(
-            value: 'voice',
-            child: Text(l10n.shellCreateVoiceChannel),
-          ),
+          PopupMenuItem(value: 'text', child: Text(l10n.shellCreateTextRoom)),
+          PopupMenuItem(value: 'voice', child: Text(l10n.shellCreateVoiceRoom)),
         ],
         PopupMenuItem(value: 'invite', child: Text(l10n.shellInviteLink)),
         const PopupMenuDivider(),
