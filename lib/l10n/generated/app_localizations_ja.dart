@@ -174,24 +174,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get imageAutoLoadNeverDescription => 'すべての回線で画像を自動で読み込まず、ボタンから表示します';
 
   @override
-  String get settingsGeneralImageUploadTitle => '画像のアップロード';
-
-  @override
-  String get settingsGeneralAutoResizeUploadImages => '大きい画像を自動でリサイズする';
-
-  @override
-  String get settingsGeneralAutoResizeUploadImagesSub =>
-      '長辺が 2048px を超える画像を送信時に自動で縮小してアップロードします';
-
-  @override
-  String get settingsGeneralConvertUploadImagesToWebp =>
-      'JPEG・PNG を WebP に変換してアップロードする';
-
-  @override
-  String get settingsGeneralConvertUploadImagesToWebpSub =>
-      '送信時に JPEG・PNG の静止画を WebP 形式へ変換してアップロードします（アニメーション画像はそのまま送信します）';
-
-  @override
   String get settingsGeneralVoiceTitle => 'ボイスチャット';
 
   @override
@@ -202,10 +184,38 @@ class AppLocalizationsJa extends AppLocalizations {
       '通話中に他の参加者が画面共有やカメラ配信を開始したときに、手動操作なしで視聴を開始します';
 
   @override
+  String get settingsGeneralWindowTitle => 'ウィンドウ';
+
+  @override
+  String get settingsGeneralCloseToTray => '閉じるとトレイに格納';
+
+  @override
+  String get settingsGeneralCloseToTraySub =>
+      'ウィンドウを閉じてもアプリと通話を続けます（終了はトレイのメニューから）';
+
+  @override
   String get settingsChatSendKeyTitle => 'メッセージ送信キー';
 
   @override
   String get settingsChatImeNote => '日本語などの IME 変換中は、変換確定の Enter で送信されません。';
+
+  @override
+  String get settingsChatImageUploadTitle => '画像のアップロード';
+
+  @override
+  String get settingsChatAutoResizeUploadImages => '大きい画像を自動でリサイズする';
+
+  @override
+  String get settingsChatAutoResizeUploadImagesSub =>
+      '長辺が 2048px を超える画像を送信時に自動で縮小してアップロードします';
+
+  @override
+  String get settingsChatConvertUploadImagesToWebp =>
+      'JPEG・PNG を WebP に変換してアップロードする';
+
+  @override
+  String get settingsChatConvertUploadImagesToWebpSub =>
+      '送信時に JPEG・PNG の静止画を WebP 形式へ変換してアップロードします（アニメーション画像はそのまま送信します）';
 
   @override
   String get settingsLanguageTitle => '言語';
@@ -238,13 +248,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsNotificationsSoundSub => '通知と一緒に音を鳴らします';
-
-  @override
-  String get settingsNotificationsCloseToTray => '閉じるとトレイに格納';
-
-  @override
-  String get settingsNotificationsCloseToTraySub =>
-      'ウィンドウを閉じてもアプリと通話を続けます（終了はトレイのメニューから）';
 
   @override
   String get settingsNotificationsFocusedNote => '表示中のルームにフォーカスがあるときは通知しません。';

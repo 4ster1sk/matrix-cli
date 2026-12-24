@@ -1,4 +1,4 @@
-// 設定画面の各セクション（カメラ・言語・音声への直接入口）の Widget テスト。
+// 設定画面の各セクション（カメラ・チャット・通知・言語・音声への直接入口）の Widget テスト。
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,7 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/l10n.dart';
+import 'package:sardry/app/responsive.dart';
 import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/chat/chat_settings.dart';
+import 'package:sardry/features/settings/general_settings.dart';
 import 'package:sardry/features/settings/settings_page.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
@@ -15,6 +18,7 @@ import 'package:sardry/features/voice/ui/voice_settings_page.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
 import 'package:sardry/features/voice/voice_providers.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
+import 'package:sardry/platform/notification_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockClient extends Mock implements Client {}
@@ -70,6 +74,7 @@ void main() {
     WidgetTester tester, {
     Size size = const Size(1000, 700),
     bool cameraUiSupported = true,
+    bool isDesktop = false,
     Widget? home,
   }) async {
     tester.view.physicalSize = size;
@@ -85,6 +90,7 @@ void main() {
         broadcastSettingsProvider.overrideWith(
           _FixedBroadcastSettingsNotifier.new,
         ),
+        isDesktopPlatformProvider.overrideWithValue(isDesktop),
         voiceCameraUiSupportedProvider.overrideWithValue(cameraUiSupported),
         // ホスト OS によって画面共有の節が増えないよう明示的に無効にする。
         voiceScreenShareUiSupportedProvider.overrideWithValue(false),
@@ -92,6 +98,9 @@ void main() {
     );
     addTearDown(container.dispose);
     await container.read(localeSettingsProvider.future);
+    await container.read(chatSettingsProvider.future);
+    await container.read(generalSettingsProvider.future);
+    await container.read(notificationSettingsProvider.future);
 
     await tester.pumpWidget(
       UncontrolledProviderScope(
@@ -336,6 +345,99 @@ void main() {
         find.widgetWithText(ListTile, l10n.settingsSectionAccount),
       );
       expect(accountTile.selected, isFalse);
+    });
+  });
+
+  group('チャットセクション', () {
+    Future<ProviderContainer> openChat(WidgetTester tester) async {
+      final container = await pumpSettings(tester);
+      await tester.tap(find.text(l10n.settingsSectionChat));
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    testWidgets('画像のアップロード設定はメッセージ送信キーの後に並び、自動リサイズと WebP 変換を切り替え・永続化できる', (
+      tester,
+    ) async {
+      final container = await openChat(tester);
+
+      final sendKeyY = tester
+          .getTopLeft(find.text(l10n.settingsChatSendKeyTitle))
+          .dy;
+      final imageUploadY = tester
+          .getTopLeft(find.text(l10n.settingsChatImageUploadTitle))
+          .dy;
+      final autoResizeY = tester
+          .getTopLeft(find.text(l10n.settingsChatAutoResizeUploadImages))
+          .dy;
+      final webpY = tester
+          .getTopLeft(find.text(l10n.settingsChatConvertUploadImagesToWebp))
+          .dy;
+      expect(sendKeyY, lessThan(imageUploadY));
+      expect(imageUploadY, lessThan(autoResizeY));
+      expect(autoResizeY, lessThan(webpY));
+
+      expect(
+        find.text(l10n.settingsChatAutoResizeUploadImagesSub),
+        findsOneWidget,
+      );
+      expect(
+        find.text(l10n.settingsChatConvertUploadImagesToWebpSub),
+        findsOneWidget,
+      );
+
+      final resizeToggle = find.byKey(
+        const Key('settings.autoResizeUploadImages'),
+      );
+      await tester.ensureVisible(resizeToggle);
+      expect(tester.widget<Switch>(resizeToggle).value, isTrue);
+
+      await tester.tap(resizeToggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(resizeToggle).value, isFalse);
+      expect(
+        container.read(generalSettingsProvider).value?.autoResizeUploadImages,
+        isFalse,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString('general_settings.v1'),
+        contains('"autoResizeUploadImages":false'),
+      );
+
+      final webpToggle = find.byKey(
+        const Key('settings.convertUploadImagesToWebp'),
+      );
+      await tester.ensureVisible(webpToggle);
+      expect(tester.widget<Switch>(webpToggle).value, isFalse);
+
+      await tester.tap(webpToggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(webpToggle).value, isTrue);
+      expect(
+        container
+            .read(generalSettingsProvider)
+            .value
+            ?.convertUploadImagesToWebp,
+        isTrue,
+      );
+      expect(
+        prefs.getString('general_settings.v1'),
+        contains('"convertUploadImagesToWebp":true'),
+      );
+    });
+  });
+
+  group('通知セクション', () {
+    testWidgets('デスクトップでも「通知」に「閉じるとトレイに格納」は表示されない', (tester) async {
+      await pumpSettings(tester, isDesktop: true);
+
+      await tester.tap(find.text(l10n.settingsSectionNotifications));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.settingsNotificationsShow), findsOneWidget);
+      expect(find.text(l10n.settingsGeneralCloseToTray), findsNothing);
+      expect(find.byKey(const Key('settings.closeToTray')), findsNothing);
     });
   });
 }

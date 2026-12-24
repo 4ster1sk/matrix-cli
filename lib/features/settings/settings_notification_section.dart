@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_card.dart';
-import '../../platform/desktop_shell.dart';
 import '../../platform/notification_settings.dart';
 
 class SettingsNotificationSection extends ConsumerWidget {
@@ -86,13 +85,6 @@ class SettingsNotificationSection extends ConsumerWidget {
           (v) => s.copyWith(playSound: v),
           enabled: s.enabled,
         ),
-        if (isDesktop)
-          toggle(
-            l10n.settingsNotificationsCloseToTray,
-            l10n.settingsNotificationsCloseToTraySub,
-            s.closeToTray,
-            (v) => s.copyWith(closeToTray: v),
-          ),
         const SizedBox(height: 8),
         Text(l10n.settingsNotificationsFocusedNote, style: text.dim),
       ],

@@ -7,8 +7,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/mv_card.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../chat/chat_settings.dart';
+import 'general_settings.dart';
 import 'settings_widgets.dart';
 
 class SettingsChatSection extends ConsumerWidget {
@@ -16,11 +18,15 @@ class SettingsChatSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.appColors;
     final text = context.appText;
 
     final l10n = context.l10n;
     final s = ref.watch(chatSettingsProvider).value ?? const ChatSettings();
     final n = ref.read(chatSettingsProvider.notifier);
+    final general =
+        ref.watch(generalSettingsProvider).value ?? const GeneralSettings();
+    final generalNotifier = ref.read(generalSettingsProvider.notifier);
 
     return ListView(
       padding: const EdgeInsets.all(24),
@@ -38,6 +44,80 @@ class SettingsChatSection extends ConsumerWidget {
           ),
         const SizedBox(height: 8),
         Text(l10n.settingsChatImeNote, style: text.dim),
+        const SizedBox(height: 24),
+        Text(l10n.settingsChatImageUploadTitle, style: text.section),
+        const SizedBox(height: 10),
+        MvCard(
+          shadow: false,
+          color: colors.cardRaised,
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+          child: MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.settingsChatAutoResizeUploadImages,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      Text(
+                        l10n.settingsChatAutoResizeUploadImagesSub,
+                        style: text.handle,
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  key: const Key('settings.autoResizeUploadImages'),
+                  value: general.autoResizeUploadImages,
+                  onChanged: (v) => unawaited(
+                    generalNotifier.change(
+                      (cur) => cur.copyWith(autoResizeUploadImages: v),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        MvCard(
+          shadow: false,
+          color: colors.cardRaised,
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+          child: MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l10n.settingsChatConvertUploadImagesToWebp,
+                        style: const TextStyle(fontSize: 13),
+                      ),
+                      Text(
+                        l10n.settingsChatConvertUploadImagesToWebpSub,
+                        style: text.handle,
+                      ),
+                    ],
+                  ),
+                ),
+                Switch(
+                  key: const Key('settings.convertUploadImagesToWebp'),
+                  value: general.convertUploadImagesToWebp,
+                  onChanged: (v) => unawaited(
+                    generalNotifier.change(
+                      (cur) => cur.copyWith(convertUploadImagesToWebp: v),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
