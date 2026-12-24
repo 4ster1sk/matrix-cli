@@ -18,7 +18,7 @@ import 'package:sardry/features/voice/ui/camera_settings_page.dart';
 import 'package:sardry/features/voice/ui/stream_stage_tile.dart';
 import 'package:sardry/features/voice/ui/video_stream_tile.dart';
 import 'package:sardry/features/voice/ui/video_view_helpers.dart';
-import 'package:sardry/features/voice/ui/voice_channel_view.dart';
+import 'package:sardry/features/voice/ui/voice_room_view.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
 import 'package:sardry/features/voice/voice_error_format.dart';
 import 'package:sardry/features/voice/voice_models.dart';
@@ -238,7 +238,7 @@ void main() {
           locale: const Locale('ja'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(body: VoiceChannelView(roomId: roomId)),
+          home: const Scaffold(body: VoiceRoomView(roomId: roomId)),
         ),
       ),
     );
@@ -251,7 +251,7 @@ void main() {
 
   MvRoundButton cameraButton(WidgetTester tester) =>
       tester.widget<MvRoundButton>(
-        find.byKey(const Key('voiceChannelView.cameraButton')),
+        find.byKey(const Key('voiceRoomView.cameraButton')),
       );
 
   group('CameraSettingsPage カメラ', () {
@@ -536,7 +536,7 @@ void main() {
     });
   });
 
-  group('VoiceChannelView カメラボタン', () {
+  group('VoiceRoomView カメラボタン', () {
     testWidgets('カメラ対応プラットフォームでは参加中に表示し、確認ダイアログの確定で開始する', (tester) async {
       await pumpCall(
         tester,
@@ -548,7 +548,7 @@ void main() {
       expect(button.onPressed, isNotNull);
       expect(button.icon, Icons.videocam_off_outlined);
 
-      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.tap(find.byKey(const Key('voiceRoomView.cameraButton')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -575,7 +575,7 @@ void main() {
         broadcastSettings: const BroadcastSettings(),
       );
 
-      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.tap(find.byKey(const Key('voiceRoomView.cameraButton')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(AlertDialog), findsOneWidget);
@@ -595,7 +595,7 @@ void main() {
         broadcastSettings: const BroadcastSettings(),
       );
 
-      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.tap(find.byKey(const Key('voiceRoomView.cameraButton')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(AlertDialog), findsOneWidget);
@@ -616,7 +616,7 @@ void main() {
         broadcastSettings: const BroadcastSettings(),
       );
 
-      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.tap(find.byKey(const Key('voiceRoomView.cameraButton')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(AlertDialog), findsOneWidget);
@@ -638,7 +638,7 @@ void main() {
         broadcastSettings: const BroadcastSettings(),
       );
 
-      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.tap(find.byKey(const Key('voiceRoomView.cameraButton')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.byType(AlertDialog), findsOneWidget);
@@ -666,7 +666,7 @@ void main() {
       final button = cameraButton(tester);
       expect(button.onPressed, isNotNull);
 
-      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.tap(find.byKey(const Key('voiceRoomView.cameraButton')));
       await tester.pump();
 
       expect(find.byType(AlertDialog), findsNothing);
@@ -681,10 +681,7 @@ void main() {
         cameraUiSupported: false,
       );
 
-      expect(
-        find.byKey(const Key('voiceChannelView.cameraButton')),
-        findsNothing,
-      );
+      expect(find.byKey(const Key('voiceRoomView.cameraButton')), findsNothing);
     });
 
     testWidgets('両方のカメラが無効ならグレーアウトして押せない', (tester) async {
@@ -704,14 +701,14 @@ void main() {
       final opacities = tester
           .widgetList<Opacity>(
             find.ancestor(
-              of: find.byKey(const Key('voiceChannelView.cameraButton')),
+              of: find.byKey(const Key('voiceRoomView.cameraButton')),
               matching: find.byType(Opacity),
             ),
           )
           .map((o) => o.opacity);
       expect(opacities, contains(0.4));
 
-      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.tap(find.byKey(const Key('voiceRoomView.cameraButton')));
       await tester.pump();
       verifyNever(() => controller.setCameraEnabled(any()));
     });
@@ -751,7 +748,7 @@ void main() {
         const VoiceCameraException(VoiceCameraErrorCode.permissionDenied),
       );
 
-      await tester.tap(find.byKey(const Key('voiceChannelView.cameraButton')));
+      await tester.tap(find.byKey(const Key('voiceRoomView.cameraButton')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text(l10n.voiceCameraStartConfirmAction));
@@ -759,11 +756,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text(l10n.voiceErrorCameraPermissionDenied), findsOneWidget);
-      expect(find.byType(VoiceChannelView), findsOneWidget);
+      expect(find.byType(VoiceRoomView), findsOneWidget);
     });
   });
 
-  group('VoiceChannelView カメラ切替', () {
+  group('VoiceRoomView カメラ切替', () {
     testWidgets('片方のカメラが無効なら切替ボタンを出さない', (tester) async {
       await pumpCall(
         tester,
@@ -776,7 +773,7 @@ void main() {
       );
 
       expect(
-        find.byKey(const Key('voiceChannelView.switchCameraButton')),
+        find.byKey(const Key('voiceRoomView.switchCameraButton')),
         findsNothing,
       );
     });
@@ -794,7 +791,7 @@ void main() {
       );
 
       expect(
-        find.byKey(const Key('voiceChannelView.switchCameraButton')),
+        find.byKey(const Key('voiceRoomView.switchCameraButton')),
         findsNothing,
       );
     });
@@ -811,7 +808,7 @@ void main() {
       );
 
       final switchButton = find.byKey(
-        const Key('voiceChannelView.switchCameraButton'),
+        const Key('voiceRoomView.switchCameraButton'),
       );
       expect(switchButton, findsOneWidget);
 
@@ -851,7 +848,7 @@ void main() {
       );
 
       await tester.tap(
-        find.byKey(const Key('voiceChannelView.switchCameraButton')),
+        find.byKey(const Key('voiceRoomView.switchCameraButton')),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));

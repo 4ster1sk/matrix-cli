@@ -40,8 +40,8 @@ abstract final class MvRadius {
 /// 余白とレイアウト寸法。
 abstract final class MvSize {
   static const gap = 8.0;
-  static const serverRail = 72.0;
-  static const channelSidebar = 240.0;
+  static const spaceRail = 72.0;
+  static const roomSidebar = 240.0;
   static const memberList = 240.0;
   static const voiceChatPane = 360.0;
   static const voiceChatPaneMin = 280.0;

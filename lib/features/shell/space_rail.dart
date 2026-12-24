@@ -1,4 +1,4 @@
-// 最左ペイン（サーバーレール）。
+// 最左ペイン（スペースレール）。
 //
 // 上: ホーム（DM）、スペース一覧、スペースの追加
 // 下: 設定ボタンと自分のアイコン（ステータス・アカウントメニュー）
@@ -20,8 +20,8 @@ import '../settings/settings_page.dart';
 import '../spaces/space_actions.dart';
 import '../spaces/space_tree.dart';
 
-class ServerRail extends ConsumerWidget {
-  const ServerRail({super.key, this.onNavigate});
+class SpaceRail extends ConsumerWidget {
+  const SpaceRail({super.key, this.onNavigate});
 
   /// モバイルで項目を選んだあとにドロワーを閉じないためのフック（任意）。
   final VoidCallback? onNavigate;
@@ -45,7 +45,7 @@ class ServerRail extends ConsumerWidget {
     return MvCard(
       shadow: false,
       child: SizedBox(
-        width: MvSize.serverRail,
+        width: MvSize.spaceRail,
         child: Column(
           children: [
             const SizedBox(height: 10),
@@ -207,7 +207,7 @@ class _RailItemState extends State<_RailItem> {
           child: GestureDetector(
             onTap: widget.onTap,
             child: SizedBox(
-              width: MvSize.serverRail,
+              width: MvSize.spaceRail,
               height: 54,
               child: Stack(
                 alignment: Alignment.center,

@@ -186,12 +186,12 @@ Future<void> openRoomLink(
     );
     if (confirmed != true || !context.mounted) return;
     await runUiAction(context, () async {
-      final joinedId = await joinChannel(
+      final joinedId = await joinRoom(
         client,
-        ChannelEntry(
+        RoomEntry(
           roomId: display.resolvedId,
           name: display.name,
-          kind: display.isVoice ? ChannelKind.voice : ChannelKind.text,
+          kind: display.isVoice ? RoomKind.voice : RoomKind.text,
           via: normalizeSpaceVia([...link.via, ...tap.h]),
           parentSpaceId: tap.id,
           parentSpaceJoined: false,

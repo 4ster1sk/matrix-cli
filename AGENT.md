@@ -37,8 +37,8 @@ Linux のビルドが CMake のキャッシュ（`Permission denied: /usr/local/
 | `lib/core/` | `Client` の生成、保存領域、ログ |
 | `lib/features/auth/` | ログイン（OAuth 2.0 / SSO / パスワード） |
 | `lib/features/e2ee/` | クロス署名、リカバリーキー、デバイス検証 |
-| `lib/features/spaces/` | スペース → カテゴリ → チャンネルへの変換 |
-| `lib/features/shell/` | サーバーレール、チャンネルサイドバー、メンバー一覧、通話ステータス |
+| `lib/features/spaces/` | スペース → カテゴリ → ルームへの変換 |
+| `lib/features/shell/` | スペースレール、ルームサイドバー、メンバー一覧、通話ステータス |
 | `lib/features/chat/` | タイムライン、コンポーザ、リアクション、スレッド |
 | `lib/features/voice/rtc/` | MatrixRTC（Element Call 互換）の自前実装。Flutter に依存しない純粋な Dart にする |
 | `lib/features/voice/` | 通話の制御、音声設定、VAD、PTT、通話画面 |

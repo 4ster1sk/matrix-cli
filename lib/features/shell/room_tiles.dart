@@ -1,4 +1,4 @@
-// サイドバーのテキストチャンネル・ボイスチャンネルの行。
+// サイドバーのテキストルーム・ボイスルームの行。
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,47 +16,47 @@ import '../voice/voice_providers.dart';
 import 'sidebar_tile.dart';
 import 'voice_participant_row.dart';
 
-/// 参加処理中のルーム ID（同一チャンネルの二重タップで重複リクエストしない）。
+/// 参加処理中のルーム ID（同一ルームの二重タップで重複リクエストしない）。
 final Set<String> _joiningRoomIds = {};
 
 /// 未参加なら参加してから開く。参加できなければスナックバーで知らせて false を返す。
 Future<bool> _openOrJoin(
   BuildContext context,
   WidgetRef ref,
-  ChannelEntry ch, {
+  RoomEntry entry, {
   MainView view = MainView.chat,
 }) async {
-  if (!_joiningRoomIds.add(ch.roomId)) return false;
+  if (!_joiningRoomIds.add(entry.roomId)) return false;
   var ok = false;
   try {
     final client = ref.read(clientProvider);
     final nav = ref.read(navProvider.notifier);
     final spaceId = ref.read(navProvider).spaceId;
     await runUiAction(context, () async {
-      if (!ch.joined) {
-        await joinChannel(client, ch);
+      if (!entry.joined) {
+        await joinRoom(client, entry);
         // 未参加の子スペースに参加した場合だけ階層を取り直す。
-        if (spaceId != null && !ch.parentSpaceJoined && context.mounted) {
+        if (spaceId != null && !entry.parentSpaceJoined && context.mounted) {
           ref.invalidate(spaceHierarchyProvider(spaceId));
         }
       }
-      nav.openRoom(ch.roomId, view: view);
+      nav.openRoom(entry.roomId, view: view);
       ok = true;
-    }, errorMessage: context.l10n.shellJoinChannelFailed);
+    }, errorMessage: context.l10n.shellJoinRoomFailed);
   } finally {
-    _joiningRoomIds.remove(ch.roomId);
+    _joiningRoomIds.remove(entry.roomId);
   }
   return ok;
 }
 
-class TextChannelTile extends ConsumerWidget {
-  const TextChannelTile({
+class TextRoomTile extends ConsumerWidget {
+  const TextRoomTile({
     super.key,
     required this.entry,
     required this.selected,
     this.onNavigate,
   });
-  final ChannelEntry entry;
+  final RoomEntry entry;
   final bool selected;
   final VoidCallback? onNavigate;
 
@@ -67,18 +67,18 @@ class TextChannelTile extends ConsumerWidget {
 
     final unread = entry.unread > 0 || entry.highlight > 0;
     final style = selected
-        ? text.channel.copyWith(
+        ? text.room.copyWith(
             color: colors.accentText,
             fontWeight: FontWeight.w700,
           )
         : unread
-        ? text.channel.copyWith(
+        ? text.room.copyWith(
             color: colors.textStrong,
             fontWeight: FontWeight.w700,
           )
         : entry.joined
-        ? text.channel
-        : text.channel.copyWith(color: colors.textDim);
+        ? text.room
+        : text.room.copyWith(color: colors.textDim);
     return SidebarTile(
       selected: selected,
       onTap: () async {
@@ -109,15 +109,15 @@ class TextChannelTile extends ConsumerWidget {
   }
 }
 
-/// ボイスチャンネルと、その下の参加者（自分が参加していなくても表示する）。
-class VoiceChannelTile extends ConsumerWidget {
-  const VoiceChannelTile({
+/// ボイスルームと、その下の参加者（自分が参加していなくても表示する）。
+class VoiceRoomTile extends ConsumerWidget {
+  const VoiceRoomTile({
     super.key,
     required this.entry,
     required this.selected,
     this.onNavigate,
   });
-  final ChannelEntry entry;
+  final RoomEntry entry;
   final bool selected;
   final VoidCallback? onNavigate;
 
@@ -154,13 +154,13 @@ class VoiceChannelTile extends ConsumerWidget {
         entry.name,
         overflow: TextOverflow.ellipsis,
         style: inThis || selected
-            ? text.channel.copyWith(
+            ? text.room.copyWith(
                 color: colors.accentText,
                 fontWeight: FontWeight.w700,
               )
             : entry.joined
-            ? text.channel
-            : text.channel.copyWith(color: colors.textDim),
+            ? text.room
+            : text.room.copyWith(color: colors.textDim),
       ),
       trailing: [
         if (!entry.joined && !inThis)

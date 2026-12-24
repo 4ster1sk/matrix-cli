@@ -19,7 +19,7 @@ import 'package:sardry/features/voice/broadcast_settings.dart';
 import 'package:sardry/features/voice/ui/screen_share_picker_dialog.dart';
 import 'package:sardry/features/voice/ui/screen_share_settings_page.dart';
 import 'package:sardry/features/voice/ui/video_stream_tile.dart';
-import 'package:sardry/features/voice/ui/voice_channel_view.dart';
+import 'package:sardry/features/voice/ui/voice_room_view.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
 import 'package:sardry/features/voice/voice_error_format.dart';
 import 'package:sardry/features/voice/voice_models.dart';
@@ -220,7 +220,7 @@ void main() {
           locale: const Locale('ja'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const Scaffold(body: VoiceChannelView(roomId: roomId)),
+          home: const Scaffold(body: VoiceRoomView(roomId: roomId)),
         ),
       ),
     );
@@ -336,7 +336,7 @@ void main() {
 
   MvRoundButton screenShareButton(WidgetTester tester) =>
       tester.widget<MvRoundButton>(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
       );
 
   Finder screenShareSettingsScrollable() => find
@@ -354,7 +354,7 @@ void main() {
         screenShareUiSupported: false,
       );
       expect(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
         findsNothing,
       );
     });
@@ -368,7 +368,7 @@ void main() {
       expect(find.byTooltip(l10n.voiceScreenShareStart), findsOneWidget);
 
       await tester.tap(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
       );
       await tester.pumpAndSettle();
       expect(find.text(l10n.voiceScreenSharePickerTitle), findsOneWidget);
@@ -392,7 +392,7 @@ void main() {
       await pumpCall(tester, callState: joinedState());
 
       await tester.tap(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('screenSharePicker.cancelButton')));
@@ -411,7 +411,7 @@ void main() {
       await pumpCall(tester, callState: joinedState());
 
       await tester.tap(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
       );
       await tester.pumpAndSettle();
       await tester.tap(
@@ -458,7 +458,7 @@ void main() {
 
       // 1 回目: 接続中のまま確定 → startPreparedScreenShare が呼ばれる。
       await tester.tap(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
       );
       await tester.pumpAndSettle();
       await tester.tap(
@@ -472,7 +472,7 @@ void main() {
 
       // 2 回目: ピッカー表示中に別ルームへ移動 → discardPreparedScreenShare と SnackBar。
       await tester.tap(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
       );
       await tester.pumpAndSettle();
       await tester.tap(
@@ -498,7 +498,7 @@ void main() {
       await pumpCall(tester, callState: joinedState());
 
       await tester.tap(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
       );
       await tester.pumpAndSettle();
       await tester.tap(
@@ -540,7 +540,7 @@ void main() {
       await pumpCall(tester, callState: joinedState());
 
       await tester.tap(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
       );
       await tester.pumpAndSettle();
       await tester.tap(
@@ -573,7 +573,7 @@ void main() {
       expect(button.tooltip, l10n.voiceScreenShareStopWithSource('モニター 1'));
 
       await tester.tap(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
       );
       await tester.pump();
 
@@ -612,11 +612,11 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
         findsOneWidget,
       );
       expect(
-        find.byKey(const Key('voiceChannelView.cameraButton')),
+        find.byKey(const Key('voiceRoomView.cameraButton')),
         findsOneWidget,
       );
     });
@@ -636,7 +636,7 @@ void main() {
       expect(find.byTooltip('配信の画質'), findsNothing);
       expect(find.byKey(const Key('screenShareStats')), findsNothing);
       expect(
-        find.byKey(const Key('voiceChannelView.screenShareButton')),
+        find.byKey(const Key('voiceRoomView.screenShareButton')),
         findsOneWidget,
       );
     });

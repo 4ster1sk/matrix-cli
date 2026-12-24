@@ -1,4 +1,4 @@
-// スペース・チャンネル・DM の作成と参加。
+// スペース・ルーム・DM の作成と参加。
 
 import 'dart:async';
 
@@ -14,13 +14,13 @@ import 'space_tree.dart';
 
 export 'space_dialogs.dart';
 
-/// チャンネルを作成し、スペースの子として登録する。
-/// ボイスチャンネルは Element の「ビデオルーム」と同じルームタイプにする。
-Future<RoomId> createChannel(
+/// ルームを作成し、スペースの子として登録する。
+/// ボイスルームは Element の「ビデオルーム」と同じルームタイプにする。
+Future<RoomId> createRoom(
   Client client, {
   required Room parent,
   required String name,
-  required ChannelKind kind,
+  required RoomKind kind,
   bool encrypted = true,
   String? topic,
 }) async {
@@ -53,11 +53,11 @@ Future<RoomId> createChannel(
     name: name,
     topic: topic,
     preset: CreateRoomPreset.privateChat,
-    creationContent: kind == ChannelKind.voice
+    creationContent: kind == RoomKind.voice
         ? {'type': AppConfig.voiceRoomType}
         : null,
     initialState: initialState,
-    powerLevelContentOverride: kind == ChannelKind.voice
+    powerLevelContentOverride: kind == RoomKind.voice
         ? {
             'events': {
               // 通話のメンバーシップは誰でも送れるようにする（Element Call と同じ）。
@@ -200,30 +200,30 @@ Future<RoomId> joinRoomAndWait(
   return joinedId;
 }
 
-/// サイドバーの未参加チャンネルに参加する。
+/// サイドバーの未参加ルームに参加する。
 ///
-/// 未参加の子スペース（カテゴリ）配下のチャンネルは、その子スペースの
+/// 未参加の子スペース（カテゴリ）配下のルームは、その子スペースの
 /// メンバーシップが参加条件になっている（restricted）ため、先に親へ参加する。
-/// 親への参加に失敗しても（public なチャンネル等）子の参加は試みる。
-Future<RoomId> joinChannel(Client client, ChannelEntry ch) async {
-  final parentSpaceId = ch.parentSpaceId;
-  if (parentSpaceId != null && !ch.parentSpaceJoined) {
+/// 親への参加に失敗しても（public なルーム等）子の参加は試みる。
+Future<RoomId> joinRoom(Client client, RoomEntry entry) async {
+  final parentSpaceId = entry.parentSpaceId;
+  if (parentSpaceId != null && !entry.parentSpaceJoined) {
     try {
       // restricted の判定はサーバー側のメンバーシップで行われるため、
       // 親の /sync 反映は待たない（待つと子の参加まで最大 15 秒遅れる）。
       await client.joinRoom(
         parentSpaceId,
-        via: resolveJoinVia(parentSpaceId, ch.parentSpaceVia),
+        via: resolveJoinVia(parentSpaceId, entry.parentSpaceVia),
       );
     } catch (e, s) {
       log('spaces')
-          .warning('親スペース $parentSpaceId に参加できませんでした。チャンネル参加を続行します', e, s);
+          .warning('親スペース $parentSpaceId に参加できませんでした。ルーム参加を続行します', e, s);
     }
   }
   return joinRoomAndWait(
     client,
-    ch.roomId,
-    via: resolveJoinVia(ch.roomId, ch.via),
+    entry.roomId,
+    via: resolveJoinVia(entry.roomId, entry.via),
   );
 }
 
@@ -233,7 +233,7 @@ const spaceHierarchyPageLimit = 200;
 /// 無限ページングを避けるための最大ページ数。
 const spaceHierarchyMaxPages = 50;
 
-/// スペース階層 API（未参加チャンネル・カテゴリ）の自動更新間隔。
+/// スペース階層 API（未参加ルーム・カテゴリ）の自動更新間隔。
 /// `Duration.zero` 以下にすると定期更新を無効化する（テスト用）。
 final spaceHierarchyRefreshIntervalProvider = Provider<Duration>(
   (ref) => const Duration(seconds: 60),

@@ -1,4 +1,4 @@
-// サイドバーのボイスチャンネル参加者にローカルミュートを表示するウィジェットテスト（#119）。
+// サイドバーのボイスルーム参加者にローカルミュートを表示するウィジェットテスト（#119）。
 
 import 'dart:async';
 
@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/app/widgets/mv_avatar.dart';
-import 'package:sardry/features/shell/channel_sidebar.dart';
+import 'package:sardry/features/shell/room_sidebar.dart';
 import 'package:sardry/features/spaces/space_tree.dart';
 import 'package:sardry/features/voice/voice_models.dart';
 import 'package:sardry/features/voice/voice_providers.dart';
@@ -57,11 +57,11 @@ Future<void> _pump(
         home: const Scaffold(
           body: SizedBox(
             width: 240,
-            child: VoiceChannelTile(
-              entry: ChannelEntry(
+            child: VoiceRoomTile(
+              entry: RoomEntry(
                 roomId: _roomId,
                 name: '雑談ボイス',
-                kind: ChannelKind.voice,
+                kind: RoomKind.voice,
                 joined: true,
               ),
               selected: false,
@@ -229,13 +229,13 @@ void main() {
     await _pump(tester, [_p('bob')]);
     expect(_hasSpeakingRing(tester), isFalse);
     final idleAvatarSize = tester.getSize(find.byType(MvAvatar));
-    final idleTileSize = tester.getSize(find.byType(VoiceChannelTile));
+    final idleTileSize = tester.getSize(find.byType(VoiceRoomTile));
     final idleNameTop = tester.getTopLeft(find.text('bob')).dy;
 
     await _pump(tester, [_p('bob', isSpeaking: true)]);
     expect(_hasSpeakingRing(tester), isTrue);
     final speakingAvatarSize = tester.getSize(find.byType(MvAvatar));
-    final speakingTileSize = tester.getSize(find.byType(VoiceChannelTile));
+    final speakingTileSize = tester.getSize(find.byType(VoiceRoomTile));
     final speakingNameTop = tester.getTopLeft(find.text('bob')).dy;
 
     expect(idleAvatarSize, const Size(22, 22));
@@ -372,12 +372,12 @@ void main() {
 
   testWidgets('LIVE バッジを出しても参加者行の高さは変わらない', (tester) async {
     await _pump(tester, [_p('alice')], call: _activeCall(const []));
-    final idleTileSize = tester.getSize(find.byType(VoiceChannelTile));
+    final idleTileSize = tester.getSize(find.byType(VoiceRoomTile));
     final idleNameTop = tester.getTopLeft(find.text('alice')).dy;
 
     await _pump(tester, [_p('alice')], call: _activeCall([_stream('alice')]));
     expect(find.text('LIVE'), findsOneWidget);
-    final liveTileSize = tester.getSize(find.byType(VoiceChannelTile));
+    final liveTileSize = tester.getSize(find.byType(VoiceRoomTile));
     final liveNameTop = tester.getTopLeft(find.text('alice')).dy;
 
     expect(liveTileSize, idleTileSize);
@@ -407,11 +407,11 @@ void main() {
           home: const Scaffold(
             body: SizedBox(
               width: 240,
-              child: VoiceChannelTile(
-                entry: ChannelEntry(
+              child: VoiceRoomTile(
+                entry: RoomEntry(
                   roomId: _roomId,
                   name: '雑談ボイス',
-                  kind: ChannelKind.voice,
+                  kind: RoomKind.voice,
                   joined: true,
                 ),
                 selected: false,

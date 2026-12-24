@@ -1,4 +1,4 @@
-// ボイスチャンネルの画面（参加者のアバターグリッド・ビデオ配信視聴・通話コントロール）。
+// ボイスルームの画面（参加者のアバターグリッド・ビデオ配信視聴・通話コントロール）。
 // 映像は受信視聴に加え、Android / iOS では自分のカメラを、Linux / Windows では
 // 画面共有を LiveKit へ配信できる。
 
@@ -20,12 +20,12 @@ import '../voice_providers.dart';
 import 'empty_call.dart';
 import 'participant_grid.dart';
 import 'stream_selector_layout.dart';
-import 'voice_channel_controls.dart';
 import 'voice_chat_button.dart';
+import 'voice_room_controls.dart';
 import 'watched_streams_layout.dart';
 
-class VoiceChannelView extends ConsumerWidget {
-  const VoiceChannelView({
+class VoiceRoomView extends ConsumerWidget {
+  const VoiceRoomView({
     super.key,
     required this.roomId,
     this.onOpenDrawer,

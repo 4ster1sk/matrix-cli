@@ -217,7 +217,7 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration>
         )) {
       unawaited(_voice.setCameraEnabled(false));
     }
-    // 復帰時に未参加チャンネル名などのスペース階層キャッシュを最新化する。
+    // 復帰時に未参加ルーム名などのスペース階層キャッシュを最新化する。
     if (state == AppLifecycleState.resumed && mounted) {
       final spaceId = ref.read(navProvider).spaceId;
       if (spaceId != null) {

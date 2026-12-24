@@ -508,7 +508,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsNotificationsMentionsOnlySub.
   ///
   /// In ja, this message translates to:
-  /// **'グループのチャンネルは @メンションされたときだけ通知します'**
+  /// **'グループのルームは @メンションされたときだけ通知します'**
   String get settingsNotificationsMentionsOnlySub;
 
   /// No description provided for @settingsNotificationsSound.
@@ -538,7 +538,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsNotificationsFocusedNote.
   ///
   /// In ja, this message translates to:
-  /// **'表示中のチャンネルにフォーカスがあるときは通知しません。'**
+  /// **'表示中のルームにフォーカスがあるときは通知しません。'**
   String get settingsNotificationsFocusedNote;
 
   /// No description provided for @settingsAboutDescription.
@@ -628,13 +628,13 @@ abstract class AppLocalizations {
   /// No description provided for @shellWelcomeTitle.
   ///
   /// In ja, this message translates to:
-  /// **'チャンネルを選んでください'**
+  /// **'ルームを選んでください'**
   String get shellWelcomeTitle;
 
   /// No description provided for @shellWelcomeBody.
   ///
   /// In ja, this message translates to:
-  /// **'左のサイドバーからチャンネルまたは DM を開きます'**
+  /// **'左のサイドバーからルームまたは DM を開きます'**
   String get shellWelcomeBody;
 
   /// No description provided for @authTagline.
@@ -811,41 +811,41 @@ abstract class AppLocalizations {
   /// **'ログイントークンを受け取れませんでした'**
   String get authMissingLoginToken;
 
-  /// チャンネル作成ダイアログのタイトル
+  /// ルーム作成ダイアログのタイトル
   ///
   /// In ja, this message translates to:
-  /// **'「{space}」にチャンネルを作成'**
-  String spacesCreateChannelTitle(String space);
+  /// **'「{space}」にルームを作成'**
+  String spacesCreateRoomTitle(String space);
 
-  /// No description provided for @spacesChannelKindText.
+  /// No description provided for @spacesRoomKindText.
   ///
   /// In ja, this message translates to:
   /// **'テキスト'**
-  String get spacesChannelKindText;
+  String get spacesRoomKindText;
 
-  /// No description provided for @spacesChannelKindVoice.
+  /// No description provided for @spacesRoomKindVoice.
   ///
   /// In ja, this message translates to:
   /// **'ボイス'**
-  String get spacesChannelKindVoice;
+  String get spacesRoomKindVoice;
 
-  /// No description provided for @spacesChannelNameHint.
+  /// No description provided for @spacesRoomNameHint.
   ///
   /// In ja, this message translates to:
-  /// **'チャンネル名'**
-  String get spacesChannelNameHint;
+  /// **'ルーム名'**
+  String get spacesRoomNameHint;
 
-  /// No description provided for @spacesChannelEncrypted.
+  /// No description provided for @spacesRoomEncrypted.
   ///
   /// In ja, this message translates to:
   /// **'エンドツーエンド暗号化'**
-  String get spacesChannelEncrypted;
+  String get spacesRoomEncrypted;
 
-  /// No description provided for @spacesChannelEncryptionIrreversible.
+  /// No description provided for @spacesRoomEncryptionIrreversible.
   ///
   /// In ja, this message translates to:
   /// **'あとから無効にはできません'**
-  String get spacesChannelEncryptionIrreversible;
+  String get spacesRoomEncryptionIrreversible;
 
   /// No description provided for @spacesCreate.
   ///
@@ -853,11 +853,11 @@ abstract class AppLocalizations {
   /// **'作成'**
   String get spacesCreate;
 
-  /// チャンネル作成が例外で失敗したときのスナックバー
+  /// ルーム作成が例外で失敗したときのスナックバー
   ///
   /// In ja, this message translates to:
-  /// **'チャンネルを作成できませんでした: {error}'**
-  String spacesCreateChannelFailed(String error);
+  /// **'ルームを作成できませんでした: {error}'**
+  String spacesCreateRoomFailed(String error);
 
   /// No description provided for @spacesTitle.
   ///
@@ -928,13 +928,13 @@ abstract class AppLocalizations {
   /// No description provided for @spacesDefaultTextCategory.
   ///
   /// In ja, this message translates to:
-  /// **'テキストチャンネル'**
+  /// **'テキストルーム'**
   String get spacesDefaultTextCategory;
 
   /// No description provided for @spacesDefaultVoiceCategory.
   ///
   /// In ja, this message translates to:
-  /// **'ボイスチャンネル'**
+  /// **'ボイスルーム'**
   String get spacesDefaultVoiceCategory;
 
   /// No description provided for @shellSpaceNotFound.
@@ -967,17 +967,17 @@ abstract class AppLocalizations {
   /// **'スペースから退出できませんでした'**
   String get shellLeaveSpaceFailed;
 
-  /// No description provided for @shellCreateTextChannel.
+  /// No description provided for @shellCreateTextRoom.
   ///
   /// In ja, this message translates to:
-  /// **'テキストチャンネルを作成'**
-  String get shellCreateTextChannel;
+  /// **'テキストルームを作成'**
+  String get shellCreateTextRoom;
 
-  /// No description provided for @shellCreateVoiceChannel.
+  /// No description provided for @shellCreateVoiceRoom.
   ///
   /// In ja, this message translates to:
-  /// **'ボイスチャンネルを作成'**
-  String get shellCreateVoiceChannel;
+  /// **'ボイスルームを作成'**
+  String get shellCreateVoiceRoom;
 
   /// No description provided for @shellLeaveSpace.
   ///
@@ -985,11 +985,11 @@ abstract class AppLocalizations {
   /// **'スペースから退出'**
   String get shellLeaveSpace;
 
-  /// No description provided for @shellJoinChannelFailed.
+  /// No description provided for @shellJoinRoomFailed.
   ///
   /// In ja, this message translates to:
-  /// **'チャンネルに参加できませんでした'**
-  String get shellJoinChannelFailed;
+  /// **'ルームに参加できませんでした'**
+  String get shellJoinRoomFailed;
 
   /// No description provided for @shellJoin.
   ///
@@ -997,7 +997,7 @@ abstract class AppLocalizations {
   /// **'参加'**
   String get shellJoin;
 
-  /// ボイスチャンネルの参加人数
+  /// ボイスルームの参加人数
   ///
   /// In ja, this message translates to:
   /// **'{count}人'**
@@ -1417,7 +1417,7 @@ abstract class AppLocalizations {
   /// **'過去のメッセージを読み込む'**
   String get chatLoadOlderMessages;
 
-  /// チャンネル冒頭のようこそ表示
+  /// ルーム冒頭のようこそ表示
   ///
   /// In ja, this message translates to:
   /// **'#{room} へようこそ'**
@@ -1426,7 +1426,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatRoomStartBody.
   ///
   /// In ja, this message translates to:
-  /// **'ここがこのチャンネルの始まりです。'**
+  /// **'ここがこのルームの始まりです。'**
   String get chatRoomStartBody;
 
   /// No description provided for @chatInviteBody.
@@ -1630,13 +1630,13 @@ abstract class AppLocalizations {
   /// No description provided for @chatCannotPostNoEncryption.
   ///
   /// In ja, this message translates to:
-  /// **'暗号化が利用できないため、このチャンネルには投稿できません'**
+  /// **'暗号化が利用できないため、このルームには投稿できません'**
   String get chatCannotPostNoEncryption;
 
   /// No description provided for @chatCannotPost.
   ///
   /// In ja, this message translates to:
-  /// **'このチャンネルには投稿できません'**
+  /// **'このルームには投稿できません'**
   String get chatCannotPost;
 
   /// No description provided for @chatAttachFile.
@@ -3367,13 +3367,13 @@ abstract class AppLocalizations {
   /// **'#{roomName}（ミュート中）'**
   String callNotificationRoomMuted(String roomName);
 
-  /// ボイスチャンネルの通話への参加をタイムラインに表示する
+  /// ボイスルームの通話への参加をタイムラインに表示する
   ///
   /// In ja, this message translates to:
   /// **'{who} がボイスチャットに参加しました'**
   String chatVoiceChatJoined(String who);
 
-  /// ボイスチャンネルの通話からの退出をタイムラインに表示する
+  /// ボイスルームの通話からの退出をタイムラインに表示する
   ///
   /// In ja, this message translates to:
   /// **'{who} がボイスチャットから退出しました'**
@@ -3763,29 +3763,29 @@ abstract class AppLocalizations {
   /// **'ライブプレビュー（{name}・{mode}）'**
   String settingsThemeEditorPreviewTitle(String name, String mode);
 
-  /// No description provided for @settingsThemeEditorPreviewChannelGeneral.
+  /// No description provided for @settingsThemeEditorPreviewRoomGeneral.
   ///
   /// In ja, this message translates to:
   /// **'一般'**
-  String get settingsThemeEditorPreviewChannelGeneral;
+  String get settingsThemeEditorPreviewRoomGeneral;
 
-  /// No description provided for @settingsThemeEditorPreviewChannelRandom.
+  /// No description provided for @settingsThemeEditorPreviewRoomRandom.
   ///
   /// In ja, this message translates to:
   /// **'雑談'**
-  String get settingsThemeEditorPreviewChannelRandom;
+  String get settingsThemeEditorPreviewRoomRandom;
 
-  /// No description provided for @settingsThemeEditorPreviewChannelNotice.
+  /// No description provided for @settingsThemeEditorPreviewRoomNotice.
   ///
   /// In ja, this message translates to:
   /// **'お知らせ'**
-  String get settingsThemeEditorPreviewChannelNotice;
+  String get settingsThemeEditorPreviewRoomNotice;
 
-  /// No description provided for @settingsThemeEditorPreviewChannelVoice.
+  /// No description provided for @settingsThemeEditorPreviewRoomVoice.
   ///
   /// In ja, this message translates to:
   /// **'ボイス'**
-  String get settingsThemeEditorPreviewChannelVoice;
+  String get settingsThemeEditorPreviewRoomVoice;
 
   /// No description provided for @settingsThemeEditorPreviewUser.
   ///
@@ -4081,11 +4081,11 @@ abstract class AppLocalizations {
   /// **'ファイルに書き出す'**
   String get settingsThemeEditorExport;
 
-  /// No description provided for @settingsThemeEditorPreviewChannelLounge.
+  /// No description provided for @settingsThemeEditorPreviewRoomLounge.
   ///
   /// In ja, this message translates to:
   /// **'ラウンジ'**
-  String get settingsThemeEditorPreviewChannelLounge;
+  String get settingsThemeEditorPreviewRoomLounge;
 
   /// No description provided for @settingsThemeExportDialogTitle.
   ///

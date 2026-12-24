@@ -348,7 +348,7 @@ void main() {
       }
     });
 
-    test('spaceChildren がバラバラでも buildChannelTree と同じ順序で返す', () {
+    test('spaceChildren がバラバラでも buildRoomTree と同じ順序で返す', () {
       const spaceId = '!space:example.org';
       const directLateId = '!direct-late:example.org';
       const directEarlyId = '!direct-early:example.org';

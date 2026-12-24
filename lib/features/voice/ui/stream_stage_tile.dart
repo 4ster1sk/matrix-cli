@@ -275,7 +275,7 @@ class _StreamStageTileState extends ConsumerState<StreamStageTile> {
                 ],
                 if (canSwitch) ...[
                   StreamCameraSwitchButton(
-                    key: const Key('voiceChannelView.switchCameraButton'),
+                    key: const Key('voiceRoomView.switchCameraButton'),
                     compact: widget.compact,
                     onPressed: () =>
                         unawaited(confirmAndSwitchCamera(context, ref, stream)),

@@ -84,7 +84,7 @@ class MvAvatar extends StatelessWidget {
   /// オフラインなどで薄く表示する。
   final bool dim;
 
-  /// サーバーアイコン用の角丸四角。
+  /// スペースアイコン用の角丸四角。
   final bool square;
 
   static String initialsOf(String name) {

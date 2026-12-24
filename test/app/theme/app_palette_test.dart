@@ -353,7 +353,7 @@ void main() {
       final p = AppBuiltinThemes.pink.light;
       final t = AppTypography.fromPalette(p);
       expect(t.header.color, p.textStrong);
-      expect(t.channel.color, p.textMuted);
+      expect(t.room.color, p.textMuted);
       expect(t.message.color, p.text);
       expect(t.time.color, p.textDim);
       expect(t.handle.color, p.textDim);

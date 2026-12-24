@@ -31,10 +31,7 @@ class ThemePreviewCard extends StatelessWidget {
             builder: (context) {
               final c = context.appColors;
               final t = context.appText;
-              Widget channel(
-                String label, {
-                bool selected = false,
-              }) => Container(
+              Widget room(String label, {bool selected = false}) => Container(
                 margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
                 decoration: BoxDecoration(
@@ -134,24 +131,24 @@ class ThemePreviewCard extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
                             child: Text(
-                              l10n.settingsThemeEditorPreviewChannelGeneral,
+                              l10n.settingsThemeEditorPreviewRoomGeneral,
                               style: t.category,
                             ),
                           ),
-                          channel(
-                            l10n.settingsThemeEditorPreviewChannelRandom,
+                          room(
+                            l10n.settingsThemeEditorPreviewRoomRandom,
                             selected: true,
                           ),
-                          channel(l10n.settingsThemeEditorPreviewChannelNotice),
+                          room(l10n.settingsThemeEditorPreviewRoomNotice),
                           const SizedBox(height: 8),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
                             child: Text(
-                              l10n.settingsThemeEditorPreviewChannelVoice,
+                              l10n.settingsThemeEditorPreviewRoomVoice,
                               style: t.category,
                             ),
                           ),
-                          channel(l10n.settingsThemeEditorPreviewChannelLounge),
+                          room(l10n.settingsThemeEditorPreviewRoomLounge),
                         ],
                       ),
                     ),
@@ -162,7 +159,7 @@ class ThemePreviewCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '# ${l10n.settingsThemeEditorPreviewChannelRandom}',
+                              '# ${l10n.settingsThemeEditorPreviewRoomRandom}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: t.header.copyWith(fontSize: 12),

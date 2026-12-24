@@ -167,7 +167,7 @@ class VideoStreamTile extends StatelessWidget {
                 children: [
                   if (showSwitchCamera)
                     StreamCameraSwitchButton(
-                      key: const Key('voiceChannelView.switchCameraButton'),
+                      key: const Key('voiceRoomView.switchCameraButton'),
                       compact: compact,
                       onPressed: onSwitchCamera!,
                     ),

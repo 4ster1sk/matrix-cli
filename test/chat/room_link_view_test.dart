@@ -523,7 +523,7 @@ void main() {
   });
 
   group('MarkdownText ルームリンク描画', () {
-    testWidgets('参加済みテキストチャンネルをピル表示し semantics ボタンとしてタップ操作できる', (tester) async {
+    testWidgets('参加済みテキストルームをピル表示し semantics ボタンとしてタップ操作できる', (tester) async {
       final semantics = tester.ensureSemantics();
       final room = _room(id: _textId, name: '一般');
       final client = _mockClient(byId: {_textId: room});
@@ -609,7 +609,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final longName = 'とても長いチャンネル名' * 20;
+      final longName = 'とても長いルーム名' * 20;
       final room = _room(id: _textId, name: longName);
       final client = _mockClient(byId: {_textId: room});
 
@@ -693,7 +693,7 @@ void main() {
   });
 
   group('openRoomLink タップ遷移', () {
-    testWidgets('参加済みテキスト・ボイスチャンネルとスペースを種別に応じて開く', (tester) async {
+    testWidgets('参加済みテキスト・ボイスルームとスペースを種別に応じて開く', (tester) async {
       final space = _room(
         id: _spaceId,
         name: '開発チーム',
@@ -841,7 +841,7 @@ void main() {
       var joined = false;
       final joinedRoom = _room(
         id: _targetId,
-        name: '新チャンネル',
+        name: '新ルーム',
         voice: true,
         membership: Membership.join,
       );
@@ -880,7 +880,7 @@ void main() {
         ),
         _targetId: const SpaceRoomInfo(
           id: _targetId,
-          name: '新チャンネル',
+          name: '新ルーム',
           isVoice: true,
           joined: false,
           canonicalAlias: '#new:example.org',
@@ -901,7 +901,7 @@ void main() {
 
       await tester.tap(find.byType(RoomLinkPill));
       await tester.pumpAndSettle();
-      expect(find.text('「新チャンネル」に参加しますか？'), findsOneWidget);
+      expect(find.text('「新ルーム」に参加しますか？'), findsOneWidget);
 
       await tester.tap(find.text('参加'));
       await tester.pumpAndSettle();
@@ -918,43 +918,42 @@ void main() {
       expect(nav.mainView, MainView.voice);
     });
 
-    testWidgets(
-      'Markdown リンク [label](matrix.to) と自動リンク <matrix.to> もチャンネル遷移する',
-      (tester) async {
-        final room = _room(id: _textId, name: '一般');
-        final client = _mockClient(byId: {_textId: room}, rooms: [room]);
+    testWidgets('Markdown リンク [label](matrix.to) と自動リンク <matrix.to> もルーム遷移する', (
+      tester,
+    ) async {
+      final room = _room(id: _textId, name: '一般');
+      final client = _mockClient(byId: {_textId: room}, rooms: [room]);
 
-        final c1 = await _pumpMarkdown(
-          tester,
-          client: client,
-          data: '[開発](https://matrix.to/#/$_textId)',
-          room: room,
-        );
-        expect(find.byType(RoomLinkPill), findsNothing);
-        await tester.tap(find.text('開発', findRichText: true));
-        await tester.pumpAndSettle();
-        expect(c1.read(navProvider).roomId, _textId);
-        expect(c1.read(navProvider).mainView, MainView.chat);
+      final c1 = await _pumpMarkdown(
+        tester,
+        client: client,
+        data: '[開発](https://matrix.to/#/$_textId)',
+        room: room,
+      );
+      expect(find.byType(RoomLinkPill), findsNothing);
+      await tester.tap(find.text('開発', findRichText: true));
+      await tester.pumpAndSettle();
+      expect(c1.read(navProvider).roomId, _textId);
+      expect(c1.read(navProvider).mainView, MainView.chat);
 
-        final c2 = await _pumpMarkdown(
-          tester,
-          client: client,
-          data: '<https://matrix.to/#/$_textId>',
-          room: room,
-        );
-        expect(tester.takeException(), isNull);
-        expect(find.byType(RoomLinkPill), findsNothing);
-        expect(find.text('<https://matrix.to/#/$_textId>'), findsNothing);
-        final linkText = find.text(
-          'https://matrix.to/#/$_textId',
-          findRichText: true,
-        );
-        expect(linkText, findsOneWidget);
-        await tester.tap(linkText);
-        await tester.pumpAndSettle();
-        expect(c2.read(navProvider).roomId, _textId);
-        expect(c2.read(navProvider).mainView, MainView.chat);
-      },
-    );
+      final c2 = await _pumpMarkdown(
+        tester,
+        client: client,
+        data: '<https://matrix.to/#/$_textId>',
+        room: room,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byType(RoomLinkPill), findsNothing);
+      expect(find.text('<https://matrix.to/#/$_textId>'), findsNothing);
+      final linkText = find.text(
+        'https://matrix.to/#/$_textId',
+        findRichText: true,
+      );
+      expect(linkText, findsOneWidget);
+      await tester.tap(linkText);
+      await tester.pumpAndSettle();
+      expect(c2.read(navProvider).roomId, _textId);
+      expect(c2.read(navProvider).mainView, MainView.chat);
+    });
   });
 }
