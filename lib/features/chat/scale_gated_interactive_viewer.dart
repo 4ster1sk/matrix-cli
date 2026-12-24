@@ -320,11 +320,29 @@ class _ScaleGatedInteractiveViewerState
         return Listener(
           behavior: HitTestBehavior.opaque,
           onPointerSignal: (event) => _handlePointerSignal(event, size),
-          child: GestureDetector(
+          child: RawGestureDetector(
             behavior: HitTestBehavior.opaque,
-            onScaleStart: enableScaleGesture ? _onScaleStart : null,
-            onScaleUpdate: enableScaleGesture ? _onScaleUpdate : null,
-            onScaleEnd: enableScaleGesture ? _onScaleEnd : null,
+            gestures: enableScaleGesture
+                ? <Type, GestureRecognizerFactory>{
+                    _PinchOrZoomedScaleGestureRecognizer:
+                        GestureRecognizerFactoryWithHandlers<
+                          _PinchOrZoomedScaleGestureRecognizer
+                        >(
+                          () => _PinchOrZoomedScaleGestureRecognizer(
+                            allowSinglePointerPan: () =>
+                                _scale > widget.minScale + 1e-3,
+                            debugOwner: this,
+                          ),
+                          (_PinchOrZoomedScaleGestureRecognizer instance) {
+                            instance.allowSinglePointerPan = () =>
+                                _scale > widget.minScale + 1e-3;
+                            instance.onStart = _onScaleStart;
+                            instance.onUpdate = _onScaleUpdate;
+                            instance.onEnd = _onScaleEnd;
+                          },
+                        ),
+                  }
+                : const <Type, GestureRecognizerFactory>{},
             child: ClipRect(
               child: Transform(
                 transform: widget.controller.value,
@@ -336,5 +354,29 @@ class _ScaleGatedInteractiveViewerState
         );
       },
     );
+  }
+}
+
+/// 等倍時は 2 本指以上（ピンチ）のときだけアリーナを受け入れる ScaleGestureRecognizer。
+///
+/// モバイル等倍時に 1 回の移動量が pan slop を超える速いフリック／上下スワイプが
+/// 来ても自ら辞退することで、親の PageView や Dismissible に確実に譲る。
+class _PinchOrZoomedScaleGestureRecognizer extends ScaleGestureRecognizer {
+  _PinchOrZoomedScaleGestureRecognizer({
+    required this.allowSinglePointerPan,
+    super.debugOwner,
+  });
+
+  bool Function() allowSinglePointerPan;
+
+  @override
+  void resolve(GestureDisposition disposition) {
+    if (disposition == GestureDisposition.accepted &&
+        !allowSinglePointerPan() &&
+        pointerCount < 2) {
+      super.resolve(GestureDisposition.rejected);
+      return;
+    }
+    super.resolve(disposition);
   }
 }

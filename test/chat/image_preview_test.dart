@@ -328,7 +328,7 @@ void main() {
         PendingFile('d.png', bytes),
       ]);
 
-      // 先頭削除 → b.png（index 0）へ同期
+      // 先頭削除（a.png, index 0） → b.png（index 0）へ同期
       await openPreviewFromTile(tester, 0);
       await removePendingFromMenu(tester);
       expect(find.text('b.png'), findsOneWidget);
@@ -336,23 +336,33 @@ void main() {
       expect(find.byType(ZoomableImageViewport), findsWidgets);
       await tester.pumpAndSettle();
 
-      // 末尾（d.png）へ移動して削除 → c.png（index 1）へ同期
+      // 中間削除（c.png, index 1） → d.png が index 1 へ繰り上がりサムネイル選択も同期
       await tester.tap(
-        find.byKey(const Key('pendingAttachmentPreview.thumbnail.2')),
+        find.byKey(const Key('pendingAttachmentPreview.thumbnail.1')),
       );
       await tester.pumpAndSettle();
-      expect(find.text('d.png'), findsOneWidget);
-      await removePendingFromMenu(tester);
       expect(find.text('c.png'), findsOneWidget);
+      await removePendingFromMenu(tester);
+      expect(find.text('d.png'), findsOneWidget);
       expect(currentPreviewPage(tester), closeTo(1, 1e-6));
+      final selectedThumb = tester.widget<Semantics>(
+        find
+            .descendant(
+              of: find.byKey(const Key('pendingAttachmentPreview.thumbnail.1')),
+              matching: find.byType(Semantics),
+            )
+            .first,
+      );
+      expect(selectedThumb.properties.selected, isTrue);
       await tester.pumpAndSettle();
 
-      // 残り 2 枚（c.png → b.png）を連続削除して自動で閉じる
+      // 末尾削除（d.png, index 1） → b.png（index 0）へ同期
       await removePendingFromMenu(tester);
       expect(find.text('b.png'), findsOneWidget);
       expect(currentPreviewPage(tester), closeTo(0, 1e-6));
       await tester.pumpAndSettle();
 
+      // 最後の 1 枚（b.png）を削除して自動で閉じる
       await removePendingFromMenu(tester);
       await tester.pumpAndSettle();
       expect(find.byType(PendingAttachmentPreview), findsNothing);
@@ -473,6 +483,15 @@ void main() {
         tester,
         files: [previewImageFile('a.png'), previewImageFile('b.png')],
       );
+      final thumbImage = tester.widget<Image>(
+        find.descendant(
+          of: find.byKey(const Key('pendingAttachmentPreview.thumbnail.0')),
+          matching: find.byType(Image),
+        ),
+      );
+      expect(thumbImage.image, isA<ResizeImage>());
+      expect((thumbImage.image as ResizeImage).width, greaterThan(0));
+
       final opacityFinder = find.byKey(
         const Key('pendingAttachmentPreview.thumbnails.opacity'),
       );
@@ -490,6 +509,59 @@ void main() {
       expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 1.0);
     });
 
+    testWidgets('モバイル等倍時の速いフリック切替・速い下スワイプ終了・2 本指ピンチが両立する', (tester) async {
+      await pumpDirectPreview(
+        tester,
+        files: [previewImageFile('a.png'), previewImageFile('b.png')],
+      );
+      final center = tester.getCenter(find.byType(PageView));
+
+      // 1 回の移動量が pan slop (36px) を超える速い水平フリックで次ページへ切り替わる。
+      final flick = await tester.startGesture(center, pointer: 10);
+      await flick.moveBy(
+        const Offset(-80, 0),
+        timeStamp: const Duration(milliseconds: 16),
+      );
+      await flick.moveBy(
+        const Offset(-450, 0),
+        timeStamp: const Duration(milliseconds: 32),
+      );
+      await flick.up(timeStamp: const Duration(milliseconds: 48));
+      await tester.pumpAndSettle();
+      expect(find.text('b.png'), findsOneWidget);
+
+      // 等倍から 2 本指ピンチで拡大できる。
+      final viewerFinder = find.byType(ScaleGatedInteractiveViewer).first;
+      final controller = tester
+          .widget<ScaleGatedInteractiveViewer>(viewerFinder)
+          .controller;
+      final p1 = await tester.startGesture(
+        center + const Offset(-30, 0),
+        pointer: 11,
+      );
+      final p2 = await tester.startGesture(
+        center + const Offset(30, 0),
+        pointer: 12,
+      );
+      await p1.moveBy(const Offset(-60, 0));
+      await p2.moveBy(const Offset(60, 0));
+      await tester.pump();
+      expect(controller.value.getMaxScaleOnAxis(), greaterThan(1.5));
+      await p1.up();
+      await p2.up();
+      await tester.pumpAndSettle();
+
+      // 等倍で 1 回の移動量が pan slop を超える速い下スワイプで閉じる。
+      await pumpPendingPreviewRoute(tester, files: [previewImageFile('a.png')]);
+      final routeCenter = tester.getCenter(find.byType(PageView));
+      final swipe = await tester.startGesture(routeCenter, pointer: 13);
+      await swipe.moveBy(const Offset(0, 80));
+      await swipe.moveBy(const Offset(0, 360));
+      await swipe.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(PendingAttachmentPreview), findsNothing);
+    });
+
     testWidgets('デスクトップ等倍時はスケールジェスチャーが無効で、ホイール拡大で有効になりパン・縮小できる', (
       tester,
     ) async {
@@ -499,13 +571,13 @@ void main() {
         isDesktop: true,
       );
       final viewerFinder = find.byType(ScaleGatedInteractiveViewer);
-      GestureDetector innerDetector() => tester.widget<GestureDetector>(
+      RawGestureDetector innerDetector() => tester.widget<RawGestureDetector>(
         find.descendant(
           of: viewerFinder,
-          matching: find.byType(GestureDetector),
+          matching: find.byType(RawGestureDetector),
         ),
       );
-      expect(innerDetector().onScaleStart, isNull);
+      expect(innerDetector().gestures, isEmpty);
 
       final center = tester.getCenter(viewerFinder);
       await scrollPreviewAt(tester, center, const Offset(0, -120));
@@ -513,7 +585,7 @@ void main() {
           .widget<ScaleGatedInteractiveViewer>(viewerFinder)
           .controller;
       expect(controller.value.getMaxScaleOnAxis(), greaterThan(1.0));
-      expect(innerDetector().onScaleStart, isNotNull);
+      expect(innerDetector().gestures, isNotEmpty);
 
       final beforePan = controller.value.storage[12];
       await tester.drag(viewerFinder, const Offset(80, 40));
@@ -522,7 +594,7 @@ void main() {
 
       await scrollPreviewAt(tester, center, const Offset(0, 1000));
       expect(controller.value, equals(Matrix4.identity()));
-      expect(innerDetector().onScaleStart, isNull);
+      expect(innerDetector().gestures, isEmpty);
       await tester.pump(const Duration(milliseconds: 50));
     });
 

@@ -1,5 +1,7 @@
 // 送信待ち添付画像プレビューの下部サムネイルストリップ。
 
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/responsive.dart';
@@ -80,6 +82,10 @@ class _ThumbnailTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final cacheWidth = math.max(
+      1,
+      (dimension * MediaQuery.devicePixelRatioOf(context)).round(),
+    );
     return Semantics(
       button: true,
       selected: selected,
@@ -101,7 +107,10 @@ class _ThumbnailTile extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: Image.memory(
             file.bytes,
+            width: dimension,
+            height: dimension,
             fit: BoxFit.cover,
+            cacheWidth: cacheWidth,
             gaplessPlayback: true,
             errorBuilder: (context, error, stackTrace) => Center(
               child: Icon(
