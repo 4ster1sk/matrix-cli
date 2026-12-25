@@ -69,11 +69,7 @@ extension _ComposerAttachments on _ComposerState {
   /// ファイル選択・貼り付け・ドロップの共通添付パイプライン。
   Future<void> _attachFiles(List<RawAttachment> files) async {
     if (files.isEmpty || !mounted) return;
-    // 通常コンポーザでは送信中に次のメッセージの添付を準備できる。詳細入力
-    // 画面は送信中に添付を開始できないため、ここで開始時点の状態を記録し、
-    // 前処理中に送信が始まった場合だけ追加を止める。
-    final startedWhileSending = ref.read(composerUiProvider(_key)).sending;
-    if (startedWhileSending && _detailedOpen) return;
+    if (_detailedOpen && ref.read(composerUiProvider(_key)).sending) return;
     try {
       final prepared = await ref.read(attachmentPreprocessorProvider)(
         files,
@@ -83,9 +79,8 @@ extension _ComposerAttachments on _ComposerState {
       if (!mounted) return;
       for (final file in prepared) {
         if (!mounted) return;
-        final sending = ref.read(composerUiProvider(_key)).sending;
-        if (sending && !startedWhileSending) return;
-        await _attachPreparedFile(file, allowWhileSending: startedWhileSending);
+        if (_detailedOpen && ref.read(composerUiProvider(_key)).sending) return;
+        await _attachPreparedFile(file);
       }
     } on Object catch (e, s) {
       log('chat').warning('添付ファイルの前処理に失敗しました', e, s);
@@ -99,14 +94,9 @@ extension _ComposerAttachments on _ComposerState {
   /// 前処理済みファイルを送信待ちへ追加する。
   ///
   /// 将来 `feat/image-crop` を統合する際はここに切り抜きダイアログを挟む。
-  Future<void> _attachPreparedFile(
-    PreparedAttachment file, {
-    bool allowWhileSending = false,
-  }) async {
+  Future<void> _attachPreparedFile(PreparedAttachment file) async {
     if (!mounted) return;
-    if (!allowWhileSending && ref.read(composerUiProvider(_key)).sending) {
-      return;
-    }
+    if (_detailedOpen && ref.read(composerUiProvider(_key)).sending) return;
     _ui.addPending(PendingFile(file.name, file.bytes));
   }
 }

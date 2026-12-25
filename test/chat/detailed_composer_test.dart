@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
+import 'package:sardry/features/chat/composer.dart';
 import 'package:sardry/features/chat/composer_state.dart';
 import 'package:sardry/features/chat/composer_ui_state.dart';
 import 'package:sardry/features/chat/detailed_composer_view.dart';
@@ -301,6 +302,49 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(DetailedComposerView), findsNothing);
+
+    // サブルート上から詳細画面と確認ダイアログを開いたまま背面 Composer が
+    // 破棄されても、詳細画面とダイアログだけ閉じてサブルートは残る。
+    final showSubComposer = ValueNotifier<bool>(true);
+    addTearDown(showSubComposer.dispose);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
+    nav.push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          body: Column(
+            children: [
+              const Text('sub-route-anchor'),
+              ValueListenableBuilder<bool>(
+                valueListenable: showSubComposer,
+                builder: (_, visible, _) =>
+                    visible ? Composer(room: room) : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('sub-route-anchor'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('composer.expand')).last);
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('detailedComposer.input')),
+      'サブルートの下書き',
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('detailedComposer.close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    showSubComposer.value = false;
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(DetailedComposerView), findsNothing);
+    expect(find.text('sub-route-anchor'), findsOneWidget);
   });
 
   testWidgets('上部右側の送信ボタンは送信中に無効化され、送信成功で詳細入力が自動で閉じる', (tester) async {

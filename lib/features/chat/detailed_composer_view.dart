@@ -28,24 +28,36 @@ import 'target_bar.dart';
 
 /// 詳細ルートを除去し、上に開いているダイアログ等も閉じる。
 ///
-/// 上のルートを pop してアニメーション中にすると、その下の詳細ルートを
-/// 即座に破棄できない。詳細ルートを先に removeRoute してから上のルートを
-/// 閉じることで、背面 Composer の controller 破棄前に詳細画面を確実に外す。
-void _dismissRoute(NavigatorState navigator, Route<dynamic> route) {
-  if (!route.isActive) return;
+/// 上のルートを先に pop すると詳細ルートが再ビルドされ破棄済み controller を
+/// 参照する恐れがあるため、詳細ルートを removeRoute した後に [anchorRoute] より
+/// 上のルートだけを閉じる。
+void _dismissRoute(
+  NavigatorState navigator,
+  Route<dynamic> route, {
+  Route<dynamic>? anchorRoute,
+}) {
+  if (!navigator.mounted || !route.isActive) return;
   final wasCurrent = route.isCurrent;
   navigator.removeRoute(route);
   if (!wasCurrent) {
-    navigator.popUntil((r) => r.isFirst);
+    navigator.popUntil(
+      (r) => (anchorRoute != null && identical(r, anchorRoute)) || r.isFirst,
+    );
   }
 }
 
 /// 詳細入力画面のセッション。背面の Composer が破棄されたときに安全に閉じる。
 class DetailedComposerSession {
-  DetailedComposerSession._(this._navigator, this._route, this.closed);
+  DetailedComposerSession._(
+    this._navigator,
+    this._route,
+    this._anchorRoute,
+    this.closed,
+  );
 
   final NavigatorState _navigator;
   final Route<void> _route;
+  final Route<dynamic>? _anchorRoute;
 
   /// 詳細入力画面が閉じられたときに完了する。
   final Future<void> closed;
@@ -56,7 +68,7 @@ class DetailedComposerSession {
   void close() {
     if (_closeRequested) return;
     _closeRequested = true;
-    _dismissRoute(_navigator, _route);
+    _dismissRoute(_navigator, _route, anchorRoute: _anchorRoute);
   }
 }
 
@@ -76,6 +88,7 @@ DetailedComposerSession showDetailedComposer(
   String? hint,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
+  final anchorRoute = ModalRoute.of(context);
   final route = PageRouteBuilder<void>(
     opaque: false,
     barrierColor: Colors.transparent,
@@ -92,6 +105,7 @@ DetailedComposerSession showDetailedComposer(
           onPasteImage: onPasteImage,
           onDrop: onDrop,
           onCancelTarget: onCancelTarget,
+          anchorRoute: anchorRoute,
           threadRootId: threadRootId,
           hint: hint,
         ),
@@ -99,7 +113,7 @@ DetailedComposerSession showDetailedComposer(
         FadeTransition(opacity: animation, child: child),
   );
   final closed = navigator.push<void>(route);
-  return DetailedComposerSession._(navigator, route, closed);
+  return DetailedComposerSession._(navigator, route, anchorRoute, closed);
 }
 
 class DetailedComposerView extends ConsumerStatefulWidget {
@@ -114,6 +128,7 @@ class DetailedComposerView extends ConsumerStatefulWidget {
     required this.onPasteImage,
     required this.onDrop,
     required this.onCancelTarget,
+    this.anchorRoute,
     this.threadRootId,
     this.hint,
   });
@@ -127,6 +142,7 @@ class DetailedComposerView extends ConsumerStatefulWidget {
   final Future<void> Function() onPasteImage;
   final Future<void> Function(DropDoneDetails details) onDrop;
   final VoidCallback onCancelTarget;
+  final Route<dynamic>? anchorRoute;
   final String? threadRootId;
   final String? hint;
 
@@ -194,7 +210,11 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
   void _close() {
     final route = ModalRoute.of(context);
     if (route == null) return;
-    _dismissRoute(Navigator.of(context, rootNavigator: true), route);
+    _dismissRoute(
+      Navigator.of(context, rootNavigator: true),
+      route,
+      anchorRoute: widget.anchorRoute,
+    );
   }
 
   Future<void> _requestClose() async {
@@ -322,16 +342,13 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
     final text = context.appText;
     final l10n = context.l10n;
     final editing = target.editing != null;
-    final hint =
-        widget.hint ??
-        l10n.chatComposerHint(widget.room.getLocalizedDisplayname());
     final inputHint = widget.canSend
-        ? hint
+        ? (widget.hint ??
+              l10n.chatComposerHint(widget.room.getLocalizedDisplayname()))
         : widget.room.encrypted && !widget.room.client.encryptionEnabled
         ? l10n.chatCannotPostNoEncryption
         : l10n.chatCannotPost;
     final canEdit = widget.canSend && !ui.sending;
-    final canSubmit = canEdit;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -366,7 +383,7 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                       ),
                 child: FilledButton.icon(
                   key: const Key('detailedComposer.send'),
-                  onPressed: canSubmit ? _handleSend : null,
+                  onPressed: canEdit ? _handleSend : null,
                   style: FilledButton.styleFrom(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 18,
@@ -411,6 +428,7 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                             controller: widget.controller,
                             focusNode: _focus,
                             enabled: widget.canSend,
+                            readOnly: ui.sending,
                             minLines: null,
                             maxLines: null,
                             expands: true,
