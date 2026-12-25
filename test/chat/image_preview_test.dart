@@ -464,6 +464,27 @@ void main() {
       );
       expectThumbnailsVisible(tester, true);
       expectTopBarVisible(tester, true);
+      // サムネイルは中央寄せで、非選択のみグレー暗転フィルタが掛かり選択中には掛からない。
+      final thumb0 = find.byKey(
+        const Key('pendingAttachmentPreview.thumbnail.0'),
+      );
+      final thumb1 = find.byKey(
+        const Key('pendingAttachmentPreview.thumbnail.1'),
+      );
+      final thumb2 = find.byKey(
+        const Key('pendingAttachmentPreview.thumbnail.2'),
+      );
+      final stripMidX =
+          (tester.getTopLeft(thumb0).dx + tester.getTopRight(thumb2).dx) / 2;
+      expect(stripMidX, closeTo(600, 1.0));
+      expect(
+        find.descendant(of: thumb0, matching: find.byType(ColorFiltered)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: thumb1, matching: find.byType(ColorFiltered)),
+        findsOneWidget,
+      );
 
       final center = tester.getCenter(
         find.byType(ScaleGatedInteractiveViewer).first,
@@ -480,6 +501,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('b.png'), findsOneWidget);
       expectThumbnailsVisible(tester, true);
+      expect(
+        find.descendant(of: thumb0, matching: find.byType(ColorFiltered)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: thumb1, matching: find.byType(ColorFiltered)),
+        findsNothing,
+      );
 
       await scrollPreviewAt(tester, center, const Offset(0, -120));
       expectThumbnailsVisible(tester, false);
