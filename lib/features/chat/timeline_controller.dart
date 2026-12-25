@@ -72,11 +72,34 @@ GroupableItem<Event> toGroupable(Event e) => GroupableItem(
 );
 
 class TimelineData {
-  const TimelineData({
+  TimelineData({
     required this.timeline,
     required this.version,
     this.loadingHistory = false,
-  });
+    this.isHistoryUpdate = false,
+  }) {
+    final oldestFirst = timeline.events.reversed.toList(growable: false);
+    final presence = callPresenceChangesOf(oldestFirst);
+    callPresence = Map.unmodifiable(presence);
+
+    final visible = <GroupableItem<Event>>[];
+    final threads = <String, List<Event>>{};
+    for (final e in oldestFirst) {
+      if (isVisibleInMainTimeline(e) || presence.containsKey(e.eventId)) {
+        visible.add(toGroupable(e));
+      }
+      if (e.relationshipType == RelationshipTypes.thread &&
+          e.relationshipEventId != null) {
+        threads.putIfAbsent(e.relationshipEventId!, () => []).add(e);
+      }
+    }
+    rows = List.unmodifiable(groupMessages(visible));
+    reversedRows = List.unmodifiable(rows.reversed);
+    threadReplies = Map.unmodifiable({
+      for (final entry in threads.entries)
+        entry.key: List.unmodifiable(entry.value),
+    });
+  }
 
   final Timeline timeline;
 
@@ -84,33 +107,22 @@ class TimelineData {
   final int version;
   final bool loadingHistory;
 
-  Room get room => timeline.room;
+  /// 過去履歴の読み込み完了による更新かどうか。
+  final bool isHistoryUpdate;
 
   /// 通話の入退室として表示するイベント（eventId → 入退室）。
-  Map<String, CallPresenceChange> get callPresence =>
-      callPresenceChangesOf(timeline.events.reversed);
+  late final Map<String, CallPresenceChange> callPresence;
 
   /// 表示する行（古い順）。
-  List<TimelineRow<Event>> get rows {
-    final presence = callPresence;
-    return groupMessages([
-      for (final e in timeline.events.reversed)
-        if (isVisibleInMainTimeline(e) || presence.containsKey(e.eventId))
-          toGroupable(e),
-    ]);
-  }
+  late final List<TimelineRow<Event>> rows;
+
+  /// 表示する行（新しい順、`ListView(reverse: true)` 用）。
+  late final List<TimelineRow<Event>> reversedRows;
 
   /// スレッドの返信（root の eventId → 返信の一覧、古い順）。
-  Map<String, List<Event>> get threadReplies {
-    final map = <String, List<Event>>{};
-    for (final e in timeline.events.reversed) {
-      if (e.relationshipType == RelationshipTypes.thread &&
-          e.relationshipEventId != null) {
-        map.putIfAbsent(e.relationshipEventId!, () => []).add(e);
-      }
-    }
-    return map;
-  }
+  late final Map<String, List<Event>> threadReplies;
+
+  Room get room => timeline.room;
 }
 
 class TimelineNotifier extends AsyncNotifier<TimelineData> {
@@ -156,7 +168,11 @@ class TimelineNotifier extends AsyncNotifier<TimelineData> {
         timeline.canRequestHistory) {
       unawaited(loadMore());
     }
-    return TimelineData(timeline: timeline, version: _version);
+    return TimelineData(
+      timeline: timeline,
+      version: _version,
+      loadingHistory: _loadingHistory,
+    );
   }
 
   void _scheduleUpdate() {
@@ -167,7 +183,7 @@ class TimelineNotifier extends AsyncNotifier<TimelineData> {
     });
   }
 
-  void _emit() {
+  void _emit({bool isHistoryUpdate = false}) {
     final t = _timeline;
     // 破棄後（読み込み完了や更新通知が遅れて届いた場合）は state を触らない。
     if (t == null || !ref.mounted) return;
@@ -176,6 +192,7 @@ class TimelineNotifier extends AsyncNotifier<TimelineData> {
         timeline: t,
         version: ++_version,
         loadingHistory: _loadingHistory,
+        isHistoryUpdate: isHistoryUpdate,
       ),
     );
   }
@@ -193,7 +210,7 @@ class TimelineNotifier extends AsyncNotifier<TimelineData> {
       log('chat').warning('過去のメッセージを読み込めません', e, s);
     } finally {
       _loadingHistory = false;
-      _emit();
+      _emit(isHistoryUpdate: true);
     }
   }
 
