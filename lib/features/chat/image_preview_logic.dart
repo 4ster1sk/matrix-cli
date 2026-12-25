@@ -40,6 +40,12 @@ const double kPreviewZoomEpsilon = 0.01;
 bool isPreviewZoomed(double scale, {double minScale = kPreviewMinScale}) =>
     scale > minScale + kPreviewZoomEpsilon;
 
+/// ズーム状態とタップによるクローム表示状態から上部バーの表示状態を返す。
+bool nextTopBarVisibility({
+  required bool isZoomed,
+  required bool chromeVisible,
+}) => !isZoomed && chromeVisible;
+
 /// ズーム状態の変化に応じた下部サムネイルストリップの次回表示状態を返す。
 bool nextThumbnailStripVisibility({
   required bool currentlyVisible,

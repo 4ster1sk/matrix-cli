@@ -23,10 +23,12 @@ class ZoomableImageViewport extends ConsumerStatefulWidget {
   const ZoomableImageViewport({
     super.key,
     required this.child,
+    this.onTap,
     this.onInteractionStateChanged,
   });
 
   final Widget child;
+  final VoidCallback? onTap;
   final PreviewInteractionStateChanged? onInteractionStateChanged;
 
   @override
@@ -140,6 +142,12 @@ class ZoomableImageViewportState extends ConsumerState<ZoomableImageViewport> {
 
   void _onPointerCancel(PointerCancelEvent event) => _endPointerInteraction();
 
+  void _handleTap() {
+    if (!isPreviewZoomed(_scale) && !_isDoubleTap) {
+      widget.onTap?.call();
+    }
+  }
+
   void _onDoubleTapDown(TapDownDetails details) {
     _lastScale = _scale;
     _lastTapLocalPosition = details.localPosition;
@@ -194,6 +202,7 @@ class ZoomableImageViewportState extends ConsumerState<ZoomableImageViewport> {
           onPointerCancel: _onPointerCancel,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            onTap: widget.onTap == null ? null : _handleTap,
             onDoubleTapDown: _onDoubleTapDown,
             onDoubleTap: _onDoubleTap,
             onDoubleTapCancel: _onDoubleTapCancel,

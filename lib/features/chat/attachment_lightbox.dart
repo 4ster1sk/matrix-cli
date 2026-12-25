@@ -64,6 +64,7 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
   final _zoomKey = GlobalKey<ZoomableImageViewportState>();
   bool _closing = false;
   bool _saving = false;
+  bool _chromeVisible = true;
   int _saveGeneration = 0;
   VoidCallback? _cancelSave;
   double _currentScale = kPreviewMinScale;
@@ -86,6 +87,7 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
       _currentScale = kPreviewMinScale;
       _isDoubleTap = false;
       _pointersCount = 0;
+      _chromeVisible = true;
     }
   }
 
@@ -151,12 +153,18 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
     });
   }
 
+  void _handleImageTap() {
+    if (!mounted || _saving || isPreviewZoomed(_currentScale)) return;
+    setState(() => _chromeVisible = !_chromeVisible);
+  }
+
   void _retry() {
     _zoomKey.currentState?.resetZoom();
     setState(() {
       _currentScale = kPreviewMinScale;
       _isDoubleTap = false;
       _pointersCount = 0;
+      _chromeVisible = true;
       _future = widget.fileLoader(
         widget.event,
         thumbnail: false,
@@ -210,7 +218,10 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
 
     return ImagePreviewScaffold(
       onClose: _close,
-      showTopBar: !isPreviewZoomed(_currentScale),
+      showTopBar: nextTopBarVisibility(
+        isZoomed: isPreviewZoomed(_currentScale),
+        chromeVisible: _chromeVisible,
+      ),
       canVerticalDismiss:
           !_saving &&
           canSwipePreviewPage(
@@ -235,6 +246,7 @@ class _AttachmentLightboxState extends State<AttachmentLightbox> {
           if (snap.hasData) {
             return ZoomableImageViewport(
               key: _zoomKey,
+              onTap: _handleImageTap,
               onInteractionStateChanged: _onInteractionStateChanged,
               child: Image.file(
                 snap.data!,
@@ -277,32 +289,56 @@ class _LightboxSavingOverlay extends StatelessWidget {
       child: ColoredBox(
         color: colors.background.withValues(alpha: 0.65),
         child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            decoration: BoxDecoration(
-              color: colors.cardRaised,
-              borderRadius: MvRadius.brLg,
-              border: Border.all(color: colors.border),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox.square(
-                  dimension: 28,
-                  child: CircularProgressIndicator(strokeWidth: 2.5),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 260, maxWidth: 320),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 36,
+                  vertical: 34,
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  l10n.chatSavingFile,
-                  style: TextStyle(fontSize: 13, color: colors.text),
+                decoration: BoxDecoration(
+                  color: colors.cardRaised,
+                  borderRadius: MvRadius.brCard,
+                  border: Border.all(color: colors.border),
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.shadow,
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  key: const Key('attachmentLightbox.cancelSave'),
-                  onPressed: onCancel,
-                  child: Text(l10n.commonCancel),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox.square(
+                      dimension: 38,
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    ),
+                    const SizedBox(height: 24),
+                    Text(
+                      l10n.chatSavingFile,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w500,
+                        color: colors.textStrong,
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    OutlinedButton(
+                      key: const Key('attachmentLightbox.cancelSave'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(148, 42),
+                      ),
+                      onPressed: onCancel,
+                      child: Text(l10n.commonCancel),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

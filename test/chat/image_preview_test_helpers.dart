@@ -140,6 +140,52 @@ Future<void> doubleTapPreviewAt(WidgetTester tester, Offset position) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> singleTapPreviewAt(WidgetTester tester, Offset position) async {
+  await tester.tapAt(position);
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pumpAndSettle();
+}
+
+void expectTopBarVisible(WidgetTester tester, bool visible) {
+  expect(
+    tester
+        .widget<AnimatedOpacity>(
+          find.byKey(const Key('imagePreview.topBar.opacity')),
+        )
+        .opacity,
+    visible ? 1.0 : 0.0,
+  );
+  expect(
+    tester
+        .widget<IgnorePointer>(
+          find.byKey(const Key('imagePreview.topBar.ignorePointer')),
+        )
+        .ignoring,
+    !visible,
+  );
+}
+
+void expectThumbnailsVisible(WidgetTester tester, bool visible) {
+  expect(
+    tester
+        .widget<AnimatedOpacity>(
+          find.byKey(const Key('pendingAttachmentPreview.thumbnails.opacity')),
+        )
+        .opacity,
+    visible ? 1.0 : 0.0,
+  );
+  expect(
+    tester
+        .widget<IgnorePointer>(
+          find.byKey(
+            const Key('pendingAttachmentPreview.thumbnails.ignorePointer'),
+          ),
+        )
+        .ignoring,
+    !visible,
+  );
+}
+
 Future<void> removePendingFromMenu(WidgetTester tester) async {
   final l10n = lookupAppLocalizations(const Locale('ja'));
   await tester.tap(find.byKey(const Key('imagePreview.menu')));

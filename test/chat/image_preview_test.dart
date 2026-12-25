@@ -50,6 +50,23 @@ void main() {
         ),
         isTrue,
       );
+
+      expect(
+        nextTopBarVisibility(isZoomed: false, chromeVisible: true),
+        isTrue,
+      );
+      expect(
+        nextTopBarVisibility(isZoomed: false, chromeVisible: false),
+        isFalse,
+      );
+      expect(
+        nextTopBarVisibility(isZoomed: true, chromeVisible: true),
+        isFalse,
+      );
+      expect(
+        nextTopBarVisibility(isZoomed: true, chromeVisible: false),
+        isFalse,
+      );
     });
 
     test('isPreviewZoomed / canSwipePreviewPage の境界判定', () {
@@ -445,53 +462,34 @@ void main() {
         ],
         isDesktop: true,
       );
-      final opacityFinder = find.byKey(
-        const Key('pendingAttachmentPreview.thumbnails.opacity'),
-      );
-      final ignoreFinder = find.byKey(
-        const Key('pendingAttachmentPreview.thumbnails.ignorePointer'),
-      );
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 1.0);
-      expect(tester.widget<IgnorePointer>(ignoreFinder).ignoring, isFalse);
+      expectThumbnailsVisible(tester, true);
+      expectTopBarVisible(tester, true);
 
-      final viewerFinder = find.byType(ScaleGatedInteractiveViewer).first;
-      final center = tester.getCenter(viewerFinder);
-      final topBarOpacity = find.byKey(
-        const Key('imagePreview.topBar.opacity'),
+      final center = tester.getCenter(
+        find.byType(ScaleGatedInteractiveViewer).first,
       );
-      final topBarIgnore = find.byKey(
-        const Key('imagePreview.topBar.ignorePointer'),
-      );
-      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 1.0);
-      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isFalse);
-
       await scrollPreviewAt(tester, center, const Offset(0, -120));
-      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 0.0);
-      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isTrue);
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
-      expect(tester.widget<IgnorePointer>(ignoreFinder).ignoring, isTrue);
+      expectTopBarVisible(tester, false);
+      expectThumbnailsVisible(tester, false);
 
       await scrollPreviewAt(tester, center, const Offset(0, 400));
-      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 1.0);
-      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isFalse);
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
-      expect(tester.widget<IgnorePointer>(ignoreFinder).ignoring, isTrue);
+      expectTopBarVisible(tester, true);
+      expectThumbnailsVisible(tester, false);
 
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
       await tester.pumpAndSettle();
       expect(find.text('b.png'), findsOneWidget);
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 1.0);
-      expect(tester.widget<IgnorePointer>(ignoreFinder).ignoring, isFalse);
+      expectThumbnailsVisible(tester, true);
 
       await scrollPreviewAt(tester, center, const Offset(0, -120));
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
+      expectThumbnailsVisible(tester, false);
       await tester.tap(find.byKey(const Key('pendingAttachmentPreview.next')));
       await tester.pumpAndSettle();
       expect(find.text('c.png'), findsOneWidget);
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 1.0);
+      expectThumbnailsVisible(tester, true);
     });
 
-    testWidgets('モバイルで 1.0x 復帰後にフリック切替するとサムネイルが再表示される', (tester) async {
+    testWidgets('等倍タップでヘッダー切替・サムネイル非表示維持、拡大中タップ無効、フリック切替で復帰', (tester) async {
       await pumpDirectPreview(
         tester,
         files: [previewImageFile('a.png'), previewImageFile('b.png')],
@@ -505,21 +503,40 @@ void main() {
       expect(thumbImage.image, isA<ResizeImage>());
       expect((thumbImage.image as ResizeImage).width, greaterThan(0));
 
-      final opacityFinder = find.byKey(
-        const Key('pendingAttachmentPreview.thumbnails.opacity'),
-      );
-      final center = tester.getCenter(
-        find.byType(ScaleGatedInteractiveViewer).first,
-      );
-      await scrollPreviewAt(tester, center, const Offset(0, -120));
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
-      await scrollPreviewAt(tester, center, const Offset(0, 400));
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 0.0);
+      final center = tester.getCenter(find.byType(ZoomableImageViewport));
+      expectTopBarVisible(tester, true);
+      expectThumbnailsVisible(tester, true);
+
+      // 等倍でシングルタップ → ヘッダー・下部サムネイルとも非表示
+      await singleTapPreviewAt(tester, center);
+      expectTopBarVisible(tester, false);
+      expectThumbnailsVisible(tester, false);
+
+      // 再タップ → ヘッダーは再表示、下部サムネイルは非表示のまま維持
+      await singleTapPreviewAt(tester, center);
+      expectTopBarVisible(tester, true);
+      expectThumbnailsVisible(tester, false);
+
+      // 拡大中のシングルタップではヘッダー・サムネイルとも非表示のまま
+      await doubleTapPreviewAt(tester, center);
+      expectTopBarVisible(tester, false);
+      expectThumbnailsVisible(tester, false);
+      await singleTapPreviewAt(tester, center);
+      expectTopBarVisible(tester, false);
+      expectThumbnailsVisible(tester, false);
+
+      // 1.0x に戻してから再度タップで非表示にし、フリック切替で両方再表示される
+      await doubleTapPreviewAt(tester, center);
+      expectTopBarVisible(tester, true);
+      await singleTapPreviewAt(tester, center);
+      expectTopBarVisible(tester, false);
+      expectThumbnailsVisible(tester, false);
 
       await tester.drag(find.byType(PageView), const Offset(-500, 0));
       await tester.pumpAndSettle();
       expect(find.text('b.png'), findsOneWidget);
-      expect(tester.widget<AnimatedOpacity>(opacityFinder).opacity, 1.0);
+      expectTopBarVisible(tester, true);
+      expectThumbnailsVisible(tester, true);
     });
 
     testWidgets('モバイル等倍時の速いフリック切替・速い下スワイプ終了・2 本指ピンチが両立する', (tester) async {
@@ -916,31 +933,31 @@ void main() {
           )
           .controller;
       final center = tester.getCenter(find.byType(ZoomableImageViewport));
-      final topBarOpacity = find.byKey(
-        const Key('imagePreview.topBar.opacity'),
-      );
-      final topBarIgnore = find.byKey(
-        const Key('imagePreview.topBar.ignorePointer'),
-      );
-      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 1.0);
-      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isFalse);
+      expectTopBarVisible(tester, true);
 
       await doubleTapPreviewAt(tester, center);
       expect(
         controller.value.getMaxScaleOnAxis(),
         closeTo(kPreviewDoubleTapScale, 0.01),
       );
-      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 0.0);
-      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isTrue);
+      expectTopBarVisible(tester, false);
 
       await doubleTapPreviewAt(tester, center);
       expect(controller.value.getMaxScaleOnAxis(), closeTo(1.0, 0.01));
-      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 1.0);
-      expect(tester.widget<IgnorePointer>(topBarIgnore).ignoring, isFalse);
+      expectTopBarVisible(tester, true);
+
+      // 等倍時のシングルタップでヘッダーが非表示⇔再表示に切り替わる
+      await singleTapPreviewAt(tester, center);
+      expectTopBarVisible(tester, false);
+      await singleTapPreviewAt(tester, center);
+      expectTopBarVisible(tester, true);
 
       await scrollPreviewAt(tester, center, const Offset(0, -120));
       expect(controller.value.getMaxScaleOnAxis(), greaterThan(1.0));
-      expect(tester.widget<AnimatedOpacity>(topBarOpacity).opacity, 0.0);
+      expectTopBarVisible(tester, false);
+      // 拡大中のシングルタップでは再表示されない
+      await singleTapPreviewAt(tester, center);
+      expectTopBarVisible(tester, false);
       final dismissible = find.byKey(
         const ValueKey('imagePreview.dismissible'),
       );
@@ -1098,13 +1115,19 @@ void main() {
       );
       expect(cancelChecks[1]?.call(), isTrue);
 
-      // 3 回目: 正常完了でローディングが閉じる。
+      // 3 回目: 狭幅画面でもオーバーフローせず表示でき、正常完了でローディングが閉じる。
+      tester.view.physicalSize = const Size(280, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pump();
       await triggerSave();
       expect(completers, hasLength(3));
       expect(
         find.byKey(const Key('attachmentLightbox.savingOverlay')),
         findsOneWidget,
       );
+      expect(tester.takeException(), isNull);
       completers[2].complete();
       await tester.pump();
       expect(

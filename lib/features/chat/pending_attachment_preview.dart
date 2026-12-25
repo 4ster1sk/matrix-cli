@@ -64,6 +64,7 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
   late int _index;
   late final PageController _pageController;
   final _imageKeys = <PendingFile, GlobalKey<ZoomableImageViewportState>>{};
+  bool _chromeVisible = true;
   bool _thumbnailsVisible = true;
   bool _closing = false;
   double _currentScale = kPreviewMinScale;
@@ -148,6 +149,21 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
     });
   }
 
+  void _handleImageTap(int pageIndex, PendingFile file) {
+    if (!mounted) return;
+    if (pageIndex != _index ||
+        pageIndex < 0 ||
+        pageIndex >= _files.length ||
+        !identical(_files[pageIndex], file)) {
+      return;
+    }
+    if (isPreviewZoomed(_currentScale)) return;
+    setState(() {
+      _chromeVisible = !_chromeVisible;
+      _thumbnailsVisible = false;
+    });
+  }
+
   void _onPageChanged(int index) {
     if (_files.isEmpty) return;
     final nextIndex = index.clamp(0, _files.length - 1);
@@ -158,6 +174,7 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
       _currentScale = kPreviewMinScale;
       _isDoubleTap = false;
       _pointersCount = 0;
+      _chromeVisible = true;
       _thumbnailsVisible = true;
     });
     oldState?.resetZoom();
@@ -195,6 +212,7 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
       _currentScale = kPreviewMinScale;
       _isDoubleTap = false;
       _pointersCount = 0;
+      _chromeVisible = true;
       _thumbnailsVisible = true;
     });
     // フレーム前に PageController の位置を新しいインデックスへ同期し、
@@ -262,7 +280,10 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
 
     return ImagePreviewScaffold(
       onClose: _close,
-      showTopBar: !isPreviewZoomed(_currentScale),
+      showTopBar: nextTopBarVisibility(
+        isZoomed: isPreviewZoomed(_currentScale),
+        chromeVisible: _chromeVisible,
+      ),
       canVerticalDismiss: canSwipe,
       extraShortcuts: extraShortcuts,
       topBarBuilder: (context, close) => ImagePreviewTopBar(
@@ -285,6 +306,7 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
           final file = _files[i];
           return ZoomableImageViewport(
             key: _keyFor(file),
+            onTap: () => _handleImageTap(i, file),
             onInteractionStateChanged: _interactionHandler(i, file),
             child: _PendingAttachmentImageContent(file: file),
           );
