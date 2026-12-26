@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 import '../../app/l10n.dart';
 import '../../app/navigation.dart';
@@ -13,6 +14,8 @@ import 'message_grouping.dart';
 import 'message_tile.dart';
 import 'room_start.dart';
 import 'timeline_controller.dart';
+import 'timeline_entrance_tracker.dart';
+import 'timeline_row_entrance.dart';
 
 class TimelineList extends ConsumerStatefulWidget {
   const TimelineList({super.key, required this.roomId});
@@ -23,12 +26,28 @@ class TimelineList extends ConsumerStatefulWidget {
 }
 
 class TimelineListState extends ConsumerState<TimelineList> {
+  static const _footerKey = 'timeline:footer';
+  static const double _nearBottomThreshold = 80;
+
   final _scroll = ScrollController();
+  final _tracker = TimelineEntranceTracker();
+  Timeline? _lastTimeline;
+  int? _lastMarkedVersion;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+  }
+
+  @override
+  void didUpdateWidget(TimelineList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.roomId != widget.roomId) {
+      _tracker.reset();
+      _lastTimeline = null;
+      _lastMarkedVersion = null;
+    }
   }
 
   @override
@@ -39,6 +58,9 @@ class TimelineListState extends ConsumerState<TimelineList> {
 
   TimelineNotifier get _notifier =>
       ref.read(timelineProvider(widget.roomId).notifier);
+
+  bool get _isNearBottom =>
+      !_scroll.hasClients || _scroll.position.pixels <= _nearBottomThreshold;
 
   void _onScroll() {
     if (!_scroll.hasClients) return;
@@ -67,24 +89,44 @@ class TimelineListState extends ConsumerState<TimelineList> {
   }
 
   Widget _buildList(TimelineData data) {
-    final rows = data.rows.reversed.toList();
+    if (_lastTimeline != null && !identical(_lastTimeline, data.timeline)) {
+      _tracker.reset();
+      _lastMarkedVersion = null;
+    }
+    _lastTimeline = data.timeline;
+    final rows = data.reversedRows;
     final threads = data.threadReplies;
     final callPresence = data.callPresence;
-    // 開いたら既読にする。
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && (!_scroll.hasClients || _scroll.position.pixels < 40)) {
-        unawaited(_notifier.markRead());
-      }
-    });
+    final snapshot = _tracker.reconcile(
+      rows,
+      nearBottom: _isNearBottom,
+      loadingHistory: data.loadingHistory,
+      isHistoryUpdate: data.isHistoryUpdate,
+    );
+    // 開いたとき・タイムライン更新時に最下部付近なら既読にする。
+    if (_lastMarkedVersion != data.version) {
+      _lastMarkedVersion = data.version;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && (!_scroll.hasClients || _scroll.position.pixels < 40)) {
+          unawaited(_notifier.markRead());
+        }
+      });
+    }
     final canLoadMore = data.timeline.canRequestHistory;
     return ListView.builder(
       controller: _scroll,
       reverse: true,
       padding: const EdgeInsets.only(top: 8, bottom: 12),
       itemCount: rows.length + 1,
+      findChildIndexCallback: (key) {
+        if (key is! ValueKey<String>) return null;
+        if (key.value == _footerKey) return rows.length;
+        return snapshot.keyToIndex[key.value];
+      },
       itemBuilder: (context, i) {
         if (i == rows.length) {
           return Padding(
+            key: const ValueKey<String>(_footerKey),
             padding: const EdgeInsets.all(16),
             child: Center(
               child: data.loadingHistory
@@ -102,12 +144,12 @@ class TimelineListState extends ConsumerState<TimelineList> {
           );
         }
         final row = rows[i];
-        return switch (row) {
+        final stableKey = snapshot.rowKeys[i];
+        final child = switch (row) {
           DateSeparatorRow(:final date) => DateSeparator(date: date),
           MessageRow(:final item, :final isGroupStart) =>
             item.isMessage
                 ? MessageTile(
-                    key: ValueKey(item.value.eventId),
                     event: item.value,
                     timeline: data.timeline,
                     isGroupStart: isGroupStart,
@@ -117,11 +159,16 @@ class TimelineListState extends ConsumerState<TimelineList> {
                         .openThread(item.value.eventId),
                   )
                 : SystemEventTile(
-                    key: ValueKey(item.value.eventId),
                     event: item.value,
                     callPresence: callPresence[item.value.eventId],
                   ),
         };
+        return TimelineRowEntrance(
+          key: ValueKey<String>(stableKey),
+          animate: _tracker.shouldAnimate(stableKey),
+          onCompleted: () => _tracker.markCompleted(stableKey),
+          child: child,
+        );
       },
     );
   }

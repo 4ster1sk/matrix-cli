@@ -44,7 +44,12 @@ class ChatView extends ConsumerWidget {
     final text = context.appText;
 
     final client = ref.watch(clientProvider);
-    ref.watch(syncTickProvider);
+    ref.watch(
+      syncTickProvider.select((_) {
+        final r = client.getRoomById(RoomId(roomId));
+        return (r != null, r?.membership);
+      }),
+    );
     final room = client.getRoomById(RoomId(roomId));
     if (room == null) {
       return Center(
@@ -57,25 +62,42 @@ class ChatView extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (sidePane)
-          SidePaneChatHeader(
-            room: room,
-            onExpand: onExpandFromSidePane,
-            onClose: onCloseSidePane,
-          )
-        else
-          ChatHeader(
-            room: room,
-            onOpenDrawer: onOpenDrawer,
-            onOpenMembers: onOpenMembers,
-          ),
+        Consumer(
+          builder: (context, ref, _) {
+            ref.watch(syncTickProvider);
+            final current = client.getRoomById(RoomId(roomId)) ?? room;
+            if (sidePane) {
+              return SidePaneChatHeader(
+                room: current,
+                onExpand: onExpandFromSidePane,
+                onClose: onCloseSidePane,
+              );
+            }
+            return ChatHeader(
+              room: current,
+              onOpenDrawer: onOpenDrawer,
+              onOpenMembers: onOpenMembers,
+            );
+          },
+        ),
         const Divider(),
-        Expanded(child: TimelineList(roomId: roomId)),
+        Expanded(
+          child: TimelineList(
+            key: ValueKey('timeline:$roomId'),
+            roomId: roomId,
+          ),
+        ),
         Padding(
           padding: sidePane
               ? const EdgeInsets.fromLTRB(10, 6, 10, 10)
               : const EdgeInsets.fromLTRB(14, 6, 14, 14),
-          child: Composer(key: ValueKey('composer:$roomId'), room: room),
+          child: Consumer(
+            builder: (context, ref, _) {
+              ref.watch(syncTickProvider);
+              final current = client.getRoomById(RoomId(roomId)) ?? room;
+              return Composer(key: ValueKey('composer:$roomId'), room: current);
+            },
+          ),
         ),
       ],
     );
