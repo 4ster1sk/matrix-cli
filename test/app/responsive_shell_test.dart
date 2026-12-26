@@ -1,20 +1,33 @@
-// レスポンシブシェルのモバイルでのスレッドドロワーに関するウィジェットテスト。
+// レスポンシブシェルのモバイルでのドロワーと横スクロールの競合に関する
+// ウィジェットテスト。
 //
 // モバイルではスレッドを右ドロワー（endDrawer）に表示し、デスクトップでは
 // 従来どおり右カラムにインライン表示する（Issue #15）。
+
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/mobile_drawer_shell.dart';
 import 'package:sardry/app/navigation.dart';
 import 'package:sardry/app/responsive.dart';
 import 'package:sardry/app/responsive_shell.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/chat/pending_attachment_strip.dart';
+import 'package:sardry/features/chat/pending_file.dart';
 import 'package:sardry/features/chat/thread_panel.dart';
 import 'package:sardry/features/shell/member_list.dart';
+import 'package:sardry/features/voice/audio_settings.dart';
+import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/ui/participant_grid.dart';
+import 'package:sardry/features/voice/ui/stream_bottom_strip.dart';
+import 'package:sardry/features/voice/ui/stream_selector_layout.dart';
+import 'package:sardry/features/voice/ui/voice_room_controls.dart';
+import 'package:sardry/features/voice/voice_controller.dart';
 import 'package:sardry/features/voice/voice_models.dart';
 import 'package:sardry/features/voice/voice_providers.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
@@ -26,9 +39,58 @@ class _MockRoom extends Mock implements Room {}
 
 class _MockTimeline extends Mock implements Timeline {}
 
+class _MockVoiceController extends Mock implements VoiceController {}
+
+class _FixedAudioSettingsNotifier extends AudioSettingsNotifier {
+  @override
+  Future<AudioSettings> build() async => const AudioSettings();
+}
+
+class _FixedBroadcastSettingsNotifier extends BroadcastSettingsNotifier {
+  @override
+  Future<BroadcastSettings> build() async => const BroadcastSettings();
+}
+
 const _roomId = '!room:example.org';
 const _otherRoomId = '!other:example.org';
 const _rootId = r'$root';
+
+const _voiceParticipant = VoiceParticipant(
+  userId: '@alice:example.org',
+  deviceId: 'DEV1',
+  displayName: 'Alice',
+);
+
+List<VoiceParticipant> _voiceParticipants(int count) => [
+  for (var i = 0; i < count; i++)
+    VoiceParticipant(
+      userId: '@user$i:example.org',
+      deviceId: 'DEV$i',
+      displayName: 'User $i',
+    ),
+];
+
+VoiceVideoStream _voiceStream(int i) => VoiceVideoStream(
+  streamId: '@user$i:example.org|DEV$i|screenShare',
+  userId: '@user$i:example.org',
+  deviceId: 'DEV$i',
+  displayName: 'User $i',
+  source: VoiceVideoSource.screenShare,
+);
+
+VoiceCallState _voiceCallState({
+  required List<VoiceVideoStream> streams,
+  Set<String> watched = const {},
+  Set<String> minimized = const {},
+  List<VoiceParticipant> participants = const [_voiceParticipant],
+}) => VoiceCallState(
+  roomId: _roomId,
+  status: VoiceConnectionStatus.connected,
+  participants: participants,
+  videoStreams: streams,
+  watchedStreamIds: watched,
+  minimizedStreamIds: minimized,
+);
 
 class _Fixture {
   _Fixture() {
@@ -80,6 +142,7 @@ class _Fixture {
     when(() => room.canSendDefaultMessages).thenReturn(true);
     when(() => room.getParticipants()).thenReturn(const <User>[]);
     when(() => room.isUnread).thenReturn(false);
+    when(() => room.hasNewMessages).thenReturn(false);
     when(() => room.notificationCount).thenReturn(0);
     when(() => room.highlightCount).thenReturn(0);
     when(() => room.lastEvent).thenReturn(null);
@@ -98,15 +161,34 @@ Future<ProviderContainer> _pumpShell(
   required _Fixture fixture,
   Size size = const Size(400, 800),
   bool prepareThread = false,
+  MainView view = MainView.chat,
+  VoiceCallState? callState,
+  _MockVoiceController? voiceController,
+  TargetPlatform? platform,
+  bool isDesktopPlatform = false,
+  bool settle = true,
 }) async {
   final container = ProviderContainer(
     overrides: [
       clientProvider.overrideWithValue(fixture.client),
       syncTickProvider.overrideWithValue(const AsyncData(0)),
-      isDesktopPlatformProvider.overrideWithValue(false),
+      isDesktopPlatformProvider.overrideWithValue(isDesktopPlatform),
       voiceCallStateProvider.overrideWith(
-        (ref) => Stream.value(const VoiceCallState()),
+        (ref) => Stream.value(callState ?? const VoiceCallState()),
       ),
+      roomVoiceParticipantsProvider(_roomId).overrideWith(
+        (ref) => Stream.value(callState?.participants ?? const []),
+      ),
+      roomVoiceParticipantsProvider(_otherRoomId)
+          .overrideWith((ref) => Stream.value(const <VoiceParticipant>[])),
+      audioSettingsProvider.overrideWith(_FixedAudioSettingsNotifier.new),
+      broadcastSettingsProvider.overrideWith(
+        _FixedBroadcastSettingsNotifier.new,
+      ),
+      voiceCameraUiSupportedProvider.overrideWithValue(false),
+      voiceScreenShareUiSupportedProvider.overrideWithValue(false),
+      if (voiceController != null)
+        voiceControllerProvider.overrideWithValue(voiceController),
       roomMembersProvider(_roomId).overrideWith((ref) async => const <User>[]),
       roomMembersProvider(_otherRoomId)
           .overrideWith((ref) async => const <User>[]),
@@ -114,7 +196,7 @@ Future<ProviderContainer> _pumpShell(
   );
   addTearDown(container.dispose);
   final nav = container.read(navProvider.notifier);
-  nav.openRoom(_roomId);
+  nav.openRoom(_roomId, view: view);
   if (prepareThread) nav.openThread(_rootId);
 
   tester.view.physicalSize = size;
@@ -122,11 +204,12 @@ Future<ProviderContainer> _pumpShell(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
+  final theme = buildAppTheme(AppBuiltinThemes.green.dark);
   await tester.pumpWidget(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        theme: buildAppTheme(AppBuiltinThemes.green.dark),
+        theme: platform == null ? theme : theme.copyWith(platform: platform),
         locale: const Locale('ja'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -134,16 +217,108 @@ Future<ProviderContainer> _pumpShell(
       ),
     ),
   );
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  return container;
+}
+
+Future<ProviderContainer> _pumpShellComponent(
+  WidgetTester tester, {
+  required Widget body,
+  required Widget drawer,
+  Widget? endDrawer,
+  _MockVoiceController? voiceController,
+  Size size = const Size(400, 800),
+  TargetPlatform platform = TargetPlatform.android,
+}) async {
+  final container = ProviderContainer(
+    overrides: [
+      if (voiceController != null)
+        voiceControllerProvider.overrideWithValue(voiceController),
+    ],
+  );
+  addTearDown(container.dispose);
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  final theme = buildAppTheme(AppBuiltinThemes.green.dark);
+  await tester.pumpWidget(
+    UncontrolledProviderScope(
+      container: container,
+      child: MaterialApp(
+        theme: theme.copyWith(platform: platform),
+        locale: const Locale('ja'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: MobileDrawerShell(
+          drawerWidth: 336,
+          endDrawerWidth: 320,
+          drawer: drawer,
+          endDrawer: endDrawer,
+          body: Scaffold(body: body),
+        ),
+      ),
+    ),
+  );
   await tester.pumpAndSettle();
   return container;
 }
 
-ScaffoldState _scaffoldState(WidgetTester tester) =>
-    tester.state<ScaffoldState>(find.byType(Scaffold).first);
+MobileDrawerShellState _drawerShellState(WidgetTester tester) =>
+    tester.state<MobileDrawerShellState>(find.byType(MobileDrawerShell).first);
+
+Widget _testDrawer(String label) =>
+    Drawer(width: 336, child: Center(child: Text(label)));
+
+Widget _testEndDrawer(String label) =>
+    Drawer(width: 320, child: Center(child: Text(label)));
+
+void _stubVoiceController(_MockVoiceController controller) {
+  when(() => controller.audioDevicesChanged)
+      .thenAnswer((_) => const Stream<void>.empty());
+  when(() => controller.inputLevelDb)
+      .thenAnswer((_) => const Stream<double>.empty());
+  when(() => controller.updateSettings(any())).thenAnswer((_) async {});
+  when(() => controller.updateBroadcastSettings(any()))
+      .thenAnswer((_) async {});
+  when(() => controller.setCameraEnabled(any())).thenAnswer((_) async {});
+  when(() => controller.switchCamera()).thenAnswer((_) async {});
+  when(() => controller.videoTrackFor(any())).thenReturn(null);
+  when(() => controller.watchStream(any())).thenAnswer((_) {});
+  when(() => controller.unwatchStream(any())).thenAnswer((_) {});
+  when(() => controller.minimizeStream(any())).thenAnswer((_) {});
+  when(() => controller.setStreamAudioMuted(any(), any()))
+      .thenAnswer((_) async {});
+  when(() => controller.setStreamAudioVolume(any(), any()))
+      .thenAnswer((_) async {});
+  when(() => controller.leave()).thenAnswer((_) async {});
+  when(() => controller.setMuted(any())).thenAnswer((_) async {});
+  when(() => controller.setDeafened(any())).thenAnswer((_) async {});
+  when(() => controller.setPttPressed(any())).thenAnswer((_) {});
+}
+
+ScrollPosition _horizontalScrollPosition(WidgetTester tester, Finder list) {
+  final scrollable = find.descendant(
+    of: list,
+    matching: find.byType(Scrollable),
+  );
+  return tester.state<ScrollableState>(scrollable.first).position;
+}
 
 void main() {
   setUpAll(() {
     registerFallbackValue(Direction.b);
+    registerFallbackValue(const AudioSettings());
+    registerFallbackValue(const BroadcastSettings());
+    registerFallbackValue(false);
+    registerFallbackValue('');
+    registerFallbackValue(0.0);
   });
 
   setUp(() {
@@ -154,12 +329,12 @@ void main() {
     final fixture = _Fixture();
     final container = await _pumpShell(tester, fixture: fixture);
 
-    expect(_scaffoldState(tester).isEndDrawerOpen, isFalse);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
 
     container.read(navProvider.notifier).openThread(_rootId);
     await tester.pumpAndSettle();
 
-    expect(_scaffoldState(tester).isEndDrawerOpen, isTrue);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
     expect(find.byType(ThreadPanel), findsOneWidget);
   });
 
@@ -168,14 +343,14 @@ void main() {
     final container = await _pumpShell(tester, fixture: fixture);
     container.read(navProvider.notifier).openThread(_rootId);
     await tester.pumpAndSettle();
-    expect(_scaffoldState(tester).isEndDrawerOpen, isTrue);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
 
     await tester.tap(
       find.byTooltip(lookupAppLocalizations(const Locale('ja')).commonClose),
     );
     await tester.pumpAndSettle();
 
-    expect(_scaffoldState(tester).isEndDrawerOpen, isFalse);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
     expect(container.read(navProvider).threadRootId, isNull);
   });
 
@@ -184,12 +359,12 @@ void main() {
     final container = await _pumpShell(tester, fixture: fixture);
     container.read(navProvider.notifier).openThread(_rootId);
     await tester.pumpAndSettle();
-    expect(_scaffoldState(tester).isEndDrawerOpen, isTrue);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
 
-    _scaffoldState(tester).closeEndDrawer();
+    _drawerShellState(tester).closeEndDrawer();
     await tester.pumpAndSettle();
 
-    expect(_scaffoldState(tester).isEndDrawerOpen, isFalse);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
     expect(container.read(navProvider).threadRootId, isNull);
   });
 
@@ -198,7 +373,7 @@ void main() {
     final container = await _pumpShell(tester, fixture: fixture);
     container.read(navProvider.notifier).openThread(_rootId);
     await tester.pumpAndSettle();
-    expect(_scaffoldState(tester).isEndDrawerOpen, isTrue);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
 
     final gesture = await tester.startGesture(
       tester.getCenter(find.byType(RightColumn)),
@@ -210,7 +385,7 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(_scaffoldState(tester).isEndDrawerOpen, isTrue);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
     expect(container.read(navProvider).threadRootId, _rootId);
     expect(find.byType(ThreadPanel), findsOneWidget);
   });
@@ -222,13 +397,13 @@ void main() {
       fixture: fixture,
       prepareThread: true,
     );
-    expect(_scaffoldState(tester).isEndDrawerOpen, isFalse);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
     expect(container.read(navProvider).threadRootId, isNull);
 
     container.read(navProvider.notifier).openThread(_rootId);
     await tester.pumpAndSettle();
 
-    expect(_scaffoldState(tester).isEndDrawerOpen, isTrue);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
     expect(container.read(navProvider).threadRootId, _rootId);
     expect(find.byType(ThreadPanel), findsOneWidget);
   });
@@ -238,12 +413,12 @@ void main() {
     final container = await _pumpShell(tester, fixture: fixture);
     container.read(navProvider.notifier).openThread(_rootId);
     await tester.pumpAndSettle();
-    expect(_scaffoldState(tester).isEndDrawerOpen, isTrue);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
 
     container.read(navProvider.notifier).openRoom(_otherRoomId);
     await tester.pumpAndSettle();
 
-    expect(_scaffoldState(tester).isEndDrawerOpen, isFalse);
+    expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
     expect(container.read(navProvider).threadRootId, isNull);
   });
 
@@ -261,6 +436,414 @@ void main() {
     expect(find.byType(RightColumn), findsOneWidget);
     expect(find.byType(ThreadPanel), findsOneWidget);
     expect(find.byType(Drawer), findsNothing);
-    expect(_scaffoldState(tester).isEndDrawerOpen, isFalse);
+    expect(find.byType(MobileDrawerShell), findsNothing);
+  });
+
+  group('横スクロール領域とドロワースワイプの競合', () {
+    testWidgets('StreamSelectorLayout 上の左右ドラッグはドロワーを開かず横スクロールする', (
+      tester,
+    ) async {
+      final fixture = _Fixture();
+      final voice = _MockVoiceController();
+      _stubVoiceController(voice);
+      final streams = [for (var i = 0; i < 4; i++) _voiceStream(i)];
+      await _pumpShell(
+        tester,
+        fixture: fixture,
+        view: MainView.voice,
+        callState: _voiceCallState(streams: streams),
+        voiceController: voice,
+      );
+
+      expect(find.byType(StreamSelectorLayout), findsOneWidget);
+      final list = find.descendant(
+        of: find.byType(StreamSelectorLayout),
+        matching: find.byType(ListView),
+      );
+      expect(list, findsOneWidget);
+      final rect = tester.getRect(list);
+      final position = _horizontalScrollPosition(tester, list);
+      final leftStart = Offset(rect.left + rect.width * 0.2, rect.center.dy);
+      final rightStart = Offset(rect.left + rect.width * 0.8, rect.center.dy);
+      expect(position.pixels, 0);
+
+      await tester.dragFrom(leftStart, const Offset(120, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      expect(position.pixels, 0);
+
+      await tester.dragFrom(rightStart, const Offset(-120, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      final firstScroll = position.pixels;
+      expect(firstScroll, greaterThan(0));
+
+      await tester.dragFrom(leftStart, const Offset(-80, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      final secondScroll = position.pixels;
+      expect(secondScroll, greaterThan(firstScroll));
+
+      await tester.dragFrom(rightStart, const Offset(80, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      expect(position.pixels, lessThan(secondScroll));
+    });
+
+    testWidgets('StreamBottomStrip 上の左右ドラッグはドロワーを開かず横スクロールする', (tester) async {
+      final fixture = _Fixture();
+      final voice = _MockVoiceController();
+      _stubVoiceController(voice);
+      final streams = [for (var i = 0; i < 4; i++) _voiceStream(i)];
+      await _pumpShell(
+        tester,
+        fixture: fixture,
+        view: MainView.voice,
+        callState: _voiceCallState(
+          streams: streams,
+          watched: {streams.first.streamId},
+          participants: _voiceParticipants(4),
+        ),
+        voiceController: voice,
+        settle: false,
+      );
+
+      expect(find.byType(StreamBottomStrip), findsOneWidget);
+      final list = find.descendant(
+        of: find.byType(StreamBottomStrip),
+        matching: find.byType(ListView),
+      );
+      expect(list, findsOneWidget);
+      final rect = tester.getRect(list);
+      final position = _horizontalScrollPosition(tester, list);
+      final leftStart = Offset(rect.left + rect.width * 0.2, rect.center.dy);
+      final rightStart = Offset(rect.left + rect.width * 0.8, rect.center.dy);
+      expect(position.pixels, 0);
+
+      // 配信プレビューの読み込みスピナーが回り続けるため pumpAndSettle は使わない。
+      Future<void> settleFrames() async {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      await tester.dragFrom(leftStart, const Offset(120, 0));
+      await settleFrames();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      expect(position.pixels, 0);
+
+      await tester.dragFrom(rightStart, const Offset(-120, 0));
+      await settleFrames();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      final firstScroll = position.pixels;
+      expect(firstScroll, greaterThan(0));
+
+      await tester.dragFrom(leftStart, const Offset(-80, 0));
+      await settleFrames();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      final secondScroll = position.pixels;
+      expect(secondScroll, greaterThan(firstScroll));
+
+      await tester.dragFrom(rightStart, const Offset(80, 0));
+      await settleFrames();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      expect(position.pixels, lessThan(secondScroll));
+    });
+
+    testWidgets('PendingAttachmentStrip 上のドラッグはドロワーを開かず横スクロールする', (
+      tester,
+    ) async {
+      final files = [
+        for (var i = 0; i < 6; i++)
+          PendingFile('file$i.txt', Uint8List.fromList(const [])),
+      ];
+      await _pumpShellComponent(
+        tester,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PendingAttachmentStrip(files: files, onRemove: (_) {}),
+            const Expanded(child: SizedBox()),
+          ],
+        ),
+        drawer: _testDrawer('left'),
+        endDrawer: _testEndDrawer('right'),
+      );
+
+      final strip = find.byType(PendingAttachmentStrip);
+      final rect = tester.getRect(strip);
+      final position = _horizontalScrollPosition(tester, strip);
+      final leftStart = Offset(rect.left + rect.width * 0.2, rect.center.dy);
+      final rightStart = Offset(rect.left + rect.width * 0.8, rect.center.dy);
+      expect(position.pixels, 0);
+
+      await tester.dragFrom(rightStart, const Offset(-150, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      final firstScroll = position.pixels;
+      expect(firstScroll, greaterThan(0));
+
+      await tester.dragFrom(leftStart, const Offset(80, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      expect(position.pixels, lessThan(firstScroll));
+    });
+
+    testWidgets('横スクロール領域外では左右の開始位置からスワイプしてドロワーを開閉できる', (tester) async {
+      final fixture = _Fixture();
+      await _pumpShell(tester, fixture: fixture);
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+
+      // 画面右寄りから右スワイプで左ドロワーを開く。
+      await tester.dragFrom(const Offset(250, 350), const Offset(220, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isTrue);
+      expect(find.byType(Drawer), findsOneWidget);
+
+      // 逆方向へスワイプして閉じる。
+      await tester.dragFrom(const Offset(150, 350), const Offset(-220, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+
+      // 画面左寄りから左スワイプで右ドロワーを開く。
+      await tester.dragFrom(const Offset(100, 350), const Offset(-220, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
+      expect(find.byType(RightColumn), findsOneWidget);
+
+      // 逆方向へスワイプして閉じる。
+      await tester.dragFrom(const Offset(150, 350), const Offset(220, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+    });
+
+    testWidgets('右ドロワーはスクリムタップと maybePop で閉じられる', (tester) async {
+      final fixture = _Fixture();
+      await _pumpShell(tester, fixture: fixture);
+
+      _drawerShellState(tester).openEndDrawer();
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
+      await tester.tapAt(const Offset(20, 350));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+
+      _drawerShellState(tester).openEndDrawer();
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).first,
+      );
+      final popped = await navigator.maybePop();
+      await tester.pumpAndSettle();
+      expect(popped, isTrue);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+    });
+
+    testWidgets('ボイス画面のヘッダーと参加者グリッドからスワイプしてドロワーを開ける', (tester) async {
+      final fixture = _Fixture();
+      final voice = _MockVoiceController();
+      _stubVoiceController(voice);
+      await _pumpShell(
+        tester,
+        fixture: fixture,
+        view: MainView.voice,
+        callState: _voiceCallState(streams: const []),
+        voiceController: voice,
+      );
+      expect(find.byType(ParticipantGrid), findsOneWidget);
+
+      await tester.dragFrom(const Offset(150, 36), const Offset(220, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isTrue);
+      await tester.dragFrom(const Offset(100, 350), const Offset(-220, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+
+      final gridRect = tester.getRect(find.byType(ParticipantGrid));
+      await tester.dragFrom(
+        Offset(gridRect.right - 40, gridRect.center.dy),
+        const Offset(-220, 0),
+      );
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
+    });
+
+    testWidgets('デスクトッププラットフォームでは横ドラッグで開かずボタン操作でのみ開閉できる', (tester) async {
+      final fixture = _Fixture();
+      await _pumpShell(
+        tester,
+        fixture: fixture,
+        platform: TargetPlatform.linux,
+        isDesktopPlatform: true,
+      );
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+
+      await tester.dragFrom(const Offset(250, 350), const Offset(220, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      await tester.dragFrom(const Offset(100, 350), const Offset(-180, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+
+      await tester.tap(find.byIcon(Icons.menu));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isTrue);
+      await tester.tapAt(const Offset(380, 350));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      await tester.tap(find.byTooltip(l10n.chatMembers));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
+      await tester.tapAt(const Offset(20, 350));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+    });
+
+    testWidgets('endDrawer が途中で null になると即座に閉じてヒストリーエントリも外す', (tester) async {
+      final showEnd = ValueNotifier(true);
+      addTearDown(showEnd.dispose);
+      var dismissed = 0;
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final theme = buildAppTheme(AppBuiltinThemes.green.dark);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: theme,
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ValueListenableBuilder<bool>(
+              valueListenable: showEnd,
+              builder: (context, show, _) => MobileDrawerShell(
+                drawerWidth: 336,
+                endDrawerWidth: 320,
+                drawer: _testDrawer('left'),
+                endDrawer: show ? _testEndDrawer('right') : null,
+                onEndDrawerDismissed: () => dismissed++,
+                body: const Scaffold(body: SizedBox.expand()),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      _drawerShellState(tester).openEndDrawer();
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
+
+      showEnd.value = false;
+      await tester.pump();
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+      expect(find.text('right'), findsNothing);
+      await tester.pumpAndSettle();
+      expect(dismissed, 1);
+
+      final navigator = tester.state<NavigatorState>(
+        find.byType(Navigator).first,
+      );
+      expect(await navigator.maybePop(), isFalse);
+    });
+
+    testWidgets('PttButton を長押ししながら横にドラッグしてもドロワーが開かず押下状態が維持される', (
+      tester,
+    ) async {
+      final controller = _MockVoiceController();
+      when(() => controller.setPttPressed(any())).thenAnswer((_) {});
+      await _pumpShellComponent(
+        tester,
+        body: const Center(
+          child: SizedBox(width: 360, child: PttButton(pressed: false)),
+        ),
+        drawer: _testDrawer('left'),
+        endDrawer: _testEndDrawer('right'),
+        voiceController: controller,
+      );
+
+      final rect = tester.getRect(find.byType(PttButton));
+      final gesture = await tester.startGesture(rect.center);
+      await tester.pump();
+      verify(() => controller.setPttPressed(true)).called(1);
+
+      await gesture.moveBy(const Offset(120, 0));
+      await tester.pump();
+      await gesture.moveBy(const Offset(-80, 0));
+      await tester.pump();
+      verifyNever(() => controller.setPttPressed(false));
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+
+      await gesture.up();
+      await tester.pumpAndSettle();
+      verify(() => controller.setPttPressed(false)).called(1);
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+    });
+
+    testWidgets('片側のドロワーが開いているときに反対側を開くと切り替わる', (tester) async {
+      final fixture = _Fixture();
+      await _pumpShell(tester, fixture: fixture);
+
+      _drawerShellState(tester).openDrawer();
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isTrue);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+
+      _drawerShellState(tester).openEndDrawer();
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isFalse);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
+
+      _drawerShellState(tester).openDrawer();
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isTrue);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+    });
+
+    testWidgets('StreamSelectorLayout で配信が 1 本のみでスクロール不要な場合はドロワースワイプが通る', (
+      tester,
+    ) async {
+      final fixture = _Fixture();
+      final voice = _MockVoiceController();
+      _stubVoiceController(voice);
+      await _pumpShell(
+        tester,
+        fixture: fixture,
+        view: MainView.voice,
+        callState: _voiceCallState(streams: [_voiceStream(0)]),
+        voiceController: voice,
+      );
+
+      final list = find.descendant(
+        of: find.byType(StreamSelectorLayout),
+        matching: find.byType(ListView),
+      );
+      final position = _horizontalScrollPosition(tester, list);
+      expect(position.maxScrollExtent, 0);
+      final rect = tester.getRect(list);
+
+      await tester.dragFrom(rect.center, const Offset(220, 0));
+      await tester.pumpAndSettle();
+      expect(_drawerShellState(tester).isDrawerOpen, isTrue);
+    });
   });
 }
