@@ -807,6 +807,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatChooseSaveLocation => '保存先を選択';
 
   @override
+  String get chatSavingFile => '保存中…';
+
+  @override
   String chatSavedFile(String name) {
     return '保存しました: $name';
   }
@@ -821,6 +824,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatAttachmentRetry => '再試行';
+
+  @override
+  String get chatImagePreviewMenu => 'メニュー';
+
+  @override
+  String get chatPendingPreviewRemove => 'この添付を削除';
+
+  @override
+  String get chatPendingPreviewPrevious => '前の画像';
+
+  @override
+  String get chatPendingPreviewNext => '次の画像';
 
   @override
   String get chatImageLoadButton => '表示する';

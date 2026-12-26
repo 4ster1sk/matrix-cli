@@ -56,10 +56,12 @@ class PendingAttachmentStrip extends StatelessWidget {
     super.key,
     required this.files,
     required this.onRemove,
+    this.onTapImage,
   });
 
   final List<PendingFile> files;
   final ValueChanged<PendingFile> onRemove;
+  final ValueChanged<PendingFile>? onTapImage;
 
   @override
   Widget build(BuildContext context) {
@@ -76,6 +78,7 @@ class PendingAttachmentStrip extends StatelessWidget {
                 index: i,
                 file: files[i],
                 onRemove: () => onRemove(files[i]),
+                onTap: onTapImage == null ? null : () => onTapImage!(files[i]),
               ),
             ],
           ],
@@ -95,11 +98,13 @@ class PendingAttachmentTile extends StatelessWidget {
     required this.file,
     required this.onRemove,
     this.index,
+    this.onTap,
   });
 
   final PendingFile file;
   final VoidCallback onRemove;
   final int? index;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -112,13 +117,12 @@ class PendingAttachmentTile extends StatelessWidget {
         color: colors.textMuted,
       ),
     );
-    return Semantics(
-      label: file.name,
-      child: SizedBox.square(
-        dimension: 72,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
+    return SizedBox.square(
+      dimension: 72,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _wrapPreviewTap(
             DecoratedBox(
               decoration: BoxDecoration(
                 color: colors.cardRaised,
@@ -139,26 +143,45 @@ class PendingAttachmentTile extends StatelessWidget {
                     )
                   : fallback,
             ),
-            IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: MvRadius.brMd,
-                  border: Border.all(color: colors.borderStrong),
-                ),
+          ),
+          IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: MvRadius.brMd,
+                border: Border.all(color: colors.borderStrong),
               ),
             ),
-            Positioned(
-              top: 4,
-              right: 4,
-              child: _RemoveAttachmentButton(
-                buttonKey: index != null
-                    ? Key('composer.pendingAttachment.remove.$index')
-                    : null,
-                onTap: onRemove,
-              ),
+          ),
+          Positioned(
+            top: 4,
+            right: 4,
+            child: _RemoveAttachmentButton(
+              buttonKey: index != null
+                  ? Key('composer.pendingAttachment.remove.$index')
+                  : null,
+              onTap: onRemove,
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _wrapPreviewTap(Widget child) {
+    final onTap = this.onTap;
+    if (!isPreviewableImageName(file.name) || onTap == null) {
+      return Semantics(label: file.name, child: child);
+    }
+    return Semantics(
+      key: index != null ? Key('composer.pendingAttachment.tile.$index') : null,
+      button: true,
+      label: file.name,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: child,
       ),
     );
   }

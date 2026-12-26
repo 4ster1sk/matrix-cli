@@ -1495,6 +1495,12 @@ abstract class AppLocalizations {
   /// **'保存先を選択'**
   String get chatChooseSaveLocation;
 
+  /// No description provided for @chatSavingFile.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存中…'**
+  String get chatSavingFile;
+
   /// 添付ファイルの保存成功
   ///
   /// In ja, this message translates to:
@@ -1518,6 +1524,30 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'再試行'**
   String get chatAttachmentRetry;
+
+  /// No description provided for @chatImagePreviewMenu.
+  ///
+  /// In ja, this message translates to:
+  /// **'メニュー'**
+  String get chatImagePreviewMenu;
+
+  /// No description provided for @chatPendingPreviewRemove.
+  ///
+  /// In ja, this message translates to:
+  /// **'この添付を削除'**
+  String get chatPendingPreviewRemove;
+
+  /// No description provided for @chatPendingPreviewPrevious.
+  ///
+  /// In ja, this message translates to:
+  /// **'前の画像'**
+  String get chatPendingPreviewPrevious;
+
+  /// No description provided for @chatPendingPreviewNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'次の画像'**
+  String get chatPendingPreviewNext;
 
   /// No description provided for @chatImageLoadButton.
   ///
