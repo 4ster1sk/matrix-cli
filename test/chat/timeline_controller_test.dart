@@ -300,6 +300,45 @@ void main() {
         [r'$2', r'$1'],
       );
     });
+
+    test('スレッド返信を含むイベントでも List<Event> として正しくスナップショット固定される', () {
+      Event threadReply(String id, String rootId, String body, int ts) =>
+          Event.fromJson({
+            'event_id': id,
+            'type': EventTypes.Message,
+            'content': {
+              'msgtype': 'm.text',
+              'body': body,
+              'm.relates_to': {
+                'rel_type': RelationshipTypes.thread,
+                'event_id': rootId,
+              },
+            },
+            'sender': '@alice:example.org',
+            'origin_server_ts': ts,
+          }, room);
+
+      final mutableEvents = <Event>[
+        threadReply(r'$reply2', r'$root', 'reply 2', 3000),
+        threadReply(r'$reply1', r'$root', 'reply 1', 2000),
+        textEvent(r'$root', 'root', ts: 1000),
+      ];
+      when(() => timeline.events).thenReturn(mutableEvents);
+
+      final data = TimelineData(timeline: timeline, version: 1);
+      final replies = data.threadReplies[r'$root'];
+      expect(replies, isA<List<Event>>());
+      expect(replies!.map((e) => e.eventId), [r'$reply1', r'$reply2']);
+
+      mutableEvents.insert(
+        0,
+        threadReply(r'$reply3', r'$root', 'reply 3', 4000),
+      );
+      expect(data.threadReplies[r'$root']!.map((e) => e.eventId), [
+        r'$reply1',
+        r'$reply2',
+      ]);
+    });
   });
 
   group('TimelineEntranceTracker', () {

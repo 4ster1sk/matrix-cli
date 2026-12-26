@@ -80,7 +80,7 @@ class TimelineData {
   }) {
     final oldestFirst = timeline.events.reversed.toList(growable: false);
     final presence = callPresenceChangesOf(oldestFirst);
-    callPresence = Map.unmodifiable(presence);
+    callPresence = Map<String, CallPresenceChange>.unmodifiable(presence);
 
     final visible = <GroupableItem<Event>>[];
     final threads = <String, List<Event>>{};
@@ -93,11 +93,11 @@ class TimelineData {
         threads.putIfAbsent(e.relationshipEventId!, () => []).add(e);
       }
     }
-    rows = List.unmodifiable(groupMessages(visible));
-    reversedRows = List.unmodifiable(rows.reversed);
-    threadReplies = Map.unmodifiable({
+    rows = List<TimelineRow<Event>>.unmodifiable(groupMessages(visible));
+    reversedRows = List<TimelineRow<Event>>.unmodifiable(rows.reversed);
+    threadReplies = Map<String, List<Event>>.unmodifiable({
       for (final entry in threads.entries)
-        entry.key: List.unmodifiable(entry.value),
+        entry.key: List<Event>.unmodifiable(entry.value),
     });
   }
 
