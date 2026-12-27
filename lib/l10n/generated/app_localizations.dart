@@ -2491,12 +2491,6 @@ abstract class AppLocalizations {
   /// **'{count}人が参加中'**
   String voiceParticipantsActive(int count);
 
-  /// No description provided for @voiceMembers.
-  ///
-  /// In ja, this message translates to:
-  /// **'メンバー'**
-  String get voiceMembers;
-
   /// 配信一覧の見出し
   ///
   /// In ja, this message translates to:

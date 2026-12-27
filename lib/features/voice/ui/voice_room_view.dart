@@ -11,8 +11,8 @@ import 'package:matrix/matrix.dart';
 import '../../../app/l10n.dart';
 import '../../../app/responsive.dart';
 import '../../../app/theme.dart';
-import '../../../app/widgets/mv_card.dart';
 import '../../../core/client_manager.dart';
+import '../../chat/members_toggle.dart';
 import '../audio_settings.dart';
 import '../broadcast_settings.dart';
 import '../voice_models.dart';
@@ -55,6 +55,7 @@ class VoiceRoomView extends ConsumerWidget {
     final broadcastSettings =
         ref.watch(broadcastSettingsProvider).value ?? const BroadcastSettings();
     final ptt = audioSettings.inputMode == VoiceInputMode.pushToTalk;
+    final isDesktop = ref.watch(isDesktopPlatformProvider);
     final l10n = context.l10n;
 
     final streams = joined ? call.videoStreams : const <VoiceVideoStream>[];
@@ -138,13 +139,9 @@ class VoiceRoomView extends ConsumerWidget {
                   ),
                 ),
                 VoiceChatButton(room: room, compact: compact),
-                if (onOpenMembers != null) ...[
+                if (isDesktop) ...[
                   const SizedBox(width: 6),
-                  MvRoundButton(
-                    icon: Icons.group_outlined,
-                    tooltip: l10n.voiceMembers,
-                    onPressed: onOpenMembers,
-                  ),
+                  MembersToggle(onOpenMembers: compact ? onOpenMembers : null),
                 ],
               ],
             ),

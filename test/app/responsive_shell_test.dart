@@ -17,6 +17,7 @@ import 'package:sardry/app/responsive.dart';
 import 'package:sardry/app/responsive_shell.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/chat/members_toggle.dart';
 import 'package:sardry/features/chat/pending_attachment_strip.dart';
 import 'package:sardry/features/chat/pending_file.dart';
 import 'package:sardry/features/chat/thread_panel.dart';
@@ -26,6 +27,7 @@ import 'package:sardry/features/voice/broadcast_settings.dart';
 import 'package:sardry/features/voice/ui/participant_grid.dart';
 import 'package:sardry/features/voice/ui/stream_bottom_strip.dart';
 import 'package:sardry/features/voice/ui/stream_selector_layout.dart';
+import 'package:sardry/features/voice/ui/voice_chat_side_pane.dart';
 import 'package:sardry/features/voice/ui/voice_room_controls.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
 import 'package:sardry/features/voice/voice_models.dart';
@@ -844,6 +846,142 @@ void main() {
       await tester.dragFrom(rect.center, const Offset(220, 0));
       await tester.pumpAndSettle();
       expect(_drawerShellState(tester).isDrawerOpen, isTrue);
+    });
+  });
+
+  group('ボイス画面のメンバー一覧トグル', () {
+    testWidgets('デスクトップのボイス画面ではヘッダーのボタンで右カラムを開閉できる', (tester) async {
+      final fixture = _Fixture();
+      final voice = _MockVoiceController();
+      _stubVoiceController(voice);
+      await _pumpShell(
+        tester,
+        fixture: fixture,
+        size: const Size(1200, 800),
+        view: MainView.voice,
+        voiceController: voice,
+        isDesktopPlatform: true,
+        platform: TargetPlatform.linux,
+      );
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+
+      expect(find.byType(MembersToggle), findsOneWidget);
+      // テキストチャットのメンバー一覧の開閉状態を継承して初期表示では開いている。
+      expect(find.byType(RightColumn), findsOneWidget);
+
+      await tester.tap(find.byTooltip(l10n.chatMembers));
+      await tester.pumpAndSettle();
+      expect(find.byType(RightColumn), findsNothing);
+
+      await tester.tap(find.byTooltip(l10n.chatMembers));
+      await tester.pumpAndSettle();
+      expect(find.byType(RightColumn), findsOneWidget);
+    });
+
+    testWidgets('デスクトップのボイス画面ではチャットサイドペインを優先して右カラムを隠す', (tester) async {
+      final fixture = _Fixture();
+      final voice = _MockVoiceController();
+      _stubVoiceController(voice);
+      final container = await _pumpShell(
+        tester,
+        fixture: fixture,
+        size: const Size(1200, 800),
+        view: MainView.voice,
+        voiceController: voice,
+        isDesktopPlatform: true,
+        platform: TargetPlatform.linux,
+      );
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      expect(find.byType(RightColumn), findsOneWidget);
+
+      container.read(navProvider.notifier).toggleVoiceChatPane();
+      await tester.pumpAndSettle();
+      expect(find.byType(VoiceChatSidePane), findsOneWidget);
+      expect(find.byType(RightColumn), findsNothing);
+
+      // ペインを閉じれば、チャットで開いていたメンバー一覧が戻る。
+      container.read(navProvider.notifier).setVoiceChatPane(false);
+      await tester.pumpAndSettle();
+      expect(find.byType(VoiceChatSidePane), findsNothing);
+      expect(find.byType(RightColumn), findsOneWidget);
+
+      // ペイン表示中にメンバーボタンを押すとペインが閉じて右カラムが出る。
+      container.read(navProvider.notifier).toggleVoiceChatPane();
+      await tester.pumpAndSettle();
+      expect(find.byType(VoiceChatSidePane), findsOneWidget);
+      await tester.tap(find.byTooltip(l10n.chatMembers));
+      await tester.pumpAndSettle();
+      expect(find.byType(RightColumn), findsOneWidget);
+      expect(find.byType(VoiceChatSidePane), findsNothing);
+    });
+
+    testWidgets('メンバー一覧の開閉状態がボイス画面とテキストチャットで共有される', (tester) async {
+      final fixture = _Fixture();
+      final voice = _MockVoiceController();
+      _stubVoiceController(voice);
+      final container = await _pumpShell(
+        tester,
+        fixture: fixture,
+        size: const Size(1200, 800),
+        view: MainView.voice,
+        voiceController: voice,
+        isDesktopPlatform: true,
+        platform: TargetPlatform.linux,
+      );
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      expect(find.byType(RightColumn), findsOneWidget);
+
+      await tester.tap(find.byTooltip(l10n.chatMembers));
+      await tester.pumpAndSettle();
+      expect(find.byType(RightColumn), findsNothing);
+
+      final notifier = container.read(navProvider.notifier);
+      notifier.setMainView(MainView.chat);
+      await tester.pumpAndSettle();
+      expect(find.byType(RightColumn), findsNothing);
+
+      notifier.setMainView(MainView.voice);
+      await tester.pumpAndSettle();
+      expect(find.byType(RightColumn), findsNothing);
+    });
+
+    testWidgets('モバイルのボイス画面ではヘッダーにメンバーボタンを出さない', (tester) async {
+      final fixture = _Fixture();
+      final voice = _MockVoiceController();
+      _stubVoiceController(voice);
+      await _pumpShell(
+        tester,
+        fixture: fixture,
+        view: MainView.voice,
+        voiceController: voice,
+      );
+
+      expect(find.byType(MembersToggle), findsNothing);
+      expect(find.byIcon(Icons.group_outlined), findsNothing);
+    });
+
+    testWidgets('狭いデスクトッププラットフォームのボイス画面ではボタンで右ドロワーを開ける', (tester) async {
+      final fixture = _Fixture();
+      final voice = _MockVoiceController();
+      _stubVoiceController(voice);
+      await _pumpShell(
+        tester,
+        fixture: fixture,
+        view: MainView.voice,
+        voiceController: voice,
+        isDesktopPlatform: true,
+        platform: TargetPlatform.linux,
+      );
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+
+      expect(find.byType(MembersToggle), findsOneWidget);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+
+      await tester.tap(find.byTooltip(l10n.chatMembers));
+      await tester.pumpAndSettle();
+
+      expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
+      expect(find.byType(RightColumn), findsOneWidget);
     });
   });
 }
