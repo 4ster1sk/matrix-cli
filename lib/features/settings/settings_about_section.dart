@@ -15,6 +15,7 @@ import '../chat/attachments.dart';
 import '../update/update_banner.dart';
 import '../update/update_checker.dart';
 import '../update/update_providers.dart';
+import 'settings_crash_logs_card.dart';
 
 class SettingsAboutSection extends ConsumerStatefulWidget {
   const SettingsAboutSection({super.key});
@@ -150,6 +151,8 @@ class _SettingsAboutSectionState extends ConsumerState<SettingsAboutSection> {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        const SettingsCrashLogsCard(),
         const SizedBox(height: 16),
         Text(l10n.settingsAboutLicense, style: const TextStyle(fontSize: 13)),
         const SizedBox(height: 4),

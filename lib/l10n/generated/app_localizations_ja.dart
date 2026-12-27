@@ -2325,4 +2325,122 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsThemeEditorPreviewMessage2 => 'ここにメッセージが表示されます';
+
+  @override
+  String get settingsCrashLogsTitle => 'クラッシュログ';
+
+  @override
+  String get settingsCrashLogsDescription =>
+      'アプリがクラッシュしたときの診断ログを端末内に保存します。トークンなどの機密情報は自動でマスクされます。';
+
+  @override
+  String get settingsCrashLogsStatusDisabled => '無効';
+
+  @override
+  String settingsCrashLogsStatusDisabledWithLogs(int count) {
+    return '無効（保存済みのログ: $count 件）';
+  }
+
+  @override
+  String get settingsCrashLogsStatusEnabledNoLogs => '有効（保存されたログはありません）';
+
+  @override
+  String settingsCrashLogsStatusEnabledWithLogs(int count) {
+    return '有効（保存済みのログ: $count 件）';
+  }
+
+  @override
+  String get settingsCrashLogsView => 'ログを確認';
+
+  @override
+  String get settingsCrashLogsOpenFolder => 'フォルダを開く';
+
+  @override
+  String get settingsCrashLogsDeleteAll => 'すべて削除';
+
+  @override
+  String get settingsCrashLogsDeleteAllConfirmTitle => 'クラッシュログをすべて削除しますか？';
+
+  @override
+  String get settingsCrashLogsDeleteAllConfirmBody =>
+      '保存されているクラッシュログをすべて削除します。この操作は取り消せません。';
+
+  @override
+  String get settingsCrashLogsDeleteAllConfirmAction => '削除する';
+
+  @override
+  String get settingsCrashLogsDeletedAll => 'すべてのクラッシュログを削除しました';
+
+  @override
+  String settingsCrashLogsDeleteAllFailed(String error) {
+    return 'クラッシュログを削除できませんでした: $error';
+  }
+
+  @override
+  String settingsCrashLogsOpenFolderFailed(String error) {
+    return 'フォルダを開けませんでした: $error';
+  }
+
+  @override
+  String get settingsCrashLogsPageTitle => 'クラッシュログ';
+
+  @override
+  String get settingsCrashLogsEmpty => '保存されているクラッシュログはありません';
+
+  @override
+  String settingsCrashLogsLoadFailed(String error) {
+    return 'クラッシュログを読み込めませんでした: $error';
+  }
+
+  @override
+  String get settingsCrashLogsRetry => '再読み込み';
+
+  @override
+  String settingsCrashLogsReadFailed(String error) {
+    return 'クラッシュログを開けませんでした: $error';
+  }
+
+  @override
+  String get settingsCrashLogsCopy => 'コピー';
+
+  @override
+  String get settingsCrashLogsCopied => 'クラッシュログをコピーしました';
+
+  @override
+  String get settingsCrashLogsSave => 'ファイルに保存';
+
+  @override
+  String get settingsCrashLogsExportDialogTitle => 'クラッシュログを保存';
+
+  @override
+  String settingsCrashLogsExported(String fileName) {
+    return '$fileName を保存しました';
+  }
+
+  @override
+  String settingsCrashLogsExportFailed(String error) {
+    return '保存に失敗しました: $error';
+  }
+
+  @override
+  String get settingsCrashLogsDelete => '削除';
+
+  @override
+  String settingsCrashLogsDeleted(String fileName) {
+    return '$fileName を削除しました';
+  }
+
+  @override
+  String settingsCrashLogsDeleteFailed(String error) {
+    return '削除できませんでした: $error';
+  }
+
+  @override
+  String get settingsCrashLogsPreviewPlaceholder => '一覧からログを選択してください';
+
+  @override
+  String get settingsCrashLogsLoading => '読み込んでいます…';
+
+  @override
+  String get settingsCrashLogsDetailTitle => 'ログの詳細';
 }

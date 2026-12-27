@@ -2,6 +2,7 @@
 
 #include <flutter_linux/flutter_linux.h>
 
+#include "crash_handler.h"
 #include "flutter/generated_plugin_registrant.h"
 
 #ifndef APPLICATION_ID
@@ -19,6 +20,8 @@ struct _MyApplication {
   GtkWindow* window;
   // Channel used by the Dart side to report that the application is quitting.
   FlMethodChannel* lifecycle_channel;
+  // Channel used by the Dart side to configure the native crash log handler.
+  FlMethodChannel* crash_logger_channel;
   // Set while the Dart side is shutting down; further activates are ignored so
   // that the hidden window is not shown again during the shutdown wait.
   gboolean quitting;
@@ -51,6 +54,40 @@ static void lifecycle_method_call_cb(FlMethodChannel*,
   MyApplication* self = MY_APPLICATION(user_data);
   if (g_strcmp0(fl_method_call_get_name(method_call), "setQuitting") == 0) {
     self->quitting = TRUE;
+    fl_method_call_respond_success(method_call, nullptr, nullptr);
+    return;
+  }
+  fl_method_call_respond_not_implemented(method_call, nullptr);
+}
+
+// Implements the crash_logger channel. The Dart side sends {enabled, directory,
+// appInfo} to keep the native crash handler in sync.
+static void crash_logger_method_call_cb(FlMethodChannel*,
+                                        FlMethodCall* method_call,
+                                        gpointer) {
+  if (g_strcmp0(fl_method_call_get_name(method_call), "configure") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    bool enabled = false;
+    const char* directory = nullptr;
+    const char* app_info = nullptr;
+    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+      FlValue* enabled_value = fl_value_lookup_string(args, "enabled");
+      if (enabled_value != nullptr &&
+          fl_value_get_type(enabled_value) == FL_VALUE_TYPE_BOOL) {
+        enabled = fl_value_get_bool(enabled_value);
+      }
+      FlValue* directory_value = fl_value_lookup_string(args, "directory");
+      if (directory_value != nullptr &&
+          fl_value_get_type(directory_value) == FL_VALUE_TYPE_STRING) {
+        directory = fl_value_get_string(directory_value);
+      }
+      FlValue* app_info_value = fl_value_lookup_string(args, "appInfo");
+      if (app_info_value != nullptr &&
+          fl_value_get_type(app_info_value) == FL_VALUE_TYPE_STRING) {
+        app_info = fl_value_get_string(app_info_value);
+      }
+    }
+    crash_handler_configure(enabled, directory, app_info);
     fl_method_call_respond_success(method_call, nullptr, nullptr);
     return;
   }
@@ -156,6 +193,13 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(
       self->lifecycle_channel, lifecycle_method_call_cb, self, nullptr);
 
+  g_clear_object(&self->crash_logger_channel);
+  self->crash_logger_channel =
+      fl_method_channel_new(messenger, "com.tomadoi.app.sardry/crash_logger",
+                            FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->crash_logger_channel, crash_logger_method_call_cb, self, nullptr);
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -202,6 +246,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_object(&self->lifecycle_channel);
+  g_clear_object(&self->crash_logger_channel);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }

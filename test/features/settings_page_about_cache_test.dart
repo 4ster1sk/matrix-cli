@@ -1,23 +1,156 @@
 // 設定画面のこのアプリについて節（キャッシュ使用量とクリア）の Widget テスト。
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/responsive.dart';
 import 'package:sardry/core/app_cache.dart';
+import 'package:sardry/core/crash_log_settings.dart';
+import 'package:sardry/core/crash_log_store.dart';
+import 'package:sardry/core/crash_logger.dart';
+import 'package:sardry/features/settings/crash_logs_page.dart';
 import 'package:sardry/features/settings/settings_about_section.dart';
 import 'package:sardry/features/update/build_info.dart';
 import 'package:sardry/features/update/update_providers.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockAppCache extends Mock implements AppCache {}
+
+class _FakeCrashLogger extends CrashLogger {
+  _FakeCrashLogger()
+    : super(supportDirectoryProvider: () async => Directory.systemTemp);
+
+  final List<bool> calls = [];
+  bool current = false;
+
+  @override
+  bool get enabled => current;
+
+  @override
+  Future<void> setEnabled(bool enabled) async {
+    current = enabled;
+    calls.add(enabled);
+  }
+}
+
+class _RecordingCrashLogFilePicker implements CrashLogFilePicker {
+  String? dialogTitle;
+  String? fileName;
+  String? mimeType;
+  Uint8List? bytes;
+
+  @override
+  Future<bool> saveFile({
+    required String dialogTitle,
+    required String fileName,
+    required Uint8List bytes,
+    required String mimeType,
+  }) async {
+    this.dialogTitle = dialogTitle;
+    this.fileName = fileName;
+    this.bytes = bytes;
+    this.mimeType = mimeType;
+    return true;
+  }
+}
+
+class _EmptyCrashLogStore extends CrashLogStore {
+  @override
+  Future<List<CrashLogEntry>> listLogs() async => const [];
+
+  @override
+  Future<bool> openDirectory() async => false;
+}
+
+class _FailingListCrashLogStore extends CrashLogStore {
+  @override
+  Future<List<CrashLogEntry>> listLogs() async =>
+      throw StateError('list failed');
+}
+
+class _FailingReadCrashLogStore extends CrashLogStore {
+  _FailingReadCrashLogStore(this.entry);
+
+  final CrashLogEntry entry;
+
+  @override
+  Future<List<CrashLogEntry>> listLogs() async => [entry];
+
+  @override
+  Future<String> readLog(CrashLogEntry entry) async =>
+      throw StateError('read failed');
+}
+
+class _CompleterReadCrashLogStore extends CrashLogStore {
+  _CompleterReadCrashLogStore(this.entries, this.readers);
+
+  final List<CrashLogEntry> entries;
+  final Map<String, Completer<String>> readers;
+
+  @override
+  Future<List<CrashLogEntry>> listLogs() async => entries;
+
+  @override
+  Future<String> readLog(CrashLogEntry entry) => readers[entry.path]!.future;
+}
+
+class _ControlledDeleteCrashLogStore extends CrashLogStore {
+  _ControlledDeleteCrashLogStore(this.entry, this.gate);
+
+  final CrashLogEntry entry;
+  final Completer<void> gate;
+  int deleteAllCalls = 0;
+
+  @override
+  Future<List<CrashLogEntry>> listLogs() async => [entry];
+
+  @override
+  Future<void> deleteAllLogs() async {
+    deleteAllCalls++;
+    await gate.future;
+  }
+}
+
+Future<Directory> _tempSupportDir() async {
+  final dir = Directory.systemTemp.createTempSync('sardry_settings_crash_');
+  addTearDown(() async {
+    if (dir.existsSync()) dir.deleteSync(recursive: true);
+  });
+  return dir;
+}
+
+Future<void> _writeCrashLog(
+  Directory support,
+  String name,
+  String content,
+) async {
+  final crashDir = Directory('${support.path}/crash_logs');
+  crashDir.createSync(recursive: true);
+  File('${crashDir.path}/$name').writeAsStringSync(content);
+}
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
 
-  Future<void> pumpAbout(WidgetTester tester, AppCache cache) async {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  Future<void> pumpAbout(
+    WidgetTester tester,
+    AppCache cache, {
+    CrashLogStore? crashStore,
+    CrashLogger? crashLogger,
+    List<Override> overrides = const [],
+  }) async {
     final container = ProviderContainer(
       overrides: [
         appCacheProvider.overrideWithValue(cache),
@@ -25,6 +158,13 @@ void main() {
         updateSettingsProvider.overrideWithBuild(
           (ref, notifier) async => const UpdateSettings(),
         ),
+        crashLogStoreProvider.overrideWithValue(
+          crashStore ?? _EmptyCrashLogStore(),
+        ),
+        crashLoggerProvider.overrideWithValue(
+          crashLogger ?? _FakeCrashLogger(),
+        ),
+        ...overrides,
       ],
     );
     addTearDown(container.dispose);
@@ -173,5 +313,475 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(l10n.settingsAboutCacheUsageUncalculated), findsOneWidget);
+  });
+
+  group('クラッシュログ', () {
+    testWidgets('既定は OFF で、Switch を切り替えると永続化されロガーへ反映される', (tester) async {
+      final cache = _MockAppCache();
+      final logger = _FakeCrashLogger();
+      await pumpAbout(tester, cache, crashLogger: logger);
+
+      final toggle = find.byKey(const Key('settings.crashLogs.enabled'));
+      expect(toggle, findsOneWidget);
+      expect(tester.widget<Switch>(toggle).value, isFalse);
+      expect(find.text(l10n.settingsCrashLogsStatusDisabled), findsOneWidget);
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(toggle).value, isTrue);
+      expect(logger.calls, [true]);
+      expect(
+        find.text(l10n.settingsCrashLogsStatusEnabledNoLogs),
+        findsOneWidget,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      expect(jsonDecode(prefs.getString(crashLogSettingsPrefsKey)!), {
+        'enabled': true,
+      });
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(toggle).value, isFalse);
+      expect(logger.calls, [true, false]);
+    });
+
+    testWidgets('過去ログがあると状態表示とボタンが有効になり、確認後に全削除できる', (tester) async {
+      final support = await _tempSupportDir();
+      await _writeCrashLog(
+        support,
+        'crash_20260101_000000_000_flutter.log',
+        'Authorization: Bearer SecretToken123456',
+      );
+      await _writeCrashLog(support, 'keep.txt', 'keep');
+      final cache = _MockAppCache();
+      final logger = _FakeCrashLogger();
+      final store = CrashLogStore(
+        supportDirectoryProvider: () async => support,
+      );
+      await pumpAbout(
+        tester,
+        cache,
+        crashStore: store,
+        crashLogger: logger,
+        overrides: [isDesktopPlatformProvider.overrideWithValue(true)],
+      );
+
+      expect(
+        find.text(l10n.settingsCrashLogsStatusDisabledWithLogs(1)),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.byKey(const Key('settings.crashLogs.view')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.byKey(const Key('settings.crashLogs.openFolder')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.byKey(const Key('settings.crashLogs.deleteAll')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+
+      await tester.tap(find.byKey(const Key('settings.crashLogs.deleteAll')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n.settingsCrashLogsDeleteAllConfirmTitle),
+        findsOneWidget,
+      );
+      await tester.tap(find.text(l10n.commonCancel));
+      await tester.pumpAndSettle();
+      expect(
+        File('${support.path}/crash_logs/crash_20260101_000000_000_flutter.log')
+            .existsSync(),
+        isTrue,
+      );
+
+      await tester.tap(find.byKey(const Key('settings.crashLogs.deleteAll')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.settingsCrashLogsDeleteAllConfirmAction));
+      await tester.pumpAndSettle();
+      expect(
+        File('${support.path}/crash_logs/crash_20260101_000000_000_flutter.log')
+            .existsSync(),
+        isFalse,
+      );
+      expect(File('${support.path}/crash_logs/keep.txt').existsSync(), isTrue);
+      expect(find.text(l10n.settingsCrashLogsStatusDisabled), findsOneWidget);
+      expect(find.text(l10n.settingsCrashLogsDeletedAll), findsOneWidget);
+    });
+
+    testWidgets('フォルダを開くボタンはデスクトップ以外では表示しない', (tester) async {
+      final support = await _tempSupportDir();
+      final cache = _MockAppCache();
+      final logger = _FakeCrashLogger();
+      final store = CrashLogStore(
+        supportDirectoryProvider: () async => support,
+      );
+      SharedPreferences.setMockInitialValues({
+        crashLogSettingsPrefsKey: jsonEncode({'enabled': true}),
+      });
+      await pumpAbout(
+        tester,
+        cache,
+        crashStore: store,
+        crashLogger: logger,
+        overrides: [isDesktopPlatformProvider.overrideWithValue(false)],
+      );
+      expect(
+        find.byKey(const Key('settings.crashLogs.openFolder')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('デスクトップでは有効時にフォルダを開くボタンが押せる', (tester) async {
+      final support = await _tempSupportDir();
+      final cache = _MockAppCache();
+      final logger = _FakeCrashLogger();
+      final store = CrashLogStore(
+        supportDirectoryProvider: () async => support,
+      );
+      SharedPreferences.setMockInitialValues({
+        crashLogSettingsPrefsKey: jsonEncode({'enabled': true}),
+      });
+      await pumpAbout(
+        tester,
+        cache,
+        crashStore: store,
+        crashLogger: logger,
+        overrides: [isDesktopPlatformProvider.overrideWithValue(true)],
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.byKey(const Key('settings.crashLogs.openFolder')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('CrashLogsPage は広幅で一覧とプレビューを表示し、トークンをマスクする', (tester) async {
+      final support = await _tempSupportDir();
+      await _writeCrashLog(
+        support,
+        'crash_20260102_010203_004_flutter.log',
+        'Authorization: Bearer PreviewSecret123456\nroom=!room:example.org',
+      );
+      await _writeCrashLog(
+        support,
+        'crash_20260101_010203_004_zone.log',
+        'older log',
+      );
+      tester.view.physicalSize = const Size(1100, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = CrashLogStore(
+        supportDirectoryProvider: () async => support,
+      );
+      final container = ProviderContainer(
+        overrides: [
+          crashLogStoreProvider.overrideWithValue(store),
+          isDesktopPlatformProvider.overrideWithValue(true),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: CrashLogsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('crash_20260102_010203_004_flutter.log'), findsWidgets);
+      expect(find.text('crash_20260101_010203_004_zone.log'), findsOneWidget);
+      expect(find.text('flutter'), findsWidgets);
+      final preview = tester.widget<SelectableText>(
+        find.byType(SelectableText),
+      );
+      expect(preview.data, contains('[REDACTED]'));
+      expect(preview.data, isNot(contains('PreviewSecret123456')));
+      expect(preview.data, contains('!room:example.org'));
+    });
+
+    testWidgets('CrashLogsPage はコピー・書き出し・個別削除できる', (tester) async {
+      final support = await _tempSupportDir();
+      await _writeCrashLog(
+        support,
+        'crash_20260102_010203_004_flutter.log',
+        'password=ExportSecret123456',
+      );
+      tester.view.physicalSize = const Size(1100, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final picker = _RecordingCrashLogFilePicker();
+      final store = CrashLogStore(
+        supportDirectoryProvider: () async => support,
+        filePicker: picker,
+      );
+      final clipboardCalls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              clipboardCalls.add(call);
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+      final container = ProviderContainer(
+        overrides: [crashLogStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: CrashLogsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('crashLogs.copy')));
+      await tester.pumpAndSettle();
+      expect(clipboardCalls, hasLength(1));
+      expect(
+        (clipboardCalls.single.arguments as Map)['text'],
+        contains('[REDACTED]'),
+      );
+      expect(find.text(l10n.settingsCrashLogsCopied), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('crashLogs.save')));
+      await tester.pumpAndSettle();
+      expect(picker.dialogTitle, l10n.settingsCrashLogsExportDialogTitle);
+      expect(utf8.decode(picker.bytes!), isNot(contains('ExportSecret123456')));
+      expect(utf8.decode(picker.bytes!), contains('[REDACTED]'));
+
+      await tester.tap(find.byKey(const Key('crashLogs.delete')));
+      await tester.pumpAndSettle();
+      expect(
+        File('${support.path}/crash_logs/crash_20260102_010203_004_flutter.log')
+            .existsSync(),
+        isFalse,
+      );
+      expect(find.text(l10n.settingsCrashLogsEmpty), findsOneWidget);
+    });
+
+    testWidgets('CrashLogsPage は狭幅で一覧から詳細へ遷移できる', (tester) async {
+      final support = await _tempSupportDir();
+      await _writeCrashLog(
+        support,
+        'crash_20260102_010203_004_flutter.log',
+        'detail body',
+      );
+      tester.view.physicalSize = const Size(500, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = CrashLogStore(
+        supportDirectoryProvider: () async => support,
+      );
+      final container = ProviderContainer(
+        overrides: [crashLogStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: CrashLogsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsNothing);
+      await tester.tap(
+        find.byKey(
+          const Key('crashLogs.entry.crash_20260102_010203_004_flutter.log'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsCrashLogsDetailTitle), findsOneWidget);
+      expect(
+        tester.widget<SelectableText>(find.byType(SelectableText)).data,
+        'detail body',
+      );
+    });
+
+    testWidgets('CrashLogsPage は一覧読み込み失敗と本文読み込み失敗を表示する', (tester) async {
+      Future<void> pumpPage(CrashLogStore store) async {
+        final container = ProviderContainer(
+          overrides: [crashLogStoreProvider.overrideWithValue(store)],
+        );
+        addTearDown(container.dispose);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: MaterialApp(
+              locale: const Locale('ja'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: CrashLogsPage(key: UniqueKey()),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await pumpPage(_FailingListCrashLogStore());
+      expect(
+        find.text(l10n.settingsCrashLogsLoadFailed('Bad state: list failed')),
+        findsOneWidget,
+      );
+
+      await pumpPage(
+        _FailingReadCrashLogStore(
+          CrashLogEntry(
+            path: '/tmp/does-not-matter.log',
+            fileName: 'crash_20260102_010203_004_flutter.log',
+            source: 'flutter',
+            timestamp: DateTime.utc(2026, 1, 2, 1, 2, 3, 4),
+            sizeBytes: 10,
+          ),
+        ),
+      );
+      expect(
+        find.text(l10n.settingsCrashLogsReadFailed('Bad state: read failed')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('CrashLogsPage は古いプレビュー読み込み結果で新しい選択を上書きしない', (tester) async {
+      final newest = CrashLogEntry(
+        path: '/tmp/crash_20260102_010203_004_flutter.log',
+        fileName: 'crash_20260102_010203_004_flutter.log',
+        source: 'flutter',
+        timestamp: DateTime.utc(2026, 1, 2, 1, 2, 3, 4),
+        sizeBytes: 10,
+      );
+      final older = CrashLogEntry(
+        path: '/tmp/crash_20260101_010203_004_zone.log',
+        fileName: 'crash_20260101_010203_004_zone.log',
+        source: 'zone',
+        timestamp: DateTime.utc(2026, 1, 1, 1, 2, 3, 4),
+        sizeBytes: 10,
+      );
+      final readers = {
+        newest.path: Completer<String>(),
+        older.path: Completer<String>(),
+      };
+      final store = _CompleterReadCrashLogStore([newest, older], readers);
+      tester.view.physicalSize = const Size(1100, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: [crashLogStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: CrashLogsPage(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(find.byKey(Key('crashLogs.entry.${older.fileName}')));
+      await tester.pump();
+      readers[older.path]!.complete('new selection body');
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SelectableText>(find.byType(SelectableText)).data,
+        'new selection body',
+      );
+      readers[newest.path]!.complete('stale old body');
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<SelectableText>(find.byType(SelectableText)).data,
+        'new selection body',
+      );
+    });
+
+    testWidgets('CrashLogsPage の一括削除は busy 中に連打しても二重実行しない', (tester) async {
+      final entry = CrashLogEntry(
+        path: '/tmp/crash_20260102_010203_004_flutter.log',
+        fileName: 'crash_20260102_010203_004_flutter.log',
+        source: 'flutter',
+        timestamp: DateTime.utc(2026, 1, 2, 1, 2, 3, 4),
+        sizeBytes: 10,
+      );
+      final gate = Completer<void>();
+      final store = _ControlledDeleteCrashLogStore(entry, gate);
+      final container = ProviderContainer(
+        overrides: [crashLogStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: CrashLogsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('crashLogs.deleteAll')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.settingsCrashLogsDeleteAllConfirmAction));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<IconButton>(find.byKey(const Key('crashLogs.deleteAll')))
+            .onPressed,
+        isNull,
+      );
+      await tester.tap(
+        find.byKey(const Key('crashLogs.deleteAll')),
+        warnIfMissed: false,
+      );
+      await tester.pump();
+      expect(store.deleteAllCalls, 1);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(store.deleteAllCalls, 1);
+    });
   });
 }

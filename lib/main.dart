@@ -11,37 +11,52 @@ import 'app/app.dart';
 import 'app/nav_restore.dart';
 import 'app/navigation.dart';
 import 'core/client_manager.dart';
+import 'core/crash_log_sanitizer.dart';
+import 'core/crash_log_settings.dart';
+import 'core/crash_logger.dart';
 import 'core/logging.dart';
+import 'features/update/build_info.dart';
 import 'platform/platform_init.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  setupLogging();
+  await runWithCrashLogging(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    setupLogging();
+    CrashLogger.instance.installHandlers(buildInfo: currentBuild);
+    final crashSettings = await loadCrashLogSettings();
+    await CrashLogger.instance.initialize(
+      buildInfo: currentBuild,
+      enabled: crashSettings.enabled,
+    );
 
-  // デスクトップでは sqflite の既定ファクトリを FFI にする
-  // （画像キャッシュ flutter_cache_manager が sqflite を使うため）。
-  if (!Platform.isAndroid) {
-    ffi.sqfliteFfiInit();
-    sqflite.databaseFactory = ffi.databaseFactoryFfi;
-  }
+    // デスクトップでは sqflite の既定ファクトリを FFI にする
+    // （画像キャッシュ flutter_cache_manager が sqflite を使うため）。
+    if (!Platform.isAndroid) {
+      ffi.sqfliteFfiInit();
+      sqflite.databaseFactory = ffi.databaseFactoryFfi;
+    }
 
-  await initPlatformBeforeRun();
-  final manager = await ClientManager.create();
+    await initPlatformBeforeRun();
+    final manager = await ClientManager.create();
+    CrashLogSanitizer.instance.registerSecretProvider(
+      () => [manager.client.accessToken],
+    );
 
-  final container = ProviderContainer(
-    overrides: [clientProvider.overrideWithValue(manager.client)],
-  );
+    final container = ProviderContainer(
+      overrides: [clientProvider.overrideWithValue(manager.client)],
+    );
 
-  runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: const PlatformIntegration(child: SardryApp()),
-    ),
-  );
+    runApp(
+      UncontrolledProviderScope(
+        container: container,
+        child: const PlatformIntegration(child: SardryApp()),
+      ),
+    );
 
-  // 前回開いていた場所の復元は、初回フレームを妨げないよう非同期で行う。
-  // ルーム一覧の読み込みが遅いアカウントでも、起動後に復元できる。
-  unawaited(_restoreStartupNavLocation(container, manager.client));
+    // 前回開いていた場所の復元は、初回フレームを妨げないよう非同期で行う。
+    // ルーム一覧の読み込みが遅いアカウントでも、起動後に復元できる。
+    unawaited(_restoreStartupNavLocation(container, manager.client));
+  });
 }
 
 Future<void> _restoreStartupNavLocation(

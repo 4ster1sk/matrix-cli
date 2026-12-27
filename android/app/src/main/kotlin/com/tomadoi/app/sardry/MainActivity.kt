@@ -40,6 +40,25 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.tomadoi.app.sardry/crash_logger")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "configure" -> {
+                        try {
+                            val args = call.arguments as? Map<*, *>
+                            val enabled = args?.get("enabled") as? Boolean ?: false
+                            val directory = args?.get("directory") as? String
+                            val appInfo = args?.get("appInfo") as? String ?: ""
+                            CrashLogHandler.configure(enabled, directory, appInfo)
+                            result.success(null)
+                        } catch (e: Exception) {
+                            Log.w("Sardry", "crash_logger.configure failed", e)
+                            result.error("crash_logger_error", e.message, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     override fun onRequestPermissionsResult(
