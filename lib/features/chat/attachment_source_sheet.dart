@@ -50,28 +50,33 @@ AttachmentSourceSheet showAttachmentSourceSheet(BuildContext context) {
     builder: (sheetContext) {
       final l10n = sheetContext.l10n;
       return SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              key: const Key('composer.attachSource.image'),
-              leading: const Icon(Icons.photo_library_outlined),
-              title: Text(l10n.chatAttachSourcePhoto),
-              onTap: () => Navigator.pop(sheetContext, AttachmentSource.image),
-            ),
-            ListTile(
-              key: const Key('composer.attachSource.video'),
-              leading: const Icon(Icons.video_library_outlined),
-              title: Text(l10n.chatAttachSourceVideo),
-              onTap: () => Navigator.pop(sheetContext, AttachmentSource.video),
-            ),
-            ListTile(
-              key: const Key('composer.attachSource.file'),
-              leading: const Icon(Icons.insert_drive_file_outlined),
-              title: Text(l10n.chatAttachSourceFile),
-              onTap: () => Navigator.pop(sheetContext, AttachmentSource.file),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                key: const Key('composer.attachSource.image'),
+                leading: const Icon(Icons.photo_library_outlined),
+                title: Text(l10n.chatAttachSourcePhoto),
+                onTap: () =>
+                    Navigator.pop(sheetContext, AttachmentSource.image),
+              ),
+              ListTile(
+                key: const Key('composer.attachSource.video'),
+                leading: const Icon(Icons.video_library_outlined),
+                title: Text(l10n.chatAttachSourceVideo),
+                onTap: () =>
+                    Navigator.pop(sheetContext, AttachmentSource.video),
+              ),
+              ListTile(
+                key: const Key('composer.attachSource.file'),
+                leading: const Icon(Icons.insert_drive_file_outlined),
+                title: Text(l10n.chatAttachSourceFile),
+                onTap: () => Navigator.pop(sheetContext, AttachmentSource.file),
+              ),
+            ],
+          ),
         ),
       );
     },
@@ -86,7 +91,7 @@ AttachmentSourceSheet showAttachmentSourceSheet(BuildContext context) {
     ),
     backgroundColor: colors.card,
     modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
-    showDragHandle: true,
+    showDragHandle: false,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: MvRadius.card),
     ),
