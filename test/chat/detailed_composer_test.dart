@@ -15,12 +15,14 @@ import 'package:sardry/features/chat/composer_ui_state.dart';
 import 'package:sardry/features/chat/detailed_composer_view.dart';
 import 'package:sardry/features/chat/mention_list.dart';
 import 'package:sardry/features/chat/pending_attachment_list.dart';
+import 'package:sardry/features/chat/pending_attachment_preview.dart';
 import 'package:sardry/features/chat/pending_attachment_strip.dart';
 import 'package:sardry/features/chat/target_bar.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'composer_attachment_test_helpers.dart';
+import 'image_preview_test_helpers.dart';
 
 void main() {
   setUpAll(registerComposerTestFallbacks);
@@ -748,5 +750,196 @@ void main() {
       ),
     ).called(1);
     expect(find.byKey(const Key('detailedComposer.input')), findsNothing);
+  });
+
+  testWidgets('詳細入力の画像サムネイルタップでプレビューが開き、非画像アイコンでは開かない', (tester) async {
+    final handle = tester.ensureSemantics();
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final image = previewImageFile('photo.png');
+    final doc = PendingFile('doc.pdf', image.bytes);
+
+    await tester.pumpWidget(buildApp(container));
+    container.read(composerUiProvider(roomKey).notifier).addPendingFiles([
+      image,
+      doc,
+    ]);
+    await tester.pump();
+    await openDetailed(tester);
+
+    final thumbSemantics = tester
+        .getSemantics(
+          find.byKey(
+            const Key('detailedComposer.pendingAttachment.thumbnail.0'),
+          ),
+        )
+        .getSemanticsData();
+    expect(thumbSemantics.flagsCollection.isButton, isTrue);
+    expect(thumbSemantics.label, contains('photo.png'));
+    handle.dispose();
+
+    expect(
+      find.byKey(const Key('detailedComposer.pendingAttachment.thumbnail.1')),
+      findsNothing,
+    );
+
+    await tester.tap(
+      find.byKey(const Key('detailedComposer.pendingAttachment.thumbnail.0')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PendingAttachmentPreview), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PendingAttachmentPreview),
+        matching: find.text('photo.png'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('imagePreview.close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PendingAttachmentPreview), findsNothing);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(PendingAttachmentList),
+        matching: find.byIcon(pendingFileIcon('doc.pdf')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PendingAttachmentPreview), findsNothing);
+  });
+
+  testWidgets('長押し並び替え後の順序でプレビューが開き、プレビュー内の削除が詳細入力の添付一覧にも反映される', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final files = [
+      previewImageFile('a.png'),
+      previewImageFile('b.png'),
+      previewImageFile('c.png'),
+    ];
+    await tester.pumpWidget(buildApp(container));
+    container.read(composerUiProvider(roomKey).notifier).addPendingFiles(files);
+    await tester.pump();
+    await openDetailed(tester);
+
+    // 先頭の a.png を長押しドラッグで末尾へ移動する。
+    // サムネイル自体から開始し、短タップ用 GestureDetector と長押し並び替えが
+    // 両立することを確認する。
+    final start = tester.getCenter(
+      find.byKey(const Key('detailedComposer.pendingAttachment.thumbnail.0')),
+    );
+    final end =
+        tester.getCenter(inDetailed(find.text('c.png'))) + const Offset(0, 30);
+    final gesture = await tester.startGesture(start);
+    await tester.pump(const Duration(milliseconds: 600));
+    for (var i = 1; i <= 5; i++) {
+      await gesture.moveTo(Offset.lerp(start, end, i / 5)!);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(
+      container.read(composerUiProvider(roomKey)).pending.map((f) => f.name),
+      ['b.png', 'c.png', 'a.png'],
+    );
+
+    await tester.tap(
+      find.byKey(const Key('detailedComposer.pendingAttachment.thumbnail.0')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(PendingAttachmentPreview),
+        matching: find.text('b.png'),
+      ),
+      findsOneWidget,
+    );
+
+    // プレビュー内のサムネイル順も並び替え後と一致する。
+    await tester.tap(
+      find.byKey(const Key('pendingAttachmentPreview.thumbnail.1')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(PendingAttachmentPreview),
+        matching: find.text('c.png'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(
+      find.byKey(const Key('pendingAttachmentPreview.thumbnail.0')),
+    );
+    await tester.pumpAndSettle();
+    await removePendingFromMenu(tester);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(PendingAttachmentPreview),
+        matching: find.text('c.png'),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byKey(const Key('imagePreview.close')));
+    await tester.pumpAndSettle();
+    expect(find.byType(PendingAttachmentPreview), findsNothing);
+    expect(
+      container.read(composerUiProvider(roomKey)).pending.map((f) => f.name),
+      ['c.png', 'a.png'],
+    );
+    expect(inDetailed(find.text('b.png')), findsNothing);
+    expect(inDetailed(find.text('c.png')), findsOneWidget);
+    expect(inDetailed(find.text('a.png')), findsOneWidget);
+  });
+
+  testWidgets('プレビュー画面を開いたまま背面 Composer が破棄されると詳細画面とプレビューが安全に閉じる', (
+    tester,
+  ) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final image = previewImageFile('photo.png');
+
+    await tester.pumpWidget(
+      buildComposerApp(
+        container,
+        room,
+        composerKey: const ValueKey('composer-before'),
+      ),
+    );
+    container.read(composerUiProvider(roomKey).notifier).addPendingFiles([
+      image,
+    ]);
+    await tester.pump();
+    await openDetailed(tester);
+
+    await tester.tap(
+      find.byKey(const Key('detailedComposer.pendingAttachment.thumbnail.0')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PendingAttachmentPreview), findsOneWidget);
+
+    await tester.pumpWidget(
+      buildComposerApp(
+        container,
+        room,
+        composerKey: const ValueKey('composer-after'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(PendingAttachmentPreview), findsNothing);
+    expect(find.byType(DetailedComposerView), findsNothing);
+    expect(find.byType(AlertDialog), findsNothing);
   });
 }

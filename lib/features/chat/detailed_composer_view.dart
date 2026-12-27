@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../app/l10n.dart';
+import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'chat_settings.dart';
@@ -20,9 +21,11 @@ import 'composer_state.dart';
 import 'composer_ui_state.dart';
 import 'detailed_composer_discard_dialog.dart';
 import 'detailed_composer_frame.dart';
+import 'detailed_composer_header.dart';
 import 'detailed_composer_toolbar.dart';
 import 'mention_list.dart';
 import 'pending_attachment_list.dart';
+import 'pending_attachment_preview.dart';
 import 'reactions.dart';
 import 'target_bar.dart';
 
@@ -204,6 +207,7 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
         if (ui.sending) return;
         unawaited(widget.onPasteImage());
       },
+      isMobile: ref.read(isMobilePlatformProvider),
     );
   }
 
@@ -301,6 +305,7 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
   Widget build(BuildContext context) {
     final target = ref.watch(composerTargetProvider(_key));
     final ui = ref.watch(composerUiProvider(_key));
+    final isMobile = ref.watch(isMobilePlatformProvider);
     final chatSettings =
         ref.watch(chatSettingsProvider).value ?? const ChatSettings();
     ref.listen(composerTargetProvider(_key), (prev, next) {
@@ -323,6 +328,7 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
         target: target,
         ui: ui,
         chatSettings: chatSettings,
+        isMobile: isMobile,
       ),
     );
 
@@ -337,9 +343,9 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
     required ComposerTarget target,
     required ComposerUiState ui,
     required ChatSettings chatSettings,
+    required bool isMobile,
   }) {
     final colors = context.appColors;
-    final text = context.appText;
     final l10n = context.l10n;
     final editing = target.editing != null;
     final inputHint = widget.canSend
@@ -353,50 +359,14 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 12, 6),
-          child: Row(
-            children: [
-              IconButton(
-                key: const Key('detailedComposer.close'),
-                tooltip: l10n.chatDetailedComposerClose,
-                onPressed: canEdit ? () => unawaited(_requestClose()) : null,
-                icon: const Icon(Icons.close, size: 20),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  _destination(l10n),
-                  style: text.section,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Tooltip(
-                message: editing
-                    ? l10n.chatSaveWithShortcut(
-                        chatSettings.sendKeyMode.shortcutLabel,
-                      )
-                    : l10n.chatSendWithShortcut(
-                        chatSettings.sendKeyMode.shortcutLabel,
-                      ),
-                child: FilledButton.icon(
-                  key: const Key('detailedComposer.send'),
-                  onPressed: canEdit ? _handleSend : null,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(Icons.send, size: 16),
-                  label: Text(editing ? l10n.commonSave : l10n.chatSend),
-                ),
-              ),
-            ],
-          ),
+        DetailedComposerHeader(
+          destination: _destination(l10n),
+          editing: editing,
+          canEdit: canEdit,
+          isMobile: isMobile,
+          sendKeyMode: chatSettings.sendKeyMode,
+          onClose: () => unawaited(_requestClose()),
+          onSend: () => unawaited(_handleSend()),
         ),
         if (!target.isEmpty)
           TargetBar(target: target, onCancel: widget.onCancelTarget),
@@ -488,6 +458,25 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                       enabled: canEdit,
                       onRemove: _ui.removePending,
                       onReorder: _ui.reorderPending,
+                      onTapImage: (file) {
+                        if (!mounted) return;
+                        final latest = ref.read(composerUiProvider(_key));
+                        if (latest.sending) return;
+                        unawaited(
+                          showPendingAttachmentPreview(
+                            context,
+                            files: latest.pending,
+                            initialFile: file,
+                            onRemove: (removed) {
+                              if (!mounted) return;
+                              if (ref.read(composerUiProvider(_key)).sending) {
+                                return;
+                              }
+                              _ui.removePending(removed);
+                            },
+                          ),
+                        );
+                      },
                       onAddAttachment: widget.canSend
                           ? widget.onPickFiles
                           : null,

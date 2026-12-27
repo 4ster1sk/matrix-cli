@@ -1,6 +1,8 @@
 // メッセージ入力欄。
 //
 // - 設定した送信キー（Enter / Ctrl+Enter / Shift+Enter）で送信（IME 変換中は送信しない）
+// - モバイルでは Enter による送信を行わず（メンション候補確定を除き改行として扱う）、
+//   送信ボタンのタップでのみ送信する
 // - 返信・編集のプレビューバー
 // - 添付: ファイル選択 / ドラッグ＆ドロップ / クリップボードの画像を貼り付け（Ctrl+V）
 // - @ で始まる入力でメンバーを補完（@user:server を挿入し、SDK がピルに変換する）
@@ -16,6 +18,7 @@ import 'package:pasteboard/pasteboard.dart';
 
 import '../../app/app.dart';
 import '../../app/l10n.dart';
+import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../core/logging.dart';
 import '../../platform/heic_converter.dart';
@@ -28,6 +31,7 @@ import 'composer_ui_state.dart';
 import 'detailed_composer_view.dart';
 import 'mention_list.dart';
 import 'message_tile.dart';
+import 'pending_attachment_preview.dart';
 import 'pending_attachment_strip.dart';
 import 'pending_file.dart';
 import 'reactions.dart';
@@ -121,6 +125,7 @@ class _ComposerState extends ConsumerState<Composer> {
         return true;
       },
       onPasteImage: () => unawaited(_pasteImage()),
+      isMobile: ref.read(isMobilePlatformProvider),
       // 空の状態で ↑ を押すと、自分の最後のメッセージを編集する（Discord と同じ）。
       onArrowUpEmpty: () {
         final last = _lastOwnMessage();
@@ -165,6 +170,7 @@ class _ComposerState extends ConsumerState<Composer> {
 
     final target = ref.watch(composerTargetProvider(_key));
     final ui = ref.watch(composerUiProvider(_key));
+    final isMobile = ref.watch(isMobilePlatformProvider);
     final chatSettings =
         ref.watch(chatSettingsProvider).value ?? const ChatSettings();
     // 編集を始めたら本文を入力欄に入れる。
@@ -205,6 +211,23 @@ class _ComposerState extends ConsumerState<Composer> {
             PendingAttachmentStrip(
               files: ui.pending,
               onRemove: _ui.removePending,
+              onTapImage: (file) {
+                if (!mounted) return;
+                final latest = ref.read(composerUiProvider(_key));
+                if (latest.sending) return;
+                unawaited(
+                  showPendingAttachmentPreview(
+                    context,
+                    files: latest.pending,
+                    initialFile: file,
+                    onRemove: (removed) {
+                      if (!mounted) return;
+                      if (ref.read(composerUiProvider(_key)).sending) return;
+                      _ui.removePending(removed);
+                    },
+                  ),
+                );
+              },
             ),
           TextField(
             key: const Key('composer.input'),
@@ -264,9 +287,13 @@ class _ComposerState extends ConsumerState<Composer> {
                 const Spacer(),
                 Tooltip(
                   message: target.editing != null
-                      ? l10n.chatSaveWithShortcut(
-                          chatSettings.sendKeyMode.shortcutLabel,
-                        )
+                      ? isMobile
+                            ? l10n.commonSave
+                            : l10n.chatSaveWithShortcut(
+                                chatSettings.sendKeyMode.shortcutLabel,
+                              )
+                      : isMobile
+                      ? l10n.chatSend
                       : l10n.chatSendWithShortcut(
                           chatSettings.sendKeyMode.shortcutLabel,
                         ),

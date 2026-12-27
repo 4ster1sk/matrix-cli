@@ -403,36 +403,6 @@ abstract class AppLocalizations {
   /// **'すべての回線で画像を自動で読み込まず、ボタンから表示します'**
   String get imageAutoLoadNeverDescription;
 
-  /// No description provided for @settingsGeneralImageUploadTitle.
-  ///
-  /// In ja, this message translates to:
-  /// **'画像のアップロード'**
-  String get settingsGeneralImageUploadTitle;
-
-  /// No description provided for @settingsGeneralAutoResizeUploadImages.
-  ///
-  /// In ja, this message translates to:
-  /// **'大きい画像を自動でリサイズする'**
-  String get settingsGeneralAutoResizeUploadImages;
-
-  /// No description provided for @settingsGeneralAutoResizeUploadImagesSub.
-  ///
-  /// In ja, this message translates to:
-  /// **'長辺が 2048px を超える画像を送信時に自動で縮小してアップロードします'**
-  String get settingsGeneralAutoResizeUploadImagesSub;
-
-  /// No description provided for @settingsGeneralConvertUploadImagesToWebp.
-  ///
-  /// In ja, this message translates to:
-  /// **'JPEG・PNG を WebP に変換してアップロードする'**
-  String get settingsGeneralConvertUploadImagesToWebp;
-
-  /// No description provided for @settingsGeneralConvertUploadImagesToWebpSub.
-  ///
-  /// In ja, this message translates to:
-  /// **'送信時に JPEG・PNG の静止画を WebP 形式へ変換してアップロードします（アニメーション画像はそのまま送信します）'**
-  String get settingsGeneralConvertUploadImagesToWebpSub;
-
   /// No description provided for @settingsGeneralVoiceTitle.
   ///
   /// In ja, this message translates to:
@@ -451,6 +421,24 @@ abstract class AppLocalizations {
   /// **'通話中に他の参加者が画面共有やカメラ配信を開始したときに、手動操作なしで視聴を開始します'**
   String get settingsGeneralAutoWatchVideoStreamsSub;
 
+  /// No description provided for @settingsGeneralWindowTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ウィンドウ'**
+  String get settingsGeneralWindowTitle;
+
+  /// No description provided for @settingsGeneralCloseToTray.
+  ///
+  /// In ja, this message translates to:
+  /// **'閉じるとトレイに格納'**
+  String get settingsGeneralCloseToTray;
+
+  /// No description provided for @settingsGeneralCloseToTraySub.
+  ///
+  /// In ja, this message translates to:
+  /// **'ウィンドウを閉じてもアプリと通話を続けます（終了はトレイのメニューから）'**
+  String get settingsGeneralCloseToTraySub;
+
   /// No description provided for @settingsChatSendKeyTitle.
   ///
   /// In ja, this message translates to:
@@ -462,6 +450,36 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'日本語などの IME 変換中は、変換確定の Enter で送信されません。'**
   String get settingsChatImeNote;
+
+  /// No description provided for @settingsChatImageUploadTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像のアップロード'**
+  String get settingsChatImageUploadTitle;
+
+  /// No description provided for @settingsChatAutoResizeUploadImages.
+  ///
+  /// In ja, this message translates to:
+  /// **'大きい画像を自動でリサイズする'**
+  String get settingsChatAutoResizeUploadImages;
+
+  /// No description provided for @settingsChatAutoResizeUploadImagesSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'長辺が 2048px を超える画像を送信時に自動で縮小してアップロードします'**
+  String get settingsChatAutoResizeUploadImagesSub;
+
+  /// No description provided for @settingsChatConvertUploadImagesToWebp.
+  ///
+  /// In ja, this message translates to:
+  /// **'JPEG・PNG を WebP に変換してアップロードする'**
+  String get settingsChatConvertUploadImagesToWebp;
+
+  /// No description provided for @settingsChatConvertUploadImagesToWebpSub.
+  ///
+  /// In ja, this message translates to:
+  /// **'送信時に JPEG・PNG の静止画を WebP 形式へ変換してアップロードします（アニメーション画像はそのまま送信します）'**
+  String get settingsChatConvertUploadImagesToWebpSub;
 
   /// No description provided for @settingsLanguageTitle.
   ///
@@ -522,18 +540,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'通知と一緒に音を鳴らします'**
   String get settingsNotificationsSoundSub;
-
-  /// No description provided for @settingsNotificationsCloseToTray.
-  ///
-  /// In ja, this message translates to:
-  /// **'閉じるとトレイに格納'**
-  String get settingsNotificationsCloseToTray;
-
-  /// No description provided for @settingsNotificationsCloseToTraySub.
-  ///
-  /// In ja, this message translates to:
-  /// **'ウィンドウを閉じてもアプリと通話を続けます（終了はトレイのメニューから）'**
-  String get settingsNotificationsCloseToTraySub;
 
   /// No description provided for @settingsNotificationsFocusedNote.
   ///
@@ -1105,6 +1111,12 @@ abstract class AppLocalizations {
   /// **'サーバー'**
   String get shellServer;
 
+  /// No description provided for @shellServerUnknown.
+  ///
+  /// In ja, this message translates to:
+  /// **'不明'**
+  String get shellServerUnknown;
+
   /// No description provided for @shellHomeTooltip.
   ///
   /// In ja, this message translates to:
@@ -1483,6 +1495,12 @@ abstract class AppLocalizations {
   /// **'保存先を選択'**
   String get chatChooseSaveLocation;
 
+  /// No description provided for @chatSavingFile.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存中…'**
+  String get chatSavingFile;
+
   /// 添付ファイルの保存成功
   ///
   /// In ja, this message translates to:
@@ -1506,6 +1524,30 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'再試行'**
   String get chatAttachmentRetry;
+
+  /// No description provided for @chatImagePreviewMenu.
+  ///
+  /// In ja, this message translates to:
+  /// **'メニュー'**
+  String get chatImagePreviewMenu;
+
+  /// No description provided for @chatPendingPreviewRemove.
+  ///
+  /// In ja, this message translates to:
+  /// **'この添付を削除'**
+  String get chatPendingPreviewRemove;
+
+  /// No description provided for @chatPendingPreviewPrevious.
+  ///
+  /// In ja, this message translates to:
+  /// **'前の画像'**
+  String get chatPendingPreviewPrevious;
+
+  /// No description provided for @chatPendingPreviewNext.
+  ///
+  /// In ja, this message translates to:
+  /// **'次の画像'**
+  String get chatPendingPreviewNext;
 
   /// No description provided for @chatImageLoadButton.
   ///

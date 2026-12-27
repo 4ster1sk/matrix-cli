@@ -132,6 +132,8 @@ _MockEvent _event(String id, {bool hasThumbnail = true}) {
   when(() => event.eventId).thenReturn(EventId(id));
   when(() => event.roomId).thenReturn(_roomId);
   when(() => event.hasThumbnail).thenReturn(hasThumbnail);
+  when(() => event.content).thenReturn(const <String, Object?>{});
+  when(() => event.body).thenReturn('');
   return event;
 }
 
@@ -578,8 +580,6 @@ void main() {
     final event = _event(r'$previewDecode');
     when(() => event.messageType).thenReturn(MessageTypes.Image);
     when(() => event.infoMap).thenReturn(const {});
-    when(() => event.content).thenReturn(const <String, Object?>{});
-    when(() => event.body).thenReturn('');
     when(() => event.isAttachmentEncrypted).thenReturn(false);
     when(() => event.downloadAndDecryptAttachment(getThumbnail: true))
         .thenAnswer(

@@ -37,12 +37,16 @@ class PendingAttachmentList extends StatelessWidget {
     required this.files,
     required this.onRemove,
     required this.onReorder,
+    this.onTapImage,
     this.onAddAttachment,
     this.enabled = true,
   });
 
   final List<PendingFile> files;
   final ValueChanged<PendingFile> onRemove;
+
+  /// 画像サムネイルがタップされたときに呼ばれる。null ならタップ不可。
+  final ValueChanged<PendingFile>? onTapImage;
 
   /// [ReorderableListView.onReorderItem] と同じ仕様。
   /// [oldIndex] の要素を削除した後の最終挿入インデックスが [newIndex] として渡される。
@@ -163,7 +167,7 @@ class PendingAttachmentList extends StatelessWidget {
                   ),
                 ),
               ),
-              _buildThumbnail(context, file),
+              _buildThumbnail(context, index, file),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -204,7 +208,7 @@ class PendingAttachmentList extends StatelessWidget {
     );
   }
 
-  Widget _buildThumbnail(BuildContext context, PendingFile file) {
+  Widget _buildThumbnail(BuildContext context, int index, PendingFile file) {
     final colors = context.appColors;
     final fallback = Center(
       child: Icon(
@@ -214,7 +218,7 @@ class PendingAttachmentList extends StatelessWidget {
       ),
     );
 
-    return SizedBox.square(
+    final thumbnail = SizedBox.square(
       dimension: 48,
       child: ClipRRect(
         borderRadius: MvRadius.brSm,
@@ -232,6 +236,23 @@ class PendingAttachmentList extends StatelessWidget {
                 )
               : fallback,
         ),
+      ),
+    );
+    final onTapImage = this.onTapImage;
+    if (!isPreviewableImageName(file.name) || !enabled || onTapImage == null) {
+      return thumbnail;
+    }
+    void onTap() => onTapImage(file);
+    return Semantics(
+      key: Key('detailedComposer.pendingAttachment.thumbnail.$index'),
+      button: true,
+      label: file.name,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: thumbnail,
       ),
     );
   }

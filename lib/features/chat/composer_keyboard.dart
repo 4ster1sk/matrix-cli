@@ -29,6 +29,8 @@ void insertTextAtSelection(TextEditingController controller, String text) {
 ///
 /// IME 変換中は一切横取りしない。メンション補完・送信キー・Esc・Ctrl+V の
 /// 画像貼り付けを処理する。各アクションの具体的な挙動はコールバックで渡す。
+/// モバイル（[isMobile] が true）では Enter / NumpadEnter を送信や
+/// メンション確定に横取りせず改行として扱う。
 KeyEventResult handleComposerKeyEvent({
   required KeyEvent event,
   required TextEditingController controller,
@@ -42,6 +44,7 @@ KeyEventResult handleComposerKeyEvent({
   required VoidCallback onSend,
   required bool Function() onEscape,
   required VoidCallback onPasteImage,
+  bool isMobile = false,
   bool Function()? onArrowUpEmpty,
 }) {
   if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
@@ -68,12 +71,12 @@ KeyEventResult handleComposerKeyEvent({
       onPreviousMention();
       return KeyEventResult.handled;
     }
-    if (!shift &&
-        !ctrl &&
-        !alt &&
-        (event.logicalKey == LogicalKeyboardKey.enter ||
-            event.logicalKey == LogicalKeyboardKey.numpadEnter ||
-            event.logicalKey == LogicalKeyboardKey.tab)) {
+    final isMentionConfirmKey =
+        event.logicalKey == LogicalKeyboardKey.tab ||
+        (!isMobile &&
+            (event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.numpadEnter));
+    if (!shift && !ctrl && !alt && isMentionConfirmKey) {
       if (event is KeyDownEvent) {
         onInsertMention(mentionCandidates[mentionIndex]);
       }
@@ -92,6 +95,7 @@ KeyEventResult handleComposerKeyEvent({
     shift: shift,
     ctrl: ctrl,
     alt: alt,
+    isMobile: isMobile,
   )) {
     if (event is KeyDownEvent) onSend();
     return KeyEventResult.handled;
