@@ -37,6 +37,10 @@ dependencies:
     git:
       url: https://github.com/sardry-dev/sardry_image_tools.git
       ref: 9f3d25953be24260b90f8c204b61af5bca941085
+  sardry_crash_logger:
+    git:
+      url: https://github.com/sardry-dev/sardry_crash_logger.git
+      ref: a38f76ff397de9cdb6d4fee8f5fc7d23f9c44078
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.

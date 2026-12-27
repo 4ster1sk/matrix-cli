@@ -1,9 +1,10 @@
 // クラッシュログ一覧のリスト。
 
 import 'package:material_ui/material_ui.dart';
+import 'package:sardry_crash_logger/sardry_crash_logger.dart'
+    show CrashLogEntry;
 
 import '../../app/theme.dart';
-import '../../core/crash_log_store.dart';
 import '../chat/attachments.dart' show formatBytes;
 
 /// クラッシュログの日時をローカル時刻で表示する。

@@ -34,10 +34,6 @@ class FlutterWindow : public Win32Window {
   // Channel used by the Dart side to report that the application is quitting.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       lifecycle_channel_;
-
-  // Channel used by the Dart side to configure the native crash log handler.
-  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
-      crash_logger_channel_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

@@ -1,37 +1,9 @@
 #include "flutter_window.h"
 
 #include <optional>
-#include <string>
-#include <variant>
 
-#include "crash_handler.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "single_instance.h"
-
-namespace {
-
-std::wstring Utf8ToWide(const std::string& utf8) {
-  if (utf8.empty()) return std::wstring();
-  const int size = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(),
-                                       static_cast<int>(utf8.size()), nullptr,
-                                       0);
-  if (size <= 0) return std::wstring();
-  std::wstring result(static_cast<size_t>(size), L'\0');
-  const int converted = MultiByteToWideChar(
-      CP_UTF8, 0, utf8.c_str(), static_cast<int>(utf8.size()), result.data(),
-      size);
-  if (converted <= 0) return std::wstring();
-  return result;
-}
-
-const flutter::EncodableValue* FindMapValue(const flutter::EncodableMap& map,
-                                            const char* key) {
-  const auto found = map.find(flutter::EncodableValue(std::string(key)));
-  if (found == map.end()) return nullptr;
-  return &found->second;
-}
-
-}  // namespace
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
@@ -75,45 +47,6 @@ bool FlutterWindow::OnCreate() {
         }
       });
 
-  crash_logger_channel_ =
-      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-          flutter_controller_->engine()->messenger(),
-          "com.tomadoi.app.sardry/crash_logger",
-          &flutter::StandardMethodCodec::GetInstance());
-  crash_logger_channel_->SetMethodCallHandler(
-      [](const flutter::MethodCall<flutter::EncodableValue>& call,
-         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
-             result) {
-        if (call.method_name() == "configure") {
-          bool enabled = false;
-          std::wstring directory;
-          std::wstring app_info;
-          const auto* arguments =
-              std::get_if<flutter::EncodableMap>(call.arguments());
-          if (arguments != nullptr) {
-            if (const auto* value = FindMapValue(*arguments, "enabled")) {
-              if (const auto* flag = std::get_if<bool>(value)) {
-                enabled = *flag;
-              }
-            }
-            if (const auto* value = FindMapValue(*arguments, "directory")) {
-              if (const auto* text = std::get_if<std::string>(value)) {
-                directory = Utf8ToWide(*text);
-              }
-            }
-            if (const auto* value = FindMapValue(*arguments, "appInfo")) {
-              if (const auto* text = std::get_if<std::string>(value)) {
-                app_info = Utf8ToWide(*text);
-              }
-            }
-          }
-          crash_handler_configure(enabled, directory, app_info);
-          result->Success();
-        } else {
-          result->NotImplemented();
-        }
-      });
-
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
     // Shutdown may have started before the first frame; do not show the window
     // again in that case.
@@ -136,8 +69,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
-  // Unregister the handlers before the engine that backs the channels goes away.
-  crash_logger_channel_.reset();
+  // Unregister the handler before the engine that backs the channel goes away.
   lifecycle_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;

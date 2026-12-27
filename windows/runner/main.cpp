@@ -2,7 +2,6 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
-#include "crash_handler.h"
 #include "flutter_window.h"
 #include "single_instance.h"
 #include "utils.h"
@@ -71,8 +70,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-  crash_handler_initialize();
-
   flutter::DartProject project(L"data");
 
   std::vector<std::string> command_line_arguments =
@@ -84,7 +81,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(APPLICATION_NAME, origin, size)) {
-    crash_handler_shutdown();
     ReleaseSingleInstance();
     return EXIT_FAILURE;
   }
@@ -96,7 +92,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     ::DispatchMessage(&msg);
   }
 
-  crash_handler_shutdown();
   ::CoUninitialize();
   SetSingleInstanceMainWindow(nullptr);
   ReleaseSingleInstance();

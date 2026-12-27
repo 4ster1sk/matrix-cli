@@ -4,13 +4,15 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sardry_crash_logger/sardry_crash_logger.dart'
+    show CrashLogEntry;
 
 import '../../app/l10n.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/crash_log_settings.dart';
-import '../../core/crash_log_store.dart';
+import '../../core/crash_log_store.dart' show crashLogStoreProvider;
 import '../../core/logging.dart';
 import 'crash_logs_page.dart';
 

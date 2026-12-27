@@ -14,12 +14,12 @@ import 'package:sardry/app/responsive.dart';
 import 'package:sardry/core/app_cache.dart';
 import 'package:sardry/core/crash_log_settings.dart';
 import 'package:sardry/core/crash_log_store.dart';
-import 'package:sardry/core/crash_logger.dart';
 import 'package:sardry/features/settings/crash_logs_page.dart';
 import 'package:sardry/features/settings/settings_about_section.dart';
 import 'package:sardry/features/update/build_info.dart';
 import 'package:sardry/features/update/update_providers.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
+import 'package:sardry_crash_logger/sardry_crash_logger.dart' show CrashLogger;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockAppCache extends Mock implements AppCache {}
@@ -111,6 +111,9 @@ class _ControlledDeleteCrashLogStore extends CrashLogStore {
 
   @override
   Future<List<CrashLogEntry>> listLogs() async => [entry];
+
+  @override
+  Future<String> readLog(CrashLogEntry entry) async => 'body';
 
   @override
   Future<void> deleteAllLogs() async {

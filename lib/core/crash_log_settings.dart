@@ -4,9 +4,9 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:sardry_crash_logger/sardry_crash_logger.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'crash_logger.dart';
 import 'logging.dart';
 
 part 'crash_log_settings.freezed.dart';

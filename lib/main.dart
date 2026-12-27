@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart' show Client;
+import 'package:sardry_crash_logger/sardry_crash_logger.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
@@ -11,9 +12,8 @@ import 'app/app.dart';
 import 'app/nav_restore.dart';
 import 'app/navigation.dart';
 import 'core/client_manager.dart';
-import 'core/crash_log_sanitizer.dart';
+import 'core/crash_log_config.dart';
 import 'core/crash_log_settings.dart';
-import 'core/crash_logger.dart';
 import 'core/logging.dart';
 import 'features/update/build_info.dart';
 import 'platform/platform_init.dart';
@@ -22,10 +22,14 @@ Future<void> main() async {
   await runWithCrashLogging(() async {
     WidgetsFlutterBinding.ensureInitialized();
     setupLogging();
-    CrashLogger.instance.installHandlers(buildInfo: currentBuild);
+    // Matrix 固有のマスクパターンは initialize より前に登録し、
+    // ネイティブ層へ同期される extraPatterns に含める。
+    registerMatrixCrashLogPatterns();
+    final config = crashLoggerConfigFor(currentBuild);
+    CrashLogger.instance.installHandlers(config: config);
     final crashSettings = await loadCrashLogSettings();
     await CrashLogger.instance.initialize(
-      buildInfo: currentBuild,
+      config: config,
       enabled: crashSettings.enabled,
     );
 

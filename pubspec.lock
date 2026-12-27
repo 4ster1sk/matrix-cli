@@ -1181,6 +1181,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.28.0"
+  sardry_crash_logger:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: a38f76ff397de9cdb6d4fee8f5fc7d23f9c44078
+      resolved-ref: a38f76ff397de9cdb6d4fee8f5fc7d23f9c44078
+      url: "https://github.com/sardry-dev/sardry_crash_logger.git"
+    source: git
+    version: "0.1.0"
   sardry_image_tools:
     dependency: "direct main"
     description:
