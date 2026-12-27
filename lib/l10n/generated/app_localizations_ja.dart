@@ -852,6 +852,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatChooseAttachFile => '添付するファイルを選択';
 
   @override
+  String get chatChooseAttachPhoto => '添付する写真を選択';
+
+  @override
+  String get chatChooseAttachVideo => '添付する動画を選択';
+
+  @override
+  String get chatAttachSourcePhoto => '写真を選択';
+
+  @override
+  String get chatAttachSourceVideo => '動画を選択';
+
+  @override
+  String get chatAttachSourceFile => 'ファイルを選択';
+
+  @override
   String chatFileReadFailed(String name, String error) {
     return 'ファイルを読み込めませんでした ($name): $error';
   }
