@@ -1,5 +1,6 @@
 // Composer 添付テスト用の共通モック・ヘルパー。
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -90,6 +91,11 @@ class FakeFilePicker extends Fake
     implements FilePickerPlatform {
   List<PlatformFile> nextFiles = const [];
   Object? pickError;
+  final List<FileType> pickedTypes = [];
+  final List<String?> pickedDialogTitles = [];
+  Completer<List<PlatformFile>>? pendingPick;
+
+  int get pickCount => pickedTypes.length;
 
   @override
   Future<List<PlatformFile>> pickFiles({
@@ -105,6 +111,10 @@ class FakeFilePicker extends Fake
     LinuxOptions linuxOptions = const LinuxOptions(),
     WebOptions webOptions = const WebOptions(),
   }) async {
+    pickedTypes.add(type);
+    pickedDialogTitles.add(dialogTitle);
+    final pending = pendingPick;
+    if (pending != null) return pending.future;
     if (pickError != null) throw pickError!;
     return nextFiles;
   }
@@ -151,6 +161,18 @@ void configureMockRoom(MockRoom room, MockClient client) {
   ).thenReturn(false);
   when(() => client.userID).thenReturn(const UserId('@me:example.org'));
   when(() => client.encryptionEnabled).thenReturn(true);
+}
+
+MockRoom createMockRoom({
+  required MockClient client,
+  required String id,
+  String displayName = 'general',
+}) {
+  final room = MockRoom();
+  configureMockRoom(room, client);
+  when(() => room.id).thenReturn(RoomId(id));
+  when(() => room.getLocalizedDisplayname()).thenReturn(displayName);
+  return room;
 }
 
 Widget buildComposerApp(

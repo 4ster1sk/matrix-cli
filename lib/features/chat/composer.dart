@@ -24,6 +24,7 @@ import '../../core/logging.dart';
 import '../../platform/heic_converter.dart';
 import '../settings/general_settings.dart';
 import 'attachment_preprocessor.dart';
+import 'attachment_source_sheet.dart';
 import 'chat_settings.dart';
 import 'composer_keyboard.dart';
 import 'composer_state.dart';
@@ -67,6 +68,9 @@ class _ComposerState extends ConsumerState<Composer> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
   bool _requestedParticipants = false;
+  bool _pickingAttachment = false;
+  int _attachmentGeneration = 0;
+  AttachmentSourceSheet? _attachmentSheet;
   List<User>? _fetchedParticipants;
   bool _detailedOpen = false;
   DetailedComposerSession? _detailedSession;
@@ -85,6 +89,12 @@ class _ComposerState extends ConsumerState<Composer> {
   @override
   void didUpdateWidget(Composer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.room.id != widget.room.id ||
+        oldWidget.threadRootId != widget.threadRootId) {
+      _dismissAttachmentSheet();
+      _attachmentGeneration++;
+      _pickingAttachment = false;
+    }
     if (oldWidget.room.id != widget.room.id) {
       _requestedParticipants = false;
       _fetchedParticipants = null;
@@ -93,6 +103,9 @@ class _ComposerState extends ConsumerState<Composer> {
 
   @override
   void dispose() {
+    _dismissAttachmentSheet();
+    _attachmentGeneration++;
+    _pickingAttachment = false;
     // 背面の Composer が消えても詳細入力画面が破棄済みの controller を
     // 参照しないよう、controller を破棄する前に詳細ルートを閉じる。
     _detailedSession?.close();
@@ -100,6 +113,12 @@ class _ComposerState extends ConsumerState<Composer> {
     _controller.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  void _dismissAttachmentSheet() {
+    final sheet = _attachmentSheet;
+    _attachmentSheet = null;
+    sheet?.dismiss();
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
@@ -148,7 +167,7 @@ class _ComposerState extends ConsumerState<Composer> {
         controller: _controller,
         canSend: widget.room.canSendDefaultMessages,
         onSend: _send,
-        onPickFiles: _pickFiles,
+        onPickFiles: _onAttachPressed,
         onPasteImage: _pasteImage,
         onDrop: _onDrop,
         onCancelTarget: _cancelTarget,
@@ -260,7 +279,7 @@ class _ComposerState extends ConsumerState<Composer> {
               children: [
                 IconButton(
                   tooltip: l10n.chatAttachFile,
-                  onPressed: canSend ? _pickFiles : null,
+                  onPressed: canSend ? _onAttachPressed : null,
                   icon: const Icon(
                     Icons.add_photo_alternate_outlined,
                     size: 20,

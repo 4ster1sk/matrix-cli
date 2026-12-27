@@ -1573,6 +1573,36 @@ abstract class AppLocalizations {
   /// **'添付するファイルを選択'**
   String get chatChooseAttachFile;
 
+  /// No description provided for @chatChooseAttachPhoto.
+  ///
+  /// In ja, this message translates to:
+  /// **'添付する写真を選択'**
+  String get chatChooseAttachPhoto;
+
+  /// No description provided for @chatChooseAttachVideo.
+  ///
+  /// In ja, this message translates to:
+  /// **'添付する動画を選択'**
+  String get chatChooseAttachVideo;
+
+  /// No description provided for @chatAttachSourcePhoto.
+  ///
+  /// In ja, this message translates to:
+  /// **'写真を選択'**
+  String get chatAttachSourcePhoto;
+
+  /// No description provided for @chatAttachSourceVideo.
+  ///
+  /// In ja, this message translates to:
+  /// **'動画を選択'**
+  String get chatAttachSourceVideo;
+
+  /// No description provided for @chatAttachSourceFile.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルを選択'**
+  String get chatAttachSourceFile;
+
   /// 選択したファイルの読み込み失敗
   ///
   /// In ja, this message translates to:

@@ -635,6 +635,11 @@
   },
   "chatEncrypted": "暗号化",
   "chatChooseAttachFile": "添付するファイルを選択",
+  "chatChooseAttachPhoto": "添付する写真を選択",
+  "chatChooseAttachVideo": "添付する動画を選択",
+  "chatAttachSourcePhoto": "写真を選択",
+  "chatAttachSourceVideo": "動画を選択",
+  "chatAttachSourceFile": "ファイルを選択",
   "chatFileReadFailed": "ファイルを読み込めませんでした ({name}): {error}",
   "@chatFileReadFailed": {
     "description": "選択したファイルの読み込み失敗",
