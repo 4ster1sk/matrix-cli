@@ -1,7 +1,7 @@
 // Discord 風シェル。
 //
 // - デスクトップ（幅 1000px 以上）: スペースレール / ルーム / メイン / メンバー の 4 カラム
-// - モバイル: 左スワイプでスペースとルーム、右スワイプでメンバー一覧（ドロワー）
+// - モバイル: 右スワイプでスペースとルーム、左スワイプでメンバー一覧（ドロワー）
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +16,7 @@ import '../features/update/update_banner.dart';
 import '../features/voice/ui/voice_chat_side_pane.dart';
 import '../features/voice/ui/voice_room_view.dart';
 import 'l10n.dart';
+import 'mobile_drawer_shell.dart';
 import 'navigation.dart';
 import 'responsive.dart';
 import 'theme.dart';
@@ -108,7 +109,7 @@ class _MobileShell extends ConsumerStatefulWidget {
 }
 
 class _MobileShellState extends ConsumerState<_MobileShell> {
-  final _scaffold = GlobalKey<ScaffoldState>();
+  final _drawerShell = GlobalKey<MobileDrawerShellState>();
 
   @override
   void initState() {
@@ -125,9 +126,9 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
   }
 
   void _closeEndDrawerIfOpen() {
-    final scaffold = _scaffold.currentState;
-    if (scaffold != null && scaffold.isEndDrawerOpen) {
-      scaffold.closeEndDrawer();
+    final shell = _drawerShell.currentState;
+    if (shell != null && shell.isEndDrawerOpen) {
+      shell.closeEndDrawer();
     }
   }
 
@@ -148,7 +149,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
     if (threadOpen &&
         (!wasThreadOpen || previous.threadRootId != next.threadRootId)) {
       // モバイルではスレッドは右ドロワーに表示する。
-      _scaffold.currentState?.openEndDrawer();
+      _drawerShell.currentState?.openEndDrawer();
       return;
     }
     if (!threadOpen && wasThreadOpen) {
@@ -172,7 +173,7 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
     if (nav.threadRootId != null || nav.rightPanel != RightPanel.members) {
       ref.read(navProvider.notifier).setRightPanel(RightPanel.members);
     }
-    _scaffold.currentState?.openEndDrawer();
+    _drawerShell.currentState?.openEndDrawer();
   }
 
   @override
@@ -181,39 +182,48 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
 
     ref.listen<NavState>(navProvider, _onNavChanged);
     final nav = ref.watch(navProvider);
-    final width = MediaQuery.sizeOf(context).width;
     final roomId = nav.roomId;
+    // SpaceRail の MvCard の枠線（左右 1px ずつ）を含めた幅。
+    const drawerWidth =
+        MvSize.spaceRail + MvSize.roomSidebar + MvSize.gap * 3 + 2;
+    const endDrawerWidth = 320.0;
     return Scaffold(
-      key: _scaffold,
       backgroundColor: colors.base,
-      // 画面の端からだけでなく広い範囲でスワイプできるようにする。
-      drawerEdgeDragWidth: width * 0.45,
-      drawer: Drawer(
-        width: MvSize.spaceRail + MvSize.roomSidebar + MvSize.gap * 3,
-        backgroundColor: colors.base,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(MvSize.gap),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SpaceRail(),
-                const SizedBox(width: MvSize.gap),
-                RoomSidebar(
-                  onNavigate: () => _scaffold.currentState?.closeDrawer(),
-                ),
-              ],
+      body: MobileDrawerShell(
+        key: _drawerShell,
+        drawerWidth: drawerWidth,
+        endDrawerWidth: endDrawerWidth,
+        onEndDrawerDismissed: _onEndDrawerDismissed,
+        drawer: Drawer(
+          width: drawerWidth,
+          backgroundColor: colors.base,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(MvSize.gap),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SpaceRail(),
+                  const SizedBox(width: MvSize.gap),
+                  RoomSidebar(
+                    onNavigate: () => _drawerShell.currentState?.closeDrawer(),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
-      endDrawer: roomId == null
-          ? null
-          : _EndDrawerDismissObserver(
-              onDismissed: _onEndDrawerDismissed,
-              child: Drawer(
-                width: 320,
+        endDrawer: roomId == null
+            ? null
+            : Drawer(
+                width: endDrawerWidth,
                 backgroundColor: colors.base,
+                // DrawerController の endShape（左側の角だけ丸める）相当。
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadiusDirectional.horizontal(
+                    start: MvRadius.card,
+                  ),
+                ),
                 child: SafeArea(
                   child: Padding(
                     padding: const EdgeInsets.all(MvSize.gap),
@@ -221,54 +231,23 @@ class _MobileShellState extends ConsumerState<_MobileShell> {
                   ),
                 ),
               ),
-            ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(MvSize.gap),
-          child: MvCard(
-            shadow: false,
-            child: _MainArea(
-              roomId: roomId,
-              view: nav.mainView,
-              onOpenDrawer: () => _scaffold.currentState?.openDrawer(),
-              onOpenMembers: _openMembersDrawer,
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(MvSize.gap),
+            child: MvCard(
+              shadow: false,
+              child: _MainArea(
+                roomId: roomId,
+                view: nav.mainView,
+                onOpenDrawer: () => _drawerShell.currentState?.openDrawer(),
+                onOpenMembers: _openMembersDrawer,
+              ),
             ),
           ),
         ),
       ),
     );
   }
-}
-
-/// 右ドロワーが閉じ切ってツリーから外れたことを通知する。
-///
-/// [Scaffold.onEndDrawerChanged] はドラッグが半分を越えた時点や閉じ始めにも
-/// 呼ばれるため、閉じ切ったことを確実に判定するために dispose を使う。
-class _EndDrawerDismissObserver extends StatefulWidget {
-  const _EndDrawerDismissObserver({
-    required this.onDismissed,
-    required this.child,
-  });
-
-  final VoidCallback onDismissed;
-  final Widget child;
-
-  @override
-  State<_EndDrawerDismissObserver> createState() =>
-      _EndDrawerDismissObserverState();
-}
-
-class _EndDrawerDismissObserverState extends State<_EndDrawerDismissObserver> {
-  @override
-  void dispose() {
-    final onDismissed = widget.onDismissed;
-    // dispose 中に親の状態を同期的に変更できないため、フレーム後に通知する。
-    WidgetsBinding.instance.addPostFrameCallback((_) => onDismissed());
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => widget.child;
 }
 
 class _MainArea extends ConsumerWidget {

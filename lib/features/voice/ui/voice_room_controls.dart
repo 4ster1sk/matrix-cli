@@ -270,39 +270,47 @@ class PttButton extends ConsumerWidget {
       onPointerDown: (_) => c.setPttPressed(true),
       onPointerUp: (_) => c.setPttPressed(false),
       onPointerCancel: (_) => c.setPttPressed(false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 80),
-        height: 56,
-        decoration: BoxDecoration(
-          gradient: pressed ? null : colors.accentGradient,
-          color: pressed ? colors.accentText : null,
-          borderRadius: MvRadius.brPill,
-          boxShadow: pressed
-              ? [
-                  BoxShadow(
-                    color: colors.accent.withValues(alpha: 0.4),
-                    blurRadius: 18,
-                  ),
-                ]
-              : null,
-        ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.mic, color: colors.onAccent),
-            const SizedBox(width: 8),
-            Text(
-              pressed
-                  ? context.l10n.voicePttSending
-                  : context.l10n.voicePttHoldToTalk,
-              style: TextStyle(
-                color: colors.onAccent,
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
+      // PTT を長押ししたまま指が横にズレても、親のドロワースワイプに
+      // ジェスチャーを奪われないよう横ドラッグをここで消費する。
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onHorizontalDragStart: (_) {},
+        onHorizontalDragUpdate: (_) {},
+        onHorizontalDragEnd: (_) {},
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 80),
+          height: 56,
+          decoration: BoxDecoration(
+            gradient: pressed ? null : colors.accentGradient,
+            color: pressed ? colors.accentText : null,
+            borderRadius: MvRadius.brPill,
+            boxShadow: pressed
+                ? [
+                    BoxShadow(
+                      color: colors.accent.withValues(alpha: 0.4),
+                      blurRadius: 18,
+                    ),
+                  ]
+                : null,
+          ),
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.mic, color: colors.onAccent),
+              const SizedBox(width: 8),
+              Text(
+                pressed
+                    ? context.l10n.voicePttSending
+                    : context.l10n.voicePttHoldToTalk,
+                style: TextStyle(
+                  color: colors.onAccent,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
