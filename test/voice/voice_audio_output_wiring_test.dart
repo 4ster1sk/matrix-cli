@@ -11,6 +11,7 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
+import 'package:sardry/features/voice/controller/voice_audio_input_controller.dart';
 import 'package:sardry/features/voice/controller/voice_audio_output_controller.dart';
 import 'package:sardry/features/voice/controller/voice_subscriber_sfu_manager.dart';
 import 'package:sardry/features/voice/rtc/call_membership_models.dart';
@@ -95,6 +96,7 @@ void main() {
     final room = _MockMatrixRoom();
     when(() => room.id).thenReturn(RoomId(id));
     when(() => room.encrypted).thenReturn(false);
+    when(() => room.states).thenReturn(const {});
     return room;
   }
 
@@ -193,6 +195,57 @@ void main() {
 
       final leaveFuture = vc.leave();
       findResult.complete(hdmi);
+      await Future.wait([joinFuture, leaveFuture]);
+
+      expect(selected, isEmpty);
+    });
+  });
+
+  group('VoiceController.join の入力デバイス適用', () {
+    late Client client;
+
+    setUp(() {
+      client = _TestClient('audio-input-wiring-test');
+    });
+
+    test('join 中に退出して世代が変わったら入力デバイスを適用しない', () async {
+      final matrixRoom = stubMatrixRoom('!voice:example.org');
+      final lkRoom = stubLkRoom();
+      final findStarted = Completer<void>();
+      final findResult = Completer<lk.MediaDevice?>();
+      final selected = <lk.MediaDevice>[];
+      final audioInput = VoiceAudioInputController(
+        findDevice: (id, {required input}) {
+          if (!findStarted.isCompleted) findStarted.complete();
+          return findResult.future;
+        },
+        selectRoom: (room, device) async => selected.add(device),
+        isAndroid: false,
+        isAudioBackendAvailable: () => true,
+      );
+      final audioOutput = VoiceAudioOutputController(
+        findDevice: (_, {required input}) async => null,
+        audioOutputs: () async => const [],
+      );
+
+      final vc = VoiceController(
+        client,
+        settings: const AudioSettings(inputDeviceId: 'usb-mic'),
+        httpClient: joinHttpClient(),
+        audioOutput: audioOutput,
+        audioInput: audioInput,
+        isAudioBackendAvailable: () => true,
+        lkRoomFactory: (_) => lkRoom,
+      );
+      addTearDown(vc.dispose);
+
+      final joinFuture = vc.join(matrixRoom);
+      await findStarted.future.timeout(const Duration(seconds: 2));
+
+      final leaveFuture = vc.leave();
+      findResult.complete(
+        const lk.MediaDevice('usb-mic', 'USB Mic', 'audioinput', null),
+      );
       await Future.wait([joinFuture, leaveFuture]);
 
       expect(selected, isEmpty);

@@ -1,6 +1,7 @@
 // Issue #48: 通話参加時の初期ミュート設定（VoiceJoinMuteMode / AudioSettings / VoiceController / VoiceSettingsPage）のテスト。
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -542,6 +543,296 @@ void main() {
       permission.complete(true);
       await tester.pumpAndSettle();
       expect(calls, ['requestBluetooth', 'listAudioDevices', 'startMicTest']);
+    });
+  });
+
+  group('VoiceSettingsPage 入力デバイス選択', () {
+    late _MockVoiceController mockController;
+    late StreamController<void> deviceChanges;
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      deviceChanges = StreamController<void>.broadcast();
+      mockController = _MockVoiceController();
+      when(() => mockController.audioDevicesChanged)
+          .thenAnswer((_) => deviceChanges.stream);
+      when(() => mockController.inputLevelDb)
+          .thenAnswer((_) => const Stream<double>.empty());
+      when(() => mockController.listAudioDevices())
+          .thenAnswer((_) async => const []);
+      when(() => mockController.startMicTest()).thenAnswer((_) async {});
+      when(() => mockController.stopMicTest()).thenAnswer((_) async {});
+      when(() => mockController.updateSettings(any())).thenAnswer((_) async {});
+    });
+
+    tearDown(() async {
+      await deviceChanges.close();
+    });
+
+    Future<ProviderContainer> pumpPage(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(900, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final container = ProviderContainer(
+        overrides: [voiceControllerProvider.overrideWithValue(mockController)],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: VoiceSettingsPage()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    Finder inputDropdown() => find
+        .byWidgetPredicate((w) => w is DropdownButtonFormField<String?>)
+        .first;
+
+    testWidgets('USB マイクと内蔵マイクを表示・切替し、システムの既定へ復帰できる', (tester) async {
+      const devices = [
+        VoiceAudioDevice(id: 'builtin', label: '内蔵マイク', isInput: true),
+        VoiceAudioDevice(id: 'usb', label: 'USB マイク', isInput: true),
+        VoiceAudioDevice(id: 'speaker', label: 'スピーカー', isInput: false),
+      ];
+      when(() => mockController.listAudioDevices())
+          .thenAnswer((_) async => devices);
+      final applied = <AudioSettings>[];
+      when(() => mockController.updateSettings(any())).thenAnswer((inv) async {
+        applied.add(inv.positionalArguments[0] as AudioSettings);
+      });
+
+      final container = await pumpPage(tester);
+      final field = inputDropdown();
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+
+      expect(
+        find.descendant(
+          of: field,
+          matching: find.text(l10n.voiceDefaultDevice),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(find.text('内蔵マイク'), findsOneWidget);
+      expect(find.text('USB マイク'), findsOneWidget);
+      await tester.tap(find.text('USB マイク').last);
+      await tester.pumpAndSettle();
+
+      expect(container.read(audioSettingsProvider).value?.inputDeviceId, 'usb');
+      expect(applied.last.inputDeviceId, 'usb');
+      expect(
+        find.descendant(of: field, matching: find.text('USB マイク')),
+        findsOneWidget,
+      );
+
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.voiceDefaultDevice).last);
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(audioSettingsProvider).value?.inputDeviceId,
+        isNull,
+      );
+      expect(applied.last.inputDeviceId, isNull);
+      expect(
+        find.descendant(
+          of: field,
+          matching: find.text(l10n.voiceDefaultDevice),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('非同期のデバイス読み込み・抜き差し後に選択表示が追従する', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'audio_settings.v1': jsonEncode(
+          const AudioSettings(inputDeviceId: 'usb').toJson(),
+        ),
+      });
+      var devices = <VoiceAudioDevice>[];
+      when(() => mockController.listAudioDevices())
+          .thenAnswer((_) async => devices);
+
+      final container = await pumpPage(tester);
+      expect(container.read(audioSettingsProvider).value?.inputDeviceId, 'usb');
+      final field = inputDropdown();
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      expect(
+        find.descendant(
+          of: field,
+          matching: find.text(l10n.voiceDefaultDevice),
+        ),
+        findsOneWidget,
+      );
+
+      devices = const [
+        VoiceAudioDevice(id: 'usb', label: 'USB マイク', isInput: true),
+        VoiceAudioDevice(id: 'builtin', label: '内蔵マイク', isInput: true),
+      ];
+      deviceChanges.add(null);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: field, matching: find.text('USB マイク')),
+        findsOneWidget,
+      );
+
+      devices = const [
+        VoiceAudioDevice(id: 'builtin', label: '内蔵マイク', isInput: true),
+      ];
+      deviceChanges.add(null);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: field,
+          matching: find.text(l10n.voiceDefaultDevice),
+        ),
+        findsOneWidget,
+      );
+
+      devices = const [
+        VoiceAudioDevice(id: 'builtin', label: '内蔵マイク', isInput: true),
+        VoiceAudioDevice(id: 'usb', label: 'USB マイク', isInput: true),
+      ];
+      deviceChanges.add(null);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: field, matching: find.text('USB マイク')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('同一 ID の重複デバイスを先勝ちで 1 件にまとめる', (tester) async {
+      when(() => mockController.listAudioDevices()).thenAnswer(
+        (_) async => const [
+          VoiceAudioDevice(id: 'usb', label: 'USB マイク', isInput: true),
+          VoiceAudioDevice(id: 'usb', label: 'USB マイク（重複）', isInput: true),
+          VoiceAudioDevice(id: 'builtin', label: '内蔵マイク', isInput: true),
+        ],
+      );
+
+      final container = await pumpPage(tester);
+      final field = inputDropdown();
+
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(find.text('USB マイク'), findsOneWidget);
+      expect(find.text('USB マイク（重複）'), findsNothing);
+      expect(find.text('内蔵マイク'), findsOneWidget);
+
+      await tester.tap(find.text('USB マイク').last);
+      await tester.pumpAndSettle();
+      expect(container.read(audioSettingsProvider).value?.inputDeviceId, 'usb');
+      expect(
+        find.descendant(of: field, matching: find.text('USB マイク')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('出力デバイスや他設定の変更、ラベル・順序変化では入力ドロップダウンの FormField を再生成しない', (
+      tester,
+    ) async {
+      var devices = const [
+        VoiceAudioDevice(id: 'usb', label: 'USB マイク', isInput: true),
+        VoiceAudioDevice(id: 'builtin', label: '内蔵マイク', isInput: true),
+        VoiceAudioDevice(id: 'speaker', label: 'スピーカー', isInput: false),
+        VoiceAudioDevice(id: 'hdmi', label: 'HDMI', isInput: false),
+      ];
+      when(() => mockController.listAudioDevices())
+          .thenAnswer((_) async => devices);
+
+      final container = await pumpPage(tester);
+      Finder fieldIn(String key) => find.descendant(
+        of: find.byKey(Key(key)),
+        matching: find.byWidgetPredicate(
+          (w) => w is DropdownButtonFormField<String?>,
+        ),
+      );
+      final inputField = fieldIn('voiceSettings.inputDevice');
+      final outputField = fieldIn('voiceSettings.outputDevice');
+      final initial = tester.state<FormFieldState<String?>>(inputField);
+
+      await tester.tap(outputField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('HDMI').last);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(audioSettingsProvider).value?.outputDeviceId,
+        'hdmi',
+      );
+      expect(
+        identical(initial, tester.state<FormFieldState<String?>>(inputField)),
+        isTrue,
+      );
+
+      await container
+          .read(audioSettingsProvider.notifier)
+          .change((s) => s.copyWith(inputMode: VoiceInputMode.pushToTalk));
+      await tester.pumpAndSettle();
+      expect(
+        identical(initial, tester.state<FormFieldState<String?>>(inputField)),
+        isTrue,
+      );
+
+      devices = const [
+        VoiceAudioDevice(id: 'builtin', label: '内蔵マイク（新）', isInput: true),
+        VoiceAudioDevice(id: 'usb', label: 'USB マイク（新）', isInput: true),
+        VoiceAudioDevice(id: 'speaker', label: 'スピーカー', isInput: false),
+      ];
+      deviceChanges.add(null);
+      await tester.pumpAndSettle();
+      expect(
+        identical(initial, tester.state<FormFieldState<String?>>(inputField)),
+        isTrue,
+      );
+    });
+
+    testWidgets('ID が default のデバイスと未選択を区別して表示する', (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'audio_settings.v1': jsonEncode(
+          const AudioSettings(inputDeviceId: 'default').toJson(),
+        ),
+      });
+      when(() => mockController.listAudioDevices()).thenAnswer(
+        (_) async => const [
+          VoiceAudioDevice(id: 'default', label: '実デバイス', isInput: true),
+        ],
+      );
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+
+      final container = await pumpPage(tester);
+      final field = inputDropdown();
+      expect(
+        find.descendant(of: field, matching: find.text('実デバイス')),
+        findsOneWidget,
+      );
+
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.voiceDefaultDevice).last);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(audioSettingsProvider).value?.inputDeviceId,
+        isNull,
+      );
+      expect(
+        find.descendant(
+          of: field,
+          matching: find.text(l10n.voiceDefaultDevice),
+        ),
+        findsOneWidget,
+      );
     });
   });
 }
