@@ -110,6 +110,7 @@ class ChatSettings with _$ChatSettings {
   const ChatSettings({
     this.sendKeyMode = SendKeyMode.enter,
     this.showThreadsInTimeline = true,
+    this.showThreadRepliesInTimeline = false,
   });
 
   factory ChatSettings.fromJson(Map<String, Object?> j) => ChatSettings(
@@ -117,6 +118,9 @@ class ChatSettings with _$ChatSettings {
     showThreadsInTimeline: j['showThreadsInTimeline'] is bool
         ? j['showThreadsInTimeline'] as bool
         : true,
+    showThreadRepliesInTimeline: j['showThreadRepliesInTimeline'] is bool
+        ? j['showThreadRepliesInTimeline'] as bool
+        : false,
   );
 
   final SendKeyMode sendKeyMode;
@@ -124,9 +128,13 @@ class ChatSettings with _$ChatSettings {
   /// タイムラインのメッセージにスレッドの返信サマリーを表示するか。
   final bool showThreadsInTimeline;
 
+  /// スレッド内の返信メッセージ自体をメインタイムラインにインライン表示するか。
+  final bool showThreadRepliesInTimeline;
+
   Map<String, Object?> toJson() => {
     'sendKeyMode': sendKeyMode.name,
     'showThreadsInTimeline': showThreadsInTimeline,
+    'showThreadRepliesInTimeline': showThreadRepliesInTimeline,
   };
 }
 

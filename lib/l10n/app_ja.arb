@@ -584,6 +584,14 @@
   "@chatThreadsShowInTimeline": {
     "description": "タイムラインにスレッドの返信サマリーを表示するか"
   },
+  "chatThreadRepliesShowInTimeline": "スレッドの返信をタイムラインに表示",
+  "@chatThreadRepliesShowInTimeline": {
+    "description": "スレッド内の返信メッセージをメインタイムラインにインライン表示するか"
+  },
+  "chatThreadReplyContext": "スレッドの返信",
+  "@chatThreadReplyContext": {
+    "description": "メインタイムラインにインライン表示されたスレッド返信の元スレッドラベル"
+  },
   "chatDisplaySettings": "表示設定",
   "@chatDisplaySettings": {
     "description": "チャットの表示設定メニューのボタン"

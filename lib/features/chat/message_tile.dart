@@ -11,6 +11,7 @@ import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
+import '../../l10n/generated/app_localizations.dart';
 import 'emoji_packs.dart';
 import 'emoji_packs_provider.dart';
 import 'mention_view.dart';
@@ -22,6 +23,7 @@ import 'reply_preview.dart';
 import 'room_link_view.dart';
 import 'send_error.dart';
 import 'thread_list_provider.dart';
+import 'timeline_event_builder.dart';
 
 export 'message_body.dart';
 export 'system_event_tile.dart';
@@ -162,9 +164,25 @@ class _MessageTileState extends ConsumerState<MessageTile> {
         !event.redacted &&
         isHighlightedForUser(display, myUserId, mentions: mentions);
 
+    final inlineThreadRootId =
+        widget.threadRootId == null &&
+            event.relationshipType == RelationshipTypes.thread
+        ? event.relationshipEventId
+        : null;
+    final replyId = event.inReplyToEventId(
+      includingFallback:
+          widget.threadRootId == null && inlineThreadRootId == null,
+    );
+
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (inlineThreadRootId != null)
+          _ThreadReplyContext(
+            timeline: widget.timeline,
+            rootEventId: inlineThreadRootId,
+            onTap: widget.onOpenThread,
+          ),
         if (widget.isGroupStart)
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
@@ -184,7 +202,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
               ],
             ),
           ),
-        if (event.inReplyToEventId() case final replyId?)
+        if (replyId != null)
           ReplyPreview(
             room: event.room,
             timeline: widget.timeline,
@@ -210,7 +228,9 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             onPickMore: () => unawaited(actions.react(context)),
           ),
         ],
-        if (widget.threadRootId == null && widget.showThreadSummary)
+        if (widget.threadRootId == null &&
+            inlineThreadRootId == null &&
+            widget.showThreadSummary)
           _threadSummary(),
         if (event.status.isError) SendError(event: event),
       ],
@@ -394,6 +414,110 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+String _threadRootPreviewOf(
+  Event root,
+  Timeline timeline,
+  AppLocalizations l10n,
+) {
+  final display = root.getDisplayEvent(timeline);
+  final String body;
+  if (root.redacted || display.redacted) {
+    body = l10n.chatMessageRedacted;
+  } else if (root.type == EventTypes.Encrypted || display.isUnableToDecrypt) {
+    body = l10n.chatMessageUndecryptable;
+  } else if (display.hasAttachment) {
+    final text = display.text.replaceAll('\n', ' ').trim();
+    body = text.isNotEmpty ? text : l10n.chatThreadAttachment;
+  } else {
+    body = messageBodyOf(display).replaceAll('\n', ' ').trim();
+  }
+  final senderName = root.senderFromMemoryOrFallback.calcDisplayname();
+  return body.isEmpty ? senderName : '$senderName: $body';
+}
+
+class _ThreadReplyContext extends StatelessWidget {
+  const _ThreadReplyContext({
+    required this.timeline,
+    required this.rootEventId,
+    this.onTap,
+  });
+
+  final Timeline timeline;
+  final EventId rootEventId;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.appColors;
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: TimelineEventBuilder(
+        timeline: timeline,
+        eventId: rootEventId,
+        builder: (context, root) {
+          final preview = root == null
+              ? null
+              : _threadRootPreviewOf(root, timeline, l10n);
+          final hasPreview = preview != null && preview.isNotEmpty;
+          final label = Text(
+            l10n.chatThreadReplyContext,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            softWrap: false,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: colors.info,
+            ),
+          );
+          return Material(
+            color: colors.cardRaised,
+            borderRadius: const BorderRadius.horizontal(right: MvRadius.sm),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              child: Container(
+                constraints: const BoxConstraints(maxWidth: 520),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  border: Border(
+                    left: BorderSide(color: colors.info, width: 3),
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.forum_outlined, size: 13, color: colors.info),
+                    const SizedBox(width: 5),
+                    if (hasPreview) label else Flexible(child: label),
+                    if (hasPreview) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          preview,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: colors.textMuted,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 4),
+                    Icon(Icons.chevron_right, size: 14, color: colors.textDim),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

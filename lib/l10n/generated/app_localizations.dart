@@ -1447,6 +1447,18 @@ abstract class AppLocalizations {
   /// **'スレッドを表示'**
   String get chatThreadsShowInTimeline;
 
+  /// スレッド内の返信メッセージをメインタイムラインにインライン表示するか
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッドの返信をタイムラインに表示'**
+  String get chatThreadRepliesShowInTimeline;
+
+  /// メインタイムラインにインライン表示されたスレッド返信の元スレッドラベル
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッドの返信'**
+  String get chatThreadReplyContext;
+
   /// チャットの表示設定メニューのボタン
   ///
   /// In ja, this message translates to:

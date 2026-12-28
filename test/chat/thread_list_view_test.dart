@@ -10,6 +10,9 @@ import 'package:sardry/app/theme.dart';
 import 'package:sardry/app/widgets/mv_avatar.dart';
 import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
+import 'package:sardry/features/chat/composer.dart';
+import 'package:sardry/features/chat/composer_state.dart';
+import 'package:sardry/features/chat/message_actions.dart';
 import 'package:sardry/features/chat/thread_list_provider.dart';
 import 'package:sardry/features/chat/thread_list_view.dart';
 import 'package:sardry/features/chat/timeline_controller.dart';
@@ -880,6 +883,363 @@ void main() {
 
       expect(find.text('古いスレッドの親'), findsOneWidget);
       expect(find.text(l10n.chatThreadReplyCount(1)), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'TimelineList は showThreadRepliesInTimeline でスレッド内返信のインライン表示を切り替えられる',
+    (tester) async {
+      final root = makeEvent(
+        id: r'$root1',
+        sender: _alice,
+        ts: 1000,
+        body: 'スレッド親のメッセージ',
+      );
+      final threadReply = makeEvent(
+        id: r'$reply1',
+        sender: _bob,
+        ts: 2000,
+        content: {
+          'msgtype': MessageTypes.Text,
+          'body': 'スレッド内の返信本文',
+          'm.relates_to': {
+            'rel_type': RelationshipTypes.thread,
+            'event_id': r'$root1',
+            'is_falling_back': true,
+            'm.in_reply_to': {'event_id': r'$root1'},
+          },
+        },
+      );
+      final timeline = _MockTimeline();
+      // Timeline.events は新しい順（index 0 が最新）。
+      when(() => timeline.events).thenReturn([threadReply, root]);
+      when(() => timeline.room).thenReturn(room);
+      when(() => timeline.canRequestHistory).thenReturn(false);
+      when(() => timeline.aggregatedEvents).thenReturn({});
+      when(() => client.userID).thenReturn(const UserId('@me:example.org'));
+      when(() => client.getRoomById(const RoomId(_roomId))).thenReturn(room);
+      when(() => client.rooms).thenReturn([room]);
+      when(() => client.accountData).thenReturn({});
+      when(() => room.isUnread).thenReturn(false);
+      when(() => room.notificationCount).thenReturn(0);
+      when(() => room.getLocalizedDisplayname()).thenReturn('general');
+      when(() => room.membership).thenReturn(Membership.join);
+      when(() => room.isSpace).thenReturn(false);
+      when(() => room.states).thenReturn({});
+      when(() => room.spaceParents).thenReturn(const []);
+      when(() => room.spaceChildren).thenReturn(const []);
+      when(() => room.encrypted).thenReturn(false);
+      when(() => client.encryption).thenReturn(null);
+      when(() => client.encryptionEnabled).thenReturn(false);
+      when(() => room.canSendDefaultMessages).thenReturn(true);
+      when(() => room.canSendEvent(any())).thenReturn(true);
+      when(() => room.getPowerLevelByUserId(any())).thenReturn(PowerLevel.user);
+      when(() => room.getState(any())).thenReturn(null);
+      when(() => room.getState(any(), any())).thenReturn(null);
+      when(() => room.canonicalAlias).thenReturn(const RoomAlias(''));
+
+      final container = ProviderContainer(
+        overrides: [
+          clientProvider.overrideWithValue(client),
+          syncTickProvider.overrideWith((ref) => const Stream<int>.empty()),
+          timelineProvider(_roomId).overrideWith(
+            () => _FixedTimelineNotifier(
+              _roomId,
+              TimelineData(timeline: timeline, version: 1),
+            ),
+          ),
+          threadListProvider(_roomId).overrideWith(
+            () => _FakeThreadListNotifier(
+              const ThreadListState(items: <ThreadSummary>[]),
+            ),
+          ),
+          userAvatarFallbackProvider.overrideWith((ref, userId) async => null),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildAppTheme(AppBuiltinThemes.green.dark),
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: TimelineList(roomId: _roomId)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 既定（false）ではスレッド内の返信本文はタイムラインに表示されない。
+      expect(find.text('スレッド親のメッセージ'), findsOneWidget);
+      expect(find.text('スレッド内の返信本文'), findsNothing);
+      expect(find.text(l10n.chatThreadReplyContext), findsNothing);
+
+      // ON にするとスレッド内返信がインライン表示され、スレッド元コンテキストも出る。
+      await container
+          .read(chatSettingsProvider.notifier)
+          .change((c) => c.copyWith(showThreadRepliesInTimeline: true));
+      await tester.pumpAndSettle();
+
+      expect(find.text('スレッド内の返信本文'), findsOneWidget);
+      expect(find.text(l10n.chatThreadReplyContext), findsOneWidget);
+      // is_falling_back: true の通常返信プレビュー（↩）は重複表示しない。
+      expect(find.textContaining('↩'), findsNothing);
+
+      // スレッド元コンテキストをタップすると親スレッドが開く。
+      await tester.tap(find.text(l10n.chatThreadReplyContext));
+      await tester.pump();
+      expect(container.read(navProvider).threadRootId, r'$root1');
+      expect(container.read(navProvider).rightPanel, RightPanel.thread);
+
+      // OFF に戻すとスレッド内返信は再び非表示になる。
+      await container
+          .read(chatSettingsProvider.notifier)
+          .change((c) => c.copyWith(showThreadRepliesInTimeline: false));
+      await tester.pumpAndSettle();
+      expect(find.text('スレッド内の返信本文'), findsNothing);
+    },
+  );
+
+  testWidgets('インラインスレッド返信の元コンテキストは削除済み・未復号・添付のみ・狭幅(320px)でも自然に描画される', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    final redactedRoot = Event.fromJson({
+      'event_id': r'$rootRedacted',
+      'type': EventTypes.Message,
+      'sender': _alice,
+      'origin_server_ts': 1000,
+      'content': const <String, Object?>{},
+      'unsigned': {
+        'redacted_because': {
+          'event_id': r'$redact1',
+          'type': EventTypes.Redaction,
+          'sender': _alice,
+          'origin_server_ts': 1500,
+          'content': const <String, Object?>{},
+        },
+      },
+    }, room);
+    final encryptedRoot = Event.fromJson({
+      'event_id': r'$rootEncrypted',
+      'type': EventTypes.Encrypted,
+      'sender': _alice,
+      'origin_server_ts': 2000,
+      'content': const <String, Object?>{'algorithm': 'm.megolm.v1.aes-sha2'},
+    }, room);
+    final attachmentRoot = Event.fromJson({
+      'event_id': r'$rootAttachment',
+      'type': EventTypes.Message,
+      'sender': _alice,
+      'origin_server_ts': 3000,
+      'content': const <String, Object?>{
+        'msgtype': MessageTypes.File,
+        'body': '',
+        'url': 'mxc://example.org/file1',
+      },
+    }, room);
+
+    Event replyTo(String id, String rootId, int ts, String body) => makeEvent(
+      id: id,
+      sender: _bob,
+      ts: ts,
+      content: {
+        'msgtype': MessageTypes.Text,
+        'body': body,
+        'm.relates_to': {
+          'rel_type': RelationshipTypes.thread,
+          'event_id': rootId,
+          'is_falling_back': true,
+          'm.in_reply_to': {'event_id': rootId},
+        },
+      },
+    );
+
+    final r1 = replyTo(r'$r1', r'$rootRedacted', 4000, '削除親への返信');
+    final r2 = replyTo(r'$r2', r'$rootEncrypted', 5000, '暗号化親への返信');
+    final r3 = replyTo(r'$r3', r'$rootAttachment', 6000, '添付親への返信');
+
+    final timeline = _MockTimeline();
+    when(() => timeline.events)
+        .thenReturn([r3, r2, r1, attachmentRoot, encryptedRoot, redactedRoot]);
+    when(() => timeline.room).thenReturn(room);
+    when(() => timeline.canRequestHistory).thenReturn(false);
+    when(() => timeline.aggregatedEvents).thenReturn({});
+    when(() => client.userID).thenReturn(const UserId('@me:example.org'));
+    when(() => client.getRoomById(const RoomId(_roomId))).thenReturn(room);
+    when(() => client.rooms).thenReturn([room]);
+    when(() => client.accountData).thenReturn({});
+    when(() => room.isUnread).thenReturn(false);
+    when(() => room.notificationCount).thenReturn(0);
+    when(() => room.getLocalizedDisplayname()).thenReturn('general');
+    when(() => room.membership).thenReturn(Membership.join);
+    when(() => room.isSpace).thenReturn(false);
+    when(() => room.states).thenReturn({});
+    when(() => room.spaceParents).thenReturn(const []);
+    when(() => room.spaceChildren).thenReturn(const []);
+    when(() => room.encrypted).thenReturn(false);
+    when(() => client.encryption).thenReturn(null);
+    when(() => client.encryptionEnabled).thenReturn(false);
+    when(() => room.canSendDefaultMessages).thenReturn(true);
+    when(() => room.canSendEvent(any())).thenReturn(true);
+    when(() => room.getPowerLevelByUserId(any())).thenReturn(PowerLevel.user);
+    when(() => room.getState(any())).thenReturn(null);
+    when(() => room.getState(any(), any())).thenReturn(null);
+    when(() => room.canonicalAlias).thenReturn(const RoomAlias(''));
+
+    SharedPreferences.setMockInitialValues({
+      'chat_settings.v1': '{"sendKeyMode":"enter","showThreadsInTimeline":true,"showThreadRepliesInTimeline":true}',
+    });
+
+    final container = ProviderContainer(
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        syncTickProvider.overrideWith((ref) => const Stream<int>.empty()),
+        timelineProvider(_roomId).overrideWith(
+          () => _FixedTimelineNotifier(
+            _roomId,
+            TimelineData(timeline: timeline, version: 1),
+          ),
+        ),
+        threadListProvider(_roomId).overrideWith(
+          () => _FakeThreadListNotifier(
+            const ThreadListState(items: <ThreadSummary>[]),
+          ),
+        ),
+        userAvatarFallbackProvider.overrideWith((ref, userId) async => null),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildAppTheme(AppBuiltinThemes.green.dark),
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(body: TimelineList(roomId: _roomId)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining(l10n.chatMessageRedacted), findsAtLeast(1));
+    expect(find.textContaining(l10n.chatMessageUndecryptable), findsAtLeast(1));
+    expect(find.textContaining(l10n.chatThreadAttachment), findsOneWidget);
+  });
+
+  testWidgets(
+    'MessageActionsHandler はインラインスレッド返信で親スレッドを開いて返信・編集対象を設定し、Composer が編集本文を初期反映する',
+    (tester) async {
+      const me = '@me:example.org';
+      when(() => client.userID).thenReturn(const UserId(me));
+      when(() => room.canSendDefaultMessages).thenReturn(true);
+      when(() => room.canSendEvent(any())).thenReturn(true);
+      when(() => room.getLocalizedDisplayname()).thenReturn('general');
+      when(() => room.getPowerLevelByUserId(any())).thenReturn(PowerLevel.user);
+      when(() => room.getState(any())).thenReturn(null);
+      when(() => room.getState(any(), any())).thenReturn(null);
+      when(() => room.states).thenReturn({});
+      when(() => room.encrypted).thenReturn(false);
+      when(() => client.encryption).thenReturn(null);
+      when(() => client.encryptionEnabled).thenReturn(false);
+      when(() => client.getRoomById(const RoomId(_roomId))).thenReturn(room);
+
+      final inlineReply = makeEvent(
+        id: r'$replyMe',
+        sender: me,
+        ts: 2000,
+        content: {
+          'msgtype': MessageTypes.Text,
+          'body': '編集したいスレッド返信',
+          'm.relates_to': {
+            'rel_type': RelationshipTypes.thread,
+            'event_id': r'$root1',
+            'is_falling_back': true,
+            'm.in_reply_to': {'event_id': r'$root1'},
+          },
+        },
+      );
+      final timeline = _MockTimeline();
+      when(() => timeline.events).thenReturn([inlineReply]);
+      when(() => timeline.room).thenReturn(room);
+      when(() => timeline.aggregatedEvents).thenReturn({});
+
+      final container = ProviderContainer(
+        overrides: [clientProvider.overrideWithValue(client)],
+      );
+      addTearDown(container.dispose);
+
+      late MessageActionsHandler actions;
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildAppTheme(AppBuiltinThemes.green.dark),
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Consumer(
+                builder: (context, ref, _) {
+                  actions = MessageActionsHandler(ref, inlineReply, timeline);
+                  return const SizedBox.shrink();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(actions.isInlineThreadReply, isTrue);
+      expect(actions.canThread, isFalse);
+      expect(actions.canReply, isTrue);
+      expect(actions.canEdit, isTrue);
+
+      actions.openThread();
+      expect(container.read(navProvider).threadRootId, r'$root1');
+      expect(container.read(navProvider).rightPanel, RightPanel.thread);
+
+      final threadComposerKey = composerKey(_roomId, r'$root1');
+      actions.reply();
+      expect(
+        container.read(composerTargetProvider(threadComposerKey)).replyTo,
+        same(inlineReply),
+      );
+
+      actions.edit();
+      expect(
+        container.read(composerTargetProvider(threadComposerKey)).editing,
+        same(inlineReply),
+      );
+
+      // edit() 後にマウントされたスレッド用 Composer が本文を初期反映する。
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildAppTheme(AppBuiltinThemes.green.dark),
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Composer(room: room, threadRootId: r'$root1'),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.controller?.text, '編集したいスレッド返信');
     },
   );
 }

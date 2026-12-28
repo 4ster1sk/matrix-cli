@@ -24,12 +24,13 @@ const _visibleTypes = {
 };
 
 /// メインタイムラインに表示するか。
-/// 編集・リアクション・スレッド内の返信・通話のシグナリングなどは出さない。
-bool isVisibleInMainTimeline(Event e) {
+/// 編集・リアクション・通話のシグナリングなどは出さない。
+/// [includeThreadReplies] が true のときはスレッド内の返信も含める。
+bool isVisibleInMainTimeline(Event e, {bool includeThreadReplies = false}) {
   if (!_visibleTypes.contains(e.type)) return false;
   final rel = e.relationshipType;
   if (rel == RelationshipTypes.edit) return false;
-  if (rel == RelationshipTypes.thread) return false;
+  if (!includeThreadReplies && rel == RelationshipTypes.thread) return false;
   if (e.type == EventTypes.RoomMember) {
     // プロフィール変更（名前・アバターだけの変更）は出さない。
     final prev = e.prevContent?['membership'];
@@ -63,13 +64,25 @@ bool isMessageEvent(Event e) =>
     e.type == EventTypes.Sticker ||
     e.type == EventTypes.Encrypted;
 
-GroupableItem<Event> toGroupable(Event e) => GroupableItem(
-  value: e,
-  senderId: e.senderId,
-  time: e.originServerTs,
-  isMessage: isMessageEvent(e),
-  isReply: e.inReplyToEventId() != null,
-);
+GroupableItem<Event> toGroupable(
+  Event e, {
+  bool breakGroupOnThreadReply = false,
+}) {
+  final isInlineThreadReply =
+      breakGroupOnThreadReply &&
+      e.relationshipType == RelationshipTypes.thread &&
+      e.relationshipEventId != null;
+  return GroupableItem(
+    value: e,
+    senderId: e.senderId,
+    time: e.originServerTs,
+    isMessage: isMessageEvent(e),
+    isReply:
+        isInlineThreadReply ||
+        e.inReplyToEventId(includingFallback: !isInlineThreadReply) != null,
+    groupContext: isInlineThreadReply ? e.relationshipEventId : null,
+  );
+}
 
 class TimelineData {
   TimelineData({
@@ -83,10 +96,16 @@ class TimelineData {
     callPresence = Map<String, CallPresenceChange>.unmodifiable(presence);
 
     final visible = <GroupableItem<Event>>[];
+    final visibleWithThreads = <GroupableItem<Event>>[];
     final threads = <String, List<Event>>{};
     for (final e in oldestFirst) {
-      if (isVisibleInMainTimeline(e) || presence.containsKey(e.eventId)) {
+      final hasPresence = presence.containsKey(e.eventId);
+      if (isVisibleInMainTimeline(e) || hasPresence) {
         visible.add(toGroupable(e));
+      }
+      if (isVisibleInMainTimeline(e, includeThreadReplies: true) ||
+          hasPresence) {
+        visibleWithThreads.add(toGroupable(e, breakGroupOnThreadReply: true));
       }
       if (!e.redacted &&
           e.relationshipType == RelationshipTypes.thread &&
@@ -96,6 +115,12 @@ class TimelineData {
     }
     rows = List<TimelineRow<Event>>.unmodifiable(groupMessages(visible));
     reversedRows = List<TimelineRow<Event>>.unmodifiable(rows.reversed);
+    rowsWithThreadReplies = List<TimelineRow<Event>>.unmodifiable(
+      groupMessages(visibleWithThreads),
+    );
+    reversedRowsWithThreadReplies = List<TimelineRow<Event>>.unmodifiable(
+      rowsWithThreadReplies.reversed,
+    );
     threadReplies = Map<String, List<Event>>.unmodifiable({
       for (final entry in threads.entries)
         entry.key: List<Event>.unmodifiable(entry.value),
@@ -114,11 +139,22 @@ class TimelineData {
   /// 通話の入退室として表示するイベント（eventId → 入退室）。
   late final Map<String, CallPresenceChange> callPresence;
 
-  /// 表示する行（古い順）。
+  /// 表示する行（古い順、スレッド内返信を除く）。
   late final List<TimelineRow<Event>> rows;
 
-  /// 表示する行（新しい順、`ListView(reverse: true)` 用）。
+  /// 表示する行（新しい順、`ListView(reverse: true)` 用、スレッド内返信を除く）。
   late final List<TimelineRow<Event>> reversedRows;
+
+  /// 表示する行（古い順、スレッド内返信を含む）。
+  late final List<TimelineRow<Event>> rowsWithThreadReplies;
+
+  /// 表示する行（新しい順、スレッド内返信を含む）。
+  late final List<TimelineRow<Event>> reversedRowsWithThreadReplies;
+
+  /// 設定に応じた表示行（新しい順）を返す。
+  List<TimelineRow<Event>> reversedRowsOf({
+    bool includeThreadReplies = false,
+  }) => includeThreadReplies ? reversedRowsWithThreadReplies : reversedRows;
 
   /// スレッドの返信（root の eventId → 返信の一覧、古い順）。
   late final Map<String, List<Event>> threadReplies;

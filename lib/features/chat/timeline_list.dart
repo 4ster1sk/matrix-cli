@@ -35,6 +35,7 @@ class TimelineListState extends ConsumerState<TimelineList> {
   final _tracker = TimelineEntranceTracker();
   Timeline? _lastTimeline;
   int? _lastMarkedVersion;
+  bool? _lastShowThreadReplies;
 
   @override
   void initState() {
@@ -49,6 +50,7 @@ class TimelineListState extends ConsumerState<TimelineList> {
       _tracker.reset();
       _lastTimeline = null;
       _lastMarkedVersion = null;
+      _lastShowThreadReplies = null;
     }
   }
 
@@ -83,6 +85,11 @@ class TimelineListState extends ConsumerState<TimelineList> {
         (s) => s.value?.showThreadsInTimeline ?? true,
       ),
     );
+    final showThreadReplies = ref.watch(
+      chatSettingsProvider.select(
+        (s) => s.value?.showThreadRepliesInTimeline ?? false,
+      ),
+    );
     final threadSummaries = showThreadSummary
         ? ref.watch(
             threadListProvider(widget.roomId).select((s) => s.value?.items),
@@ -95,6 +102,7 @@ class TimelineListState extends ConsumerState<TimelineList> {
       AsyncData(:final value) => _buildList(
         value,
         showThreadSummary: showThreadSummary,
+        showThreadReplies: showThreadReplies,
         summaryByRoot: summaryByRoot,
       ),
       AsyncError(:final error) => Center(
@@ -110,14 +118,23 @@ class TimelineListState extends ConsumerState<TimelineList> {
   Widget _buildList(
     TimelineData data, {
     required bool showThreadSummary,
+    required bool showThreadReplies,
     required Map<String, ThreadSummary> summaryByRoot,
   }) {
-    if (_lastTimeline != null && !identical(_lastTimeline, data.timeline)) {
+    final timelineChanged =
+        _lastTimeline != null && !identical(_lastTimeline, data.timeline);
+    final showThreadRepliesChanged =
+        _lastShowThreadReplies != null &&
+        _lastShowThreadReplies != showThreadReplies;
+    if (timelineChanged || showThreadRepliesChanged) {
       _tracker.reset();
+    }
+    if (timelineChanged) {
       _lastMarkedVersion = null;
     }
     _lastTimeline = data.timeline;
-    final rows = data.reversedRows;
+    _lastShowThreadReplies = showThreadReplies;
+    final rows = data.reversedRowsOf(includeThreadReplies: showThreadReplies);
     final threads = data.threadReplies;
     final callPresence = data.callPresence;
     final snapshot = _tracker.reconcile(
@@ -181,7 +198,13 @@ class TimelineListState extends ConsumerState<TimelineList> {
                     showThreadSummary: showThreadSummary,
                     onOpenThread: () => ref
                         .read(navProvider.notifier)
-                        .openThread(item.value.eventId),
+                        .openThread(
+                          item.value.relationshipType ==
+                                      RelationshipTypes.thread &&
+                                  item.value.relationshipEventId != null
+                              ? item.value.relationshipEventId!
+                              : item.value.eventId,
+                        ),
                   )
                 : SystemEventTile(
                     event: item.value,

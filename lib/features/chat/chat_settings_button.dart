@@ -16,32 +16,42 @@ class ChatSettingsButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
     final l10n = context.l10n;
-    final showThreads = ref.watch(
-      chatSettingsProvider.select(
-        (s) => s.value?.showThreadsInTimeline ?? true,
-      ),
-    );
+    final settings =
+        ref.watch(chatSettingsProvider).value ?? const ChatSettings();
     return PopupMenuButton<String>(
       tooltip: l10n.chatDisplaySettings,
       offset: const Offset(0, 40),
       onSelected: (value) {
-        if (value == 'toggle-threads') {
-          unawaited(
-            ref
-                .read(chatSettingsProvider.notifier)
-                .change(
-                  (cur) => cur.copyWith(
-                    showThreadsInTimeline: !cur.showThreadsInTimeline,
-                  ),
+        final notifier = ref.read(chatSettingsProvider.notifier);
+        switch (value) {
+          case 'toggle-threads':
+            unawaited(
+              notifier.change(
+                (cur) => cur.copyWith(
+                  showThreadsInTimeline: !cur.showThreadsInTimeline,
                 ),
-          );
+              ),
+            );
+          case 'toggle-thread-replies':
+            unawaited(
+              notifier.change(
+                (cur) => cur.copyWith(
+                  showThreadRepliesInTimeline: !cur.showThreadRepliesInTimeline,
+                ),
+              ),
+            );
         }
       },
       itemBuilder: (context) => [
         CheckedPopupMenuItem<String>(
           value: 'toggle-threads',
-          checked: showThreads,
+          checked: settings.showThreadsInTimeline,
           child: Text(l10n.chatThreadsShowInTimeline),
+        ),
+        CheckedPopupMenuItem<String>(
+          value: 'toggle-thread-replies',
+          checked: settings.showThreadRepliesInTimeline,
+          child: Text(l10n.chatThreadRepliesShowInTimeline),
         ),
       ],
       child: Material(

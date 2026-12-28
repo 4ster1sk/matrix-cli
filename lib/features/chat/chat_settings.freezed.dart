@@ -28,20 +28,20 @@ $ChatSettingsCopyWith<ChatSettings> get copyWith => _$ChatSettingsCopyWithImpl<C
 @override
 bool operator ==(Object other) {
   final _this = this as ChatSettings;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatSettings&&(identical(other.sendKeyMode, _this.sendKeyMode) || other.sendKeyMode == _this.sendKeyMode)&&(identical(other.showThreadsInTimeline, _this.showThreadsInTimeline) || other.showThreadsInTimeline == _this.showThreadsInTimeline));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatSettings&&(identical(other.sendKeyMode, _this.sendKeyMode) || other.sendKeyMode == _this.sendKeyMode)&&(identical(other.showThreadsInTimeline, _this.showThreadsInTimeline) || other.showThreadsInTimeline == _this.showThreadsInTimeline)&&(identical(other.showThreadRepliesInTimeline, _this.showThreadRepliesInTimeline) || other.showThreadRepliesInTimeline == _this.showThreadRepliesInTimeline));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ChatSettings;
-  return Object.hash(runtimeType,_this.sendKeyMode,_this.showThreadsInTimeline);
+  return Object.hash(runtimeType,_this.sendKeyMode,_this.showThreadsInTimeline,_this.showThreadRepliesInTimeline);
 }
 
 @override
 String toString() {
   final _this = this as ChatSettings;
-  return 'ChatSettings(sendKeyMode: ${_this.sendKeyMode}, showThreadsInTimeline: ${_this.showThreadsInTimeline})';
+  return 'ChatSettings(sendKeyMode: ${_this.sendKeyMode}, showThreadsInTimeline: ${_this.showThreadsInTimeline}, showThreadRepliesInTimeline: ${_this.showThreadRepliesInTimeline})';
 }
 
 
@@ -52,7 +52,7 @@ abstract mixin class $ChatSettingsCopyWith<$Res>  {
   factory $ChatSettingsCopyWith(ChatSettings value, $Res Function(ChatSettings) _then) = _$ChatSettingsCopyWithImpl;
 @useResult
 $Res call({
- SendKeyMode sendKeyMode, bool showThreadsInTimeline
+ SendKeyMode sendKeyMode, bool showThreadsInTimeline, bool showThreadRepliesInTimeline
 });
 
 
@@ -69,10 +69,11 @@ class _$ChatSettingsCopyWithImpl<$Res>
 
 /// Create a copy of ChatSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? sendKeyMode = null,Object? showThreadsInTimeline = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? sendKeyMode = null,Object? showThreadsInTimeline = null,Object? showThreadRepliesInTimeline = null,}) {
   return _then(ChatSettings(
 sendKeyMode: null == sendKeyMode ? _self.sendKeyMode : sendKeyMode // ignore: cast_nullable_to_non_nullable
 as SendKeyMode,showThreadsInTimeline: null == showThreadsInTimeline ? _self.showThreadsInTimeline : showThreadsInTimeline // ignore: cast_nullable_to_non_nullable
+as bool,showThreadRepliesInTimeline: null == showThreadRepliesInTimeline ? _self.showThreadRepliesInTimeline : showThreadRepliesInTimeline // ignore: cast_nullable_to_non_nullable
 as bool,
   ));
 }

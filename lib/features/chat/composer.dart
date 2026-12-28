@@ -80,6 +80,7 @@ class _ComposerState extends ConsumerState<Composer> {
     super.initState();
     _controller.addListener(_updateMentions);
     _focus.onKeyEvent = _onKey;
+    _syncInitialTarget();
   }
 
   @override
@@ -88,6 +89,27 @@ class _ComposerState extends ConsumerState<Composer> {
     if (oldWidget.room.id != widget.room.id) {
       _requestedParticipants = false;
       _fetchedParticipants = null;
+    }
+    if (oldWidget.room.id != widget.room.id ||
+        oldWidget.threadRootId != widget.threadRootId) {
+      _syncInitialTarget();
+    }
+  }
+
+  void _syncInitialTarget() {
+    final target = ref.read(composerTargetProvider(_key));
+    final e = target.editing;
+    if (e != null && _controller.text.isEmpty) {
+      final body = messageBodyOf(e);
+      _controller.value = TextEditingValue(
+        text: body,
+        selection: TextSelection.collapsed(offset: body.length),
+      );
+    }
+    if (!target.isEmpty && !_detailedOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_detailedOpen) _focus.requestFocus();
+      });
     }
   }
 
