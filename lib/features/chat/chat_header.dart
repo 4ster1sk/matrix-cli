@@ -33,7 +33,7 @@ class ChatHeader extends ConsumerWidget {
     final voice = isVoiceRoom(room);
     final title = room.getLocalizedDisplayname();
     return SizedBox(
-      height: 56,
+      height: MvSize.headerHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(

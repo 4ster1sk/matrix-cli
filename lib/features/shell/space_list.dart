@@ -171,7 +171,7 @@ class SpaceHeader extends ConsumerWidget {
         ),
       ],
       child: SizedBox(
-        height: 56,
+        height: MvSize.headerHeight,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(

@@ -121,7 +121,7 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       SizedBox(
-                        height: 56,
+                        height: MvSize.headerHeight,
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Row(
