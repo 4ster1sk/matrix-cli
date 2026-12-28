@@ -436,6 +436,42 @@
       }
     }
   },
+  "chatThreadsFilterAll": "すべて",
+  "@chatThreadsFilterAll": {
+    "description": "スレッド一覧の絞り込み（すべて）"
+  },
+  "chatThreadsFilterParticipated": "参加中",
+  "@chatThreadsFilterParticipated": {
+    "description": "スレッド一覧の絞り込み（参加中）"
+  },
+  "chatThreadsRefresh": "更新",
+  "@chatThreadsRefresh": {
+    "description": "スレッド一覧を再読み込みするボタン"
+  },
+  "chatThreadsEmptyAll": "このルームにはまだスレッドがありません",
+  "@chatThreadsEmptyAll": {
+    "description": "スレッド一覧が空（すべて）"
+  },
+  "chatThreadsEmptyParticipated": "参加中のスレッドはありません",
+  "@chatThreadsEmptyParticipated": {
+    "description": "スレッド一覧が空（参加中）"
+  },
+  "chatThreadsLoadFailed": "スレッドを読み込めませんでした",
+  "@chatThreadsLoadFailed": {
+    "description": "スレッド一覧の読み込み失敗"
+  },
+  "chatThreadsLoadMoreFailed": "続きを読み込めませんでした",
+  "@chatThreadsLoadMoreFailed": {
+    "description": "スレッド一覧の追加読み込み失敗"
+  },
+  "chatThreadsRetry": "再試行",
+  "@chatThreadsRetry": {
+    "description": "スレッド一覧の再試行ボタン"
+  },
+  "chatThreadAttachment": "添付ファイル",
+  "@chatThreadAttachment": {
+    "description": "添付ファイルのみのメッセージのプレビュー"
+  },
   "chatMessageRedacted": "メッセージは削除されました",
   "chatMessageUndecryptable": "このメッセージを復号できません（鍵を待っています）",
   "chatSendFailed": "送信できませんでした",
@@ -560,6 +596,14 @@
   "chatCloseSidePane": "チャットサイドペインを閉じる",
   "chatCallView": "通話画面",
   "chatThreads": "スレッド",
+  "chatThreadsShowInTimeline": "スレッドを表示",
+  "@chatThreadsShowInTimeline": {
+    "description": "タイムラインにスレッドの返信サマリーを表示するか"
+  },
+  "chatDisplaySettings": "表示設定",
+  "@chatDisplaySettings": {
+    "description": "チャットの表示設定メニューのボタン"
+  },
   "chatMembers": "メンバー",
   "chatTimelineLoadFailed": "読み込めません: {error}",
   "@chatTimelineLoadFailed": {

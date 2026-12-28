@@ -9,6 +9,7 @@ import 'package:matrix/matrix.dart';
 import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
+import 'chat_settings.dart';
 import 'date_separator.dart';
 import 'message_grouping.dart';
 import 'message_tile.dart';
@@ -76,8 +77,16 @@ class TimelineListState extends ConsumerState<TimelineList> {
     final text = context.appText;
 
     final async = ref.watch(timelineProvider(widget.roomId));
+    final showThreadSummary = ref.watch(
+      chatSettingsProvider.select(
+        (s) => s.value?.showThreadsInTimeline ?? true,
+      ),
+    );
     return switch (async) {
-      AsyncData(:final value) => _buildList(value),
+      AsyncData(:final value) => _buildList(
+        value,
+        showThreadSummary: showThreadSummary,
+      ),
       AsyncError(:final error) => Center(
         child: Text(
           context.l10n.chatTimelineLoadFailed('$error'),
@@ -88,7 +97,7 @@ class TimelineListState extends ConsumerState<TimelineList> {
     };
   }
 
-  Widget _buildList(TimelineData data) {
+  Widget _buildList(TimelineData data, {required bool showThreadSummary}) {
     if (_lastTimeline != null && !identical(_lastTimeline, data.timeline)) {
       _tracker.reset();
       _lastMarkedVersion = null;
@@ -154,6 +163,7 @@ class TimelineListState extends ConsumerState<TimelineList> {
                     timeline: data.timeline,
                     isGroupStart: isGroupStart,
                     threadReplies: threads[item.value.eventId] ?? const [],
+                    showThreadSummary: showThreadSummary,
                     onOpenThread: () => ref
                         .read(navProvider.notifier)
                         .openThread(item.value.eventId),

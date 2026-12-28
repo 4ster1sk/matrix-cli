@@ -19,6 +19,7 @@ import 'package:sardry/app/theme.dart';
 import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/pending_attachment_strip.dart';
 import 'package:sardry/features/chat/pending_file.dart';
+import 'package:sardry/features/chat/thread_list_view.dart';
 import 'package:sardry/features/chat/thread_panel.dart';
 import 'package:sardry/features/shell/member_list.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
@@ -121,6 +122,14 @@ class _Fixture {
         dir: any(named: 'dir'),
       ),
     ).thenAnswer((_) async => GetRelatingEventsWithRelTypeResponse(chunk: []));
+    when(
+      () => client.getThreadRoots(
+        any(),
+        include: any(named: 'include'),
+        limit: any(named: 'limit'),
+        from: any(named: 'from'),
+      ),
+    ).thenAnswer((_) async => GetThreadRootsResponse(chunk: const []));
   }
 
   late final _MockClient client;
@@ -314,6 +323,9 @@ ScrollPosition _horizontalScrollPosition(WidgetTester tester, Finder list) {
 void main() {
   setUpAll(() {
     registerFallbackValue(Direction.b);
+    registerFallbackValue(Include.all);
+    registerFallbackValue(const RoomId(_roomId));
+    registerFallbackValue(0);
     registerFallbackValue(const AudioSettings());
     registerFallbackValue(const BroadcastSettings());
     registerFallbackValue(false);
@@ -352,6 +364,28 @@ void main() {
 
     expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
     expect(container.read(navProvider).threadRootId, isNull);
+  });
+
+  testWidgets('モバイルでスレッド一覧からスレッドを開くと右ドロワーが開き、閉じると一覧に戻る', (tester) async {
+    final fixture = _Fixture();
+    final container = await _pumpShell(tester, fixture: fixture);
+
+    container.read(navProvider.notifier).toggleThreadList();
+    await tester.pumpAndSettle();
+    expect(container.read(navProvider).showThreadList, isTrue);
+    expect(find.byType(ThreadListView), findsOneWidget);
+
+    container.read(navProvider.notifier).openThread(_rootId);
+    await tester.pumpAndSettle();
+    expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
+    expect(find.byType(ThreadPanel), findsOneWidget);
+
+    _drawerShellState(tester).closeEndDrawer();
+    await tester.pumpAndSettle();
+    expect(_drawerShellState(tester).isEndDrawerOpen, isFalse);
+    expect(container.read(navProvider).threadRootId, isNull);
+    expect(container.read(navProvider).showThreadList, isTrue);
+    expect(find.byType(ThreadListView), findsOneWidget);
   });
 
   testWidgets('モバイルで右ドロワーをスワイプ等で閉じるとスレッド選択も解除される', (tester) async {

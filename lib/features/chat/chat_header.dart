@@ -10,7 +10,9 @@ import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_card.dart';
 import '../spaces/space_tree.dart';
+import 'chat_settings_button.dart';
 import 'members_toggle.dart';
+import 'threads_toggle.dart';
 
 class ChatHeader extends ConsumerWidget {
   const ChatHeader({
@@ -83,17 +85,22 @@ class ChatHeader extends ConsumerWidget {
                 ],
               ),
             ),
-            if (voice)
+            if (voice) ...[
               MvRoundButton(
                 icon: Icons.graphic_eq,
                 tooltip: context.l10n.chatCallView,
                 onPressed: () =>
                     ref.read(navProvider.notifier).setMainView(MainView.voice),
               ),
-            if (isDesktop) ...[
-              if (voice) const SizedBox(width: 6),
-              MembersToggle(onOpenMembers: compact ? onOpenMembers : null),
+              const SizedBox(width: 6),
             ],
+            const ThreadsToggle(),
+            const SizedBox(width: 6),
+            if (isDesktop) ...[
+              MembersToggle(onOpenMembers: compact ? onOpenMembers : null),
+              const SizedBox(width: 6),
+            ],
+            const ChatSettingsButton(),
           ],
         ),
       ),

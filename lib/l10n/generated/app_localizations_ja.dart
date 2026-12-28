@@ -665,6 +665,33 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get chatThreadsFilterAll => 'すべて';
+
+  @override
+  String get chatThreadsFilterParticipated => '参加中';
+
+  @override
+  String get chatThreadsRefresh => '更新';
+
+  @override
+  String get chatThreadsEmptyAll => 'このルームにはまだスレッドがありません';
+
+  @override
+  String get chatThreadsEmptyParticipated => '参加中のスレッドはありません';
+
+  @override
+  String get chatThreadsLoadFailed => 'スレッドを読み込めませんでした';
+
+  @override
+  String get chatThreadsLoadMoreFailed => '続きを読み込めませんでした';
+
+  @override
+  String get chatThreadsRetry => '再試行';
+
+  @override
+  String get chatThreadAttachment => '添付ファイル';
+
+  @override
   String get chatMessageRedacted => 'メッセージは削除されました';
 
   @override
@@ -757,6 +784,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatThreads => 'スレッド';
+
+  @override
+  String get chatThreadsShowInTimeline => 'スレッドを表示';
+
+  @override
+  String get chatDisplaySettings => '表示設定';
 
   @override
   String get chatMembers => 'メンバー';

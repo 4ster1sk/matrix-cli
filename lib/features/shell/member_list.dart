@@ -57,6 +57,7 @@ class RightColumn extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.appColors;
     final text = context.appText;
 
     final l10n = context.l10n;
@@ -90,6 +91,12 @@ class RightColumn extends ConsumerWidget {
                                   ref.read(navProvider.notifier).closeThread(),
                             ),
                             const SizedBox(width: 8),
+                            Icon(
+                              Icons.forum_outlined,
+                              size: 18,
+                              color: colors.info,
+                            ),
+                            const SizedBox(width: 6),
                           ],
                           Expanded(
                             child: Text(

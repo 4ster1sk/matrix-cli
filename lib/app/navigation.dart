@@ -92,6 +92,7 @@ class NavState with _$NavState {
     this.showRightPanel = true,
     this.showVoiceChatPane = false,
     this.voiceChatPaneWidth = MvSize.voiceChatPane,
+    this.showThreadList = false,
     this.lastRoomBySpace = const {},
     this.lastViewBySpace = const {},
   });
@@ -109,6 +110,9 @@ class NavState with _$NavState {
 
   /// ボイス通話チャットサイドペインの幅（ドラッグで調整可能）。
   final double voiceChatPaneWidth;
+
+  /// メイン領域にスレッド一覧を表示しているか。
+  final bool showThreadList;
 
   /// スペースごとに最後に開いていたルーム（スペースを切り替えたときに復元する）。
   final Map<String, String> lastRoomBySpace;
@@ -266,6 +270,7 @@ class NavController extends Notifier<NavState> {
       showRightPanel: state.showRightPanel,
       showVoiceChatPane: state.showVoiceChatPane,
       voiceChatPaneWidth: state.voiceChatPaneWidth,
+      showThreadList: false,
       lastRoomBySpace: state.lastRoomBySpace,
       lastViewBySpace: state.lastViewBySpace,
     );
@@ -284,6 +289,7 @@ class NavController extends Notifier<NavState> {
       mainView: view,
       threadRootId: null,
       rightPanel: RightPanel.members,
+      showThreadList: false,
       lastRoomBySpace: {...state.lastRoomBySpace, key: roomId},
       lastViewBySpace: {...state.lastViewBySpace, key: view},
     );
@@ -298,11 +304,17 @@ class NavController extends Notifier<NavState> {
       rightPanel: view == MainView.voice && !state.showVoiceChatPane
           ? RightPanel.members
           : state.rightPanel,
+      showThreadList: view == MainView.voice ? false : state.showThreadList,
       lastViewBySpace: state.roomId == null
           ? state.lastViewBySpace
           : {...state.lastViewBySpace, key: view},
     );
   }
+
+  void toggleThreadList() =>
+      state = state.copyWith(showThreadList: !state.showThreadList);
+
+  void setThreadList(bool show) => state = state.copyWith(showThreadList: show);
 
   void openThread(String rootEventId) => state = state.copyWith(
     threadRootId: rootEventId,
@@ -360,6 +372,7 @@ class NavController extends Notifier<NavState> {
     roomId: null,
     threadRootId: null,
     rightPanel: RightPanel.members,
+    showThreadList: false,
   );
 }
 

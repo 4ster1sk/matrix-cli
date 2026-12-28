@@ -1267,6 +1267,60 @@ abstract class AppLocalizations {
   /// **'最終更新 {time}'**
   String chatThreadLastUpdated(String time);
 
+  /// スレッド一覧の絞り込み（すべて）
+  ///
+  /// In ja, this message translates to:
+  /// **'すべて'**
+  String get chatThreadsFilterAll;
+
+  /// スレッド一覧の絞り込み（参加中）
+  ///
+  /// In ja, this message translates to:
+  /// **'参加中'**
+  String get chatThreadsFilterParticipated;
+
+  /// スレッド一覧を再読み込みするボタン
+  ///
+  /// In ja, this message translates to:
+  /// **'更新'**
+  String get chatThreadsRefresh;
+
+  /// スレッド一覧が空（すべて）
+  ///
+  /// In ja, this message translates to:
+  /// **'このルームにはまだスレッドがありません'**
+  String get chatThreadsEmptyAll;
+
+  /// スレッド一覧が空（参加中）
+  ///
+  /// In ja, this message translates to:
+  /// **'参加中のスレッドはありません'**
+  String get chatThreadsEmptyParticipated;
+
+  /// スレッド一覧の読み込み失敗
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッドを読み込めませんでした'**
+  String get chatThreadsLoadFailed;
+
+  /// スレッド一覧の追加読み込み失敗
+  ///
+  /// In ja, this message translates to:
+  /// **'続きを読み込めませんでした'**
+  String get chatThreadsLoadMoreFailed;
+
+  /// スレッド一覧の再試行ボタン
+  ///
+  /// In ja, this message translates to:
+  /// **'再試行'**
+  String get chatThreadsRetry;
+
+  /// 添付ファイルのみのメッセージのプレビュー
+  ///
+  /// In ja, this message translates to:
+  /// **'添付ファイル'**
+  String get chatThreadAttachment;
+
   /// No description provided for @chatMessageRedacted.
   ///
   /// In ja, this message translates to:
@@ -1410,6 +1464,18 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'スレッド'**
   String get chatThreads;
+
+  /// タイムラインにスレッドの返信サマリーを表示するか
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッドを表示'**
+  String get chatThreadsShowInTimeline;
+
+  /// チャットの表示設定メニューのボタン
+  ///
+  /// In ja, this message translates to:
+  /// **'表示設定'**
+  String get chatDisplaySettings;
 
   /// No description provided for @chatMembers.
   ///

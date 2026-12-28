@@ -43,6 +43,7 @@ class MessageTile extends ConsumerStatefulWidget {
     this.threadReplies = const [],
     this.threadRootId,
     this.onOpenThread,
+    this.showThreadSummary = true,
   });
 
   final Event event;
@@ -55,6 +56,9 @@ class MessageTile extends ConsumerStatefulWidget {
   /// スレッドパネル内のメッセージなら root の ID。
   final String? threadRootId;
   final VoidCallback? onOpenThread;
+
+  /// メインタイムラインでスレッドの返信サマリーを表示するか。
+  final bool showThreadSummary;
 
   @override
   ConsumerState<MessageTile> createState() => _MessageTileState();
@@ -201,7 +205,8 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             onPickMore: () => unawaited(actions.react(context)),
           ),
         ],
-        if (widget.threadRootId == null) _threadSummary(),
+        if (widget.threadRootId == null && widget.showThreadSummary)
+          _threadSummary(),
         if (event.status.isError) SendError(event: event),
       ],
     );
