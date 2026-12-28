@@ -51,22 +51,89 @@ final roomMembersProvider = FutureProvider.autoDispose
       return room.requestParticipants(const [Membership.join], true);
     });
 
-class RightColumn extends ConsumerWidget {
-  const RightColumn({super.key, required this.roomId});
+/// スレッドパネル左端のドラッグリサイズハンドルの幅。
+const double kThreadPaneResizeHandleWidth = MvSize.gap;
+
+class RightColumn extends ConsumerStatefulWidget {
+  const RightColumn({super.key, required this.roomId, this.maxAvailableWidth});
   final String roomId;
 
+  /// デスクトップでスレッドパネルを表示する際に割り当て可能な最大幅。
+  /// null のとき（モバイルの右ドロワー等）はリサイズハンドルを表示しない。
+  final double? maxAvailableWidth;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RightColumn> createState() => _RightColumnState();
+}
+
+class _RightColumnState extends ConsumerState<RightColumn> {
+  bool _hoveringHandle = false;
+  bool _dragging = false;
+
+  /// ドラッグ中の一時幅（毎フレームでシェル全体を再ビルドしないようにローカル保持する）。
+  double? _dragWidth;
+
+  @override
+  void didUpdateWidget(RightColumn oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.roomId != widget.roomId ||
+        (oldWidget.maxAvailableWidth != null &&
+            widget.maxAvailableWidth == null)) {
+      _hoveringHandle = false;
+      _dragging = false;
+      _dragWidth = null;
+    }
+  }
+
+  void _commitDragWidth() {
+    if (!mounted) return;
+    final committed = _dragWidth;
+    setState(() {
+      _dragging = false;
+      _dragWidth = null;
+    });
+    if (committed != null) {
+      ref.read(navProvider.notifier).setThreadPaneWidth(committed);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.appColors;
     final text = context.appText;
 
     final l10n = context.l10n;
+    ref.listen<bool>(
+      navProvider.select(
+        (s) => s.rightPanel == RightPanel.thread && s.threadRootId != null,
+      ),
+      (prev, next) {
+        if (!next && (_dragging || _hoveringHandle || _dragWidth != null)) {
+          setState(() {
+            _dragging = false;
+            _hoveringHandle = false;
+            _dragWidth = null;
+          });
+        }
+      },
+    );
     final nav = ref.watch(navProvider);
     final threadRootId = nav.threadRootId;
     final threadOpen =
         nav.rightPanel == RightPanel.thread && threadRootId != null;
-    return SizedBox(
-      width: threadOpen ? 380 : MvSize.memberList,
+    final maxAvailableWidth = widget.maxAvailableWidth;
+    final resizable = threadOpen && maxAvailableWidth != null;
+    final width = threadOpen
+        ? clampThreadPaneWidth(
+            resizable
+                ? (_dragWidth ?? nav.threadPaneWidth)
+                : nav.threadPaneWidth,
+            maxAvailable: maxAvailableWidth,
+          )
+        : MvSize.memberList;
+
+    final content = SizedBox(
+      width: width,
       child: Column(
         children: [
           Expanded(
@@ -117,11 +184,11 @@ class RightColumn extends ConsumerWidget {
                     child: threadOpen
                         ? ThreadPanel(
                             key: ValueKey(threadRootId),
-                            roomId: roomId,
+                            roomId: widget.roomId,
                             rootId: threadRootId,
                             showHeader: false,
                           )
-                        : MemberList(roomId: roomId),
+                        : MemberList(roomId: widget.roomId),
                   ),
                 ],
               ),
@@ -129,10 +196,63 @@ class RightColumn extends ConsumerWidget {
           ),
           if (!threadOpen) ...[
             const SizedBox(height: MvSize.gap),
-            RoomInfoWidget(roomId: roomId),
+            RoomInfoWidget(roomId: widget.roomId),
           ],
         ],
       ),
+    );
+
+    if (!resizable) return content;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MouseRegion(
+          cursor: SystemMouseCursors.resizeColumn,
+          onEnter: (_) => setState(() => _hoveringHandle = true),
+          onExit: (_) => setState(() => _hoveringHandle = false),
+          child: GestureDetector(
+            key: const ValueKey('thread-pane-resize-handle'),
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragStart: (_) {
+              setState(() {
+                _dragging = true;
+                _dragWidth = width;
+              });
+            },
+            onHorizontalDragUpdate: (d) {
+              final base = _dragWidth ?? width;
+              // 左方向へのドラッグ（delta.dx < 0）でスレッドパネルを広げる。
+              final next = clampThreadPaneWidth(
+                base - d.delta.dx,
+                maxAvailable: maxAvailableWidth,
+              );
+              setState(() => _dragWidth = next);
+            },
+            onHorizontalDragEnd: (_) => _commitDragWidth(),
+            onHorizontalDragCancel: _commitDragWidth,
+            child: SizedBox(
+              width: kThreadPaneResizeHandleWidth,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  width: _dragging || _hoveringHandle ? 4 : 2,
+                  height: _dragging || _hoveringHandle ? 120 : 48,
+                  decoration: BoxDecoration(
+                    color: _dragging
+                        ? colors.accentBright
+                        : _hoveringHandle
+                        ? colors.borderStrong
+                        : colors.border,
+                    borderRadius: MvRadius.brPill,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        content,
+      ],
     );
   }
 }

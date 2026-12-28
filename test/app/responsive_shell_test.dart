@@ -473,6 +473,60 @@ void main() {
     expect(find.byType(MobileDrawerShell), findsNothing);
   });
 
+  testWidgets(
+    'モバイルの右ドロワーは threadPaneWidth が最大値 640px でもオーバーフローせず収まりハンドルを出さない',
+    (tester) async {
+      final fixture = _Fixture();
+      final container = await _pumpShell(
+        tester,
+        fixture: fixture,
+        size: const Size(400, 800),
+      );
+      container
+          .read(navProvider.notifier)
+          .setThreadPaneWidth(MvSize.threadPaneMax);
+      container.read(navProvider.notifier).openThread(_rootId);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(_drawerShellState(tester).isEndDrawerOpen, isTrue);
+      expect(find.byType(ThreadPanel), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('thread-pane-resize-handle')),
+        findsNothing,
+      );
+      final rightColumnRect = tester.getRect(find.byType(RightColumn));
+      expect(rightColumnRect.width, lessThanOrEqualTo(320.0));
+    },
+  );
+
+  testWidgets('デスクトップ最小幅 1000px でも threadPaneWidth がクランプされメイン領域が潰れない', (
+    tester,
+  ) async {
+    final fixture = _Fixture();
+    final container = await _pumpShell(
+      tester,
+      fixture: fixture,
+      size: const Size(1000, 800),
+    );
+    container
+        .read(navProvider.notifier)
+        .setThreadPaneWidth(MvSize.threadPaneMax);
+    container.read(navProvider.notifier).openThread(_rootId);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ThreadPanel), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('thread-pane-resize-handle')),
+      findsOneWidget,
+    );
+    final rightColumnRect = tester.getRect(find.byType(RightColumn));
+    // 1000 - padding(16) - spaceRail(74) - gap(8) - roomSidebar(240) - gap(8) - chatMainMin(360) = 294
+    // (handle 8 + pane 286)
+    expect(rightColumnRect.width, lessThanOrEqualTo(294.5));
+  });
+
   group('横スクロール領域とドロワースワイプの競合', () {
     testWidgets('StreamSelectorLayout 上の左右ドラッグはドロワーを開かず横スクロールする', (
       tester,

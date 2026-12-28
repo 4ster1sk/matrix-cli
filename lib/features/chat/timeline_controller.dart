@@ -88,7 +88,8 @@ class TimelineData {
       if (isVisibleInMainTimeline(e) || presence.containsKey(e.eventId)) {
         visible.add(toGroupable(e));
       }
-      if (e.relationshipType == RelationshipTypes.thread &&
+      if (!e.redacted &&
+          e.relationshipType == RelationshipTypes.thread &&
           e.relationshipEventId != null) {
         threads.putIfAbsent(e.relationshipEventId!, () => []).add(e);
       }

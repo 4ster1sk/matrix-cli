@@ -28,6 +28,18 @@ double clampVoiceChatPaneWidth(double width, {double? maxAvailable}) {
   return width.clamp(MvSize.voiceChatPaneMin, upper).toDouble();
 }
 
+/// スレッドパネルの幅を許容範囲（280〜640px）かつ利用可能な最大幅にクランプする。
+double clampThreadPaneWidth(double width, {double? maxAvailable}) {
+  final rawMax = (maxAvailable == null || maxAvailable.isNaN)
+      ? MvSize.threadPaneMax
+      : math.min(MvSize.threadPaneMax, maxAvailable);
+  final upper = math.max(MvSize.threadPaneMin, rawMax);
+  if (width.isNaN) {
+    return MvSize.threadPane.clamp(MvSize.threadPaneMin, upper).toDouble();
+  }
+  return width.clamp(MvSize.threadPaneMin, upper).toDouble();
+}
+
 enum RightPanel { members, thread }
 
 /// メイン領域に何を出すか。
@@ -92,6 +104,7 @@ class NavState with _$NavState {
     this.showRightPanel = true,
     this.showVoiceChatPane = false,
     this.voiceChatPaneWidth = MvSize.voiceChatPane,
+    this.threadPaneWidth = MvSize.threadPane,
     this.showThreadList = false,
     this.lastRoomBySpace = const {},
     this.lastViewBySpace = const {},
@@ -110,6 +123,9 @@ class NavState with _$NavState {
 
   /// ボイス通話チャットサイドペインの幅（ドラッグで調整可能）。
   final double voiceChatPaneWidth;
+
+  /// スレッドパネルの幅（ドラッグで調整可能）。
+  final double threadPaneWidth;
 
   /// メイン領域にスレッド一覧を表示しているか。
   final bool showThreadList;
@@ -270,6 +286,7 @@ class NavController extends Notifier<NavState> {
       showRightPanel: state.showRightPanel,
       showVoiceChatPane: state.showVoiceChatPane,
       voiceChatPaneWidth: state.voiceChatPaneWidth,
+      threadPaneWidth: state.threadPaneWidth,
       showThreadList: false,
       lastRoomBySpace: state.lastRoomBySpace,
       lastViewBySpace: state.lastViewBySpace,
@@ -366,6 +383,9 @@ class NavController extends Notifier<NavState> {
   void setVoiceChatPaneWidth(double width) => state = state.copyWith(
     voiceChatPaneWidth: clampVoiceChatPaneWidth(width),
   );
+
+  void setThreadPaneWidth(double width) =>
+      state = state.copyWith(threadPaneWidth: clampThreadPaneWidth(width));
 
   /// ルームから退出した・ルームが消えたときに選択を外す。
   void clearRoom() => state = state.copyWith(

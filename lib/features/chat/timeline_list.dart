@@ -14,6 +14,7 @@ import 'date_separator.dart';
 import 'message_grouping.dart';
 import 'message_tile.dart';
 import 'room_start.dart';
+import 'thread_list_provider.dart';
 import 'timeline_controller.dart';
 import 'timeline_entrance_tracker.dart';
 import 'timeline_row_entrance.dart';
@@ -82,10 +83,19 @@ class TimelineListState extends ConsumerState<TimelineList> {
         (s) => s.value?.showThreadsInTimeline ?? true,
       ),
     );
+    final threadSummaries = showThreadSummary
+        ? ref.watch(
+            threadListProvider(widget.roomId).select((s) => s.value?.items),
+          )
+        : null;
+    final summaryByRoot = threadSummaries == null || threadSummaries.isEmpty
+        ? const <String, ThreadSummary>{}
+        : {for (final s in threadSummaries) s.rootEventId: s};
     return switch (async) {
       AsyncData(:final value) => _buildList(
         value,
         showThreadSummary: showThreadSummary,
+        summaryByRoot: summaryByRoot,
       ),
       AsyncError(:final error) => Center(
         child: Text(
@@ -97,7 +107,11 @@ class TimelineListState extends ConsumerState<TimelineList> {
     };
   }
 
-  Widget _buildList(TimelineData data, {required bool showThreadSummary}) {
+  Widget _buildList(
+    TimelineData data, {
+    required bool showThreadSummary,
+    required Map<String, ThreadSummary> summaryByRoot,
+  }) {
     if (_lastTimeline != null && !identical(_lastTimeline, data.timeline)) {
       _tracker.reset();
       _lastMarkedVersion = null;
@@ -163,6 +177,7 @@ class TimelineListState extends ConsumerState<TimelineList> {
                     timeline: data.timeline,
                     isGroupStart: isGroupStart,
                     threadReplies: threads[item.value.eventId] ?? const [],
+                    threadSummary: summaryByRoot[item.value.eventId],
                     showThreadSummary: showThreadSummary,
                     onOpenThread: () => ref
                         .read(navProvider.notifier)

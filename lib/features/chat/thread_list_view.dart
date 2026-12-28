@@ -11,7 +11,6 @@ import '../../app/navigation.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
-import '../../app/widgets/mv_card.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'message_body.dart';
 import 'message_grouping.dart';
@@ -27,7 +26,6 @@ class ThreadListView extends ConsumerStatefulWidget {
 
 class _ThreadListViewState extends ConsumerState<ThreadListView> {
   final _scroll = ScrollController();
-  ThreadListFilter _filter = ThreadListFilter.all;
 
   @override
   void initState() {
@@ -39,9 +37,6 @@ class _ThreadListViewState extends ConsumerState<ThreadListView> {
   void didUpdateWidget(ThreadListView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.roomId != widget.roomId) {
-      _filter =
-          ref.read(threadListProvider(widget.roomId)).value?.filter ??
-          ThreadListFilter.all;
       if (_scroll.hasClients) {
         _scroll.jumpTo(0);
       }
@@ -64,31 +59,15 @@ class _ThreadListViewState extends ConsumerState<ThreadListView> {
     }
   }
 
-  void _setFilter(ThreadListFilter filter, ThreadListFilter current) {
-    if (current == filter) return;
-    setState(() => _filter = filter);
-    unawaited(
-      ref.read(threadListProvider(widget.roomId).notifier).setFilter(filter),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(threadListProvider(widget.roomId));
     final state = async.value;
-    final activeFilter = state?.filter ?? _filter;
     final count = state?.items.length ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ThreadListHeader(
-          filter: activeFilter,
-          count: count,
-          onFilterChanged: (filter) => _setFilter(filter, activeFilter),
-          onRefresh: () => unawaited(
-            ref.read(threadListProvider(widget.roomId).notifier).refresh(),
-          ),
-        ),
+        _ThreadListHeader(count: count),
         const Divider(height: 1),
         Expanded(
           child: switch (async) {
@@ -107,7 +86,7 @@ class _ThreadListViewState extends ConsumerState<ThreadListView> {
 
   Widget _buildBody(ThreadListState state) {
     if (state.items.isEmpty) {
-      return _EmptyView(filter: state.filter);
+      return const _EmptyView();
     }
     final hasFooter = state.loadingMore || state.loadMoreError != null;
     final itemCount = state.items.length + (hasFooter ? 1 : 0);
@@ -131,17 +110,9 @@ class _ThreadListViewState extends ConsumerState<ThreadListView> {
 }
 
 class _ThreadListHeader extends StatelessWidget {
-  const _ThreadListHeader({
-    required this.filter,
-    required this.count,
-    required this.onFilterChanged,
-    required this.onRefresh,
-  });
+  const _ThreadListHeader({required this.count});
 
-  final ThreadListFilter filter;
   final int count;
-  final ValueChanged<ThreadListFilter> onFilterChanged;
-  final VoidCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -154,110 +125,35 @@ class _ThreadListHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
-          Expanded(
-            child: Row(
-              children: [
-                Icon(Icons.forum_outlined, size: 18, color: colors.info),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    l10n.chatThreads,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.header,
-                  ),
+          Icon(Icons.forum_outlined, size: 18, color: colors.info),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              l10n.chatThreads,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: text.header,
+            ),
+          ),
+          if (count > 0) ...[
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+              decoration: BoxDecoration(
+                color: colors.input,
+                borderRadius: MvRadius.brPill,
+              ),
+              child: Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  color: colors.textMuted,
                 ),
-                if (count > 0) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.input,
-                      borderRadius: MvRadius.brPill,
-                    ),
-                    child: Text(
-                      '$count',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: colors.textMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
-          _FilterSegment(
-            key: const ValueKey('threads-filter:all'),
-            label: l10n.chatThreadsFilterAll,
-            selected: filter == ThreadListFilter.all,
-            onTap: () => onFilterChanged(ThreadListFilter.all),
-          ),
-          const SizedBox(width: 4),
-          _FilterSegment(
-            key: const ValueKey('threads-filter:participated'),
-            label: l10n.chatThreadsFilterParticipated,
-            selected: filter == ThreadListFilter.participated,
-            onTap: () => onFilterChanged(ThreadListFilter.participated),
-          ),
-          const SizedBox(width: 6),
-          MvRoundButton(
-            icon: Icons.refresh,
-            size: 30,
-            iconSize: 16,
-            tooltip: l10n.chatThreadsRefresh,
-            onPressed: onRefresh,
-          ),
+          ],
         ],
-      ),
-    );
-  }
-}
-
-class _FilterSegment extends StatelessWidget {
-  const _FilterSegment({
-    super.key,
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.appColors;
-    return Material(
-      color: selected ? colors.accentSurface : colors.input,
-      shape: RoundedRectangleBorder(
-        borderRadius: MvRadius.brPill,
-        side: BorderSide(
-          color: selected
-              ? colors.accentBright.withValues(alpha: 0.6)
-              : colors.border,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? colors.accentBright : colors.textMuted,
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -468,17 +364,13 @@ class _ThreadCard extends ConsumerWidget {
 }
 
 class _EmptyView extends StatelessWidget {
-  const _EmptyView({required this.filter});
-  final ThreadListFilter filter;
+  const _EmptyView();
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
     final text = context.appText;
     final l10n = context.l10n;
-    final message = filter == ThreadListFilter.all
-        ? l10n.chatThreadsEmptyAll
-        : l10n.chatThreadsEmptyParticipated;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -487,7 +379,11 @@ class _EmptyView extends StatelessWidget {
           children: [
             Icon(Icons.forum_outlined, size: 44, color: colors.textDim),
             const SizedBox(height: 12),
-            Text(message, style: text.dim, textAlign: TextAlign.center),
+            Text(
+              l10n.chatThreadsEmptyAll,
+              style: text.dim,
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),

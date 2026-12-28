@@ -8,14 +8,29 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/app/widgets/mv_avatar.dart';
+import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/chat/chat_settings.dart';
 import 'package:sardry/features/chat/thread_list_provider.dart';
 import 'package:sardry/features/chat/thread_list_view.dart';
+import 'package:sardry/features/chat/timeline_controller.dart';
+import 'package:sardry/features/chat/timeline_list.dart';
+import 'package:sardry/features/shell/member_list.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockClient extends Mock implements Client {}
 
 class _MockRoom extends Mock implements Room {}
+
+class _MockTimeline extends Mock implements Timeline {}
+
+class _FixedTimelineNotifier extends TimelineNotifier {
+  _FixedTimelineNotifier(super.roomId, this._initial);
+  final TimelineData _initial;
+
+  @override
+  Future<TimelineData> build() async => _initial;
+}
 
 const _roomId = '!room:example.org';
 const _alice = '@alice:example.org';
@@ -26,7 +41,6 @@ class _FakeThreadListNotifier extends ThreadListNotifier {
 
   final ThreadListState _initial;
   final Object? error;
-  final filterCalls = <ThreadListFilter>[];
   int refreshCalls = 0;
   int loadMoreCalls = 0;
 
@@ -34,20 +48,6 @@ class _FakeThreadListNotifier extends ThreadListNotifier {
   Future<ThreadListState> build() async {
     if (error != null) throw error!;
     return _initial;
-  }
-
-  @override
-  Future<void> setFilter(ThreadListFilter filter) async {
-    filterCalls.add(filter);
-    final current = state.value ?? _initial;
-    state = AsyncData(
-      current.copyWith(
-        filter: filter,
-        items: filter == ThreadListFilter.all
-            ? _initial.items
-            : const <ThreadSummary>[],
-      ),
-    );
   }
 
   @override
@@ -208,15 +208,14 @@ void main() {
           updatedAt: 4000,
         ),
       ],
-      filter: ThreadListFilter.all,
     );
 
     await pumpView(tester, notifier: _FakeThreadListNotifier(state));
 
     expect(find.text(l10n.chatThreads), findsOneWidget);
-    expect(find.text(l10n.chatThreadsFilterAll), findsOneWidget);
-    expect(find.text(l10n.chatThreadsFilterParticipated), findsOneWidget);
-    expect(find.byTooltip(l10n.chatThreadsRefresh), findsOneWidget);
+    expect(find.text('すべて'), findsNothing);
+    expect(find.text('参加中'), findsNothing);
+    expect(find.byIcon(Icons.refresh), findsNothing);
     expect(find.text('2'), findsOneWidget);
 
     expect(find.text('Alice'), findsNWidgets(2));
@@ -288,7 +287,6 @@ void main() {
           updatedAt: 3000,
         ),
       ],
-      filter: ThreadListFilter.all,
     );
 
     await pumpView(tester, notifier: _FakeThreadListNotifier(state));
@@ -321,7 +319,6 @@ void main() {
           updatedAt: 2000,
         ),
       ],
-      filter: ThreadListFilter.all,
     );
     final container = await pumpView(
       tester,
@@ -359,7 +356,6 @@ void main() {
           updatedAt: 2000,
         ),
       ],
-      filter: ThreadListFilter.all,
     );
     final container = await pumpView(
       tester,
@@ -400,59 +396,10 @@ void main() {
     );
   });
 
-  testWidgets('絞り込みの切り替えと空表示・更新ボタンが動作する', (tester) async {
-    final root = makeEvent(
-      id: r'$root1',
-      sender: _alice,
-      ts: 1000,
-      body: 'ルートの本文',
-    );
-    final latest = makeEvent(
-      id: r'$latest1',
-      sender: _bob,
-      ts: 2000,
-      body: '最新の返信',
-    );
-    final notifier = _FakeThreadListNotifier(
-      ThreadListState(
-        items: [
-          summary(
-            rootId: r'$root1',
-            rootEvent: root,
-            replyCount: 1,
-            latestReply: latest,
-            updatedAt: 2000,
-          ),
-        ],
-        filter: ThreadListFilter.all,
-      ),
-    );
-    await pumpView(tester, notifier: notifier);
-
-    await tester.tap(find.byTooltip(l10n.chatThreadsRefresh));
-    await tester.pump();
-    expect(notifier.refreshCalls, 1);
-
-    await tester.tap(find.byKey(const ValueKey('threads-filter:participated')));
-    await tester.pumpAndSettle();
-    expect(notifier.filterCalls, [ThreadListFilter.participated]);
-    expect(find.text(l10n.chatThreadsEmptyParticipated), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('threads-filter:all')));
-    await tester.pumpAndSettle();
-    expect(notifier.filterCalls, [
-      ThreadListFilter.participated,
-      ThreadListFilter.all,
-    ]);
-    expect(find.text('ルートの本文'), findsOneWidget);
-  });
-
-  testWidgets('スレッドがないときはフィルター別の空表示を出す', (tester) async {
+  testWidgets('スレッドがないときは空表示を出す', (tester) async {
     await pumpView(
       tester,
-      notifier: _FakeThreadListNotifier(
-        const ThreadListState(items: [], filter: ThreadListFilter.all),
-      ),
+      notifier: _FakeThreadListNotifier(const ThreadListState(items: [])),
     );
 
     expect(find.text(l10n.chatThreadsEmptyAll), findsOneWidget);
@@ -461,7 +408,7 @@ void main() {
 
   testWidgets('読み込みエラー時にメッセージと再試行ボタンを表示する', (tester) async {
     final notifier = _FakeThreadListNotifier(
-      const ThreadListState(items: [], filter: ThreadListFilter.all),
+      const ThreadListState(items: []),
       error: StateError('failed'),
     );
     await pumpView(tester, notifier: notifier);
@@ -502,11 +449,7 @@ void main() {
         ),
     ];
     final notifier = _FakeThreadListNotifier(
-      ThreadListState(
-        items: items,
-        filter: ThreadListFilter.all,
-        nextBatch: 'next',
-      ),
+      ThreadListState(items: items, nextBatch: 'next'),
     );
     await pumpView(tester, notifier: notifier);
 
@@ -542,7 +485,6 @@ void main() {
             updatedAt: 2000 + i,
           ),
       ],
-      filter: ThreadListFilter.all,
     );
     final container = ProviderContainer(
       overrides: [
@@ -607,7 +549,6 @@ void main() {
             updatedAt: 2000,
           ),
         ],
-        filter: ThreadListFilter.all,
         nextBatch: 'p2',
         loadMoreError: 'network error',
       ),
@@ -619,4 +560,326 @@ void main() {
     await tester.pump();
     expect(notifier.loadMoreCalls, 1);
   });
+
+  testWidgets(
+    'TimelineList は threadListProvider の集計で過去スレッドのサマリーを表示し設定で切り替えられる',
+    (tester) async {
+      final root = makeEvent(
+        id: r'$root1',
+        sender: _alice,
+        ts: 1000,
+        body: '過去のスレッド親メッセージ',
+      );
+      final latest = makeEvent(
+        id: r'$latest1',
+        sender: _bob,
+        ts: 5000,
+        body: 'タイムライン範囲外の返信',
+      );
+      final timeline = _MockTimeline();
+      when(() => timeline.events).thenReturn([root]);
+      when(() => timeline.room).thenReturn(room);
+      when(() => timeline.canRequestHistory).thenReturn(false);
+      when(() => timeline.aggregatedEvents).thenReturn({});
+      when(() => client.userID).thenReturn(const UserId('@me:example.org'));
+      when(() => client.getRoomById(const RoomId(_roomId))).thenReturn(room);
+      when(() => room.isUnread).thenReturn(false);
+      when(() => room.notificationCount).thenReturn(0);
+      when(() => room.membership).thenReturn(Membership.join);
+      when(() => room.isSpace).thenReturn(false);
+      when(() => room.states).thenReturn({});
+      when(() => room.spaceParents).thenReturn(const []);
+      when(() => room.spaceChildren).thenReturn(const []);
+      when(() => client.encryptionEnabled).thenReturn(false);
+      when(() => room.getLocalizedDisplayname()).thenReturn('general');
+      when(() => room.topic).thenReturn('');
+      when(() => room.encrypted).thenReturn(false);
+      when(() => room.isDirectChat).thenReturn(false);
+      when(() => room.canSendDefaultMessages).thenReturn(true);
+      when(() => room.canSendEvent(any())).thenReturn(true);
+      when(() => room.getPowerLevelByUserId(any())).thenReturn(PowerLevel.user);
+      when(() => room.getState(any())).thenReturn(null);
+      when(() => room.getState(any(), any())).thenReturn(null);
+      when(() => client.rooms).thenReturn([room]);
+      when(() => client.accountData).thenReturn({});
+
+      final threadState = ThreadListState(
+        items: [
+          summary(
+            rootId: r'$root1',
+            rootEvent: root,
+            replyCount: 4,
+            latestReply: latest,
+            updatedAt: 5000,
+          ),
+        ],
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          clientProvider.overrideWithValue(client),
+          syncTickProvider.overrideWith((ref) => const Stream<int>.empty()),
+          timelineProvider(_roomId).overrideWith(
+            () => _FixedTimelineNotifier(
+              _roomId,
+              TimelineData(timeline: timeline, version: 1),
+            ),
+          ),
+          threadListProvider.overrideWith2(
+            (_) => _FakeThreadListNotifier(threadState),
+          ),
+          userAvatarFallbackProvider.overrideWith((ref, userId) async => null),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildAppTheme(AppBuiltinThemes.green.dark),
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: TimelineList(roomId: _roomId)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // unsigned にも timeline.events にも返信が無いが、threadListProvider の集計で表示される。
+      expect(find.text('過去のスレッド親メッセージ'), findsOneWidget);
+      expect(find.text(l10n.chatThreadReplyCount(4)), findsOneWidget);
+
+      // 表示設定を OFF にするとサマリーが消える。
+      await container
+          .read(chatSettingsProvider.notifier)
+          .change((c) => c.copyWith(showThreadsInTimeline: false));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.chatThreadReplyCount(4)), findsNothing);
+
+      // 再度 ON にすると再表示される。
+      await container
+          .read(chatSettingsProvider.notifier)
+          .change((c) => c.copyWith(showThreadsInTimeline: true));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.chatThreadReplyCount(4)), findsOneWidget);
+    },
+  );
+
+  testWidgets('RightColumn のスレッドパネルはドラッグで幅を変更でき、メンバー一覧ではハンドルを出さない', (
+    tester,
+  ) async {
+    final root = makeEvent(
+      id: r'$root1',
+      sender: _alice,
+      ts: 1000,
+      body: 'スレッド親',
+    );
+    final timeline = _MockTimeline();
+    when(() => timeline.events).thenReturn([root]);
+    when(() => timeline.room).thenReturn(room);
+    when(() => timeline.canRequestHistory).thenReturn(false);
+    when(() => timeline.aggregatedEvents).thenReturn({});
+    when(() => client.userID).thenReturn(const UserId('@me:example.org'));
+    when(() => client.getRoomById(const RoomId(_roomId))).thenReturn(room);
+    when(() => client.rooms).thenReturn([room]);
+    when(() => client.accountData).thenReturn({});
+    when(
+      () => client.getRelatingEventsWithRelType(
+        any(),
+        any(),
+        any(),
+        from: any(named: 'from'),
+        limit: any(named: 'limit'),
+        dir: any(named: 'dir'),
+      ),
+    ).thenAnswer((_) async => GetRelatingEventsWithRelTypeResponse(chunk: []));
+    when(() => room.getLocalizedDisplayname()).thenReturn('general');
+    when(() => room.membership).thenReturn(Membership.join);
+    when(() => room.isSpace).thenReturn(false);
+    when(() => room.states).thenReturn({});
+    when(() => room.spaceParents).thenReturn(const []);
+    when(() => room.spaceChildren).thenReturn(const []);
+    when(() => room.encrypted).thenReturn(false);
+    when(() => client.encryption).thenReturn(null);
+    when(() => client.encryptionEnabled).thenReturn(false);
+    when(() => room.canSendDefaultMessages).thenReturn(true);
+    when(() => room.canSendEvent(any())).thenReturn(true);
+    when(() => room.getPowerLevelByUserId(any())).thenReturn(PowerLevel.user);
+    when(() => room.getState(any())).thenReturn(null);
+    when(() => room.getState(any(), any())).thenReturn(null);
+    when(() => room.canonicalAlias).thenReturn(const RoomAlias(''));
+    when(() => room.requestParticipants(any(), any()))
+        .thenAnswer((_) async => []);
+
+    final container = ProviderContainer(
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        syncTickProvider.overrideWith((ref) => const Stream<int>.empty()),
+        timelineProvider(_roomId).overrideWith(
+          () => _FixedTimelineNotifier(
+            _roomId,
+            TimelineData(timeline: timeline, version: 1),
+          ),
+        ),
+        userAvatarFallbackProvider.overrideWith((ref, userId) async => null),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: buildAppTheme(AppBuiltinThemes.green.dark),
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Scaffold(
+            body: Row(
+              children: [
+                Expanded(child: SizedBox()),
+                RightColumn(roomId: _roomId, maxAvailableWidth: 600),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // メンバー一覧表示中はリサイズハンドルを表示しない。
+    expect(
+      find.byKey(const ValueKey('thread-pane-resize-handle')),
+      findsNothing,
+    );
+
+    // スレッドを開くとリサイズハンドルが表示され、左ドラッグで幅が広がる。
+    container.read(navProvider.notifier).openThread(r'$root1');
+    await tester.pumpAndSettle();
+
+    final handle = find.byKey(const ValueKey('thread-pane-resize-handle'));
+    expect(handle, findsOneWidget);
+    final beforeWidth = container.read(navProvider).threadPaneWidth;
+    expect(beforeWidth, MvSize.threadPane);
+
+    await tester.drag(handle, const Offset(-80, 0));
+    await tester.pumpAndSettle();
+
+    final afterWidth = container.read(navProvider).threadPaneWidth;
+    expect(afterWidth, greaterThan(beforeWidth));
+    expect(afterWidth, closeTo(beforeWidth + 80, 1.0));
+
+    // ドラッグ途中にスレッドが閉じられた場合、未確定の _dragWidth が残留しない。
+    final dragStart = tester.getCenter(handle);
+    final gesture = await tester.startGesture(dragStart);
+    await gesture.moveBy(const Offset(-120, 0));
+    await tester.pump();
+
+    container.read(navProvider.notifier).closeThread();
+    await tester.pumpAndSettle();
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    container.read(navProvider.notifier).openThread(r'$root1');
+    await tester.pumpAndSettle();
+    expect(
+      container.read(navProvider).threadPaneWidth,
+      closeTo(afterWidth, 1.0),
+    );
+    final panelWidth =
+        tester.getRect(find.byType(RightColumn)).width -
+        kThreadPaneResizeHandleWidth;
+    expect(panelWidth, closeTo(afterWidth, 1.0));
+  });
+
+  testWidgets(
+    'TimelineList で /threads 一覧に載らない古いスレッドでも unsigned の latest_event からサマリーを表示する',
+    (tester) async {
+      final rootWithUnsigned = Event.fromJson({
+        'event_id': r'$old_root',
+        'type': EventTypes.Message,
+        'sender': _alice,
+        'origin_server_ts': 1000,
+        'content': {'msgtype': MessageTypes.Text, 'body': '古いスレッドの親'},
+        'unsigned': {
+          'm.relations': {
+            RelationshipTypes.thread: {
+              'count': 0,
+              'latest_event': {
+                'event_id': r'$old_reply',
+                'type': EventTypes.Message,
+                'sender': _bob,
+                'origin_server_ts': 2000,
+                'content': {'msgtype': MessageTypes.Text, 'body': '古い返信'},
+              },
+            },
+          },
+        },
+      }, room);
+      final timeline = _MockTimeline();
+      when(() => timeline.events).thenReturn([rootWithUnsigned]);
+      when(() => timeline.room).thenReturn(room);
+      when(() => timeline.canRequestHistory).thenReturn(false);
+      when(() => timeline.aggregatedEvents).thenReturn({});
+      when(() => client.userID).thenReturn(const UserId('@me:example.org'));
+      when(() => client.getRoomById(const RoomId(_roomId))).thenReturn(room);
+      when(() => client.rooms).thenReturn([room]);
+      when(() => client.accountData).thenReturn({});
+      when(() => room.getLocalizedDisplayname()).thenReturn('general');
+      when(() => room.membership).thenReturn(Membership.join);
+      when(() => room.isSpace).thenReturn(false);
+      when(() => room.states).thenReturn({});
+      when(() => room.spaceParents).thenReturn(const []);
+      when(() => room.spaceChildren).thenReturn(const []);
+      when(() => room.encrypted).thenReturn(false);
+      when(() => client.encryption).thenReturn(null);
+      when(() => client.encryptionEnabled).thenReturn(false);
+      when(() => room.canSendDefaultMessages).thenReturn(true);
+      when(() => room.canSendEvent(any())).thenReturn(true);
+      when(() => room.getPowerLevelByUserId(any())).thenReturn(PowerLevel.user);
+      when(() => room.getState(any())).thenReturn(null);
+      when(() => room.getState(any(), any())).thenReturn(null);
+      when(() => room.canonicalAlias).thenReturn(const RoomAlias(''));
+
+      final container = ProviderContainer(
+        overrides: [
+          clientProvider.overrideWithValue(client),
+          syncTickProvider.overrideWith((ref) => const Stream<int>.empty()),
+          timelineProvider(_roomId).overrideWith(
+            () => _FixedTimelineNotifier(
+              _roomId,
+              TimelineData(timeline: timeline, version: 1),
+            ),
+          ),
+          // /threads 1 ページ目に含まれないケースを模擬する。
+          threadListProvider(_roomId).overrideWith(
+            () => _FakeThreadListNotifier(
+              const ThreadListState(items: <ThreadSummary>[]),
+            ),
+          ),
+          userAvatarFallbackProvider.overrideWith((ref, userId) async => null),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: buildAppTheme(AppBuiltinThemes.green.dark),
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const Scaffold(body: TimelineList(roomId: _roomId)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('古いスレッドの親'), findsOneWidget);
+      expect(find.text(l10n.chatThreadReplyCount(1)), findsOneWidget);
+    },
+  );
 }

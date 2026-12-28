@@ -8,9 +8,6 @@ import '../../core/client_manager.dart';
 import '../../core/logging.dart';
 import 'timeline_controller.dart';
 
-/// スレッド一覧の絞り込み条件。
-enum ThreadListFilter { all, participated }
-
 /// スレッド一覧の 1 件分。
 @immutable
 class ThreadSummary {
@@ -36,7 +33,6 @@ class ThreadSummary {
 class ThreadListState {
   const ThreadListState({
     required this.items,
-    required this.filter,
     this.nextBatch,
     this.loadingMore = false,
     this.usedLocalFallback = false,
@@ -44,7 +40,6 @@ class ThreadListState {
   });
 
   final List<ThreadSummary> items;
-  final ThreadListFilter filter;
   final String? nextBatch;
   final bool loadingMore;
 
@@ -58,14 +53,12 @@ class ThreadListState {
 
   ThreadListState copyWith({
     List<ThreadSummary>? items,
-    ThreadListFilter? filter,
     Object? nextBatch = _unset,
     bool? loadingMore,
     bool? usedLocalFallback,
     Object? loadMoreError = _unset,
   }) => ThreadListState(
     items: items ?? this.items,
-    filter: filter ?? this.filter,
     nextBatch: identical(nextBatch, _unset)
         ? this.nextBatch
         : nextBatch as String?,
@@ -175,7 +168,6 @@ List<ThreadSummary> mergeThreadSummariesWithTimeline(
   Map<String, List<Event>> threadReplies, {
   Iterable<Event> timelineEvents = const [],
   String? currentUserId,
-  ThreadListFilter filter = ThreadListFilter.all,
 }) {
   final byRoot = <String, ThreadSummary>{};
   for (final summary in summaries) {
@@ -207,17 +199,12 @@ List<ThreadSummary> mergeThreadSummariesWithTimeline(
       currentUserParticipated: _participated(root, sorted, currentUserId),
     );
   }
-  final items =
-      byRoot.values
-          .where(
-            (s) => filter == ThreadListFilter.all || s.currentUserParticipated,
-          )
-          .toList()
-        ..sort((a, b) {
-          final byTime = b.lastUpdatedAt.compareTo(a.lastUpdatedAt);
-          if (byTime != 0) return byTime;
-          return a.rootEventId.compareTo(b.rootEventId);
-        });
+  final items = byRoot.values.toList()
+    ..sort((a, b) {
+      final byTime = b.lastUpdatedAt.compareTo(a.lastUpdatedAt);
+      if (byTime != 0) return byTime;
+      return a.rootEventId.compareTo(b.rootEventId);
+    });
   return List<ThreadSummary>.unmodifiable(items);
 }
 
@@ -225,13 +212,12 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
   ThreadListNotifier(this.roomId);
   final String roomId;
 
-  ThreadListFilter _filter = ThreadListFilter.all;
   int _generation = 0;
 
   /// サーバーから取得済みの未マージのスレッド概要（ライブマージを冪等にするため保持）。
   final Map<String, ThreadSummary> _serverSummaries = <String, ThreadSummary>{};
 
-  /// 現在進行中の先頭ページ取得（`build()` 実行中の `setFilter` / `refresh` 競合を解決する）。
+  /// 現在進行中の先頭ページ取得（`build()` 実行中の `refresh` 競合を解決する）。
   Future<ThreadListState?>? _activeFetch;
 
   @override
@@ -245,11 +231,7 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
     ) {
       _onTimelineChanged(next.value);
     });
-    final initial = _fetchFirstPage(
-      client: client,
-      filter: _filter,
-      generation: generation,
-    );
+    final initial = _fetchFirstPage(client: client, generation: generation);
     _activeFetch = initial;
     var result = await initial;
     while (ref.mounted && result == null) {
@@ -265,11 +247,9 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
       if (result == null && identical(active, _activeFetch)) break;
     }
     if (!ref.mounted) {
-      return ThreadListState(items: const [], filter: _filter);
+      return const ThreadListState(items: []);
     }
-    return result ??
-        state.value ??
-        ThreadListState(items: const [], filter: _filter);
+    return result ?? state.value ?? const ThreadListState(items: []);
   }
 
   void _onTimelineChanged(TimelineData? data) {
@@ -282,15 +262,9 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
       data.threadReplies,
       timelineEvents: data.timeline.events,
       currentUserId: client.userID,
-      filter: current.filter,
     );
     state = AsyncData(current.copyWith(items: merged));
   }
-
-  Include _includeFor(ThreadListFilter filter) => switch (filter) {
-    ThreadListFilter.all => Include.all,
-    ThreadListFilter.participated => Include.participated,
-  };
 
   Future<Event?> _decodeEvent(
     Client client,
@@ -377,7 +351,6 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
 
   ThreadListState _localFallbackState(
     Client client, {
-    required ThreadListFilter filter,
     required TimelineData? timeline,
   }) {
     final items = mergeThreadSummariesWithTimeline(
@@ -385,18 +358,12 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
       timeline?.threadReplies ?? const <String, List<Event>>{},
       timelineEvents: timeline?.timeline.events ?? const [],
       currentUserId: client.userID,
-      filter: filter,
     );
-    return ThreadListState(
-      items: items,
-      filter: filter,
-      usedLocalFallback: true,
-    );
+    return ThreadListState(items: items, usedLocalFallback: true);
   }
 
   Future<ThreadListState?> _fetchFirstPage({
     required Client client,
-    required ThreadListFilter filter,
     required int generation,
   }) async {
     final room = client.getRoomById(RoomId(roomId));
@@ -404,7 +371,7 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
     try {
       final res = await client.getThreadRoots(
         RoomId(roomId),
-        include: _includeFor(filter),
+        include: Include.all,
         limit: _pageSize,
       );
       if (!ref.mounted || generation != _generation) return null;
@@ -428,16 +395,11 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
         timeline?.threadReplies ?? const <String, List<Event>>{},
         timelineEvents: timeline?.timeline.events ?? const [],
         currentUserId: client.userID,
-        filter: filter,
       );
       final nextBatch = (res.nextBatch == null || res.nextBatch!.isEmpty)
           ? null
           : res.nextBatch;
-      return ThreadListState(
-        items: items,
-        filter: filter,
-        nextBatch: nextBatch,
-      );
+      return ThreadListState(items: items, nextBatch: nextBatch);
     } catch (e, s) {
       if (!ref.mounted || generation != _generation) return null;
       final timeline = ref.read(timelineProvider(roomId)).value;
@@ -446,34 +408,10 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
       if (_isUnsupportedThreadsError(e) || localReplies.isNotEmpty) {
         log('chat').fine('スレッド一覧を取得できないためローカルから表示します: $e');
         _serverSummaries.clear();
-        return _localFallbackState(client, filter: filter, timeline: timeline);
+        return _localFallbackState(client, timeline: timeline);
       }
       log('chat').warning('スレッド一覧を取得できません', e, s);
       rethrow;
-    }
-  }
-
-  /// 絞り込み条件を変えて最初のページから読み込み直す。
-  Future<void> setFilter(ThreadListFilter filter) async {
-    if (_filter == filter) return;
-    _filter = filter;
-    final generation = ++_generation;
-    _serverSummaries.clear();
-    state = const AsyncLoading<ThreadListState>();
-    final client = ref.read(clientProvider);
-    final fetch = _fetchFirstPage(
-      client: client,
-      filter: filter,
-      generation: generation,
-    );
-    _activeFetch = fetch;
-    try {
-      final result = await fetch;
-      if (!ref.mounted || generation != _generation) return;
-      if (result != null) state = AsyncData(result);
-    } catch (e, s) {
-      if (!ref.mounted || generation != _generation) return;
-      state = AsyncError(e, s);
     }
   }
 
@@ -483,11 +421,7 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
     _serverSummaries.clear();
     state = const AsyncLoading<ThreadListState>();
     final client = ref.read(clientProvider);
-    final fetch = _fetchFirstPage(
-      client: client,
-      filter: _filter,
-      generation: generation,
-    );
+    final fetch = _fetchFirstPage(client: client, generation: generation);
     _activeFetch = fetch;
     try {
       final result = await fetch;
@@ -509,7 +443,6 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
       return;
     }
     final generation = _generation;
-    final filter = current.filter;
     final from = current.nextBatch;
     final client = ref.read(clientProvider);
     state = AsyncData(current.copyWith(loadingMore: true, loadMoreError: null));
@@ -518,7 +451,7 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
       if (room == null) throw StateError('ルームが見つかりません: $roomId');
       final res = await client.getThreadRoots(
         RoomId(roomId),
-        include: _includeFor(filter),
+        include: Include.all,
         limit: _pageSize,
         from: from,
       );
@@ -545,7 +478,6 @@ class ThreadListNotifier extends AsyncNotifier<ThreadListState> {
         timeline?.threadReplies ?? const <String, List<Event>>{},
         timelineEvents: timeline?.timeline.events ?? const [],
         currentUserId: client.userID,
-        filter: latest.filter,
       );
       final rawNext = res.nextBatch;
       final nextBatch = (rawNext == null || rawNext.isEmpty || rawNext == from)

@@ -217,7 +217,6 @@ void main() {
       final state = await container.read(threadListProvider(_roomId).future);
 
       expect(state.items.map((e) => e.rootEventId), [r'$r2', r'$r1']);
-      expect(state.filter, ThreadListFilter.all);
       expect(state.usedLocalFallback, isFalse);
       expect(state.nextBatch, 'next-page');
       expect(state.hasMore, isTrue);
@@ -245,7 +244,7 @@ void main() {
       ).called(1);
     });
 
-    test('loadMore で次ページを追加し setFilter でサーバーに再問い合わせする', () async {
+    test('loadMore で次ページを追加し refresh でサーバーに再問い合わせする', () async {
       final a = threadRoot(
         id: r'$a',
         ts: 1000,
@@ -266,11 +265,12 @@ void main() {
         latest: latestJson(r'$lp', ts: 6000),
       );
       final calls = <({Include? include, String? from})>[];
+      var refreshPhase = false;
       await stubThreadRoots((invocation) async {
         final include = invocation.namedArguments[#include] as Include?;
         final from = invocation.namedArguments[#from] as String?;
         calls.add((include: include, from: from));
-        if (include == Include.participated) {
+        if (refreshPhase) {
           return GetThreadRootsResponse(chunk: [p]);
         }
         if (from == null) {
@@ -294,14 +294,12 @@ void main() {
       expect(calls.last.from, 'page2');
       expect(calls.last.include, Include.all);
 
-      await container
-          .read(threadListProvider(_roomId).notifier)
-          .setFilter(ThreadListFilter.participated);
+      refreshPhase = true;
+      await container.read(threadListProvider(_roomId).notifier).refresh();
       state = container.read(threadListProvider(_roomId)).requireValue;
-      expect(state.filter, ThreadListFilter.participated);
       expect(state.items.map((e) => e.rootEventId), [r'$p']);
       expect(calls.length, 3);
-      expect(calls.last.include, Include.participated);
+      expect(calls.last.include, Include.all);
       expect(calls.last.from, isNull);
     });
 
@@ -437,14 +435,6 @@ void main() {
       expect(second.replyCount, 1);
       expect(second.latestReply?.eventId, r'$rep3');
       expect(second.currentUserParticipated, isFalse);
-
-      await container
-          .read(threadListProvider(_roomId).notifier)
-          .setFilter(ThreadListFilter.participated);
-      final filtered = container.read(threadListProvider(_roomId)).requireValue;
-      expect(filtered.usedLocalFallback, isTrue);
-      expect(filtered.filter, ThreadListFilter.participated);
-      expect(filtered.items.map((e) => e.rootEventId), [r'$root1']);
     });
 
     test('HTTP 404 の /threads もローカルフォールバックする', () async {
@@ -582,7 +572,7 @@ void main() {
       expect(state.items.single.latestReply?.eventId, r'$r5');
     });
 
-    test('build 実行中に setFilter を呼んでも古い応答がローディングや新フィルター結果を上書きしない', () async {
+    test('build 実行中に refresh を呼んでも古い応答がローディングや新結果を上書きしない', () async {
       final firstCompleter = Completer<GetThreadRootsResponse>();
       final secondCompleter = Completer<GetThreadRootsResponse>();
       var callCount = 0;
@@ -595,16 +585,16 @@ void main() {
       // build() が最初の getThreadRoots を開始するまで進める。
       await Future<void>.delayed(Duration.zero);
 
-      final setFilterFuture = container
+      final refreshFuture = container
           .read(threadListProvider(_roomId).notifier)
-          .setFilter(ThreadListFilter.participated);
+          .refresh();
 
       // 古い build() 側のリクエストが先に完了しても AsyncLoading のまま。
       firstCompleter.complete(
         GetThreadRootsResponse(
           chunk: [
             threadRoot(
-              id: r'$allOnly',
+              id: r'$stale',
               ts: 1000,
               count: 1,
               latest: latestJson(r'$l1', ts: 2000),
@@ -615,12 +605,12 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       expect(container.read(threadListProvider(_roomId)).isLoading, isTrue);
 
-      // 新しい setFilter 側のリクエストが完了したら、その結果が反映される。
+      // 新しい refresh 側のリクエストが完了したら、その結果が反映される。
       secondCompleter.complete(
         GetThreadRootsResponse(
           chunk: [
             threadRoot(
-              id: r'$part',
+              id: r'$fresh',
               ts: 1000,
               count: 2,
               participated: true,
@@ -629,13 +619,12 @@ void main() {
           ],
         ),
       );
-      await setFilterFuture;
+      await refreshFuture;
       final state = await container.read(threadListProvider(_roomId).future);
-      expect(state.filter, ThreadListFilter.participated);
-      expect(state.items.map((e) => e.rootEventId), [r'$part']);
+      expect(state.items.map((e) => e.rootEventId), [r'$fresh']);
     });
 
-    test('build 実行中の setFilter が失敗しても古い build 完了でエラーを上書きしない', () async {
+    test('build 実行中の refresh が失敗しても古い build 完了でエラーを上書きしない', () async {
       final firstCompleter = Completer<GetThreadRootsResponse>();
       final secondCompleter = Completer<GetThreadRootsResponse>();
       var callCount = 0;
@@ -647,9 +636,9 @@ void main() {
       final container = makeContainer(timeline: timelineData(const []));
       await Future<void>.delayed(Duration.zero);
 
-      final setFilterFuture = container
+      final refreshFuture = container
           .read(threadListProvider(_roomId).notifier)
-          .setFilter(ThreadListFilter.participated);
+          .refresh();
 
       secondCompleter.completeError(
         MatrixException.fromJson({
@@ -657,7 +646,7 @@ void main() {
           'error': 'forbidden',
         }),
       );
-      await setFilterFuture;
+      await refreshFuture;
       expect(container.read(threadListProvider(_roomId)).hasError, isTrue);
 
       firstCompleter.complete(GetThreadRootsResponse(chunk: const []));
@@ -665,16 +654,18 @@ void main() {
       expect(container.read(threadListProvider(_roomId)).hasError, isTrue);
     });
 
-    test('loadMore 実行中に setFilter されると古い loadMore 応答やエラーを無視する', () async {
+    test('loadMore 実行中に refresh されると古い loadMore 応答やエラーを無視する', () async {
       final loadMoreCompleter = Completer<GetThreadRootsResponse>();
+      var callCount = 0;
       await stubThreadRoots((invocation) async {
-        final include = invocation.namedArguments[#include] as Include?;
+        callCount++;
         final from = invocation.namedArguments[#from] as String?;
-        if (include == Include.participated) {
+        if (from == 'p2') return loadMoreCompleter.future;
+        if (callCount >= 3) {
           return GetThreadRootsResponse(
             chunk: [
               threadRoot(
-                id: r'$part',
+                id: r'$refreshed',
                 ts: 1000,
                 count: 1,
                 participated: true,
@@ -683,7 +674,6 @@ void main() {
             ],
           );
         }
-        if (from == 'p2') return loadMoreCompleter.future;
         return GetThreadRootsResponse(
           chunk: [
             threadRoot(
@@ -703,16 +693,13 @@ void main() {
       final loadMoreFuture = container
           .read(threadListProvider(_roomId).notifier)
           .loadMore();
-      await container
-          .read(threadListProvider(_roomId).notifier)
-          .setFilter(ThreadListFilter.participated);
+      await container.read(threadListProvider(_roomId).notifier).refresh();
 
       loadMoreCompleter.completeError(StateError('stale loadMore failure'));
       await loadMoreFuture;
 
       final state = container.read(threadListProvider(_roomId)).requireValue;
-      expect(state.filter, ThreadListFilter.participated);
-      expect(state.items.map((e) => e.rootEventId), [r'$part']);
+      expect(state.items.map((e) => e.rootEventId), [r'$refreshed']);
       expect(state.loadMoreError, isNull);
     });
 
@@ -747,7 +734,7 @@ void main() {
   });
 
   group('mergeThreadSummariesWithTimeline', () {
-    test('更新日時が同じなら rootEventId 昇順に並べ、参加中で絞り込む', () {
+    test('更新日時が同じなら rootEventId 昇順に並べる', () {
       final at = DateTime.fromMillisecondsSinceEpoch(5000, isUtc: true);
       ThreadSummary item(String id, {bool participated = false}) =>
           ThreadSummary(
@@ -765,13 +752,6 @@ void main() {
         item(r'$c', participated: true),
       ], const {});
       expect(merged.map((e) => e.rootEventId), [r'$a', r'$b', r'$c']);
-
-      final participated = mergeThreadSummariesWithTimeline(
-        [item(r'$b'), item(r'$a'), item(r'$c', participated: true)],
-        const {},
-        filter: ThreadListFilter.participated,
-      );
-      expect(participated.map((e) => e.rootEventId), [r'$c']);
     });
 
     test('タイムラインだけにあるスレッドの root を timelineEvents から補う', () {

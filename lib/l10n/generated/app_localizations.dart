@@ -1267,35 +1267,11 @@ abstract class AppLocalizations {
   /// **'最終更新 {time}'**
   String chatThreadLastUpdated(String time);
 
-  /// スレッド一覧の絞り込み（すべて）
-  ///
-  /// In ja, this message translates to:
-  /// **'すべて'**
-  String get chatThreadsFilterAll;
-
-  /// スレッド一覧の絞り込み（参加中）
-  ///
-  /// In ja, this message translates to:
-  /// **'参加中'**
-  String get chatThreadsFilterParticipated;
-
-  /// スレッド一覧を再読み込みするボタン
-  ///
-  /// In ja, this message translates to:
-  /// **'更新'**
-  String get chatThreadsRefresh;
-
-  /// スレッド一覧が空（すべて）
+  /// スレッド一覧が空のときの案内
   ///
   /// In ja, this message translates to:
   /// **'このルームにはまだスレッドがありません'**
   String get chatThreadsEmptyAll;
-
-  /// スレッド一覧が空（参加中）
-  ///
-  /// In ja, this message translates to:
-  /// **'参加中のスレッドはありません'**
-  String get chatThreadsEmptyParticipated;
 
   /// スレッド一覧の読み込み失敗
   ///

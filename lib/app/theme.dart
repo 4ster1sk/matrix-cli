@@ -43,6 +43,10 @@ abstract final class MvSize {
   static const spaceRail = 72.0;
   static const roomSidebar = 240.0;
   static const memberList = 240.0;
+  static const threadPane = 380.0;
+  static const threadPaneMin = 280.0;
+  static const threadPaneMax = 640.0;
+  static const chatMainMin = 360.0;
   static const voiceChatPane = 360.0;
   static const voiceChatPaneMin = 280.0;
   static const voiceChatPaneMax = 520.0;

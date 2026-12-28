@@ -665,19 +665,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get chatThreadsFilterAll => 'すべて';
-
-  @override
-  String get chatThreadsFilterParticipated => '参加中';
-
-  @override
-  String get chatThreadsRefresh => '更新';
-
-  @override
   String get chatThreadsEmptyAll => 'このルームにはまだスレッドがありません';
-
-  @override
-  String get chatThreadsEmptyParticipated => '参加中のスレッドはありません';
 
   @override
   String get chatThreadsLoadFailed => 'スレッドを読み込めませんでした';
