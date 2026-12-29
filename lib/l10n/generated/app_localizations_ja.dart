@@ -2382,6 +2382,12 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get settingsCrashLogsOpenFolderUnavailable => 'フォルダを開けませんでした';
+
+  @override
+  String get settingsCrashLogsSaveSettingsFailed => 'クラッシュログの設定を保存できませんでした';
+
+  @override
   String get settingsCrashLogsPageTitle => 'クラッシュログ';
 
   @override

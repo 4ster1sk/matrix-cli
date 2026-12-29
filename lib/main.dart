@@ -22,16 +22,7 @@ Future<void> main() async {
   await runWithCrashLogging(() async {
     WidgetsFlutterBinding.ensureInitialized();
     setupLogging();
-    // Matrix 固有のマスクパターンは initialize より前に登録し、
-    // ネイティブ層へ同期される extraPatterns に含める。
-    registerMatrixCrashLogPatterns();
-    final config = crashLoggerConfigFor(currentBuild);
-    CrashLogger.instance.installHandlers(config: config);
-    final crashSettings = await loadCrashLogSettings();
-    await CrashLogger.instance.initialize(
-      config: config,
-      enabled: crashSettings.enabled,
-    );
+    await initializeStartupCrashLogging();
 
     // デスクトップでは sqflite の既定ファクトリを FFI にする
     // （画像キャッシュ flutter_cache_manager が sqflite を使うため）。
@@ -61,6 +52,30 @@ Future<void> main() async {
     // ルーム一覧の読み込みが遅いアカウントでも、起動後に復元できる。
     unawaited(_restoreStartupNavLocation(container, manager.client));
   });
+}
+
+/// 起動時のクラッシュログ初期化。失敗してもアプリ起動（runApp）を妨げない。
+@visibleForTesting
+Future<void> initializeStartupCrashLogging({
+  CrashLogger? logger,
+  BuildInfo? buildInfo,
+  Future<CrashLogSettings> Function()? loadSettings,
+}) async {
+  // Matrix 固有のマスクパターンは initialize より前に登録し、
+  // ネイティブ層へ同期される extraPatterns に含める。
+  registerMatrixCrashLogPatterns();
+  final targetLogger = logger ?? CrashLogger.instance;
+  final config = crashLoggerConfigFor(buildInfo ?? currentBuild);
+  targetLogger.installHandlers(config: config);
+  try {
+    final crashSettings = await (loadSettings ?? loadCrashLogSettings)();
+    await targetLogger.initialize(
+      config: config,
+      enabled: crashSettings.enabled,
+    );
+  } catch (e, s) {
+    log('crash').warning('起動時のクラッシュログ初期化に失敗しました', e, s);
+  }
 }
 
 Future<void> _restoreStartupNavLocation(

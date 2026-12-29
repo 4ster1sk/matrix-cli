@@ -41,47 +41,75 @@ Future<CrashLogSettings> loadCrashLogSettings() async {
   }
 }
 
+/// SharedPreferences への書き込み関数（テストで差し替え可能）。
+final crashLogSettingsPersisterProvider =
+    Provider<Future<bool> Function(String key, String value)>(
+      (ref) => (key, value) async {
+        final prefs = await SharedPreferences.getInstance();
+        return prefs.setString(key, value);
+      },
+    );
+
 class CrashLogSettingsNotifier extends AsyncNotifier<CrashLogSettings> {
   Future<void> _queue = Future<void>.value();
 
   @override
   Future<CrashLogSettings> build() => loadCrashLogSettings();
 
-  Future<void> setEnabled(bool enabled) =>
+  Future<bool> setEnabled(bool enabled) =>
       change((s) => s.copyWith(enabled: enabled));
 
-  Future<void> change(CrashLogSettings Function(CrashLogSettings) f) {
+  Future<bool> change(CrashLogSettings Function(CrashLogSettings) f) {
     final result = _queue.then((_) => _applyChange(f));
-    _queue = result.catchError((Object _) {});
+    _queue = result.then((_) {}, onError: (Object _) {});
     return result;
   }
 
-  Future<void> _applyChange(
+  Future<bool> _applyChange(
     CrashLogSettings Function(CrashLogSettings) f,
   ) async {
-    if (!ref.mounted) return;
-    final current = state.hasValue
-        ? state.requireValue
-        : await future.catchError((Object _) => const CrashLogSettings());
-    if (!ref.mounted) return;
+    try {
+      await future;
+    } catch (_) {
+      // 読み込みに失敗していても、ユーザーの操作は受け付ける。
+    }
+    if (!ref.mounted) return false;
+    final previous = state;
+    final current = state.value ?? const CrashLogSettings();
     final next = f(current);
     state = AsyncData(next);
+    final persist = ref.read(crashLogSettingsPersisterProvider);
     try {
-      final prefs = await SharedPreferences.getInstance();
-      if (!ref.mounted) return;
-      await prefs.setString(
+      final saved = await persist(
         crashLogSettingsPrefsKey,
         jsonEncode(next.toJson()),
       );
+      if (!saved) {
+        throw StateError('failed to persist crash log settings');
+      }
     } catch (e, s) {
       log('crash').warning('クラッシュログ設定を保存できませんでした', e, s);
+      if (ref.mounted) state = previous;
+      final prevValue = previous.value;
+      if (prevValue != null) {
+        try {
+          await persist(
+            crashLogSettingsPrefsKey,
+            jsonEncode(prevValue.toJson()),
+          );
+        } catch (e2, s2) {
+          log('crash').warning('クラッシュログ設定のロールバック保存に失敗しました', e2, s2);
+        }
+      }
+      return false;
     }
-    if (!ref.mounted) return;
+    if (!ref.mounted) return true;
     try {
       await ref.read(crashLoggerProvider).setEnabled(next.enabled);
     } catch (e, s) {
       log('crash').warning('クラッシュログの有効状態を反映できませんでした', e, s);
     }
+    return true;
   }
 }
 

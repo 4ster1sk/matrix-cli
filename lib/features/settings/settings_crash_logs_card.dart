@@ -12,8 +12,7 @@ import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/crash_log_settings.dart';
-import '../../core/crash_log_store.dart' show crashLogStoreProvider;
-import '../../core/logging.dart';
+import 'crash_log_providers.dart';
 import 'crash_logs_page.dart';
 
 class SettingsCrashLogsCard extends ConsumerStatefulWidget {
@@ -25,97 +24,37 @@ class SettingsCrashLogsCard extends ConsumerStatefulWidget {
 }
 
 class _SettingsCrashLogsCardState extends ConsumerState<SettingsCrashLogsCard> {
-  List<CrashLogEntry>? _logs;
   bool _busy = false;
-  int _loadGeneration = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_loadLogs());
-  }
-
-  Future<void> _loadLogs() async {
-    final generation = ++_loadGeneration;
-    try {
-      final logs = await ref.read(crashLogStoreProvider).listLogs();
-      if (!mounted || generation != _loadGeneration) return;
-      setState(() => _logs = logs);
-    } catch (e, s) {
-      log('crash').warning('クラッシュログの一覧を読み込めませんでした', e, s);
-      if (!mounted || generation != _loadGeneration) return;
-      setState(() => _logs = const []);
-    }
-  }
 
   Future<void> _setEnabled(bool enabled) async {
-    try {
-      await ref.read(crashLogSettingsProvider.notifier).setEnabled(enabled);
-    } catch (e, s) {
-      log('crash').warning('クラッシュログ設定を変更できませんでした', e, s);
-    }
+    final l10n = context.l10n;
+    final saved = await ref
+        .read(crashLogSettingsProvider.notifier)
+        .setEnabled(enabled);
     if (!mounted) return;
-    await _loadLogs();
+    if (!saved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(l10n.settingsCrashLogsSaveSettingsFailed)),
+      );
+      return;
+    }
+    await ref.read(crashLogListProvider.notifier).refresh();
   }
 
   Future<void> _openLogs() async {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const CrashLogsPage()));
     if (!mounted) return;
-    await _loadLogs();
+    await ref.read(crashLogListProvider.notifier).refresh();
   }
 
   Future<void> _confirmDeleteAll() async {
     if (_busy) return;
-    final l10n = context.l10n;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.settingsCrashLogsDeleteAllConfirmTitle),
-        content: Text(l10n.settingsCrashLogsDeleteAllConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(l10n.settingsCrashLogsDeleteAllConfirmAction),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
     setState(() => _busy = true);
     try {
-      await ref.read(crashLogStoreProvider).deleteAllLogs();
-      if (!mounted) return;
-      await _loadLogs();
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(l10n.settingsCrashLogsDeletedAll)));
-    } catch (e, s) {
-      log('crash').warning('クラッシュログを一括削除できませんでした', e, s);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.settingsCrashLogsDeleteAllFailed('$e'))),
-      );
+      await confirmAndDeleteAllCrashLogs(context, ref);
     } finally {
       if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _openFolder() async {
-    final l10n = context.l10n;
-    try {
-      await ref.read(crashLogStoreProvider).openDirectory();
-    } catch (e, s) {
-      log('crash').warning('クラッシュログのフォルダを開けませんでした', e, s);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.settingsCrashLogsOpenFolderFailed('$e'))),
-      );
     }
   }
 
@@ -128,7 +67,8 @@ class _SettingsCrashLogsCardState extends ConsumerState<SettingsCrashLogsCard> {
         ref.watch(crashLogSettingsProvider).value ?? const CrashLogSettings();
     final enabled = settings.enabled;
     final isDesktop = ref.watch(isDesktopPlatformProvider);
-    final logs = _logs ?? const <CrashLogEntry>[];
+    final logs =
+        ref.watch(crashLogListProvider).value ?? const <CrashLogEntry>[];
     final count = logs.length;
 
     final statusText = !enabled
@@ -191,7 +131,7 @@ class _SettingsCrashLogsCardState extends ConsumerState<SettingsCrashLogsCard> {
                 OutlinedButton(
                   key: const Key('settings.crashLogs.openFolder'),
                   onPressed: enabled || count > 0
-                      ? () => unawaited(_openFolder())
+                      ? () => unawaited(openCrashLogsFolder(context, ref))
                       : null,
                   child: Text(l10n.settingsCrashLogsOpenFolder),
                 ),

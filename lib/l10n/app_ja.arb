@@ -1669,6 +1669,8 @@
       }
     }
   },
+  "settingsCrashLogsOpenFolderUnavailable": "フォルダを開けませんでした",
+  "settingsCrashLogsSaveSettingsFailed": "クラッシュログの設定を保存できませんでした",
   "settingsCrashLogsPageTitle": "クラッシュログ",
   "settingsCrashLogsEmpty": "保存されているクラッシュログはありません",
   "settingsCrashLogsLoadFailed": "クラッシュログを読み込めませんでした: {error}",

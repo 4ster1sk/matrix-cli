@@ -789,5 +789,125 @@ void main() {
       await tester.pumpAndSettle();
       expect(store.deleteAllCalls, 1);
     });
+
+    testWidgets('設定保存に失敗すると Switch が元に戻り失敗スナックバーを表示する', (tester) async {
+      final cache = _MockAppCache();
+      final logger = _FakeCrashLogger()..current = true;
+      await pumpAbout(
+        tester,
+        cache,
+        crashLogger: logger,
+        overrides: [
+          crashLogSettingsPersisterProvider.overrideWithValue(
+            (_, _) async => false,
+          ),
+        ],
+      );
+
+      final toggle = find.byKey(const Key('settings.crashLogs.enabled'));
+      expect(tester.widget<Switch>(toggle).value, isTrue);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Switch>(toggle).value, isTrue);
+      expect(logger.calls, isEmpty);
+      expect(
+        find.text(l10n.settingsCrashLogsSaveSettingsFailed),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('フォルダを開けない（openDirectory が false）ときにスナックバーを表示する', (
+      tester,
+    ) async {
+      final cache = _MockAppCache();
+      final logger = _FakeCrashLogger();
+      final store = _EmptyCrashLogStore();
+      await pumpAbout(
+        tester,
+        cache,
+        crashStore: store,
+        crashLogger: logger,
+        overrides: [isDesktopPlatformProvider.overrideWithValue(true)],
+      );
+
+      await tester.tap(find.byKey(const Key('settings.crashLogs.openFolder')));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(l10n.settingsCrashLogsOpenFolderUnavailable),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('カード側の「すべて削除」はダイアログ表示中に二重オープンしない', (tester) async {
+      final support = await _tempSupportDir();
+      await _writeCrashLog(
+        support,
+        'crash_20260101_000000_000_flutter.log',
+        'body',
+      );
+      final cache = _MockAppCache();
+      final store = CrashLogStore(
+        supportDirectoryProvider: () async => support,
+      );
+      await pumpAbout(tester, cache, crashStore: store);
+
+      final deleteButton = find.byKey(
+        const Key('settings.crashLogs.deleteAll'),
+      );
+      await tester.tap(deleteButton);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(tester.widget<OutlinedButton>(deleteButton).onPressed, isNull);
+      await tester.tap(find.text(l10n.commonCancel));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.widget<OutlinedButton>(deleteButton).onPressed, isNotNull);
+    });
+
+    testWidgets('狭幅で CrashLogDetailPage から個別削除すると一覧へ戻り再読み込みされる', (
+      tester,
+    ) async {
+      final support = await _tempSupportDir();
+      await _writeCrashLog(
+        support,
+        'crash_20260102_010203_004_flutter.log',
+        'narrow delete body',
+      );
+      final store = CrashLogStore(
+        supportDirectoryProvider: () async => support,
+      );
+      final container = ProviderContainer(
+        overrides: [crashLogStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+
+      tester.view.physicalSize = const Size(400, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(
+            locale: Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: CrashLogsPage(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('crash_20260102_010203_004_flutter.log'));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.settingsCrashLogsDetailTitle), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('crashLogs.delete')));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.settingsCrashLogsDetailTitle), findsNothing);
+      expect(find.text(l10n.settingsCrashLogsEmpty), findsOneWidget);
+    });
   });
 }

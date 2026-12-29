@@ -6,13 +6,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sardry_crash_logger/sardry_crash_logger.dart'
-    show CrashLogEntry, CrashLogSanitizer;
+    show CrashLogEntry;
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../core/crash_log_store.dart' show crashLogStoreProvider;
 import '../../core/logging.dart';
 import 'crash_log_list.dart';
+import 'crash_log_providers.dart';
 
 class CrashLogPreviewPane extends ConsumerStatefulWidget {
   const CrashLogPreviewPane({super.key, required this.entry, this.onDeleted});
@@ -26,63 +27,11 @@ class CrashLogPreviewPane extends ConsumerStatefulWidget {
 }
 
 class _CrashLogPreviewPaneState extends ConsumerState<CrashLogPreviewPane> {
-  String? _content;
-  String? _error;
-  bool _loading = true;
   bool _busy = false;
-  int _loadGeneration = 0;
 
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load(notifyLoading: false));
-  }
-
-  @override
-  void didUpdateWidget(covariant CrashLogPreviewPane oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.entry.path != widget.entry.path) {
-      _content = null;
-      _error = null;
-      _loading = true;
-      unawaited(_load(notifyLoading: false));
-    }
-  }
-
-  Future<void> _load({bool notifyLoading = true}) async {
-    final generation = ++_loadGeneration;
-    final entry = widget.entry;
-    if (notifyLoading) {
-      setState(() {
-        _loading = true;
-        _error = null;
-      });
-    }
-    try {
-      final raw = await ref.read(crashLogStoreProvider).readLog(entry);
-      final sanitized = CrashLogSanitizer.instance.sanitize(raw);
-      if (!mounted || generation != _loadGeneration) return;
-      if (widget.entry.path != entry.path) return;
-      setState(() {
-        _content = sanitized;
-        _loading = false;
-      });
-    } catch (e, s) {
-      log('crash').warning('クラッシュログを読み込めませんでした', e, s);
-      if (!mounted || generation != _loadGeneration) return;
-      if (widget.entry.path != entry.path) return;
-      setState(() {
-        _error = '$e';
-        _loading = false;
-      });
-    }
-  }
-
-  Future<void> _copy() async {
+  Future<void> _copy(String content) async {
     if (_busy) return;
     final entry = widget.entry;
-    final content = _content;
-    if (content == null) return;
     final l10n = context.l10n;
     try {
       await Clipboard.setData(ClipboardData(text: content));
@@ -153,6 +102,8 @@ class _CrashLogPreviewPaneState extends ConsumerState<CrashLogPreviewPane> {
     final colors = context.appColors;
     final text = context.appText;
     final l10n = context.l10n;
+    final contentAsync = ref.watch(crashLogContentProvider(widget.entry));
+    final content = contentAsync.value;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -182,15 +133,15 @@ class _CrashLogPreviewPaneState extends ConsumerState<CrashLogPreviewPane> {
                 children: [
                   OutlinedButton.icon(
                     key: const Key('crashLogs.copy'),
-                    onPressed: _content == null || _busy
+                    onPressed: content == null || _busy
                         ? null
-                        : () => unawaited(_copy()),
+                        : () => unawaited(_copy(content)),
                     icon: const Icon(Icons.copy, size: 16),
                     label: Text(l10n.settingsCrashLogsCopy),
                   ),
                   OutlinedButton.icon(
                     key: const Key('crashLogs.save'),
-                    onPressed: _content == null || _busy
+                    onPressed: content == null || _busy
                         ? null
                         : () => unawaited(_export()),
                     icon: const Icon(Icons.file_download_outlined, size: 16),
@@ -211,17 +162,17 @@ class _CrashLogPreviewPaneState extends ConsumerState<CrashLogPreviewPane> {
           ),
         ),
         const Divider(height: 1),
-        Expanded(child: _buildBody(context)),
+        Expanded(child: _buildBody(context, contentAsync)),
       ],
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(BuildContext context, AsyncValue<String> contentAsync) {
     final colors = context.appColors;
     final text = context.appText;
     final l10n = context.l10n;
-    if (_loading) {
-      return Center(
+    return contentAsync.when(
+      loading: () => Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -230,10 +181,8 @@ class _CrashLogPreviewPaneState extends ConsumerState<CrashLogPreviewPane> {
             Text(l10n.settingsCrashLogsLoading, style: text.dim),
           ],
         ),
-      );
-    }
-    if (_error != null) {
-      return Center(
+      ),
+      error: (error, _) => Center(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -242,28 +191,29 @@ class _CrashLogPreviewPaneState extends ConsumerState<CrashLogPreviewPane> {
               Icon(Icons.error_outline, color: colors.danger),
               const SizedBox(height: 8),
               Text(
-                l10n.settingsCrashLogsReadFailed(_error!),
+                l10n.settingsCrashLogsReadFailed('$error'),
                 textAlign: TextAlign.center,
                 style: text.dim,
               ),
               const SizedBox(height: 8),
               OutlinedButton(
-                onPressed: () => unawaited(_load()),
+                onPressed: () =>
+                    ref.invalidate(crashLogContentProvider(widget.entry)),
                 child: Text(l10n.settingsCrashLogsRetry),
               ),
             ],
           ),
         ),
-      );
-    }
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(14),
-      child: SelectableText(
-        _content ?? '',
-        style: MvFonts.monoStyle.copyWith(
-          fontSize: 12,
-          height: 1.45,
-          color: colors.text,
+      ),
+      data: (content) => SingleChildScrollView(
+        padding: const EdgeInsets.all(14),
+        child: SelectableText(
+          content,
+          style: MvFonts.monoStyle.copyWith(
+            fontSize: 12,
+            height: 1.45,
+            color: colors.text,
+          ),
         ),
       ),
     );

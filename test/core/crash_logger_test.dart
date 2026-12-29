@@ -16,8 +16,19 @@ import 'package:sardry/core/crash_log_settings.dart';
 import 'package:sardry/core/crash_log_store.dart';
 import 'package:sardry/core/logging.dart';
 import 'package:sardry/features/update/build_info.dart';
+import 'package:sardry/main.dart' show initializeStartupCrashLogging;
 import 'package:sardry_crash_logger/sardry_crash_logger.dart' as crash_logger;
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _ThrowingInitCrashLogger extends crash_logger.CrashLogger {
+  @override
+  Future<void> initialize({
+    required crash_logger.CrashLoggerConfig config,
+    required bool enabled,
+  }) async {
+    throw StateError('init failed');
+  }
+}
 
 class _RecordingFilePicker implements CrashLogFilePicker {
   String? dialogTitle;
@@ -311,6 +322,74 @@ void main() {
       });
       expect(File('${support.path}/crash_logs/.enabled').existsSync(), isFalse);
       expect((channelCalls.last.arguments as Map)['enabled'], isFalse);
+    });
+
+    test('保存に失敗した（false / 例外）ときは state をロールバックしロガーへ反映しない', () async {
+      final support = await _tempDir();
+      final logger = crash_logger.CrashLogger(
+        supportDirectoryProvider: () async => support,
+      );
+      addTearDown(logger.resetForTest);
+      await logger.initialize(
+        config: crashLoggerConfigFor(const BuildInfo()),
+        enabled: true,
+      );
+      channelCalls.clear();
+
+      var mode = 'false';
+      final container = ProviderContainer(
+        overrides: [
+          crashLoggerProvider.overrideWithValue(logger),
+          crashLogSettingsPersisterProvider.overrideWithValue((
+            key,
+            value,
+          ) async {
+            if (mode == 'false') return false;
+            if (mode == 'throw') throw StateError('disk full');
+            return true;
+          }),
+        ],
+      );
+      addTearDown(container.dispose);
+      expect(
+        (await container.read(crashLogSettingsProvider.future)).enabled,
+        isTrue,
+      );
+
+      final notifier = container.read(crashLogSettingsProvider.notifier);
+      expect(await notifier.setEnabled(false), isFalse);
+      expect(container.read(crashLogSettingsProvider).value?.enabled, isTrue);
+      expect(logger.enabled, isTrue);
+      expect(channelCalls, isEmpty);
+
+      mode = 'throw';
+      expect(await notifier.setEnabled(false), isFalse);
+      expect(container.read(crashLogSettingsProvider).value?.enabled, isTrue);
+      expect(logger.enabled, isTrue);
+      expect(channelCalls, isEmpty);
+    });
+
+    test('initializeStartupCrashLogging は initialize 失敗時も例外を外へ漏らさない', () async {
+      final logger = _ThrowingInitCrashLogger();
+      addTearDown(logger.resetForTest);
+      await expectLater(
+        initializeStartupCrashLogging(
+          logger: logger,
+          buildInfo: const BuildInfo(),
+          loadSettings: () async => const CrashLogSettings(enabled: true),
+        ),
+        completes,
+      );
+    });
+
+    test('未ログイン時（accessToken が null）の動的シークレット登録でも sanitize が壊れない', () {
+      crash_logger.CrashLogSanitizer.instance.registerSecretProvider(
+        () => [null],
+      );
+      expect(
+        crash_logger.CrashLogSanitizer.instance.sanitize('normal crash line'),
+        'normal crash line',
+      );
     });
   });
 

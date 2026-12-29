@@ -4327,6 +4327,18 @@ abstract class AppLocalizations {
   /// **'フォルダを開けませんでした: {error}'**
   String settingsCrashLogsOpenFolderFailed(String error);
 
+  /// No description provided for @settingsCrashLogsOpenFolderUnavailable.
+  ///
+  /// In ja, this message translates to:
+  /// **'フォルダを開けませんでした'**
+  String get settingsCrashLogsOpenFolderUnavailable;
+
+  /// No description provided for @settingsCrashLogsSaveSettingsFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'クラッシュログの設定を保存できませんでした'**
+  String get settingsCrashLogsSaveSettingsFailed;
+
   /// No description provided for @settingsCrashLogsPageTitle.
   ///
   /// In ja, this message translates to:
