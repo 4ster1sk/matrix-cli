@@ -625,6 +625,329 @@ void main() {
       expect(find.text('FALLBACK'), findsOneWidget);
       expect(calls, hasLength(1));
     });
+
+    testWidgets('useOriginal: true は /download/ URL を解決する', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+      when(() => client.authenticatedMediaSupported())
+          .thenAnswer((_) async => false);
+
+      final urls = <String>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MxcImage(
+                uri: Uri.parse('mxc://example.org/original'),
+                size: 20,
+                useOriginal: true,
+                imageBuilder: (_, url, _, _, _, _) {
+                  urls.add(url);
+                  return Text(url);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(urls, hasLength(1));
+      expect(
+        Uri.parse(urls.single).path,
+        '/_matrix/media/v3/download/example.org/original',
+      );
+    });
+
+    testWidgets(
+      'useOriginal: true は size や thumbnailMethod が違っても #original のキャッシュキーを共有する',
+      (tester) async {
+        final client = _MockClient();
+        when(() => client.homeserver)
+            .thenReturn(Uri.parse('https://example.org'));
+        when(() => client.accessToken).thenReturn('tok1');
+
+        final originalKeys = <String>[];
+        final thumbKeys = <String>[];
+        final resolveCalls = <int>[];
+        Future<Uri> resolve(Client _, Uri mxc, int px) async {
+          resolveCalls.add(px);
+          return Uri.parse(
+            'https://example.org/media/${mxc.pathSegments.last}',
+          );
+        }
+
+        Widget original({
+          required double size,
+          required ThumbnailMethod method,
+          bool animated = false,
+        }) => MxcImage(
+          uri: Uri.parse('mxc://example.org/shared'),
+          size: size,
+          thumbnailMethod: method,
+          animated: animated,
+          useOriginal: true,
+          resolveUri: resolve,
+          imageBuilder: (_, url, cacheKey, _, _, _) {
+            originalKeys.add(cacheKey);
+            return Text('ORIG:$cacheKey');
+          },
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [clientProvider.overrideWithValue(client)],
+            child: MaterialApp(
+              home: Scaffold(
+                body: Column(
+                  children: [
+                    original(size: 18, method: ThumbnailMethod.scale),
+                    original(
+                      size: 20,
+                      method: ThumbnailMethod.scale,
+                      animated: true,
+                    ),
+                    original(size: 36, method: ThumbnailMethod.crop),
+                    MxcImage(
+                      uri: Uri.parse('mxc://example.org/shared'),
+                      size: 20,
+                      thumbnailMethod: ThumbnailMethod.scale,
+                      resolveUri: resolve,
+                      imageBuilder: (_, url, cacheKey, _, _, _) {
+                        thumbKeys.add(cacheKey);
+                        return Text('THUMB:$cacheKey');
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(originalKeys, hasLength(3));
+        expect(originalKeys, everyElement('mxc://example.org/shared#original'));
+        expect(thumbKeys, hasLength(1));
+        expect(thumbKeys.single, isNot('mxc://example.org/shared#original'));
+        expect(thumbKeys.single, startsWith('mxc://example.org/shared@'));
+        // 元画像はサイズ・メソッドによらず 1 回だけ解決し、サムネイルは別キー。
+        expect(resolveCalls, hasLength(2));
+      },
+    );
+
+    testWidgets('useOriginal を false と true で切り替えると再解決される', (tester) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+
+      var calls = 0;
+      final rendered = <(String, String)>[];
+      Widget buildTree(bool useOriginal) => ProviderScope(
+        overrides: [clientProvider.overrideWithValue(client)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MxcImage(
+              uri: Uri.parse('mxc://example.org/toggle'),
+              size: 20,
+              useOriginal: useOriginal,
+              resolveUri: (_, _, _) async {
+                calls++;
+                return Uri.parse(
+                  'https://example.org/media/'
+                  '${useOriginal ? 'original' : 'thumb'}-$calls',
+                );
+              },
+              imageBuilder: (_, url, cacheKey, _, _, _) {
+                rendered.add((url, cacheKey));
+                return Text('IMG:$url|$cacheKey');
+              },
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(buildTree(false));
+      await tester.pump();
+      expect(calls, 1);
+      expect(rendered, hasLength(1));
+      expect(rendered.last.$1, 'https://example.org/media/thumb-1');
+      expect(rendered.last.$2, isNot(contains('#original')));
+
+      await tester.pumpWidget(buildTree(true));
+      await tester.pump();
+      expect(calls, 2);
+      expect(rendered, hasLength(2));
+      expect(rendered.last.$1, 'https://example.org/media/original-2');
+      expect(rendered.last.$2, 'mxc://example.org/toggle#original');
+
+      await tester.pumpWidget(buildTree(false));
+      await tester.pump();
+      expect(rendered, hasLength(3));
+      expect(rendered.last.$1, 'https://example.org/media/thumb-1');
+      expect(rendered.last.$2, isNot(contains('#original')));
+    });
+
+    testWidgets('useOriginal または animated では minFrameDuration が 100ms になる', (
+      tester,
+    ) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+      final manager = _RecordingCacheManager();
+
+      Widget image(
+        String id, {
+        required bool useOriginal,
+        required bool animated,
+      }) => MxcImage(
+        key: ValueKey(id),
+        uri: Uri.parse('mxc://example.org/$id'),
+        size: 20,
+        useOriginal: useOriginal,
+        animated: animated,
+        cacheManager: manager,
+        retryDelay: (_) => const Duration(seconds: 30),
+        resolveUri: (_, _, _) async =>
+            Uri.parse('https://example.org/media/$id'),
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: Column(
+                children: [
+                  image('original', useOriginal: true, animated: false),
+                  image('animated', useOriginal: false, animated: true),
+                  image('static', useOriginal: false, animated: false),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      CachedNetworkImage imageOf(String id) =>
+          tester.widget<CachedNetworkImage>(
+            find.descendant(
+              of: find.byKey(ValueKey(id)),
+              matching: find.byType(CachedNetworkImage),
+            ),
+          );
+
+      expect(
+        imageOf('original').minFrameDuration,
+        const Duration(milliseconds: 100),
+      );
+      expect(
+        imageOf('animated').minFrameDuration,
+        const Duration(milliseconds: 100),
+      );
+      expect(imageOf('static').minFrameDuration, isNull);
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('useOriginal: true は認証付きメディア対応時に v1 /download/ URL を解決する', (
+      tester,
+    ) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+      when(() => client.authenticatedMediaSupported())
+          .thenAnswer((_) async => true);
+
+      String? requested;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [clientProvider.overrideWithValue(client)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: MxcImage(
+                uri: Uri.parse('mxc://example.org/auth-original'),
+                size: 20,
+                useOriginal: true,
+                imageBuilder: (_, url, _, _, _, _) {
+                  requested = url;
+                  return Text(url);
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(requested, isNotNull);
+      expect(
+        Uri.parse(requested!).path,
+        '/_matrix/client/v1/media/download/example.org/auth-original',
+      );
+    });
+
+    testWidgets('useOriginal: true は size や thumbnailMethod 変更で再読み込みしない', (
+      tester,
+    ) async {
+      final client = _MockClient();
+      when(() => client.homeserver)
+          .thenReturn(Uri.parse('https://example.org'));
+      when(() => client.accessToken).thenReturn('tok1');
+
+      var resolveCalls = 0;
+      final subtreeKeys = <Key?>[];
+      Widget buildTree({
+        required double size,
+        required ThumbnailMethod method,
+        required bool animated,
+      }) => ProviderScope(
+        overrides: [clientProvider.overrideWithValue(client)],
+        child: MaterialApp(
+          home: Scaffold(
+            body: MxcImage(
+              uri: Uri.parse('mxc://example.org/keep-anim'),
+              size: size,
+              thumbnailMethod: method,
+              animated: animated,
+              useOriginal: true,
+              resolveUri: (_, _, _) async {
+                resolveCalls++;
+                return Uri.parse('https://example.org/media/keep-anim');
+              },
+              imageBuilder: (context, url, _, _, _, _) {
+                final subtree = context
+                    .findAncestorWidgetOfExactType<KeyedSubtree>();
+                subtreeKeys.add(subtree?.key);
+                return Text('IMG:$url');
+              },
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        buildTree(size: 20, method: ThumbnailMethod.scale, animated: false),
+      );
+      await tester.pumpAndSettle();
+      expect(resolveCalls, 1);
+
+      await tester.pumpWidget(
+        buildTree(size: 36, method: ThumbnailMethod.crop, animated: true),
+      );
+      await tester.pumpAndSettle();
+      expect(resolveCalls, 1);
+      expect(subtreeKeys.length, greaterThanOrEqualTo(2));
+      expect(subtreeKeys.last, subtreeKeys.first);
+    });
   });
 
   group('userAvatarFallbackProvider / MvAvatar', () {
