@@ -184,7 +184,7 @@ class ThreadPanel extends ConsumerWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.all(10),
+          padding: Composer.outerPadding,
           child: Composer(
             key: ValueKey('composer:${data.room.id}:$rootId'),
             room: data.room,

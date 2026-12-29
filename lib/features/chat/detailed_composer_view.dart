@@ -383,8 +383,9 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                     children: [
                       Expanded(
                         child: Container(
+                          key: const Key('detailedComposer.box'),
                           decoration: BoxDecoration(
-                            color: colors.input,
+                            color: colors.card,
                             borderRadius: MvRadius.brLg,
                             border: Border.all(
                               color: ui.dragging

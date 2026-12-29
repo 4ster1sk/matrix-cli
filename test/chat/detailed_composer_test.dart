@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/theme.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
 import 'package:sardry/features/chat/composer.dart';
 import 'package:sardry/features/chat/composer_state.dart';
@@ -941,5 +942,33 @@ void main() {
     expect(find.byType(PendingAttachmentPreview), findsNothing);
     expect(find.byType(DetailedComposerView), findsNothing);
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  group('背景色', () {
+    testWidgets('ライトテーマおよびダークテーマで本文入力枠の背景色が palette.card になる', (tester) async {
+      for (final palette in [
+        AppBuiltinThemes.purple.light,
+        AppBuiltinThemes.purple.dark,
+      ]) {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          buildComposerApp(container, room, palette: palette),
+        );
+        await openDetailed(tester);
+
+        final box = tester.widget<Container>(
+          find.byKey(const Key('detailedComposer.box')),
+        );
+        final decoration = box.decoration! as BoxDecoration;
+        expect(decoration.color, palette.card);
+        expect(decoration.color, isNot(palette.input));
+        expect(decoration.border, Border.all(color: palette.border));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
+    });
   });
 }
