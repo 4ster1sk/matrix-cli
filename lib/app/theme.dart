@@ -40,6 +40,7 @@ abstract final class MvRadius {
 /// 余白とレイアウト寸法。
 abstract final class MvSize {
   static const gap = 8.0;
+  static const headerHeight = 56.0;
   static const spaceRail = 72.0;
   static const roomSidebar = 240.0;
   static const memberList = 240.0;

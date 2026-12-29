@@ -25,7 +25,7 @@ class SidePaneChatHeader extends StatelessWidget {
     final text = context.appText;
 
     return SizedBox(
-      height: 56,
+      height: MvSize.headerHeight,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(

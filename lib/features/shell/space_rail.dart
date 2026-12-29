@@ -48,24 +48,26 @@ class SpaceRail extends ConsumerWidget {
         width: MvSize.spaceRail,
         child: Column(
           children: [
-            const SizedBox(height: 10),
-            _RailItem(
-              selected: nav.spaceId == null,
-              unread: home,
-              tooltip: l10n.shellHomeTooltip,
-              onTap: () => select(null),
-              child: const Text(
-                'DM',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+            SizedBox(
+              height: MvSize.headerHeight,
+              child: Center(
+                child: _RailItem(
+                  selected: nav.spaceId == null,
+                  unread: home,
+                  tooltip: l10n.shellHomeTooltip,
+                  onTap: () => select(null),
+                  verticalPadding: 0,
+                  child: const Text(
+                    'DM',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                  ),
+                ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-              child: Divider(),
-            ),
+            const Divider(indent: 18, endIndent: 18),
             Expanded(
               child: ListView(
-                padding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
                   for (final s in spaces)
                     _RailItem(
@@ -129,6 +131,7 @@ class _RailItem extends StatefulWidget {
     required this.unread,
     required this.tooltip,
     required this.onTap,
+    this.verticalPadding = 4,
     this.child,
     this.avatar,
     this.name,
@@ -139,6 +142,7 @@ class _RailItem extends StatefulWidget {
   final UnreadInfo unread;
   final String tooltip;
   final VoidCallback onTap;
+  final double verticalPadding;
   final Widget? child;
   final Uri? avatar;
   final String? name;
@@ -196,7 +200,7 @@ class _RailItemState extends State<_RailItem> {
     );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.symmetric(vertical: widget.verticalPadding),
       child: Tooltip(
         message: widget.tooltip,
         preferBelow: false,
