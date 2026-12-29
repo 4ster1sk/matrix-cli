@@ -44,12 +44,15 @@ class _DesktopShell extends ConsumerWidget {
 
     final nav = ref.watch(navProvider);
     final roomId = nav.roomId;
+    // ボイス画面でもテキストチャットと同じ showRightPanel / rightPanel を共有して
+    // メンバー一覧を出す。チャットサイドペインが開いている間は同じ右側を使うため
+    // ペインを優先し、ペインを閉じればチャットで開いていたメンバー一覧が戻る。
     final showRight =
-        roomId != null && nav.showRightPanel && nav.mainView == MainView.chat;
-    final showVoiceChat =
         roomId != null &&
-        nav.mainView == MainView.voice &&
-        nav.showVoiceChatPane;
+        (nav.mainView == MainView.chat
+            ? nav.showRightPanel
+            : nav.isMembersPanelVisible);
+    final showVoiceChat = roomId != null && nav.isVoiceChatPaneVisible;
     return Scaffold(
       backgroundColor: colors.base,
       body: SafeArea(

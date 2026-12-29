@@ -16,10 +16,8 @@ class MembersToggle extends ConsumerWidget {
     final colors = context.appColors;
 
     final nav = ref.watch(navProvider);
-    final on =
-        onOpenMembers == null &&
-        nav.showRightPanel &&
-        nav.rightPanel == RightPanel.members;
+    // ボイス画面でチャットサイドペインが開いている間はメンバー一覧が隠れている。
+    final on = onOpenMembers == null && nav.isMembersPanelVisible;
     return Material(
       color: on ? colors.accentSurface : colors.input,
       shape: CircleBorder(
@@ -35,10 +33,12 @@ class MembersToggle extends ConsumerWidget {
             onOpenMembers ??
             () {
               final n = ref.read(navProvider.notifier);
-              if (nav.rightPanel != RightPanel.members) {
-                n.setRightPanel(RightPanel.members);
-              } else {
+              if (on) {
                 n.toggleRightPanel();
+              } else {
+                // スレッド表示中や、ボイス画面でペインが開いている場合も
+                // ここに来る。setRightPanel はボイス画面ではペインを閉じる。
+                n.setRightPanel(RightPanel.members);
               }
             },
         child: Tooltip(

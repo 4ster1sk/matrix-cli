@@ -1038,7 +1038,6 @@
       }
     }
   },
-  "voiceMembers": "メンバー",
   "voiceStreamsTitle": "配信中 ({count})",
   "@voiceStreamsTitle": {
     "description": "配信一覧の見出し",

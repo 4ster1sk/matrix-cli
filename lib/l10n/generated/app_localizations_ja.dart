@@ -1395,9 +1395,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get voiceMembers => 'メンバー';
-
-  @override
   String voiceStreamsTitle(int count) {
     return '配信中 ($count)';
   }

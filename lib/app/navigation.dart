@@ -142,6 +142,19 @@ class NavState with _$NavState {
   NavLocation get location =>
       NavLocation(spaceId: spaceId, roomId: roomId, mainView: mainView);
 
+  /// メンバー一覧（右カラム）が実際に表示されるか。
+  ///
+  /// ボイス画面でチャットサイドペインが開いている間は、同じ右側を使うため
+  /// ペインを優先してメンバー一覧は隠す。
+  bool get isMembersPanelVisible =>
+      showRightPanel &&
+      rightPanel == RightPanel.members &&
+      !(mainView == MainView.voice && showVoiceChatPane);
+
+  /// ボイス画面のチャットサイドペインが実際に表示されるか。
+  bool get isVoiceChatPaneVisible =>
+      mainView == MainView.voice && showVoiceChatPane;
+
   /// 保存されていた場所から状態を作る。
   ///
   /// 現在のスペースの「最後に開いていたルーム / ビュー」もシードしておき、
@@ -284,7 +297,12 @@ class NavController extends Notifier<NavState> {
       mainView: lastView,
       rightPanel: RightPanel.members,
       showRightPanel: state.showRightPanel,
-      showVoiceChatPane: state.showVoiceChatPane,
+      // チャットサイドペインはボイス画面専用なので、テキストチャットの
+      // スペースへ移った時点で状態を捨てる（表示とボタンの食い違いを防ぐ）。
+      showVoiceChatPane:
+          lastView == MainView.voice && state.mainView == MainView.voice
+          ? state.showVoiceChatPane
+          : false,
       voiceChatPaneWidth: state.voiceChatPaneWidth,
       threadPaneWidth: state.threadPaneWidth,
       showThreadList: false,
@@ -306,6 +324,12 @@ class NavController extends Notifier<NavState> {
       mainView: view,
       threadRootId: null,
       rightPanel: RightPanel.members,
+      // チャットサイドペインはボイス画面専用。テキストチャットからボイス画面へ
+      // 入るときは閉じておき、テキストチャットのメンバー一覧の開閉状態を引き継ぐ。
+      showVoiceChatPane:
+          view == MainView.voice && state.mainView == MainView.voice
+          ? state.showVoiceChatPane
+          : false,
       showThreadList: false,
       lastRoomBySpace: {...state.lastRoomBySpace, key: roomId},
       lastViewBySpace: {...state.lastViewBySpace, key: view},
@@ -321,6 +345,12 @@ class NavController extends Notifier<NavState> {
       rightPanel: view == MainView.voice && !state.showVoiceChatPane
           ? RightPanel.members
           : state.rightPanel,
+      // テキストチャットへ移るとチャットサイドペインは閉じる。ボイス画面へ
+      // 入るときも、チャットのメンバー一覧の開閉状態を引き継ぐため閉じる。
+      showVoiceChatPane:
+          view == MainView.voice && state.mainView == MainView.voice
+          ? state.showVoiceChatPane
+          : false,
       showThreadList: view == MainView.voice ? false : state.showThreadList,
       lastViewBySpace: state.roomId == null
           ? state.lastViewBySpace
@@ -336,6 +366,8 @@ class NavController extends Notifier<NavState> {
   void openThread(String rootEventId) => state = state.copyWith(
     threadRootId: rootEventId,
     rightPanel: RightPanel.thread,
+    // ボイス画面ではスレッドはチャットサイドペインに表示され、右カラムより
+    // 優先される。右カラムの開閉設定自体は変更しない。
     showRightPanel: state.mainView == MainView.voice
         ? state.showRightPanel
         : true,
@@ -355,18 +387,33 @@ class NavController extends Notifier<NavState> {
     final next = panel == RightPanel.thread && state.threadRootId == null
         ? RightPanel.members
         : panel;
+    // ボイス画面でメンバー一覧（右カラム）を開くときは、排他のチャット
+    // サイドペインを閉じる。
+    final hideVoiceChat =
+        next == RightPanel.members && state.mainView == MainView.voice;
     state = state.copyWith(
       rightPanel: next,
       showRightPanel: true,
       threadRootId: next == RightPanel.members ? null : state.threadRootId,
+      showVoiceChatPane: hideVoiceChat ? false : state.showVoiceChatPane,
     );
   }
 
-  void toggleRightPanel() =>
-      state = state.copyWith(showRightPanel: !state.showRightPanel);
+  void toggleRightPanel() {
+    final nextShow = !state.showRightPanel;
+    // ボイス画面で右カラムを開くときは、同じ右側を使うチャットサイドペインを
+    // 閉じる（MembersToggle からは非表示のときだけ呼ばれる）。
+    final hideVoiceChat = nextShow && state.mainView == MainView.voice;
+    state = state.copyWith(
+      showRightPanel: nextShow,
+      showVoiceChatPane: hideVoiceChat ? false : state.showVoiceChatPane,
+    );
+  }
 
   void toggleVoiceChatPane() {
     final nextShow = !state.showVoiceChatPane;
+    // showRightPanel は変更しない。ボイス画面ではペイン表示中だけメンバー一覧が
+    // 隠れ、ペインを閉じれば元の開閉設定どおりに戻る。
     state = state.copyWith(
       showVoiceChatPane: nextShow,
       threadRootId: !nextShow ? null : state.threadRootId,
@@ -374,11 +421,15 @@ class NavController extends Notifier<NavState> {
     );
   }
 
-  void setVoiceChatPane(bool show) => state = state.copyWith(
-    showVoiceChatPane: show,
-    threadRootId: !show ? null : state.threadRootId,
-    rightPanel: !show ? RightPanel.members : state.rightPanel,
-  );
+  void setVoiceChatPane(bool show) {
+    // showRightPanel は変更しない。ボイス画面ではペイン表示中だけメンバー一覧が
+    // 隠れ、ペインを閉じれば元の開閉設定どおりに戻る。
+    state = state.copyWith(
+      showVoiceChatPane: show,
+      threadRootId: !show ? null : state.threadRootId,
+      rightPanel: !show ? RightPanel.members : state.rightPanel,
+    );
+  }
 
   void setVoiceChatPaneWidth(double width) => state = state.copyWith(
     voiceChatPaneWidth: clampVoiceChatPaneWidth(width),
@@ -392,6 +443,8 @@ class NavController extends Notifier<NavState> {
     roomId: null,
     threadRootId: null,
     rightPanel: RightPanel.members,
+    // ボイス画面から離れるので、チャットサイドペインの状態も捨てる。
+    showVoiceChatPane: false,
     showThreadList: false,
   );
 }
