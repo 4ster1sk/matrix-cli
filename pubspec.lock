@@ -1185,8 +1185,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: bca79b61bf861d1a114f4b3f64cb7559bc5ce4b1
-      resolved-ref: bca79b61bf861d1a114f4b3f64cb7559bc5ce4b1
+      ref: "8da45640462cdc2d510e72481329cbb4d1d8cba3"
+      resolved-ref: "8da45640462cdc2d510e72481329cbb4d1d8cba3"
       url: "https://github.com/sardry-dev/sardry_crash_logger.git"
     source: git
     version: "0.1.0"
