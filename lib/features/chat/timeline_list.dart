@@ -9,10 +9,12 @@ import 'package:matrix/matrix.dart';
 import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
+import 'chat_settings.dart';
 import 'date_separator.dart';
 import 'message_grouping.dart';
 import 'message_tile.dart';
 import 'room_start.dart';
+import 'thread_list_provider.dart';
 import 'timeline_controller.dart';
 import 'timeline_entrance_tracker.dart';
 import 'timeline_row_entrance.dart';
@@ -33,6 +35,7 @@ class TimelineListState extends ConsumerState<TimelineList> {
   final _tracker = TimelineEntranceTracker();
   Timeline? _lastTimeline;
   int? _lastMarkedVersion;
+  bool? _lastShowThreadReplies;
 
   @override
   void initState() {
@@ -47,6 +50,7 @@ class TimelineListState extends ConsumerState<TimelineList> {
       _tracker.reset();
       _lastTimeline = null;
       _lastMarkedVersion = null;
+      _lastShowThreadReplies = null;
     }
   }
 
@@ -76,8 +80,23 @@ class TimelineListState extends ConsumerState<TimelineList> {
     final text = context.appText;
 
     final async = ref.watch(timelineProvider(widget.roomId));
+    final showThreadReplies = ref.watch(
+      chatSettingsProvider.select(
+        (s) => s.value?.showThreadRepliesInTimeline ?? true,
+      ),
+    );
+    final threadSummaries = ref.watch(
+      threadListProvider(widget.roomId).select((s) => s.value?.items),
+    );
+    final summaryByRoot = threadSummaries == null || threadSummaries.isEmpty
+        ? const <String, ThreadSummary>{}
+        : {for (final s in threadSummaries) s.rootEventId: s};
     return switch (async) {
-      AsyncData(:final value) => _buildList(value),
+      AsyncData(:final value) => _buildList(
+        value,
+        showThreadReplies: showThreadReplies,
+        summaryByRoot: summaryByRoot,
+      ),
       AsyncError(:final error) => Center(
         child: Text(
           context.l10n.chatTimelineLoadFailed('$error'),
@@ -88,13 +107,25 @@ class TimelineListState extends ConsumerState<TimelineList> {
     };
   }
 
-  Widget _buildList(TimelineData data) {
-    if (_lastTimeline != null && !identical(_lastTimeline, data.timeline)) {
+  Widget _buildList(
+    TimelineData data, {
+    required bool showThreadReplies,
+    required Map<String, ThreadSummary> summaryByRoot,
+  }) {
+    final timelineChanged =
+        _lastTimeline != null && !identical(_lastTimeline, data.timeline);
+    final showThreadRepliesChanged =
+        _lastShowThreadReplies != null &&
+        _lastShowThreadReplies != showThreadReplies;
+    if (timelineChanged || showThreadRepliesChanged) {
       _tracker.reset();
+    }
+    if (timelineChanged) {
       _lastMarkedVersion = null;
     }
     _lastTimeline = data.timeline;
-    final rows = data.reversedRows;
+    _lastShowThreadReplies = showThreadReplies;
+    final rows = data.reversedRowsOf(includeThreadReplies: showThreadReplies);
     final threads = data.threadReplies;
     final callPresence = data.callPresence;
     final snapshot = _tracker.reconcile(
@@ -154,9 +185,16 @@ class TimelineListState extends ConsumerState<TimelineList> {
                     timeline: data.timeline,
                     isGroupStart: isGroupStart,
                     threadReplies: threads[item.value.eventId] ?? const [],
+                    threadSummary: summaryByRoot[item.value.eventId],
                     onOpenThread: () => ref
                         .read(navProvider.notifier)
-                        .openThread(item.value.eventId),
+                        .openThread(
+                          item.value.relationshipType ==
+                                      RelationshipTypes.thread &&
+                                  item.value.relationshipEventId != null
+                              ? item.value.relationshipEventId!
+                              : item.value.eventId,
+                        ),
                   )
                 : SystemEventTile(
                     event: item.value,

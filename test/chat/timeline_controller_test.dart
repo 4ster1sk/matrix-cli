@@ -946,4 +946,138 @@ void main() {
       },
     );
   });
+
+  group('スレッド返信のインライン表示とグルーピング', () {
+    Event makeMsg(
+      String id, {
+      String sender = '@alice:example.org',
+      required int ts,
+      String body = 'msg',
+      Map<String, Object?>? relatesTo,
+    }) => Event.fromJson({
+      'event_id': id,
+      'type': EventTypes.Message,
+      'content': {
+        'msgtype': MessageTypes.Text,
+        'body': body,
+        'm.relates_to': ?relatesTo,
+      },
+      'sender': sender,
+      'origin_server_ts': ts,
+    }, room);
+
+    Event makeThreadReply(
+      String id,
+      String rootId, {
+      String sender = '@alice:example.org',
+      required int ts,
+      String body = 'reply',
+    }) => makeMsg(
+      id,
+      sender: sender,
+      ts: ts,
+      body: body,
+      relatesTo: {
+        'rel_type': RelationshipTypes.thread,
+        'event_id': rootId,
+        'is_falling_back': true,
+        'm.in_reply_to': {'event_id': rootId},
+      },
+    );
+
+    test('isVisibleInMainTimeline は includeThreadReplies でスレッド返信の表示を切り替え、編集は常に除外する', () {
+      final normal = makeMsg(r'$n1', ts: 1000);
+      final threadReply = makeThreadReply(r'$t1', r'$n1', ts: 2000);
+      final edit = makeMsg(
+        r'$e1',
+        ts: 3000,
+        relatesTo: {'rel_type': RelationshipTypes.edit, 'event_id': r'$n1'},
+      );
+
+      expect(isVisibleInMainTimeline(normal), isTrue);
+      expect(
+        isVisibleInMainTimeline(normal, includeThreadReplies: true),
+        isTrue,
+      );
+      expect(isVisibleInMainTimeline(threadReply), isFalse);
+      expect(
+        isVisibleInMainTimeline(threadReply, includeThreadReplies: true),
+        isTrue,
+      );
+      expect(isVisibleInMainTimeline(edit), isFalse);
+      expect(
+        isVisibleInMainTimeline(edit, includeThreadReplies: true),
+        isFalse,
+      );
+    });
+
+    test('同一送信者のスレッド返信直後の通常メッセージ・異スレッド返信は別グループとして分離される', () {
+      const baseTs = 1700000000000;
+      final rootA = makeMsg(r'$rootA', ts: baseTs, body: 'root A');
+      final rootB = makeMsg(r'$rootB', ts: baseTs + 1000, body: 'root B');
+      final replyA1 = makeThreadReply(
+        r'$replyA1',
+        r'$rootA',
+        ts: baseTs + 2000,
+        body: 'reply A1',
+      );
+      final replyA2 = makeThreadReply(
+        r'$replyA2',
+        r'$rootA',
+        ts: baseTs + 3000,
+        body: 'reply A2',
+      );
+      final replyB1 = makeThreadReply(
+        r'$replyB1',
+        r'$rootB',
+        ts: baseTs + 4000,
+        body: 'reply B1',
+      );
+      final normalAfterThread = makeMsg(
+        r'$normal1',
+        ts: baseTs + 5000,
+        body: 'normal 1',
+      );
+      final normalContinued = makeMsg(
+        r'$normal2',
+        ts: baseTs + 6000,
+        body: 'normal 2',
+      );
+
+      // timeline.events は新しい順。
+      when(() => timeline.events).thenReturn([
+        normalContinued,
+        normalAfterThread,
+        replyB1,
+        replyA2,
+        replyA1,
+        rootB,
+        rootA,
+      ]);
+
+      final data = TimelineData(timeline: timeline, version: 1);
+      final msgRows = data.rowsWithThreadReplies
+          .whereType<MessageRow<Event>>()
+          .toList();
+
+      expect(msgRows.map((r) => r.item.value.eventId).toList(), [
+        const EventId(r'$rootA'),
+        const EventId(r'$rootB'),
+        const EventId(r'$replyA1'),
+        const EventId(r'$replyA2'),
+        const EventId(r'$replyB1'),
+        const EventId(r'$normal1'),
+        const EventId(r'$normal2'),
+      ]);
+      expect(msgRows.map((r) => r.isGroupStart).toList(), [
+        true, // $rootA
+        false, // $rootB (同一送信者・通常メッセージ継続)
+        true, // $replyA1 (スレッドA返信)
+        true, // $replyA2 (スレッドA返信)
+        true, // $replyB1 (スレッドB返信)
+        true, // $normal1 (スレッド返信直後の通常メッセージなので必ず新グループ)
+        false, // $normal2 (通常メッセージ同士は継続)
+      ]);
+    });
+  });
 }

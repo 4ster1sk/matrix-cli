@@ -107,14 +107,27 @@ bool shouldSendOnKeyEvent({
 
 @freezed
 class ChatSettings with _$ChatSettings {
-  const ChatSettings({this.sendKeyMode = SendKeyMode.enter});
+  const ChatSettings({
+    this.sendKeyMode = SendKeyMode.enter,
+    this.showThreadRepliesInTimeline = true,
+  });
 
-  factory ChatSettings.fromJson(Map<String, Object?> j) =>
-      ChatSettings(sendKeyMode: SendKeyMode.fromName(j['sendKeyMode']));
+  factory ChatSettings.fromJson(Map<String, Object?> j) => ChatSettings(
+    sendKeyMode: SendKeyMode.fromName(j['sendKeyMode']),
+    showThreadRepliesInTimeline: j['showThreadRepliesInTimeline'] is bool
+        ? j['showThreadRepliesInTimeline'] as bool
+        : true,
+  );
 
   final SendKeyMode sendKeyMode;
 
-  Map<String, Object?> toJson() => {'sendKeyMode': sendKeyMode.name};
+  /// スレッド内の返信メッセージ自体をメインタイムラインにインライン表示するか。
+  final bool showThreadRepliesInTimeline;
+
+  Map<String, Object?> toJson() => {
+    'sendKeyMode': sendKeyMode.name,
+    'showThreadRepliesInTimeline': showThreadRepliesInTimeline,
+  };
 }
 
 const _prefsKey = 'chat_settings.v1';

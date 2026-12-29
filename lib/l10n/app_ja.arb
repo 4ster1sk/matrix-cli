@@ -436,6 +436,26 @@
       }
     }
   },
+  "chatThreadsEmptyAll": "このルームにはまだスレッドがありません",
+  "@chatThreadsEmptyAll": {
+    "description": "スレッド一覧が空のときの案内"
+  },
+  "chatThreadsLoadFailed": "スレッドを読み込めませんでした",
+  "@chatThreadsLoadFailed": {
+    "description": "スレッド一覧の読み込み失敗"
+  },
+  "chatThreadsLoadMoreFailed": "続きを読み込めませんでした",
+  "@chatThreadsLoadMoreFailed": {
+    "description": "スレッド一覧の追加読み込み失敗"
+  },
+  "chatThreadsRetry": "再試行",
+  "@chatThreadsRetry": {
+    "description": "スレッド一覧の再試行ボタン"
+  },
+  "chatThreadAttachment": "添付ファイル",
+  "@chatThreadAttachment": {
+    "description": "添付ファイルのみのメッセージのプレビュー"
+  },
   "chatMessageRedacted": "メッセージは削除されました",
   "chatMessageUndecryptable": "このメッセージを復号できません（鍵を待っています）",
   "chatSendFailed": "送信できませんでした",
@@ -560,6 +580,18 @@
   "chatCloseSidePane": "チャットサイドペインを閉じる",
   "chatCallView": "通話画面",
   "chatThreads": "スレッド",
+  "chatThreadRepliesShowInTimeline": "スレッドの返信をタイムラインに表示",
+  "@chatThreadRepliesShowInTimeline": {
+    "description": "スレッド内の返信メッセージをメインタイムラインにインライン表示するか"
+  },
+  "chatThreadReplyContext": "スレッドの返信",
+  "@chatThreadReplyContext": {
+    "description": "メインタイムラインにインライン表示されたスレッド返信の元スレッドラベル"
+  },
+  "chatDisplaySettings": "表示設定",
+  "@chatDisplaySettings": {
+    "description": "チャットの表示設定メニューのボタン"
+  },
   "chatMembers": "メンバー",
   "chatTimelineLoadFailed": "読み込めません: {error}",
   "@chatTimelineLoadFailed": {

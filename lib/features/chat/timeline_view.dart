@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
 import '../../app/l10n.dart';
+import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/client_manager.dart';
 import 'chat_header.dart';
 import 'composer.dart';
 import 'invite_view.dart';
 import 'side_pane_chat_header.dart';
+import 'thread_list_view.dart';
 import 'timeline_list.dart';
 
 export 'chat_header.dart';
@@ -51,6 +53,9 @@ class ChatView extends ConsumerWidget {
       }),
     );
     final room = client.getRoomById(RoomId(roomId));
+    final showThreadList = ref.watch(
+      navProvider.select((s) => s.showThreadList),
+    );
     if (room == null) {
       return Center(
         child: Text(context.l10n.chatRoomNotFound, style: text.dim),
@@ -81,24 +86,36 @@ class ChatView extends ConsumerWidget {
           },
         ),
         const Divider(),
-        Expanded(
-          child: TimelineList(
-            key: ValueKey('timeline:$roomId'),
-            roomId: roomId,
+        if (!sidePane && showThreadList)
+          Expanded(
+            child: ThreadListView(
+              key: ValueKey('threads:$roomId'),
+              roomId: roomId,
+            ),
+          )
+        else ...[
+          Expanded(
+            child: TimelineList(
+              key: ValueKey('timeline:$roomId'),
+              roomId: roomId,
+            ),
           ),
-        ),
-        Padding(
-          padding: sidePane
-              ? const EdgeInsets.fromLTRB(10, 6, 10, 10)
-              : const EdgeInsets.fromLTRB(14, 6, 14, 14),
-          child: Consumer(
-            builder: (context, ref, _) {
-              ref.watch(syncTickProvider);
-              final current = client.getRoomById(RoomId(roomId)) ?? room;
-              return Composer(key: ValueKey('composer:$roomId'), room: current);
-            },
+          Padding(
+            padding: sidePane
+                ? const EdgeInsets.fromLTRB(10, 6, 10, 10)
+                : const EdgeInsets.fromLTRB(14, 6, 14, 14),
+            child: Consumer(
+              builder: (context, ref, _) {
+                ref.watch(syncTickProvider);
+                final current = client.getRoomById(RoomId(roomId)) ?? room;
+                return Composer(
+                  key: ValueKey('composer:$roomId'),
+                  room: current,
+                );
+              },
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

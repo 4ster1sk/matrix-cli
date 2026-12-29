@@ -40,14 +40,37 @@ class MessageActionsHandler {
       isMine && event.messageType == MessageTypes.Emote ||
       isMine && event.messageType == MessageTypes.Notice;
   bool get canDelete => event.canRedact && !event.redacted;
-  bool get canThread => threadRootId == null && canReply;
+  bool get isInlineThreadReply =>
+      threadRootId == null &&
+      event.relationshipType == RelationshipTypes.thread &&
+      event.relationshipEventId != null;
+  String? get _effectiveThreadRootId =>
+      threadRootId ?? (isInlineThreadReply ? event.relationshipEventId : null);
+  bool get canThread =>
+      threadRootId == null && !isInlineThreadReply && canReply;
   bool get canReact => room.canSendEvent(EventTypes.Reaction);
 
-  String get _key => composerKey(room.id, threadRootId);
+  String get _key => composerKey(room.id, _effectiveThreadRootId);
 
-  void reply() => ref.read(composerTargetProvider(_key).notifier).reply(event);
-  void edit() => ref.read(composerTargetProvider(_key).notifier).edit(event);
-  void openThread() => ref.read(navProvider.notifier).openThread(event.eventId);
+  void reply() {
+    if (isInlineThreadReply) {
+      ref.read(navProvider.notifier).openThread(event.relationshipEventId!);
+    }
+    ref.read(composerTargetProvider(_key).notifier).reply(event);
+  }
+
+  void edit() {
+    if (isInlineThreadReply) {
+      ref.read(navProvider.notifier).openThread(event.relationshipEventId!);
+    }
+    ref.read(composerTargetProvider(_key).notifier).edit(event);
+  }
+
+  void openThread() => ref
+      .read(navProvider.notifier)
+      .openThread(
+        isInlineThreadReply ? event.relationshipEventId! : event.eventId,
+      );
 
   Future<void> react(BuildContext context) => runUiAction(context, () async {
     final emoji = await pickEmoji(context);
