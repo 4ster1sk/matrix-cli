@@ -72,6 +72,7 @@ import 'audio_backend.dart';
 import 'audio_settings.dart';
 import 'broadcast_settings.dart';
 import 'controller/voice_audio_control_controller.dart';
+import 'controller/voice_audio_input_controller.dart';
 import 'controller/voice_audio_output_controller.dart';
 import 'controller/voice_audio_preferences.dart';
 import 'controller/voice_camera_controller.dart';
@@ -152,6 +153,7 @@ class VoiceController {
     VoiceSoundEffectPlayer? soundEffects,
     AppLocalizations Function()? l10n,
     VoiceAudioOutputController? audioOutput,
+    VoiceAudioInputController? audioInput,
     Future<bool> Function()? requestBluetoothPermission,
     bool Function()? isAudioBackendAvailable,
     @visibleForTesting lk.Room Function(lk.RoomOptions options)? lkRoomFactory,
@@ -181,6 +183,12 @@ class VoiceController {
     _state = VoiceCallState(inputMode: settings.inputMode);
     _audioOutput =
         audioOutput ?? VoiceAudioOutputController(findDevice: _findDevice);
+    _audioInput =
+        audioInput ??
+        VoiceAudioInputController(
+          findDevice: _findDevice,
+          isAudioBackendAvailable: _isAudioBackendAvailable,
+        );
     _participantBuilder = const VoiceParticipantBuilder();
     _subscriptions = voice_track_subscriptions.VoiceTrackSubscriptionController(
       allRooms: () => _allLkRooms,
@@ -337,6 +345,7 @@ class VoiceController {
       screenShareSharing: () => _screenShare.isSharing,
       applyScreenShareEncoding: _screenShare.applyEncoding,
       audioOutput: _audioOutput,
+      audioInput: _audioInput,
       isAudioBackendAvailable: _isAudioBackendAvailable,
     );
     _participants = VoiceParticipantSyncController(
@@ -497,6 +506,9 @@ class VoiceController {
 
   // ---- 出力デバイス ----
   late final VoiceAudioOutputController _audioOutput;
+
+  // ---- 入力デバイス ----
+  late final VoiceAudioInputController _audioInput;
   final lk.Room Function(lk.RoomOptions options)? _lkRoomFactory;
 
   // ---- ローカル画面共有 ----
@@ -731,15 +743,12 @@ class VoiceController {
     _checkGen(gen);
 
     // 5. マイク
-    final inputId = _settings.inputDeviceId;
-    if (inputId != null) {
-      final inDev = await _findDevice(inputId, input: true);
-      if (inDev != null) {
-        await lkRoom.setAudioInputDevice(inDev);
-      } else {
-        log('voice').warning('設定済みの入力デバイスが見つかりません: $inputId');
-      }
-    }
+    await _audioInput.apply(
+      inputDeviceId: _settings.inputDeviceId,
+      room: lkRoom,
+      isCancelled: () => gen != _generation,
+    );
+    _checkGen(gen);
     final captureOpts = _settingsController.captureOptions();
     log('voice').info(
       'マイクキャプチャ開始: deviceId=${captureOpts.deviceId ?? "(default)"} '

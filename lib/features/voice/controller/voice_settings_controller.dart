@@ -10,6 +10,7 @@ import '../audio_backend.dart';
 import '../audio_settings.dart';
 import '../broadcast_settings.dart';
 import '../voice_models.dart';
+import 'voice_audio_input_controller.dart';
 import 'voice_audio_output_controller.dart';
 import 'voice_capture.dart';
 import 'voice_mic_meter_controller.dart';
@@ -48,6 +49,7 @@ class VoiceSettingsController {
     required bool Function() screenShareSharing,
     required Future<void> Function(BroadcastSettings) applyScreenShareEncoding,
     required VoiceAudioOutputController audioOutput,
+    VoiceAudioInputController? audioInput,
     Future<List<lk.MediaDevice>> Function()? audioInputs,
     Future<List<lk.MediaDevice>> Function()? audioOutputs,
     Future<List<lk.MediaDevice>> Function()? enumerateAudioDevices,
@@ -80,7 +82,14 @@ class VoiceSettingsController {
        _audioOutputs = audioOutputs,
        _enumerateAudioDevices = enumerateAudioDevices,
        _isAudioBackendAvailable =
-           isAudioBackendAvailable ?? (() => audioBackendAvailable);
+           isAudioBackendAvailable ?? (() => audioBackendAvailable) {
+    _audioInput =
+        audioInput ??
+        VoiceAudioInputController(
+          findDevice: findDevice,
+          isAudioBackendAvailable: _isAudioBackendAvailable,
+        );
+  }
 
   final AudioSettings Function() _settings;
   final void Function(AudioSettings) _setSettings;
@@ -106,6 +115,7 @@ class VoiceSettingsController {
   final bool Function() _screenShareSharing;
   final Future<void> Function(BroadcastSettings) _applyScreenShareEncoding;
   final VoiceAudioOutputController _audioOutput;
+  late final VoiceAudioInputController _audioInput;
   final Future<List<lk.MediaDevice>> Function()? _audioInputs;
   final Future<List<lk.MediaDevice>> Function()? _audioOutputs;
   final Future<List<lk.MediaDevice>> Function()? _enumerateAudioDevices;
@@ -115,6 +125,7 @@ class VoiceSettingsController {
       buildAudioCaptureOptions(_settings());
 
   bool _updatingSettings = false;
+  bool _hasAppliedSettings = false;
   AudioSettings? _pendingSettings;
 
   /// 設定を反映する（保存は呼び出し側で AudioSettingsStore を使う）。
@@ -152,13 +163,13 @@ class VoiceSettingsController {
         prev.echoCancellation != next.echoCancellation ||
         prev.autoGainControl != next.autoGainControl ||
         capturerModeSwitched;
+    final firstApply = !_hasAppliedSettings;
+    _hasAppliedSettings = true;
     if (captureChanged) {
-      final lkRoom = _lkRoom();
-      final inputId = next.inputDeviceId;
-      if (lkRoom != null && inputId != null) {
-        final dev = await findDevice(inputId, input: true);
-        if (dev != null) await lkRoom.setAudioInputDevice(dev);
-      }
+      await _audioInput.apply(
+        inputDeviceId: next.inputDeviceId,
+        room: _lkRoom(),
+      );
       final track = _micTrack();
       if (track != null && !track.muted) {
         try {
@@ -177,14 +188,24 @@ class VoiceSettingsController {
         track.currentOptions = nextOpts;
       }
       await _micMeter.restart();
-    } else if (gainChanged &&
-        (nextOpts.usesCustomCapturer ||
-            (rnnoiseSupported && !rnnoiseDisablesAec))) {
-      // ミュート解除時の restartTrack で旧ゲインへ巻き戻らないよう currentOptions も同期する。
-      _micTrack()?.currentOptions = nextOpts;
-      // カスタムキャプチャまたは Android の Capture Post-Processing 稼働中なら
-      // トラック再起動なしでリアルタイムにゲインを反映。
-      await rtc.Helper.setMicInputGain(nextOpts.inputGainDb);
+    } else {
+      if (firstApply) {
+        // Android のネイティブ入力デバイスはプロセスグローバルに残るため、
+        // 初回読み込みでは既定（null）でも必ず OS 既定入力へ戻す。
+        await _audioInput.apply(
+          inputDeviceId: next.inputDeviceId,
+          room: _lkRoom(),
+        );
+      }
+      if (gainChanged &&
+          (nextOpts.usesCustomCapturer ||
+              (rnnoiseSupported && !rnnoiseDisablesAec))) {
+        // ミュート解除時の restartTrack で旧ゲインへ巻き戻らないよう currentOptions も同期する。
+        _micTrack()?.currentOptions = nextOpts;
+        // カスタムキャプチャまたは Android の Capture Post-Processing 稼働中なら
+        // トラック再起動なしでリアルタイムにゲインを反映。
+        await rtc.Helper.setMicInputGain(nextOpts.inputGainDb);
+      }
     }
     if (prev.outputDeviceId != next.outputDeviceId) {
       await _audioOutput.apply(
@@ -284,9 +305,12 @@ class VoiceSettingsController {
       final all =
           await (_enumerateAudioDevices ??
               lk.Hardware.instance.enumerateDevices)();
+      // 同じ種別・ID のデバイスが複数列挙されることがあるため、先勝ちで除く。
+      final seen = <(bool, String)>{};
       return [
         for (final d in all)
-          if (d.kind == 'audioinput' || d.kind == 'audiooutput')
+          if ((d.kind == 'audioinput' || d.kind == 'audiooutput') &&
+              seen.add((d.kind == 'audioinput', d.deviceId)))
             VoiceAudioDevice(
               id: d.deviceId,
               label: d.label,
@@ -304,8 +328,23 @@ class VoiceSettingsController {
       ? lk.Hardware.instance.onDeviceChange.stream.map((_) {})
       : const Stream<void>.empty();
 
-  /// 設定画面のマイクテストを始める（通話していなくても使える）。
-  Future<void> startMicTest() => _micMeter.startMicTest();
+  int _micTestGeneration = 0;
 
-  Future<void> stopMicTest() => _micMeter.stopMicTest();
+  /// 設定画面のマイクテストを始める（通話していなくても使える）。
+  Future<void> startMicTest() async {
+    final generation = ++_micTestGeneration;
+    // 初回のマイクテストでも保存済みの入力デバイスを適用してから測る。
+    await _audioInput.apply(
+      inputDeviceId: _settings().inputDeviceId,
+      room: _lkRoom(),
+      isCancelled: () => generation != _micTestGeneration,
+    );
+    if (generation != _micTestGeneration) return;
+    await _micMeter.startMicTest();
+  }
+
+  Future<void> stopMicTest() {
+    _micTestGeneration++;
+    return _micMeter.stopMicTest();
+  }
 }

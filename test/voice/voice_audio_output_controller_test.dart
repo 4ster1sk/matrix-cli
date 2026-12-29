@@ -1,10 +1,13 @@
 // 出力デバイス選択（明示デバイスとシステム既定「default」）の解決・適用のテスト。
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/controller/voice_audio_input_controller.dart';
 import 'package:sardry/features/voice/controller/voice_audio_output_controller.dart';
 import 'package:sardry/features/voice/controller/voice_mic_meter_controller.dart';
 import 'package:sardry/features/voice/controller/voice_settings_controller.dart';
@@ -12,10 +15,14 @@ import 'package:sardry/features/voice/voice_models.dart';
 
 class _MockLkRoom extends Mock implements lk.Room {}
 
+class _MockMicMeter extends Mock implements VoiceMicMeterController {}
+
 lk.MediaDevice _output(String id, String label) =>
     lk.MediaDevice(id, label, 'audiooutput', null);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   final speakers = _output('speaker-1', 'Speakers');
   final hdmi = _output('hdmi-1', 'HDMI');
   final pulseDefault = _output('default: Speakers', 'default: Speakers');
@@ -466,6 +473,495 @@ void main() {
 
       expect(await controller.findDevice('mic-1', input: true), isNull);
       expect(await controller.findDevice('speaker-1', input: false), isNull);
+    });
+  });
+
+  group('VoiceAudioInputController', () {
+    const usbMic = lk.MediaDevice('usb-mic', 'USB マイク', 'audioinput', null);
+
+    test('Android は未通話でも明示デバイスをネイティブ入力へ適用する', () async {
+      final selected = <String>[];
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async => null,
+        selectNativeInput: (id) async => selected.add(id),
+        isAndroid: true,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await controller.apply(inputDeviceId: usbMic.deviceId);
+
+      expect(selected, [usbMic.deviceId]);
+    });
+
+    test('Android は通話中もルームではなくネイティブ入力を切り替える', () async {
+      final room = _MockLkRoom();
+      final selected = <String>[];
+      var roomCalls = 0;
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async => usbMic,
+        selectNativeInput: (id) async => selected.add(id),
+        selectRoom: (room, device) async => roomCalls++,
+        isAndroid: true,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await controller.apply(inputDeviceId: usbMic.deviceId, room: room);
+
+      expect(selected, [usbMic.deviceId]);
+      expect(roomCalls, 0);
+    });
+
+    test('Android は null を空文字にして OS 既定入力へ復帰する', () async {
+      final selected = <String>[];
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async => null,
+        selectNativeInput: (id) async => selected.add(id),
+        isAndroid: true,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await controller.apply(inputDeviceId: null);
+
+      expect(selected, ['']);
+    });
+
+    test('Android は切り替えが例外でも例外を投げずに握りつぶす', () async {
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async => null,
+        selectNativeInput: (id) async => throw StateError('native failed'),
+        isAndroid: true,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await expectLater(
+        controller.apply(inputDeviceId: usbMic.deviceId),
+        completes,
+      );
+    });
+
+    test('音声バックエンドが無いときは何もしない', () async {
+      var called = false;
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async => usbMic,
+        selectNativeInput: (id) async => called = true,
+        selectRoom: (room, device) async => called = true,
+        isAndroid: true,
+        isAudioBackendAvailable: () => false,
+      );
+
+      await controller.apply(inputDeviceId: usbMic.deviceId);
+
+      expect(called, isFalse);
+    });
+
+    test('非 Android はルームがあるとき明示デバイスを選択する', () async {
+      final room = _MockLkRoom();
+      final selected = <(lk.Room, lk.MediaDevice)>[];
+      final found = <(String, bool)>[];
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async {
+          found.add((id, input));
+          return id == usbMic.deviceId ? usbMic : null;
+        },
+        selectNativeInput: (id) async => fail('ネイティブ入力を呼ばない'),
+        selectRoom: (room, device) async => selected.add((room, device)),
+        isAndroid: false,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await controller.apply(inputDeviceId: usbMic.deviceId, room: room);
+
+      expect(found, [(usbMic.deviceId, true)]);
+      expect(selected, [(room, usbMic)]);
+    });
+
+    test('非 Android はルームが無いときは何もしない', () async {
+      var called = false;
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async {
+          called = true;
+          return usbMic;
+        },
+        selectRoom: (room, device) async => called = true,
+        isAndroid: false,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await controller.apply(inputDeviceId: usbMic.deviceId);
+
+      expect(called, isFalse);
+    });
+
+    test('非 Android は入力デバイスが null のときは何もしない', () async {
+      final room = _MockLkRoom();
+      var called = false;
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async {
+          called = true;
+          return usbMic;
+        },
+        selectRoom: (room, device) async => called = true,
+        isAndroid: false,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await controller.apply(inputDeviceId: null, room: room);
+
+      expect(called, isFalse);
+    });
+
+    test('非 Android はデバイスが見つからないときは選択しない', () async {
+      final room = _MockLkRoom();
+      var roomCalls = 0;
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async => null,
+        selectRoom: (room, device) async => roomCalls++,
+        isAndroid: false,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await controller.apply(inputDeviceId: 'missing', room: room);
+
+      expect(roomCalls, 0);
+    });
+
+    test('非 Android は検索や選択が例外でも例外を投げずに握りつぶす', () async {
+      final room = _MockLkRoom();
+      final findController = VoiceAudioInputController(
+        findDevice: (id, {required input}) async =>
+            throw StateError('find failed'),
+        isAndroid: false,
+        isAudioBackendAvailable: () => true,
+      );
+      final selectController = VoiceAudioInputController(
+        findDevice: (id, {required input}) async => usbMic,
+        selectRoom: (room, device) async => throw StateError('select failed'),
+        isAndroid: false,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await expectLater(
+        findController.apply(inputDeviceId: usbMic.deviceId, room: room),
+        completes,
+      );
+      await expectLater(
+        selectController.apply(inputDeviceId: usbMic.deviceId, room: room),
+        completes,
+      );
+    });
+
+    test('isCancelled が true なら Android のネイティブ入力を適用しない', () async {
+      var called = false;
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async => null,
+        selectNativeInput: (id) async => called = true,
+        isAndroid: true,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await controller.apply(
+        inputDeviceId: usbMic.deviceId,
+        isCancelled: () => true,
+      );
+
+      expect(called, isFalse);
+    });
+
+    test('isCancelled が true なら非 Android のデバイス検索もしない', () async {
+      final room = _MockLkRoom();
+      var findCalls = 0;
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async {
+          findCalls++;
+          return usbMic;
+        },
+        selectRoom: (room, device) async {},
+        isAndroid: false,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await controller.apply(
+        inputDeviceId: usbMic.deviceId,
+        room: room,
+        isCancelled: () => true,
+      );
+
+      expect(findCalls, 0);
+    });
+
+    test('非 Android は検索中にキャンセルされたらルームへ適用しない', () async {
+      final room = _MockLkRoom();
+      var cancelled = false;
+      var roomCalls = 0;
+      final controller = VoiceAudioInputController(
+        findDevice: (id, {required input}) async {
+          cancelled = true;
+          return usbMic;
+        },
+        selectRoom: (room, device) async => roomCalls++,
+        isAndroid: false,
+        isAudioBackendAvailable: () => true,
+      );
+
+      await controller.apply(
+        inputDeviceId: usbMic.deviceId,
+        room: room,
+        isCancelled: () => cancelled,
+      );
+
+      expect(roomCalls, 0);
+    });
+  });
+
+  group('VoiceSettingsController の入力デバイス適用', () {
+    VoiceSettingsController createController({
+      required AudioSettings Function() settings,
+      required void Function(AudioSettings) setSettings,
+      required VoiceAudioInputController audioInput,
+      lk.Room? room,
+      VoiceMicMeterController? micMeter,
+    }) {
+      final meter =
+          micMeter ??
+          VoiceMicMeterController(
+            settings: settings,
+            isNeeded: () => false,
+            isTransmitting: () => false,
+            onTransmitStateChanged: () {},
+            onSpeakingChanged: () {},
+          );
+      if (micMeter == null) addTearDown(meter.dispose);
+      return VoiceSettingsController(
+        settings: settings,
+        setSettings: setSettings,
+        broadcastSettings: () => const BroadcastSettings(),
+        setBroadcastSettings: (_) {},
+        micMeter: meter,
+        state: () => const VoiceCallState(),
+        emit: (_) {},
+        isSelfMuted: () => false,
+        isDeafened: () => false,
+        isGateOpen: () => true,
+        lkRoom: () => room,
+        micTrack: () => null,
+        allLkRooms: () => const [],
+        applyOwnKeyIndex: () async {},
+        applyTransmit: () async {},
+        applyNoiseSuppressionToAllRooms: () async {},
+        rebuildParticipants: () {},
+        activeOrStartingCameraFacing: () => null,
+        setCameraEnabled: (_) async {},
+        cameraActive: () => false,
+        applyCameraEncoding: (_) async {},
+        screenShareSharing: () => false,
+        applyScreenShareEncoding: (_) async {},
+        audioOutput: VoiceAudioOutputController(
+          findDevice: (_, {required input}) async => null,
+        ),
+        audioInput: audioInput,
+        isAudioBackendAvailable: () => true,
+      );
+    }
+
+    VoiceAudioInputController recordingInput(List<String> calls) =>
+        VoiceAudioInputController(
+          findDevice: (_, {required input}) async => null,
+          selectNativeInput: (id) async => calls.add(id),
+          isAndroid: true,
+          isAudioBackendAvailable: () => true,
+        );
+
+    test('Android の初回適用では保存設定が既定（null）でも空文字を適用し、同一設定の2回目は再適用しない', () async {
+      var settings = const AudioSettings();
+      final calls = <String>[];
+      final controller = createController(
+        settings: () => settings,
+        setSettings: (next) => settings = next,
+        audioInput: recordingInput(calls),
+      );
+
+      await controller.updateSettings(const AudioSettings());
+      expect(calls, ['']);
+
+      await controller.updateSettings(const AudioSettings());
+      expect(calls, ['']);
+    });
+
+    test('入力デバイスを変更すると適用する', () async {
+      var settings = const AudioSettings();
+      final calls = <String>[];
+      final controller = createController(
+        settings: () => settings,
+        setSettings: (next) => settings = next,
+        audioInput: recordingInput(calls),
+      );
+
+      await controller.updateSettings(
+        settings.copyWith(inputDeviceId: 'usb-mic'),
+      );
+
+      expect(settings.inputDeviceId, 'usb-mic');
+      expect(calls, ['usb-mic']);
+    });
+
+    test('入力デバイスを既定（null）へ戻すと空文字で既定復帰を適用する', () async {
+      var settings = const AudioSettings(inputDeviceId: 'usb-mic');
+      final calls = <String>[];
+      final controller = createController(
+        settings: () => settings,
+        setSettings: (next) => settings = next,
+        audioInput: recordingInput(calls),
+      );
+
+      await controller.updateSettings(
+        settings.copyWith(clearInputDevice: true),
+      );
+
+      expect(settings.inputDeviceId, isNull);
+      expect(calls, ['']);
+    });
+
+    test('startMicTest は保存済みの入力デバイスを適用してから始める', () async {
+      final settings = const AudioSettings(inputDeviceId: 'usb-mic');
+      final calls = <String>[];
+      final controller = createController(
+        settings: () => settings,
+        setSettings: (_) {},
+        audioInput: recordingInput(calls),
+      );
+
+      await controller.startMicTest();
+
+      expect(calls, ['usb-mic']);
+    });
+
+    test(
+      'startMicTest の apply 中に stopMicTest されたら apply 完了後もマイクテストを開始しない',
+      () async {
+        final settings = const AudioSettings(inputDeviceId: 'usb-mic');
+        final applyStarted = Completer<void>();
+        final applyGate = Completer<void>();
+        final audioInput = VoiceAudioInputController(
+          findDevice: (_, {required input}) async => null,
+          selectNativeInput: (id) async {
+            applyStarted.complete();
+            await applyGate.future;
+          },
+          isAndroid: true,
+          isAudioBackendAvailable: () => true,
+        );
+        final micMeter = _MockMicMeter();
+        when(() => micMeter.stopMicTest()).thenAnswer((_) async {});
+        final controller = createController(
+          settings: () => settings,
+          setSettings: (_) {},
+          audioInput: audioInput,
+          micMeter: micMeter,
+        );
+
+        final startFuture = controller.startMicTest();
+        await applyStarted.future;
+        await controller.stopMicTest();
+        applyGate.complete();
+        await startFuture;
+
+        verify(() => micMeter.stopMicTest()).called(1);
+        verifyNever(() => micMeter.startMicTest());
+      },
+    );
+
+    test('startMicTest を連続で呼ぶと最新の開始だけがマイクテストを開始する', () async {
+      final settings = const AudioSettings(inputDeviceId: 'usb-mic');
+      final firstStarted = Completer<void>();
+      final firstGate = Completer<void>();
+      var applyCount = 0;
+      final audioInput = VoiceAudioInputController(
+        findDevice: (_, {required input}) async => null,
+        selectNativeInput: (id) async {
+          applyCount++;
+          if (applyCount == 1) {
+            firstStarted.complete();
+            await firstGate.future;
+          }
+        },
+        isAndroid: true,
+        isAudioBackendAvailable: () => true,
+      );
+      final micMeter = _MockMicMeter();
+      when(() => micMeter.startMicTest()).thenAnswer((_) async {});
+      final controller = createController(
+        settings: () => settings,
+        setSettings: (_) {},
+        audioInput: audioInput,
+        micMeter: micMeter,
+      );
+
+      final first = controller.startMicTest();
+      await firstStarted.future;
+      final second = controller.startMicTest();
+      firstGate.complete();
+      await Future.wait([first, second]);
+
+      verify(() => micMeter.startMicTest()).called(1);
+    });
+
+    test('listAudioDevices は (isInput, id) の重複を先勝ちで除去する', () async {
+      final settings = const AudioSettings();
+      final micMeter = VoiceMicMeterController(
+        settings: () => settings,
+        isNeeded: () => false,
+        isTransmitting: () => false,
+        onTransmitStateChanged: () {},
+        onSpeakingChanged: () {},
+      );
+      addTearDown(micMeter.dispose);
+      final controller = VoiceSettingsController(
+        settings: () => settings,
+        setSettings: (_) {},
+        broadcastSettings: () => const BroadcastSettings(),
+        setBroadcastSettings: (_) {},
+        micMeter: micMeter,
+        state: () => const VoiceCallState(),
+        emit: (_) {},
+        isSelfMuted: () => false,
+        isDeafened: () => false,
+        isGateOpen: () => true,
+        lkRoom: () => null,
+        micTrack: () => null,
+        allLkRooms: () => const [],
+        applyOwnKeyIndex: () async {},
+        applyTransmit: () async {},
+        applyNoiseSuppressionToAllRooms: () async {},
+        rebuildParticipants: () {},
+        activeOrStartingCameraFacing: () => null,
+        setCameraEnabled: (_) async {},
+        cameraActive: () => false,
+        applyCameraEncoding: (_) async {},
+        screenShareSharing: () => false,
+        applyScreenShareEncoding: (_) async {},
+        audioOutput: VoiceAudioOutputController(
+          findDevice: (_, {required input}) async => null,
+        ),
+        enumerateAudioDevices: () async => const [
+          lk.MediaDevice('mic-1', '内蔵マイク', 'audioinput', 'g1'),
+          lk.MediaDevice('mic-1', '内蔵マイク（重複）', 'audioinput', 'g2'),
+          lk.MediaDevice('shared', '入力', 'audioinput', null),
+          lk.MediaDevice('shared', '出力', 'audiooutput', null),
+          lk.MediaDevice('speaker-1', 'スピーカー', 'audiooutput', null),
+          lk.MediaDevice('speaker-1', 'スピーカー（重複）', 'audiooutput', null),
+        ],
+        isAudioBackendAvailable: () => true,
+      );
+
+      final devices = await controller.listAudioDevices();
+
+      expect(devices.map((d) => '${d.isInput}:${d.id}'), [
+        'true:mic-1',
+        'true:shared',
+        'false:shared',
+        'false:speaker-1',
+      ]);
+      expect(devices.first.label, '内蔵マイク');
     });
   });
 }

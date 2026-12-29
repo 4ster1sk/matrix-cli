@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:livekit_client/livekit_client.dart' as lk;
 
 import '../../../core/logging.dart';
@@ -28,11 +29,19 @@ class VoiceMicMeterController {
     required bool Function() isTransmitting,
     required void Function() onTransmitStateChanged,
     required void Function() onSpeakingChanged,
+    Future<bool> Function(bool keep)? setKeepRecording,
+    bool? isAndroid,
+    @visibleForTesting MicLevelMeterFactory? meterFactory,
   }) : _settings = settings,
        _isNeeded = isNeeded,
        _isTransmitting = isTransmitting,
        _onTransmitStateChanged = onTransmitStateChanged,
        _onSpeakingChanged = onSpeakingChanged,
+       _keepRecordingRequester = setKeepRecording ?? setAndroidKeepRecording,
+       _isAndroid = isAndroid,
+       _meterFactory =
+           meterFactory ??
+           ((options, onLevel) => _MicLevelMeter(options, onLevel)),
        _gate = VadGate(thresholdDb: settings().vadThresholdDb);
 
   final AudioSettings Function() _settings;
@@ -42,6 +51,11 @@ class VoiceMicMeterController {
   final bool Function() _isTransmitting;
   final void Function() _onTransmitStateChanged;
   final void Function() _onSpeakingChanged;
+  final Future<bool> Function(bool keep) _keepRecordingRequester;
+  final bool? _isAndroid;
+  final MicLevelMeterFactory _meterFactory;
+
+  bool get _android => _isAndroid ?? Platform.isAndroid;
 
   final _level = StreamController<double>.broadcast();
 
@@ -49,7 +63,7 @@ class VoiceMicMeterController {
   Stream<double> get inputLevelDb => _level.stream;
 
   final VadGate _gate;
-  _MicLevelMeter? _meter;
+  MicLevelMeter? _meter;
   bool _micTest = false;
   bool _meterUnavailable = false;
   double _lastLevelDb = kSilenceDb;
@@ -60,6 +74,9 @@ class VoiceMicMeterController {
 
   /// Android で録音の継続を要求しているか。
   bool _keepingRecording = false;
+
+  /// 録音継続要求の世代。false 要求で進め、in-flight の古い true を無効化する。
+  int _keepRecordingGeneration = 0;
 
   bool _disposed = false;
 
@@ -112,7 +129,7 @@ class VoiceMicMeterController {
   }
 
   Future<void> _startMeter() async {
-    final meter = _MicLevelMeter(
+    final meter = _meterFactory(
       buildMeterCaptureOptions(_settings()),
       _onLevel,
     );
@@ -124,13 +141,24 @@ class VoiceMicMeterController {
     try {
       await meter.start();
     } on Object {
-      if (identical(_meter, meter)) _meter = null;
+      if (identical(_meter, meter)) {
+        _meter = null;
+        if (_keepingRecording) await _setKeepRecording(false);
+      }
       _setMeterUnavailable(true);
       return;
     }
     if (!identical(_meter, meter)) {
       await meter.stop();
       return;
+    }
+    // 録音開始前に要求が通らなかった場合、録音開始後にもう一度要求する。
+    if (!_keepingRecording) {
+      await _setKeepRecording(true);
+      if (!identical(_meter, meter)) {
+        await meter.stop();
+        return;
+      }
     }
     // フレームが一定時間届かなければ、この環境ではメーターが使えないとみなす。
     // 届いたあとで途絶えた場合も同じ（ゲートが閉じたまま開かなくなるのを防ぐ）。
@@ -156,9 +184,29 @@ class VoiceMicMeterController {
 
   /// Android: メーターを動かしている間は録音を止めないよう WebRTC に頼む。
   Future<void> _setKeepRecording(bool keep) async {
-    if (!Platform.isAndroid || _keepingRecording == keep) return;
-    _keepingRecording = keep;
-    await setAndroidKeepRecording(keep);
+    if (!_android) return;
+    if (keep) {
+      // 要求が成功したときだけ継続中とみなす。失敗したら次回再試行できるよう
+      // false のままにする。false 要求で世代が進んだ場合は古い結果を無視する。
+      if (_keepingRecording) return;
+      final generation = _keepRecordingGeneration;
+      try {
+        final ok = await _keepRecordingRequester(true);
+        if (ok && generation == _keepRecordingGeneration) {
+          _keepingRecording = true;
+        }
+      } on Object catch (e, s) {
+        log('voice').warning('録音の継続を要求できません（keep=$keep）', e, s);
+      }
+      return;
+    }
+    _keepRecordingGeneration++;
+    _keepingRecording = false;
+    try {
+      await _keepRecordingRequester(false);
+    } on Object catch (e, s) {
+      log('voice').warning('録音の継続を要求できません（keep=$keep）', e, s);
+    }
   }
 
   Future<void> stop() async {
@@ -211,20 +259,37 @@ class VoiceMicMeterController {
   }
 }
 
+/// 入力レベルを計測するメーターの実装（テストで差し替え可能）。
+abstract interface class MicLevelMeter {
+  bool get receivedFrame;
+  int? get lastFrameMs;
+  Future<void> start();
+  Future<void> stop();
+}
+
+/// [MicLevelMeter] を生成するファクトリ。
+typedef MicLevelMeterFactory = MicLevelMeter Function(
+  lk.AudioCaptureOptions options,
+  void Function(double db) onLevel,
+);
+
 /// 送信には使わないメーター専用のマイクトラック。
-class _MicLevelMeter {
+class _MicLevelMeter implements MicLevelMeter {
   _MicLevelMeter(this.options, this.onLevel);
 
   final lk.AudioCaptureOptions options;
   final void Function(double db) onLevel;
   lk.LocalAudioTrack? _track;
   lk.CancelListenFunc? _cancel;
+  @override
   bool receivedFrame = false;
 
   /// 最後にフレームが届いた時刻（ms）。
+  @override
   int? lastFrameMs;
   bool _stopped = false;
 
+  @override
   Future<void> start() async {
     final track = await lk.LocalAudioTrack.create(options);
     if (_stopped) {
@@ -252,6 +317,7 @@ class _MicLevelMeter {
     );
   }
 
+  @override
   Future<void> stop() async {
     _stopped = true;
     try {
