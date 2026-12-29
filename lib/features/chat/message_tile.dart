@@ -47,7 +47,6 @@ class MessageTile extends ConsumerStatefulWidget {
     this.threadSummary,
     this.threadRootId,
     this.onOpenThread,
-    this.showThreadSummary = true,
   });
 
   final Event event;
@@ -63,9 +62,6 @@ class MessageTile extends ConsumerStatefulWidget {
   /// スレッドパネル内のメッセージなら root の ID。
   final String? threadRootId;
   final VoidCallback? onOpenThread;
-
-  /// メインタイムラインでスレッドの返信サマリーを表示するか。
-  final bool showThreadSummary;
 
   @override
   ConsumerState<MessageTile> createState() => _MessageTileState();
@@ -177,12 +173,6 @@ class _MessageTileState extends ConsumerState<MessageTile> {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (inlineThreadRootId != null)
-          _ThreadReplyContext(
-            timeline: widget.timeline,
-            rootEventId: inlineThreadRootId,
-            onTap: widget.onOpenThread,
-          ),
         if (widget.isGroupStart)
           Padding(
             padding: const EdgeInsets.only(bottom: 2),
@@ -202,6 +192,14 @@ class _MessageTileState extends ConsumerState<MessageTile> {
               ],
             ),
           ),
+        if (inlineThreadRootId != null)
+          _ThreadReplyContext(
+            timeline: widget.timeline,
+            rootEventId: inlineThreadRootId,
+            onTap: widget.onOpenThread,
+          ),
+        if (widget.threadRootId == null && inlineThreadRootId == null)
+          _threadSummary(),
         if (replyId != null)
           ReplyPreview(
             room: event.room,
@@ -228,10 +226,6 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             onPickMore: () => unawaited(actions.react(context)),
           ),
         ],
-        if (widget.threadRootId == null &&
-            inlineThreadRootId == null &&
-            widget.showThreadSummary)
-          _threadSummary(),
         if (event.status.isError) SendError(event: event),
       ],
     );
@@ -370,7 +364,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
       }
     }
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 2, bottom: 6),
       child: Material(
         color: colors.cardRaised,
         shape: RoundedRectangleBorder(
@@ -385,12 +379,16 @@ class _MessageTileState extends ConsumerState<MessageTile> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.forum_outlined, size: 16, color: colors.info),
+                Icon(
+                  Icons.forum_outlined,
+                  size: 16,
+                  color: colors.accentBright,
+                ),
                 const SizedBox(width: 8),
                 Text(
                   l10n.chatThreadReplyCount(count),
                   style: TextStyle(
-                    color: colors.info,
+                    color: colors.accentText,
                     fontWeight: FontWeight.w700,
                     fontSize: 12.5,
                   ),
@@ -456,7 +454,7 @@ class _ThreadReplyContext extends StatelessWidget {
     final colors = context.appColors;
     final l10n = context.l10n;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(top: 2, bottom: 4),
       child: TimelineEventBuilder(
         timeline: timeline,
         eventId: rootEventId,
@@ -473,7 +471,7 @@ class _ThreadReplyContext extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w700,
-              color: colors.info,
+              color: colors.accentText,
             ),
           );
           return Material(
@@ -487,13 +485,17 @@ class _ThreadReplyContext extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   border: Border(
-                    left: BorderSide(color: colors.info, width: 3),
+                    left: BorderSide(color: colors.accentBright, width: 3),
                   ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.forum_outlined, size: 13, color: colors.info),
+                    Icon(
+                      Icons.forum_outlined,
+                      size: 13,
+                      color: colors.accentBright,
+                    ),
                     const SizedBox(width: 5),
                     if (hasPreview) label else Flexible(child: label),
                     if (hasPreview) ...[

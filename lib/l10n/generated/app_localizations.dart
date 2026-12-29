@@ -1441,12 +1441,6 @@ abstract class AppLocalizations {
   /// **'スレッド'**
   String get chatThreads;
 
-  /// タイムラインにスレッドの返信サマリーを表示するか
-  ///
-  /// In ja, this message translates to:
-  /// **'スレッドを表示'**
-  String get chatThreadsShowInTimeline;
-
   /// スレッド内の返信メッセージをメインタイムラインにインライン表示するか
   ///
   /// In ja, this message translates to:

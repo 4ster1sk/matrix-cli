@@ -774,9 +774,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatThreads => 'スレッド';
 
   @override
-  String get chatThreadsShowInTimeline => 'スレッドを表示';
-
-  @override
   String get chatThreadRepliesShowInTimeline => 'スレッドの返信をタイムラインに表示';
 
   @override

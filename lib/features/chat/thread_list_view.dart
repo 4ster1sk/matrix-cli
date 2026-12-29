@@ -125,7 +125,7 @@ class _ThreadListHeader extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: Row(
         children: [
-          Icon(Icons.forum_outlined, size: 18, color: colors.info),
+          Icon(Icons.forum_outlined, size: 18, color: colors.accentBright),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -299,7 +299,11 @@ class _ThreadCard extends ConsumerWidget {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.forum_outlined, size: 14, color: colors.info),
+                    Icon(
+                      Icons.forum_outlined,
+                      size: 14,
+                      color: colors.accentBright,
+                    ),
                     const SizedBox(width: 5),
                     Flexible(
                       flex: 2,
@@ -310,7 +314,7 @@ class _ThreadCard extends ConsumerWidget {
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: colors.info,
+                          color: colors.accentText,
                         ),
                       ),
                     ),

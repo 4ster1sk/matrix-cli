@@ -145,25 +145,16 @@ class _RightColumnState extends ConsumerState<RightColumn> {
                   SizedBox(
                     height: 56,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: Row(
                         children: [
                           if (threadOpen) ...[
-                            MvRoundButton(
-                              icon: Icons.close,
-                              tooltip: l10n.commonClose,
-                              size: 32,
-                              iconSize: 16,
-                              onPressed: () =>
-                                  ref.read(navProvider.notifier).closeThread(),
-                            ),
-                            const SizedBox(width: 8),
                             Icon(
                               Icons.forum_outlined,
                               size: 18,
-                              color: colors.info,
+                              color: colors.accentBright,
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 8),
                           ],
                           Expanded(
                             child: Text(
@@ -175,6 +166,17 @@ class _RightColumnState extends ConsumerState<RightColumn> {
                               style: text.header,
                             ),
                           ),
+                          if (threadOpen) ...[
+                            const SizedBox(width: 8),
+                            MvRoundButton(
+                              icon: Icons.close,
+                              tooltip: l10n.commonClose,
+                              size: 32,
+                              iconSize: 16,
+                              onPressed: () =>
+                                  ref.read(navProvider.notifier).closeThread(),
+                            ),
+                          ],
                         ],
                       ),
                     ),

@@ -22,32 +22,20 @@ class ChatSettingsButton extends ConsumerWidget {
       tooltip: l10n.chatDisplaySettings,
       offset: const Offset(0, 40),
       onSelected: (value) {
-        final notifier = ref.read(chatSettingsProvider.notifier);
-        switch (value) {
-          case 'toggle-threads':
-            unawaited(
-              notifier.change(
-                (cur) => cur.copyWith(
-                  showThreadsInTimeline: !cur.showThreadsInTimeline,
+        if (value == 'toggle-thread-replies') {
+          unawaited(
+            ref
+                .read(chatSettingsProvider.notifier)
+                .change(
+                  (cur) => cur.copyWith(
+                    showThreadRepliesInTimeline:
+                        !cur.showThreadRepliesInTimeline,
+                  ),
                 ),
-              ),
-            );
-          case 'toggle-thread-replies':
-            unawaited(
-              notifier.change(
-                (cur) => cur.copyWith(
-                  showThreadRepliesInTimeline: !cur.showThreadRepliesInTimeline,
-                ),
-              ),
-            );
+          );
         }
       },
       itemBuilder: (context) => [
-        CheckedPopupMenuItem<String>(
-          value: 'toggle-threads',
-          checked: settings.showThreadsInTimeline,
-          child: Text(l10n.chatThreadsShowInTimeline),
-        ),
         CheckedPopupMenuItem<String>(
           value: 'toggle-thread-replies',
           checked: settings.showThreadRepliesInTimeline,

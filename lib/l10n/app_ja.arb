@@ -580,10 +580,6 @@
   "chatCloseSidePane": "チャットサイドペインを閉じる",
   "chatCallView": "通話画面",
   "chatThreads": "スレッド",
-  "chatThreadsShowInTimeline": "スレッドを表示",
-  "@chatThreadsShowInTimeline": {
-    "description": "タイムラインにスレッドの返信サマリーを表示するか"
-  },
   "chatThreadRepliesShowInTimeline": "スレッドの返信をタイムラインに表示",
   "@chatThreadRepliesShowInTimeline": {
     "description": "スレッド内の返信メッセージをメインタイムラインにインライン表示するか"

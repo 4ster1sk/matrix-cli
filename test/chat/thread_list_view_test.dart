@@ -131,6 +131,7 @@ void main() {
     required _FakeThreadListNotifier notifier,
     Size size = const Size(800, 700),
     bool compact = false,
+    AppPalette? palette,
   }) async {
     final container = ProviderContainer(
       overrides: [
@@ -149,7 +150,7 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: buildAppTheme(AppBuiltinThemes.green.dark),
+          theme: buildAppTheme(palette ?? AppBuiltinThemes.green.dark),
           locale: const Locale('ja'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -213,13 +214,28 @@ void main() {
       ],
     );
 
-    await pumpView(tester, notifier: _FakeThreadListNotifier(state));
+    final palette = AppBuiltinThemes.purple.light;
+    await pumpView(
+      tester,
+      notifier: _FakeThreadListNotifier(state),
+      palette: palette,
+    );
 
     expect(find.text(l10n.chatThreads), findsOneWidget);
     expect(find.text('すべて'), findsNothing);
     expect(find.text('参加中'), findsNothing);
     expect(find.byIcon(Icons.refresh), findsNothing);
     expect(find.text('2'), findsOneWidget);
+
+    for (final icon in tester.widgetList<Icon>(
+      find.byIcon(Icons.forum_outlined),
+    )) {
+      expect(icon.color, palette.accentBright);
+    }
+    expect(
+      tester.widget<Text>(find.text(l10n.chatThreadReplyCount(3))).style?.color,
+      palette.accentText,
+    );
 
     expect(find.text('Alice'), findsNWidgets(2));
     expect(find.text('Bob'), findsNWidgets(2));
@@ -636,11 +652,12 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      final palette = AppBuiltinThemes.purple.light;
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
           child: MaterialApp(
-            theme: buildAppTheme(AppBuiltinThemes.green.dark),
+            theme: buildAppTheme(palette),
             locale: const Locale('ja'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -650,23 +667,30 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // unsigned にも timeline.events にも返信が無いが、threadListProvider の集計で表示される。
-      expect(find.text('過去のスレッド親メッセージ'), findsOneWidget);
-      expect(find.text(l10n.chatThreadReplyCount(4)), findsOneWidget);
+      // unsigned にも timeline.events にも返信が無いが、threadListProvider の集計で常時表示される。
+      final rootBodyFinder = find.text('過去のスレッド親メッセージ');
+      final summaryTextFinder = find.text(l10n.chatThreadReplyCount(4));
+      expect(rootBodyFinder, findsOneWidget);
+      expect(summaryTextFinder, findsOneWidget);
 
-      // 表示設定を OFF にするとサマリーが消える。
+      // サマリーカードは本文の上に表示され、カラーテーマのアクセント色に追従する。
+      expect(
+        tester.getTopLeft(summaryTextFinder).dy,
+        lessThan(tester.getTopLeft(rootBodyFinder).dy),
+      );
+      final summaryIcon = tester.widget<Icon>(
+        find.byIcon(Icons.forum_outlined),
+      );
+      expect(summaryIcon.color, palette.accentBright);
+      final summaryText = tester.widget<Text>(summaryTextFinder);
+      expect(summaryText.style?.color, palette.accentText);
+
+      // スレッド返信のインライン表示を OFF にしてもサマリーは常時表示のまま。
       await container
           .read(chatSettingsProvider.notifier)
-          .change((c) => c.copyWith(showThreadsInTimeline: false));
+          .change((c) => c.copyWith(showThreadRepliesInTimeline: false));
       await tester.pumpAndSettle();
-      expect(find.text(l10n.chatThreadReplyCount(4)), findsNothing);
-
-      // 再度 ON にすると再表示される。
-      await container
-          .read(chatSettingsProvider.notifier)
-          .change((c) => c.copyWith(showThreadsInTimeline: true));
-      await tester.pumpAndSettle();
-      expect(find.text(l10n.chatThreadReplyCount(4)), findsOneWidget);
+      expect(summaryTextFinder, findsOneWidget);
     },
   );
 
@@ -731,11 +755,12 @@ void main() {
     );
     addTearDown(container.dispose);
 
+    final palette = AppBuiltinThemes.purple.light;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
-          theme: buildAppTheme(AppBuiltinThemes.green.dark),
+          theme: buildAppTheme(palette),
           locale: const Locale('ja'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
@@ -761,6 +786,37 @@ void main() {
     // スレッドを開くとリサイズハンドルが表示され、左ドラッグで幅が広がる。
     container.read(navProvider.notifier).openThread(r'$root1');
     await tester.pumpAndSettle();
+
+    // ヘッダーは [forum アイコン] [スレッド] ... [×] の並びで、アイコンはテーマ色に追従する。
+    final forumIconFinder = find.descendant(
+      of: find.byType(RightColumn),
+      matching: find.byIcon(Icons.forum_outlined),
+    );
+    final titleFinder = find.descendant(
+      of: find.byType(RightColumn),
+      matching: find.text(l10n.chatThreads),
+    );
+    final closeIconFinder = find.descendant(
+      of: find.byType(RightColumn),
+      matching: find.byIcon(Icons.close),
+    );
+    expect(forumIconFinder, findsOneWidget);
+    expect(titleFinder, findsOneWidget);
+    expect(closeIconFinder, findsOneWidget);
+    expect(tester.widget<Icon>(forumIconFinder).color, palette.accentBright);
+    expect(
+      tester.getCenter(forumIconFinder).dx,
+      lessThan(tester.getTopLeft(titleFinder).dx),
+    );
+    expect(
+      tester.getTopRight(titleFinder).dx,
+      lessThanOrEqualTo(tester.getTopLeft(closeIconFinder).dx),
+    );
+    final rightColRect = tester.getRect(find.byType(RightColumn));
+    expect(
+      rightColRect.right - tester.getRect(closeIconFinder).right,
+      inInclusiveRange(0, 32),
+    );
 
     final handle = find.byKey(const ValueKey('thread-pane-resize-handle'));
     expect(handle, findsOneWidget);
@@ -958,11 +1014,12 @@ void main() {
       );
       addTearDown(container.dispose);
 
+      final palette = AppBuiltinThemes.purple.light;
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
           child: MaterialApp(
-            theme: buildAppTheme(AppBuiltinThemes.green.dark),
+            theme: buildAppTheme(palette),
             locale: const Locale('ja'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
@@ -972,34 +1029,59 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 既定（false）ではスレッド内の返信本文はタイムラインに表示されない。
+      // 既定（true）でスレッド内の返信本文と元スレッドコンテキストが表示される。
+      final senderFinder = find.text('Bob');
+      final contextFinder = find.text(l10n.chatThreadReplyContext);
+      final replyBodyFinder = find.text('スレッド内の返信本文');
       expect(find.text('スレッド親のメッセージ'), findsOneWidget);
-      expect(find.text('スレッド内の返信本文'), findsNothing);
-      expect(find.text(l10n.chatThreadReplyContext), findsNothing);
-
-      // ON にするとスレッド内返信がインライン表示され、スレッド元コンテキストも出る。
-      await container
-          .read(chatSettingsProvider.notifier)
-          .change((c) => c.copyWith(showThreadRepliesInTimeline: true));
-      await tester.pumpAndSettle();
-
-      expect(find.text('スレッド内の返信本文'), findsOneWidget);
-      expect(find.text(l10n.chatThreadReplyContext), findsOneWidget);
+      expect(replyBodyFinder, findsOneWidget);
+      expect(contextFinder, findsOneWidget);
       // is_falling_back: true の通常返信プレビュー（↩）は重複表示しない。
       expect(find.textContaining('↩'), findsNothing);
 
+      // 「スレッドの返信」コンテキストは送信者名の下・本文の上に配置される。
+      expect(
+        tester.getBottomLeft(senderFinder).dy,
+        lessThanOrEqualTo(tester.getTopLeft(contextFinder).dy),
+      );
+      expect(
+        tester.getBottomLeft(contextFinder).dy,
+        lessThanOrEqualTo(tester.getTopLeft(replyBodyFinder).dy),
+      );
+
+      // スレッド関連アイコンとラベルはテーマカラーに追従する。
+      for (final icon in tester.widgetList<Icon>(
+        find.byIcon(Icons.forum_outlined),
+      )) {
+        expect(icon.color, palette.accentBright);
+      }
+      expect(
+        tester.widget<Text>(contextFinder).style?.color,
+        palette.accentText,
+      );
+
       // スレッド元コンテキストをタップすると親スレッドが開く。
-      await tester.tap(find.text(l10n.chatThreadReplyContext));
+      await tester.tap(contextFinder);
       await tester.pump();
       expect(container.read(navProvider).threadRootId, r'$root1');
       expect(container.read(navProvider).rightPanel, RightPanel.thread);
 
-      // OFF に戻すとスレッド内返信は再び非表示になる。
+      // OFF にするとスレッド内返信は非表示になる（親メッセージのサマリーは残る）。
       await container
           .read(chatSettingsProvider.notifier)
           .change((c) => c.copyWith(showThreadRepliesInTimeline: false));
       await tester.pumpAndSettle();
-      expect(find.text('スレッド内の返信本文'), findsNothing);
+      expect(replyBodyFinder, findsNothing);
+      expect(contextFinder, findsNothing);
+      expect(find.text(l10n.chatThreadReplyCount(1)), findsOneWidget);
+
+      // ON に戻すとスレッド内返信は再び表示される。
+      await container
+          .read(chatSettingsProvider.notifier)
+          .change((c) => c.copyWith(showThreadRepliesInTimeline: true));
+      await tester.pumpAndSettle();
+      expect(replyBodyFinder, findsOneWidget);
+      expect(contextFinder, findsOneWidget);
     },
   );
 
@@ -1093,7 +1175,8 @@ void main() {
     when(() => room.canonicalAlias).thenReturn(const RoomAlias(''));
 
     SharedPreferences.setMockInitialValues({
-      'chat_settings.v1': '{"sendKeyMode":"enter","showThreadsInTimeline":true,"showThreadRepliesInTimeline":true}',
+      'chat_settings.v1':
+          '{"sendKeyMode":"enter","showThreadRepliesInTimeline":true}',
     });
 
     final container = ProviderContainer(

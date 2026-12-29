@@ -139,7 +139,7 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
                               Icon(
                                 Icons.forum_outlined,
                                 size: 18,
-                                color: colors.info,
+                                color: colors.accentBright,
                               ),
                               const SizedBox(width: 6),
                               Expanded(

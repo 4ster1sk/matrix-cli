@@ -42,55 +42,32 @@ void main() {
       expect(ChatSettings.fromJson(const {}).sendKeyMode, SendKeyMode.enter);
     });
 
-    test('showThreadsInTimeline は既定で true、JSON で往復し、不正値は true に戻る', () {
-      expect(const ChatSettings().showThreadsInTimeline, isTrue);
-      expect(ChatSettings.fromJson(const {}).showThreadsInTimeline, isTrue);
-      expect(
-        ChatSettings.fromJson(const {'showThreadsInTimeline': 'false'})
-            .showThreadsInTimeline,
-        isTrue,
-      );
-      expect(
-        ChatSettings.fromJson(const {'showThreadsInTimeline': 0})
-            .showThreadsInTimeline,
-        isTrue,
-      );
-
-      final off = const ChatSettings(showThreadsInTimeline: false);
-      expect(
-        ChatSettings.fromJson(off.toJson()).showThreadsInTimeline,
-        isFalse,
-      );
-      final on = const ChatSettings(showThreadsInTimeline: true);
-      expect(ChatSettings.fromJson(on.toJson()).showThreadsInTimeline, isTrue);
-    });
-
-    test('showThreadRepliesInTimeline は既定で false、JSON で往復し、不正値は false に戻る', () {
-      expect(const ChatSettings().showThreadRepliesInTimeline, isFalse);
+    test('showThreadRepliesInTimeline は既定で true、JSON で往復し、不正値は true に戻る', () {
+      expect(const ChatSettings().showThreadRepliesInTimeline, isTrue);
       expect(
         ChatSettings.fromJson(const {}).showThreadRepliesInTimeline,
-        isFalse,
-      );
-      expect(
-        ChatSettings.fromJson(const {'showThreadRepliesInTimeline': 'true'})
-            .showThreadRepliesInTimeline,
-        isFalse,
-      );
-      expect(
-        ChatSettings.fromJson(const {'showThreadRepliesInTimeline': 1})
-            .showThreadRepliesInTimeline,
-        isFalse,
-      );
-
-      final on = const ChatSettings(showThreadRepliesInTimeline: true);
-      expect(
-        ChatSettings.fromJson(on.toJson()).showThreadRepliesInTimeline,
         isTrue,
       );
+      expect(
+        ChatSettings.fromJson(const {'showThreadRepliesInTimeline': 'false'})
+            .showThreadRepliesInTimeline,
+        isTrue,
+      );
+      expect(
+        ChatSettings.fromJson(const {'showThreadRepliesInTimeline': 0})
+            .showThreadRepliesInTimeline,
+        isTrue,
+      );
+
       final off = const ChatSettings(showThreadRepliesInTimeline: false);
       expect(
         ChatSettings.fromJson(off.toJson()).showThreadRepliesInTimeline,
         isFalse,
+      );
+      final on = const ChatSettings(showThreadRepliesInTimeline: true);
+      expect(
+        ChatSettings.fromJson(on.toJson()).showThreadRepliesInTimeline,
+        isTrue,
       );
     });
 
@@ -120,32 +97,6 @@ void main() {
       );
     });
 
-    test('ChatSettingsNotifier が showThreadsInTimeline を保存・復元する', () async {
-      SharedPreferences.setMockInitialValues({});
-
-      final c1 = ProviderContainer();
-      addTearDown(c1.dispose);
-      expect(
-        (await c1.read(chatSettingsProvider.future)).showThreadsInTimeline,
-        isTrue,
-      );
-
-      await c1
-          .read(chatSettingsProvider.notifier)
-          .change((s) => s.copyWith(showThreadsInTimeline: false));
-      expect(
-        c1.read(chatSettingsProvider).value?.showThreadsInTimeline,
-        isFalse,
-      );
-
-      final c2 = ProviderContainer();
-      addTearDown(c2.dispose);
-      expect(
-        (await c2.read(chatSettingsProvider.future)).showThreadsInTimeline,
-        isFalse,
-      );
-    });
-
     test(
       'ChatSettingsNotifier が showThreadRepliesInTimeline を保存・復元する',
       () async {
@@ -156,15 +107,15 @@ void main() {
         expect(
           (await c1.read(chatSettingsProvider.future))
               .showThreadRepliesInTimeline,
-          isFalse,
+          isTrue,
         );
 
         await c1
             .read(chatSettingsProvider.notifier)
-            .change((s) => s.copyWith(showThreadRepliesInTimeline: true));
+            .change((s) => s.copyWith(showThreadRepliesInTimeline: false));
         expect(
           c1.read(chatSettingsProvider).value?.showThreadRepliesInTimeline,
-          isTrue,
+          isFalse,
         );
 
         final c2 = ProviderContainer();
@@ -172,12 +123,12 @@ void main() {
         expect(
           (await c2.read(chatSettingsProvider.future))
               .showThreadRepliesInTimeline,
-          isTrue,
+          isFalse,
         );
       },
     );
 
-    test('壊れた JSON や Map 以外の JSON が保存されていても既定値にフォールバックする', () async {
+    test('壊れた JSON や旧キーを含む JSON が保存されていても安全に読み込める', () async {
       SharedPreferences.setMockInitialValues({'chat_settings.v1': '{broken'});
       final c1 = ProviderContainer();
       addTearDown(c1.dispose);
@@ -195,13 +146,14 @@ void main() {
       );
 
       SharedPreferences.setMockInitialValues({
-        'chat_settings.v1': '{"sendKeyMode":"ctrlEnter"}',
+        'chat_settings.v1':
+            '{"sendKeyMode":"ctrlEnter","showThreadsInTimeline":false}',
       });
       final c3 = ProviderContainer();
       addTearDown(c3.dispose);
       final loaded = await c3.read(chatSettingsProvider.future);
       expect(loaded.sendKeyMode, SendKeyMode.ctrlEnter);
-      expect(loaded.showThreadsInTimeline, isTrue);
+      expect(loaded.showThreadRepliesInTimeline, isTrue);
     });
   });
 

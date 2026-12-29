@@ -178,34 +178,22 @@ void main() {
     expect(container.read(navProvider).showThreadList, isFalse);
   });
 
-  testWidgets('表示設定メニューからスレッド表示・スレッド返信のインライン表示を切り替えられる', (tester) async {
+  testWidgets('表示設定メニューにはスレッド返信のインライン表示のみがあり ON/OFF できる', (tester) async {
     final container = await _pumpChatHeader(
       tester,
       room: _room(),
       size: const Size(1200, 700),
     );
     expect(
-      container.read(chatSettingsProvider).value?.showThreadsInTimeline,
-      isTrue,
-    );
-    expect(
       container.read(chatSettingsProvider).value?.showThreadRepliesInTimeline,
-      isFalse,
+      isTrue,
     );
 
     await tester.tap(find.byType(ChatSettingsButton));
     await tester.pumpAndSettle();
-    expect(find.text(l10n.chatThreadsShowInTimeline), findsOneWidget);
+    expect(find.byType(CheckedPopupMenuItem<String>), findsOneWidget);
     expect(find.text(l10n.chatThreadRepliesShowInTimeline), findsOneWidget);
 
-    final summaryMenuFinder = find.ancestor(
-      of: find.text(l10n.chatThreadsShowInTimeline),
-      matching: find.byType(CheckedPopupMenuItem<String>),
-    );
-    final summaryItem = tester.widget<CheckedPopupMenuItem<String>>(
-      summaryMenuFinder,
-    );
-    expect(summaryItem.checked, isTrue);
     final repliesMenuFinder = find.ancestor(
       of: find.text(l10n.chatThreadRepliesShowInTimeline),
       matching: find.byType(CheckedPopupMenuItem<String>),
@@ -213,14 +201,10 @@ void main() {
     final repliesItem = tester.widget<CheckedPopupMenuItem<String>>(
       repliesMenuFinder,
     );
-    expect(repliesItem.checked, isFalse);
+    expect(repliesItem.checked, isTrue);
 
-    await tester.tap(summaryMenuFinder);
+    await tester.tap(repliesMenuFinder);
     await tester.pumpAndSettle();
-    expect(
-      container.read(chatSettingsProvider).value?.showThreadsInTimeline,
-      isFalse,
-    );
     expect(
       container.read(chatSettingsProvider).value?.showThreadRepliesInTimeline,
       isFalse,
@@ -228,6 +212,14 @@ void main() {
 
     await tester.tap(find.byType(ChatSettingsButton));
     await tester.pumpAndSettle();
+    final offItem = tester.widget<CheckedPopupMenuItem<String>>(
+      find.ancestor(
+        of: find.text(l10n.chatThreadRepliesShowInTimeline),
+        matching: find.byType(CheckedPopupMenuItem<String>),
+      ),
+    );
+    expect(offItem.checked, isFalse);
+
     await tester.tap(
       find.ancestor(
         of: find.text(l10n.chatThreadRepliesShowInTimeline),
@@ -235,10 +227,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      container.read(chatSettingsProvider).value?.showThreadsInTimeline,
-      isFalse,
-    );
     expect(
       container.read(chatSettingsProvider).value?.showThreadRepliesInTimeline,
       isTrue,

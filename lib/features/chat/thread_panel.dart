@@ -110,7 +110,11 @@ class ThreadPanel extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
             child: Row(
               children: [
-                Icon(Icons.forum_outlined, size: 18, color: colors.info),
+                Icon(
+                  Icons.forum_outlined,
+                  size: 18,
+                  color: colors.accentBright,
+                ),
                 const SizedBox(width: 8),
                 Expanded(child: Text(l10n.chatThreads, style: text.header)),
                 IconButton(

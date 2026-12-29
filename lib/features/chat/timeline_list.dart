@@ -80,28 +80,20 @@ class TimelineListState extends ConsumerState<TimelineList> {
     final text = context.appText;
 
     final async = ref.watch(timelineProvider(widget.roomId));
-    final showThreadSummary = ref.watch(
-      chatSettingsProvider.select(
-        (s) => s.value?.showThreadsInTimeline ?? true,
-      ),
-    );
     final showThreadReplies = ref.watch(
       chatSettingsProvider.select(
-        (s) => s.value?.showThreadRepliesInTimeline ?? false,
+        (s) => s.value?.showThreadRepliesInTimeline ?? true,
       ),
     );
-    final threadSummaries = showThreadSummary
-        ? ref.watch(
-            threadListProvider(widget.roomId).select((s) => s.value?.items),
-          )
-        : null;
+    final threadSummaries = ref.watch(
+      threadListProvider(widget.roomId).select((s) => s.value?.items),
+    );
     final summaryByRoot = threadSummaries == null || threadSummaries.isEmpty
         ? const <String, ThreadSummary>{}
         : {for (final s in threadSummaries) s.rootEventId: s};
     return switch (async) {
       AsyncData(:final value) => _buildList(
         value,
-        showThreadSummary: showThreadSummary,
         showThreadReplies: showThreadReplies,
         summaryByRoot: summaryByRoot,
       ),
@@ -117,7 +109,6 @@ class TimelineListState extends ConsumerState<TimelineList> {
 
   Widget _buildList(
     TimelineData data, {
-    required bool showThreadSummary,
     required bool showThreadReplies,
     required Map<String, ThreadSummary> summaryByRoot,
   }) {
@@ -195,7 +186,6 @@ class TimelineListState extends ConsumerState<TimelineList> {
                     isGroupStart: isGroupStart,
                     threadReplies: threads[item.value.eventId] ?? const [],
                     threadSummary: summaryByRoot[item.value.eventId],
-                    showThreadSummary: showThreadSummary,
                     onOpenThread: () => ref
                         .read(navProvider.notifier)
                         .openThread(
