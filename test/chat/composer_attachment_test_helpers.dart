@@ -13,6 +13,7 @@ import 'package:mocktail/mocktail.dart';
 // ignore: depend_on_referenced_packages
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:sardry/app/app.dart';
+import 'package:sardry/app/theme.dart';
 import 'package:sardry/features/chat/composer.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 
@@ -179,10 +180,12 @@ Widget buildComposerApp(
   ProviderContainer container,
   MockRoom room, {
   Key? composerKey,
+  AppPalette? palette,
 }) {
   return UncontrolledProviderScope(
     container: container,
     child: MaterialApp(
+      theme: palette != null ? buildAppTheme(palette) : null,
       scaffoldMessengerKey: rootMessengerKey,
       locale: const Locale('ja'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,

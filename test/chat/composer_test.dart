@@ -10,14 +10,32 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/app.dart';
+import 'package:sardry/app/theme.dart';
+import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/attachment_preprocessor.dart';
+import 'package:sardry/features/chat/composer.dart';
 import 'package:sardry/features/chat/composer_state.dart';
 import 'package:sardry/features/chat/composer_ui_state.dart';
 import 'package:sardry/features/chat/mention_list.dart';
 import 'package:sardry/features/chat/pending_attachment_strip.dart';
+import 'package:sardry/features/chat/thread_panel.dart';
+import 'package:sardry/features/chat/timeline_controller.dart';
+import 'package:sardry/features/chat/timeline_view.dart';
+import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'composer_attachment_test_helpers.dart';
+
+class _MockTimeline extends Mock implements Timeline {}
+
+class _FixedTimelineNotifier extends TimelineNotifier {
+  _FixedTimelineNotifier(super.roomId, this._initial);
+
+  final TimelineData _initial;
+
+  @override
+  Future<TimelineData> build() async => _initial;
+}
 
 void main() {
   setUpAll(registerComposerTestFallbacks);
@@ -922,5 +940,105 @@ void main() {
         returnsNormally,
       );
     });
+  });
+
+  group('背景色と外側余白', () {
+    testWidgets('ライトテーマおよびダークテーマで入力枠の背景色が palette.card になる', (tester) async {
+      for (final palette in [
+        AppBuiltinThemes.purple.light,
+        AppBuiltinThemes.purple.dark,
+      ]) {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        await tester.pumpWidget(
+          buildComposerApp(container, room, palette: palette),
+        );
+        await tester.pumpAndSettle();
+
+        final box = tester.widget<Container>(
+          find.byKey(const Key('composer.box')),
+        );
+        final decoration = box.decoration! as BoxDecoration;
+        expect(decoration.color, palette.card);
+        expect(decoration.color, isNot(palette.input));
+        expect(decoration.border, Border.all(color: palette.border));
+      }
+    });
+
+    testWidgets(
+      'メインタイムライン・ボイスチャット・スレッドのすべてで外側余白が Composer.outerPadding に統一されている',
+      (tester) async {
+        const roomId = '!room:example.org';
+        const rootId = r'$root1';
+        final timeline = _MockTimeline();
+        when(() => timeline.events).thenReturn(const []);
+        when(() => timeline.room).thenReturn(room);
+        when(() => timeline.canRequestHistory).thenReturn(false);
+        when(() => timeline.aggregatedEvents).thenReturn(const {});
+        when(() => timeline.getEventById(const EventId(rootId)))
+            .thenAnswer((_) async => null);
+        when(() => harness.client.getRoomById(const RoomId(roomId)))
+            .thenReturn(room);
+        when(() => room.membership).thenReturn(Membership.join);
+        when(() => room.topic).thenReturn('');
+        when(() => room.getState(any())).thenReturn(null);
+        when(() => room.getState(any(), any())).thenReturn(null);
+
+        Future<void> expectOuterPadding(Widget child) async {
+          final container = ProviderContainer(
+            overrides: [
+              clientProvider.overrideWithValue(harness.client),
+              syncTickProvider.overrideWith((ref) => const Stream<int>.empty()),
+              timelineProvider(roomId).overrideWith(
+                () => _FixedTimelineNotifier(
+                  roomId,
+                  TimelineData(timeline: timeline, version: 1),
+                ),
+              ),
+              threadHistoryProvider((roomId: roomId, rootId: rootId))
+                  .overrideWith((ref) async => const []),
+            ],
+          );
+          addTearDown(container.dispose);
+
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: container,
+              child: MaterialApp(
+                theme: buildAppTheme(AppBuiltinThemes.purple.dark),
+                locale: const Locale('ja'),
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                supportedLocales: AppLocalizations.supportedLocales,
+                home: Scaffold(body: child),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final padding = tester.widget<Padding>(
+            find
+                .ancestor(
+                  of: find.byType(Composer),
+                  matching: find.byType(Padding),
+                )
+                .first,
+          );
+          expect(padding.padding, Composer.outerPadding);
+          expect(padding.padding, const EdgeInsets.all(10));
+
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.pump();
+        }
+
+        await expectOuterPadding(const ChatView(roomId: roomId));
+        await expectOuterPadding(
+          const ChatView(roomId: roomId, sidePane: true),
+        );
+        await expectOuterPadding(
+          const ThreadPanel(roomId: roomId, rootId: rootId),
+        );
+      },
+    );
   });
 }

@@ -101,9 +101,7 @@ class ChatView extends ConsumerWidget {
             ),
           ),
           Padding(
-            padding: sidePane
-                ? const EdgeInsets.fromLTRB(10, 6, 10, 10)
-                : const EdgeInsets.fromLTRB(14, 6, 14, 14),
+            padding: Composer.outerPadding,
             child: Consumer(
               builder: (context, ref, _) {
                 ref.watch(syncTickProvider);

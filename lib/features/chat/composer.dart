@@ -60,6 +60,9 @@ class Composer extends ConsumerStatefulWidget {
   final String? Function()? threadLastEventId;
   final String? hint;
 
+  /// メインタイムライン・スレッド・ボイスチャットで共通のコンポーザ外側余白。
+  static const EdgeInsets outerPadding = EdgeInsets.all(10);
+
   @override
   ConsumerState<Composer> createState() => _ComposerState();
 }
@@ -234,8 +237,9 @@ class _ComposerState extends ConsumerState<Composer> {
         l10n.chatComposerHint(widget.room.getLocalizedDisplayname());
 
     final box = Container(
+      key: const Key('composer.box'),
       decoration: BoxDecoration(
-        color: colors.input,
+        color: colors.card,
         borderRadius: MvRadius.brXl,
         border: Border.all(
           color: ui.dragging ? colors.accentBright : colors.border,
