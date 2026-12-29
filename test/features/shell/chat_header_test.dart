@@ -1,6 +1,7 @@
 // チャットヘッダーのボタン表示に関するウィジェットテスト。
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -8,24 +9,41 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
 import 'package:sardry/app/responsive.dart';
 import 'package:sardry/app/theme.dart';
+import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/chat_header.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
 import 'package:sardry/features/chat/chat_settings_button.dart';
 import 'package:sardry/features/chat/members_toggle.dart';
 import 'package:sardry/features/chat/threads_toggle.dart';
+import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/features/voice/voice_providers.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+class _MockClient extends Mock implements Client {}
+
 class _MockRoom extends Mock implements Room {}
+
+const _roomId = '!room:example.org';
 
 _MockRoom _room() {
   final room = _MockRoom();
+  when(() => room.id).thenReturn(const RoomId(_roomId));
   when(() => room.isDirectChat).thenReturn(false);
+  when(() => room.membership).thenReturn(Membership.join);
   when(() => room.getLocalizedDisplayname()).thenReturn('general');
   when(() => room.topic).thenReturn('');
   when(() => room.encrypted).thenReturn(false);
   when(() => room.getState(EventTypes.RoomCreate)).thenReturn(null);
+  when(() => room.leave()).thenAnswer((_) async {});
   return room;
+}
+
+_MockClient _client({List<Room> rooms = const []}) {
+  final client = _MockClient();
+  when(() => client.rooms).thenReturn(rooms);
+  when(() => client.getRoomById(any())).thenReturn(null);
+  return client;
 }
 
 Future<ProviderContainer> _pumpChatHeader(
@@ -35,9 +53,17 @@ Future<ProviderContainer> _pumpChatHeader(
   bool showRightPanel = true,
   bool isDesktop = true,
   VoidCallback? onOpenMembers,
+  Client? client,
+  VoiceCallState callState = const VoiceCallState(),
+  List<Override> overrides = const [],
 }) async {
   final container = ProviderContainer(
-    overrides: [isDesktopPlatformProvider.overrideWithValue(isDesktop)],
+    overrides: [
+      isDesktopPlatformProvider.overrideWithValue(isDesktop),
+      clientProvider.overrideWithValue(client ?? _client()),
+      voiceCallStateProvider.overrideWithValue(AsyncData(callState)),
+      ...overrides,
+    ],
   );
   addTearDown(container.dispose);
   if (!showRightPanel) {
@@ -70,6 +96,10 @@ Future<ProviderContainer> _pumpChatHeader(
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
 
+  setUpAll(() {
+    registerFallbackValue(const RoomId(_roomId));
+  });
+
   setUp(() {
     SharedPreferences.setMockInitialValues({});
   });
@@ -97,7 +127,7 @@ void main() {
     expect(find.byType(ChatSettingsButton), findsOneWidget);
     expect(find.byTooltip(l10n.chatThreads), findsOneWidget);
     expect(find.byTooltip(l10n.chatMembers), findsOneWidget);
-    expect(find.byTooltip(l10n.chatDisplaySettings), findsOneWidget);
+    expect(find.byTooltip(l10n.roomSettings), findsOneWidget);
     expectRightButtonsInHeader(tester);
 
     final membersRect = tester.getRect(find.byType(MembersToggle));
@@ -149,7 +179,7 @@ void main() {
     expect(find.byType(ThreadsToggle), findsOneWidget);
     expect(find.byType(ChatSettingsButton), findsOneWidget);
     expect(find.byTooltip(l10n.chatThreads), findsOneWidget);
-    expect(find.byTooltip(l10n.chatDisplaySettings), findsOneWidget);
+    expect(find.byTooltip(l10n.roomSettings), findsOneWidget);
     expectRightButtonsInHeader(tester);
   });
 
@@ -193,6 +223,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(CheckedPopupMenuItem<String>), findsOneWidget);
     expect(find.text(l10n.chatThreadRepliesShowInTimeline), findsOneWidget);
+    expect(find.text(l10n.roomLeave), findsOneWidget);
 
     final repliesMenuFinder = find.ancestor(
       of: find.text(l10n.chatThreadRepliesShowInTimeline),
@@ -231,5 +262,81 @@ void main() {
       container.read(chatSettingsProvider).value?.showThreadRepliesInTimeline,
       isTrue,
     );
+  });
+
+  group('ルーム退出', () {
+    Future<void> openLeaveDialog(WidgetTester tester) async {
+      await tester.tap(find.byType(ChatSettingsButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.roomLeave));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('確認ダイアログでキャンセルすると退出しない', (tester) async {
+      final room = _room();
+      final container = await _pumpChatHeader(
+        tester,
+        room: room,
+        size: const Size(1200, 700),
+      );
+      container
+          .read(navProvider.notifier)
+          .openRoom(_roomId, spaceId: '!space:example.org');
+      await tester.pump();
+
+      await openLeaveDialog(tester);
+      expect(find.text(l10n.roomLeaveConfirmTitle), findsOneWidget);
+      expect(find.text(l10n.roomLeaveConfirmBody('general')), findsOneWidget);
+
+      await tester.tap(find.text(l10n.commonCancel));
+      await tester.pumpAndSettle();
+
+      verifyNever(() => room.leave());
+      expect(container.read(navProvider).roomId, _roomId);
+    });
+
+    testWidgets('確認ダイアログで退出するとルームから退出して選択を外す', (tester) async {
+      final room = _room();
+      final container = await _pumpChatHeader(
+        tester,
+        room: room,
+        size: const Size(1200, 700),
+      );
+      container
+          .read(navProvider.notifier)
+          .openRoom(_roomId, spaceId: '!space:example.org');
+      await tester.pump();
+
+      await openLeaveDialog(tester);
+      await tester.tap(find.text(l10n.roomLeaveAction));
+      await tester.pumpAndSettle();
+
+      verify(() => room.leave()).called(1);
+      expect(container.read(navProvider).roomId, isNull);
+      expect(container.read(navProvider).spaceId, '!space:example.org');
+    });
+
+    testWidgets('退出に失敗するとエラーを表示し選択を維持する', (tester) async {
+      final room = _room();
+      when(() => room.leave())
+          .thenAnswer((_) async => throw Exception('failed'));
+      final container = await _pumpChatHeader(
+        tester,
+        room: room,
+        size: const Size(1200, 700),
+      );
+      container
+          .read(navProvider.notifier)
+          .openRoom(_roomId, spaceId: '!space:example.org');
+      await tester.pump();
+
+      await openLeaveDialog(tester);
+      await tester.tap(find.text(l10n.roomLeaveAction));
+      await tester.pumpAndSettle();
+
+      verify(() => room.leave()).called(1);
+      expect(find.text(l10n.roomLeaveFailed), findsOneWidget);
+      expect(container.read(navProvider).roomId, _roomId);
+    });
   });
 }

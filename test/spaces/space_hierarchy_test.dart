@@ -30,6 +30,7 @@ void main() {
   late _MockClient client;
   late CachedStreamController<({String roomId, StrippedStateEvent state})>
   roomStateController;
+  late CachedStreamController<SyncUpdate> syncController;
 
   setUpAll(() {
     registerFallbackValue(const RoomId('!fallback:example.org'));
@@ -39,12 +40,15 @@ void main() {
   setUp(() {
     client = _MockClient();
     roomStateController = CachedStreamController();
+    syncController = CachedStreamController();
     when(() => client.onRoomState).thenReturn(roomStateController);
+    when(() => client.onSync).thenReturn(syncController);
     when(() => client.getRoomById(any())).thenReturn(null);
   });
 
   tearDown(() async {
     await roomStateController.close();
+    await syncController.close();
   });
 
   void stubPages(Map<String?, GetSpaceHierarchyResponse> pages) {

@@ -1,7 +1,10 @@
 // サイドバーのテキストルーム・ボイスルームの行。
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:matrix/matrix.dart';
 
 import '../../app/l10n.dart';
 import '../../app/navigation.dart';
@@ -9,6 +12,7 @@ import '../../app/theme.dart';
 import '../../app/ui_action.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/client_manager.dart';
+import '../spaces/room_leave_action.dart';
 import '../spaces/space_actions.dart';
 import '../spaces/space_tree.dart';
 import '../voice/voice_models.dart';
@@ -85,6 +89,17 @@ class TextRoomTile extends ConsumerWidget {
         if (!await _openOrJoin(context, ref, entry)) return;
         onNavigate?.call();
       },
+      onContextMenu: entry.joined
+          ? (position) {
+              final room = ref
+                  .read(clientProvider)
+                  .getRoomById(RoomId(entry.roomId));
+              if (room == null || room.membership != Membership.join) return;
+              unawaited(
+                showRoomContextMenu(context, room: room, position: position),
+              );
+            }
+          : null,
       leading: Text(
         '#',
         style: TextStyle(
@@ -145,6 +160,17 @@ class VoiceRoomTile extends ConsumerWidget {
         }
         onNavigate?.call();
       },
+      onContextMenu: entry.joined
+          ? (position) {
+              final room = ref
+                  .read(clientProvider)
+                  .getRoomById(RoomId(entry.roomId));
+              if (room == null || room.membership != Membership.join) return;
+              unawaited(
+                showRoomContextMenu(context, room: room, position: position),
+              );
+            }
+          : null,
       leading: Icon(
         Icons.volume_up_outlined,
         size: 17,

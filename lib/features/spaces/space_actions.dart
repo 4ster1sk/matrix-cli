@@ -13,6 +13,7 @@ import 'space_hierarchy_cache.dart';
 import 'space_tree.dart';
 
 export 'space_dialogs.dart';
+export 'space_hierarchy_leave.dart';
 
 /// ルームを作成し、スペースの子として登録する。
 /// ボイスルームは Element の「ビデオルーム」と同じルームタイプにする。
@@ -368,6 +369,49 @@ final spaceHierarchyProvider = FutureProvider.autoDispose
           }
         });
 
+        final syncSub = client.onSync.stream.listen((sync) {
+          if (disposed || !ref.mounted) return;
+          final left = sync.rooms?.leave;
+          if (left == null || left.isEmpty) return;
+          var affectsSpace = left.containsKey(spaceId);
+          if (!affectsSpace) {
+            final spaceRoom = client.getRoomById(RoomId(spaceId));
+            if (spaceRoom != null) {
+              for (final child in spaceRoom.spaceChildren) {
+                final childId = child.roomId;
+                if (childId == null || childId.isEmpty) continue;
+                if (left.containsKey(childId)) {
+                  affectsSpace = true;
+                  break;
+                }
+                final childRoom = client.getRoomById(RoomId(childId));
+                if (childRoom != null &&
+                    childRoom.spaceChildren.any(
+                      (g) => g.roomId != null && left.containsKey(g.roomId),
+                    )) {
+                  affectsSpace = true;
+                  break;
+                }
+              }
+            }
+          }
+          if (!affectsSpace) {
+            final cached = ref.read(spaceHierarchyCacheProvider)[spaceId];
+            if (cached != null) {
+              affectsSpace = left.keys.any((id) {
+                if (cached.containsKey(id)) return true;
+                return cached.values.any(
+                  (info) =>
+                      info.isSpace && info.children.any((c) => c.roomId == id),
+                );
+              });
+            }
+          }
+          if (affectsSpace) {
+            scheduleRefresh();
+          }
+        });
+
         Timer? timer;
         if (interval > Duration.zero) {
           timer = Timer.periodic(interval, (_) {
@@ -382,6 +426,7 @@ final spaceHierarchyProvider = FutureProvider.autoDispose
           timer?.cancel();
           refreshTimer?.cancel();
           unawaited(stateSub.cancel());
+          unawaited(syncSub.cancel());
         });
 
         final cache = ref.read(spaceHierarchyCacheProvider.notifier);

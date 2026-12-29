@@ -447,6 +447,39 @@ class NavController extends Notifier<NavState> {
     showVoiceChatPane: false,
     showThreadList: false,
   );
+
+  /// ルームから退出したときの画面状態と履歴を更新する。
+  ///
+  /// [roomId] を最後に開いていたスペースの履歴を消し、現在そのルームを
+  /// 開いていれば選択を外す。別ルームを開いている場合は表示状態を維持する。
+  void onRoomLeft(String roomId) {
+    final removedSpaceKeys = {
+      for (final entry in state.lastRoomBySpace.entries)
+        if (entry.value == roomId) entry.key,
+    };
+    final lastRoomBySpace = Map<String, String>.of(state.lastRoomBySpace)
+      ..removeWhere((_, value) => value == roomId);
+    final lastViewBySpace = Map<String, MainView>.of(state.lastViewBySpace)
+      ..removeWhere((key, _) => removedSpaceKeys.contains(key));
+
+    if (state.roomId == roomId) {
+      state = state.copyWith(
+        roomId: null,
+        mainView: MainView.chat,
+        threadRootId: null,
+        rightPanel: RightPanel.members,
+        showVoiceChatPane: false,
+        showThreadList: false,
+        lastRoomBySpace: lastRoomBySpace,
+        lastViewBySpace: lastViewBySpace,
+      );
+    } else {
+      state = state.copyWith(
+        lastRoomBySpace: lastRoomBySpace,
+        lastViewBySpace: lastViewBySpace,
+      );
+    }
+  }
 }
 
 /// 画面位置の保存先。NavController とログアウト処理で同じインスタンスを共有する。

@@ -14,6 +14,7 @@ class SidebarTile extends StatelessWidget {
     required this.title,
     this.trailing = const [],
     this.unreadDot = false,
+    this.onContextMenu,
   });
 
   final bool selected;
@@ -22,12 +23,13 @@ class SidebarTile extends StatelessWidget {
   final Widget title;
   final List<Widget> trailing;
   final bool unreadDot;
+  final void Function(Offset globalPosition)? onContextMenu;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
 
-    return Padding(
+    final tile = Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: Material(
         color: selected
@@ -76,6 +78,14 @@ class SidebarTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+    final onContextMenu = this.onContextMenu;
+    if (onContextMenu == null) return tile;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onSecondaryTapDown: (details) => onContextMenu(details.globalPosition),
+      onLongPressStart: (details) => onContextMenu(details.globalPosition),
+      child: tile,
     );
   }
 }

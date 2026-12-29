@@ -128,6 +128,7 @@ void main() {
     when(() => room.hasNewMessages).thenReturn(false);
     when(() => room.notificationCount).thenReturn(0);
     when(() => room.isDirectChat).thenReturn(false);
+    when(() => room.membership).thenReturn(Membership.join);
     when(() => room.highlightCount).thenReturn(0);
     when(() => client.getRoomById(const RoomId(roomId))).thenReturn(room);
 

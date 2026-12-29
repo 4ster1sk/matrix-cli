@@ -173,6 +173,7 @@ void main() {
   late StreamController<VoiceCallState> callStates;
   late CachedStreamController<({String roomId, StrippedStateEvent state})>
   roomStateController;
+  late CachedStreamController<SyncUpdate> syncController;
 
   setUpAll(() {
     registerFallbackValue(const RoomId(roomId));
@@ -190,6 +191,7 @@ void main() {
     syncTicks = StreamController<int>.broadcast();
     callStates = StreamController<VoiceCallState>.broadcast();
     roomStateController = CachedStreamController();
+    syncController = CachedStreamController();
 
     when(() => room.id).thenReturn(const RoomId(roomId));
     when(() => room.getLocalizedDisplayname()).thenReturn('旧ルーム');
@@ -198,6 +200,7 @@ void main() {
       return id == const RoomId(roomId) ? room : null;
     });
     when(() => client.onRoomState).thenReturn(roomStateController);
+    when(() => client.onSync).thenReturn(syncController);
     when(() => voiceController.state).thenReturn(const VoiceCallState());
   });
 
@@ -205,6 +208,7 @@ void main() {
     await syncTicks.close();
     await callStates.close();
     await roomStateController.close();
+    await syncController.close();
   });
 
   Future<void> pumpIntegration(

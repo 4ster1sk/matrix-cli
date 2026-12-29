@@ -336,6 +336,81 @@ void main() {
     });
   });
 
+  group('NavController.onRoomLeft', () {
+    late ProviderContainer container;
+
+    setUp(() {
+      container = ProviderContainer();
+      addTearDown(container.dispose);
+    });
+
+    test('現在開いているルームを退出すると選択・パネル・履歴をリセットする', () async {
+      final nav = container.read(navProvider.notifier);
+      nav.openRoom(
+        '!room:example.org',
+        view: MainView.voice,
+        spaceId: '!space-a:example.org',
+      );
+      nav.openRoom(
+        '!other:example.org',
+        view: MainView.chat,
+        spaceId: '!space-c:example.org',
+      );
+      nav.openRoom(
+        '!room:example.org',
+        view: MainView.voice,
+        spaceId: '!space-b:example.org',
+      );
+      nav.openThread(r'$root');
+      nav.toggleThreadList();
+      expect(container.read(navProvider).showVoiceChatPane, isTrue);
+      expect(container.read(navProvider).showThreadList, isTrue);
+
+      nav.onRoomLeft('!room:example.org');
+
+      final state = container.read(navProvider);
+      expect(state.roomId, isNull);
+      expect(state.mainView, MainView.chat);
+      expect(state.threadRootId, isNull);
+      expect(state.rightPanel, RightPanel.members);
+      expect(state.showVoiceChatPane, isFalse);
+      expect(state.showThreadList, isFalse);
+      expect(state.lastRoomBySpace, {
+        '!space-c:example.org': '!other:example.org',
+      });
+      expect(state.lastViewBySpace, {'!space-c:example.org': MainView.chat});
+      await container.read(navLocationStoreProvider).idle;
+    });
+
+    test('別ルームを退出しても現在の表示状態を維持し履歴だけ消す', () async {
+      final nav = container.read(navProvider.notifier);
+      nav.openRoom('!room-a:example.org', spaceId: '!space-a:example.org');
+      nav.openRoom(
+        '!room-b:example.org',
+        view: MainView.voice,
+        spaceId: '!space-b:example.org',
+      );
+      nav.openThread(r'$root');
+      nav.toggleThreadList();
+
+      nav.onRoomLeft('!room-a:example.org');
+
+      final state = container.read(navProvider);
+      expect(state.spaceId, '!space-b:example.org');
+      expect(state.roomId, '!room-b:example.org');
+      expect(state.mainView, MainView.voice);
+      expect(state.threadRootId, r'$root');
+      expect(state.rightPanel, RightPanel.thread);
+      expect(state.showVoiceChatPane, isTrue);
+      expect(state.showThreadList, isTrue);
+      expect(state.lastRoomBySpace, {
+        '!space-b:example.org': '!room-b:example.org',
+      });
+      expect(state.lastViewBySpace, {'!space-b:example.org': MainView.voice});
+      await container.read(navLocationStoreProvider).idle;
+    });
+  });
+
   group('resolveStartupNavLocation', () {
     test('参加中のスペースとルームはそのまま復元する', () {
       final space = _room('!space:example.org', isSpace: true);

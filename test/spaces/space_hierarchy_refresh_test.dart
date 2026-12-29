@@ -78,6 +78,7 @@ void main() {
   late _MockClient client;
   late CachedStreamController<({String roomId, StrippedStateEvent state})>
   roomStateController;
+  late CachedStreamController<SyncUpdate> syncController;
 
   setUpAll(() {
     registerFallbackValue(const RoomId(_spaceId));
@@ -87,7 +88,9 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     client = _MockClient();
     roomStateController = CachedStreamController();
+    syncController = CachedStreamController();
     when(() => client.onRoomState).thenReturn(roomStateController);
+    when(() => client.onSync).thenReturn(syncController);
     when(() => client.getRoomById(any())).thenReturn(null);
   });
 
@@ -115,6 +118,7 @@ void main() {
 
   tearDown(() async {
     await roomStateController.close();
+    await syncController.close();
   });
 
   test('定期更新で未参加ルーム名の変更が自動反映される', () async {
@@ -240,6 +244,128 @@ void main() {
           ?.name,
       '名前3',
     );
+  });
+
+  test('onSync の rooms.leave で対象スペース配下の退出を検知し無関係ルームは無視する', () async {
+    const grandChildId = '!grandchild:example.org';
+    final spaceRoom = _mockSpaceRoom(_spaceId, [
+      _spaceChild(_unjoinedRoomId),
+      _spaceChild(_childSpaceId),
+    ]);
+    final childSpace = _mockSpaceRoom(_childSpaceId, [
+      _spaceChild(grandChildId),
+    ]);
+    when(() => client.getRoomById(const RoomId(_spaceId)))
+        .thenReturn(spaceRoom);
+    when(() => client.getRoomById(const RoomId(_childSpaceId)))
+        .thenReturn(childSpace);
+
+    var callCount = 0;
+    when(
+      () => client.getSpaceHierarchy(
+        const RoomId(_spaceId),
+        maxDepth: any(named: 'maxDepth'),
+        limit: any(named: 'limit'),
+      ),
+    ).thenAnswer((_) async {
+      callCount++;
+      return _hierarchyResponse([_chunk(_unjoinedRoomId, '名前$callCount')]);
+    });
+
+    final container = ProviderContainer(
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        spaceHierarchyRefreshIntervalProvider.overrideWithValue(Duration.zero),
+        spaceHierarchyRefreshDebounceProvider.overrideWithValue(_testDebounce),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final sub = container.listen(spaceHierarchyProvider(_spaceId), (_, _) {});
+    addTearDown(sub.close);
+
+    expect(
+      (await container.read(
+        spaceHierarchyProvider(_spaceId).future,
+      ))[_unjoinedRoomId]?.name,
+      '名前1',
+    );
+
+    syncController.add(
+      SyncUpdate(
+        nextBatch: 's1',
+        rooms: RoomsUpdate(leave: {_unrelatedRoomId: LeftRoomUpdate()}),
+      ),
+    );
+    await _waitForDebounce();
+    expect(callCount, 1);
+
+    syncController.add(
+      SyncUpdate(
+        nextBatch: 's2',
+        rooms: RoomsUpdate(leave: {_unjoinedRoomId: LeftRoomUpdate()}),
+      ),
+    );
+    await waitForRoomName(container, '名前2');
+    expect(callCount, 2);
+
+    syncController.add(
+      SyncUpdate(
+        nextBatch: 's3',
+        rooms: RoomsUpdate(leave: {grandChildId: LeftRoomUpdate()}),
+      ),
+    );
+    await waitForRoomName(container, '名前3');
+    await _waitForDebounce();
+    expect(callCount, 3);
+  });
+
+  test('onSync の rooms.leave でキャッシュ済み階層の退出を検知する', () async {
+    var callCount = 0;
+    when(
+      () => client.getSpaceHierarchy(
+        const RoomId(_spaceId),
+        maxDepth: any(named: 'maxDepth'),
+        limit: any(named: 'limit'),
+      ),
+    ).thenAnswer((_) async {
+      callCount++;
+      return _hierarchyResponse([_chunk(_unjoinedRoomId, '名前$callCount')]);
+    });
+
+    final container = ProviderContainer(
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        spaceHierarchyRefreshIntervalProvider.overrideWithValue(Duration.zero),
+        spaceHierarchyRefreshDebounceProvider.overrideWithValue(_testDebounce),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final sub = container.listen(spaceHierarchyProvider(_spaceId), (_, _) {});
+    addTearDown(sub.close);
+
+    expect(
+      (await container.read(
+        spaceHierarchyProvider(_spaceId).future,
+      ))[_unjoinedRoomId]?.name,
+      '名前1',
+    );
+    expect(
+      container
+          .read(spaceHierarchyCacheProvider)[_spaceId]
+          ?.containsKey(_unjoinedRoomId),
+      isTrue,
+    );
+
+    syncController.add(
+      SyncUpdate(
+        nextBatch: 's1',
+        rooms: RoomsUpdate(leave: {_unjoinedRoomId: LeftRoomUpdate()}),
+      ),
+    );
+    await waitForRoomName(container, '名前2');
+    expect(callCount, 2);
   });
 
   test('デバウンス時間内に m.space.child が連続受信しても再取得は 1 回に合流する', () async {

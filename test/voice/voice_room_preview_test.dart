@@ -9,6 +9,8 @@ import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
 import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/chat/chat_settings_button.dart';
+import 'package:sardry/features/chat/members_toggle.dart';
 import 'package:sardry/features/shell/room_sidebar.dart';
 import 'package:sardry/features/spaces/space_tree.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
@@ -75,7 +77,10 @@ void main() {
     when(() => room.highlightCount).thenReturn(0);
     // 未参加ルーム（参加処理の前にメンバーシップを確認する）。
     when(() => room.membership).thenReturn(Membership.leave);
+    when(() => room.leave()).thenAnswer((_) async {});
 
+    when(() => client.rooms).thenReturn(const []);
+    when(() => client.getRoomById(any())).thenReturn(null);
     when(() => client.getRoomById(const RoomId(roomId))).thenReturn(room);
     when(() => client.joinRoom(any(), via: any(named: 'via')))
         .thenAnswer((_) async => const RoomId(roomId));
@@ -368,6 +373,48 @@ void main() {
   });
 
   group('VoiceRoomView プレビュー', () {
+    testWidgets('ヘッダー右上の設定ボタンからルームから退出できる', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      when(() => room.membership).thenReturn(Membership.join);
+      await pumpVoiceView(
+        tester,
+        callState: const VoiceCallState(),
+        participants: const [alice],
+      );
+
+      expect(find.byType(ChatSettingsButton), findsOneWidget);
+      expect(find.byTooltip(l10n.roomSettings), findsOneWidget);
+      final membersRect = tester.getRect(find.byType(MembersToggle));
+      final settingsRect = tester.getRect(find.byType(ChatSettingsButton));
+      expect(membersRect.right, lessThan(settingsRect.left));
+
+      await tester.tap(find.byType(ChatSettingsButton));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.roomLeave), findsOneWidget);
+      expect(find.text(l10n.chatThreadRepliesShowInTimeline), findsNothing);
+
+      await tester.tap(find.text(l10n.roomLeave));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.roomLeaveConfirmTitle), findsOneWidget);
+      await tester.tap(find.text(l10n.roomLeaveAction));
+      await tester.pumpAndSettle();
+
+      verify(() => room.leave()).called(1);
+    });
+
+    testWidgets('未参加プレビューでは設定ボタンと退出メニューを表示しない', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('ja'));
+      await pumpVoiceView(
+        tester,
+        callState: const VoiceCallState(),
+        participants: const [alice],
+      );
+
+      expect(find.byType(ChatSettingsButton), findsNothing);
+      expect(find.byTooltip(l10n.roomSettings), findsNothing);
+      expect(find.text(l10n.roomLeave), findsNothing);
+    });
+
     testWidgets('未参加・参加者あり: ユーザー一覧と下部の「通話に参加」ボタンを表示し、プレビュー中は音量メニューを開かない', (
       tester,
     ) async {
@@ -520,6 +567,7 @@ void main() {
     testWidgets(
       'モバイル（compact）UI で下部の「この通話ルームのチャットを開く」は表示されず、ヘッダーのチャットボタンから遷移できる',
       (tester) async {
+        when(() => room.membership).thenReturn(Membership.join);
         final container = await pumpVoiceView(
           tester,
           callState: const VoiceCallState(),
@@ -537,8 +585,12 @@ void main() {
           find.byKey(const Key('voiceRoomView.joinButton')),
           findsOneWidget,
         );
+        expect(find.byType(ChatSettingsButton), findsOneWidget);
+        final chatButton = find.byIcon(Icons.chat_bubble_outline);
+        final settingsRect = tester.getRect(find.byType(ChatSettingsButton));
+        expect(tester.getRect(chatButton).right, lessThan(settingsRect.left));
 
-        await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+        await tester.tap(chatButton);
         await tester.pump();
         expect(container.read(navProvider).mainView, MainView.chat);
       },
