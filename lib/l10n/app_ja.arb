@@ -571,6 +571,10 @@
   "chatRoomNotFound": "ルームが見つかりません",
   "chatCallChat": "通話チャット",
   "chatOpenFullscreen": "チャットを全画面で開く",
+  "chatOpenLinkFailed": "リンクを開けませんでした",
+  "@chatOpenLinkFailed": {
+    "description": "外部リンクを開けなかったときのスナックバー"
+  },
   "chatCloseSidePane": "チャットサイドペインを閉じる",
   "chatCallView": "通話画面",
   "chatThreads": "スレッド",

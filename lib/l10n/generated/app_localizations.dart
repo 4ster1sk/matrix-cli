@@ -1387,6 +1387,12 @@ abstract class AppLocalizations {
   /// **'チャットを全画面で開く'**
   String get chatOpenFullscreen;
 
+  /// 外部リンクを開けなかったときのスナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'リンクを開けませんでした'**
+  String get chatOpenLinkFailed;
+
   /// No description provided for @chatCloseSidePane.
   ///
   /// In ja, this message translates to:
