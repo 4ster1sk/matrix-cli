@@ -73,6 +73,19 @@ class _DesktopShell extends ConsumerWidget {
               final maxVoiceChatWidth = constraints.maxWidth - fixedWidth;
               final canShowVoiceChat =
                   showVoiceChat && maxVoiceChatWidth >= MvSize.voiceChatPaneMin;
+              final threadOpen =
+                  nav.rightPanel == RightPanel.thread &&
+                  nav.threadRootId != null;
+              const threadFixedWidth =
+                  MvSize.spaceRail +
+                  2 +
+                  MvSize.gap +
+                  MvSize.roomSidebar +
+                  MvSize.gap +
+                  MvSize.chatMainMin +
+                  kThreadPaneResizeHandleWidth;
+              final maxThreadPaneWidth =
+                  constraints.maxWidth - threadFixedWidth;
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -87,8 +100,11 @@ class _DesktopShell extends ConsumerWidget {
                     ),
                   ),
                   if (showRight) ...[
-                    const SizedBox(width: MvSize.gap),
-                    RightColumn(roomId: roomId),
+                    if (!threadOpen) const SizedBox(width: MvSize.gap),
+                    RightColumn(
+                      roomId: roomId,
+                      maxAvailableWidth: maxThreadPaneWidth,
+                    ),
                   ] else if (canShowVoiceChat)
                     VoiceChatSidePane(
                       roomId: roomId,

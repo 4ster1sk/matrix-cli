@@ -1267,6 +1267,36 @@ abstract class AppLocalizations {
   /// **'最終更新 {time}'**
   String chatThreadLastUpdated(String time);
 
+  /// スレッド一覧が空のときの案内
+  ///
+  /// In ja, this message translates to:
+  /// **'このルームにはまだスレッドがありません'**
+  String get chatThreadsEmptyAll;
+
+  /// スレッド一覧の読み込み失敗
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッドを読み込めませんでした'**
+  String get chatThreadsLoadFailed;
+
+  /// スレッド一覧の追加読み込み失敗
+  ///
+  /// In ja, this message translates to:
+  /// **'続きを読み込めませんでした'**
+  String get chatThreadsLoadMoreFailed;
+
+  /// スレッド一覧の再試行ボタン
+  ///
+  /// In ja, this message translates to:
+  /// **'再試行'**
+  String get chatThreadsRetry;
+
+  /// 添付ファイルのみのメッセージのプレビュー
+  ///
+  /// In ja, this message translates to:
+  /// **'添付ファイル'**
+  String get chatThreadAttachment;
+
   /// No description provided for @chatMessageRedacted.
   ///
   /// In ja, this message translates to:
@@ -1410,6 +1440,24 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'スレッド'**
   String get chatThreads;
+
+  /// スレッド内の返信メッセージをメインタイムラインにインライン表示するか
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッドの返信をタイムラインに表示'**
+  String get chatThreadRepliesShowInTimeline;
+
+  /// メインタイムラインにインライン表示されたスレッド返信の元スレッドラベル
+  ///
+  /// In ja, this message translates to:
+  /// **'スレッドの返信'**
+  String get chatThreadReplyContext;
+
+  /// チャットの表示設定メニューのボタン
+  ///
+  /// In ja, this message translates to:
+  /// **'表示設定'**
+  String get chatDisplaySettings;
 
   /// No description provided for @chatMembers.
   ///

@@ -863,6 +863,49 @@ void main() {
       expect(state.threadRootId, isNull);
       expect(state.showRightPanel, isTrue);
     });
+
+    test('setThreadPaneWidth は許容範囲へクランプされルーム切替でも維持される', () {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final nav = container.read(navProvider.notifier);
+
+      expect(container.read(navProvider).threadPaneWidth, MvSize.threadPane);
+      nav.setThreadPaneWidth(500);
+      expect(container.read(navProvider).threadPaneWidth, 500.0);
+
+      nav.openRoom(_roomId);
+      expect(container.read(navProvider).threadPaneWidth, 500.0);
+
+      nav.setThreadPaneWidth(100);
+      expect(container.read(navProvider).threadPaneWidth, MvSize.threadPaneMin);
+
+      nav.setThreadPaneWidth(999);
+      expect(container.read(navProvider).threadPaneWidth, MvSize.threadPaneMax);
+    });
+  });
+
+  group('clampThreadPaneWidth', () {
+    test('最小 280〜最大 640 にクランプされ NaN は既定値にフォールバックする', () {
+      expect(clampThreadPaneWidth(100), MvSize.threadPaneMin);
+      expect(clampThreadPaneWidth(900), MvSize.threadPaneMax);
+      expect(clampThreadPaneWidth(420), 420.0);
+      expect(clampThreadPaneWidth(double.nan), MvSize.threadPane);
+      expect(clampThreadPaneWidth(double.infinity), MvSize.threadPaneMax);
+      expect(
+        clampThreadPaneWidth(double.negativeInfinity),
+        MvSize.threadPaneMin,
+      );
+    });
+
+    test('利用可能幅が狭い場合は maxAvailable で上限が制限され最小幅を下回らない', () {
+      expect(clampThreadPaneWidth(500, maxAvailable: 340), 340.0);
+      expect(
+        clampThreadPaneWidth(500, maxAvailable: 200),
+        MvSize.threadPaneMin,
+      );
+      expect(clampThreadPaneWidth(double.nan, maxAvailable: 310), 310.0);
+      expect(clampThreadPaneWidth(420, maxAvailable: double.nan), 420.0);
+    });
   });
 
   group('RoomInfoWidget', () {

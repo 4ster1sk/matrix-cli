@@ -28,6 +28,18 @@ double clampVoiceChatPaneWidth(double width, {double? maxAvailable}) {
   return width.clamp(MvSize.voiceChatPaneMin, upper).toDouble();
 }
 
+/// スレッドパネルの幅を許容範囲（280〜640px）かつ利用可能な最大幅にクランプする。
+double clampThreadPaneWidth(double width, {double? maxAvailable}) {
+  final rawMax = (maxAvailable == null || maxAvailable.isNaN)
+      ? MvSize.threadPaneMax
+      : math.min(MvSize.threadPaneMax, maxAvailable);
+  final upper = math.max(MvSize.threadPaneMin, rawMax);
+  if (width.isNaN) {
+    return MvSize.threadPane.clamp(MvSize.threadPaneMin, upper).toDouble();
+  }
+  return width.clamp(MvSize.threadPaneMin, upper).toDouble();
+}
+
 enum RightPanel { members, thread }
 
 /// メイン領域に何を出すか。
@@ -92,6 +104,8 @@ class NavState with _$NavState {
     this.showRightPanel = true,
     this.showVoiceChatPane = false,
     this.voiceChatPaneWidth = MvSize.voiceChatPane,
+    this.threadPaneWidth = MvSize.threadPane,
+    this.showThreadList = false,
     this.lastRoomBySpace = const {},
     this.lastViewBySpace = const {},
   });
@@ -109,6 +123,12 @@ class NavState with _$NavState {
 
   /// ボイス通話チャットサイドペインの幅（ドラッグで調整可能）。
   final double voiceChatPaneWidth;
+
+  /// スレッドパネルの幅（ドラッグで調整可能）。
+  final double threadPaneWidth;
+
+  /// メイン領域にスレッド一覧を表示しているか。
+  final bool showThreadList;
 
   /// スペースごとに最後に開いていたルーム（スペースを切り替えたときに復元する）。
   final Map<String, String> lastRoomBySpace;
@@ -284,6 +304,8 @@ class NavController extends Notifier<NavState> {
           ? state.showVoiceChatPane
           : false,
       voiceChatPaneWidth: state.voiceChatPaneWidth,
+      threadPaneWidth: state.threadPaneWidth,
+      showThreadList: false,
       lastRoomBySpace: state.lastRoomBySpace,
       lastViewBySpace: state.lastViewBySpace,
     );
@@ -308,6 +330,7 @@ class NavController extends Notifier<NavState> {
           view == MainView.voice && state.mainView == MainView.voice
           ? state.showVoiceChatPane
           : false,
+      showThreadList: false,
       lastRoomBySpace: {...state.lastRoomBySpace, key: roomId},
       lastViewBySpace: {...state.lastViewBySpace, key: view},
     );
@@ -328,11 +351,17 @@ class NavController extends Notifier<NavState> {
           view == MainView.voice && state.mainView == MainView.voice
           ? state.showVoiceChatPane
           : false,
+      showThreadList: view == MainView.voice ? false : state.showThreadList,
       lastViewBySpace: state.roomId == null
           ? state.lastViewBySpace
           : {...state.lastViewBySpace, key: view},
     );
   }
+
+  void toggleThreadList() =>
+      state = state.copyWith(showThreadList: !state.showThreadList);
+
+  void setThreadList(bool show) => state = state.copyWith(showThreadList: show);
 
   void openThread(String rootEventId) => state = state.copyWith(
     threadRootId: rootEventId,
@@ -406,6 +435,9 @@ class NavController extends Notifier<NavState> {
     voiceChatPaneWidth: clampVoiceChatPaneWidth(width),
   );
 
+  void setThreadPaneWidth(double width) =>
+      state = state.copyWith(threadPaneWidth: clampThreadPaneWidth(width));
+
   /// ルームから退出した・ルームが消えたときに選択を外す。
   void clearRoom() => state = state.copyWith(
     roomId: null,
@@ -413,6 +445,7 @@ class NavController extends Notifier<NavState> {
     rightPanel: RightPanel.members,
     // ボイス画面から離れるので、チャットサイドペインの状態も捨てる。
     showVoiceChatPane: false,
+    showThreadList: false,
   );
 }
 

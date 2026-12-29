@@ -16,6 +16,7 @@ import '../voice_error_format.dart';
 import '../voice_models.dart';
 import '../voice_providers.dart';
 import 'voice_battery_optimization_card.dart';
+import 'voice_device_dropdown.dart';
 import 'voice_input_gain_card.dart';
 import 'voice_mode_switch.dart';
 import 'voice_noise_suppression_switch.dart';
@@ -120,51 +121,23 @@ class _VoiceSettingsPageState extends ConsumerState<VoiceSettingsPage>
     final outputs = _devices.where((d) => !d.isInput).toList();
     final wide = MediaQuery.sizeOf(context).width >= 700;
 
-    Widget deviceBox(
-      String title,
-      List<VoiceAudioDevice> list,
-      String? value,
-      ValueChanged<String?> onChanged,
-    ) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: text.dim),
-        const SizedBox(height: 6),
-        DropdownButtonFormField<String?>(
-          initialValue: list.any((d) => d.id == value) ? value : null,
-          isExpanded: true,
-          dropdownColor: colors.cardRaised,
-          items: [
-            DropdownMenuItem(
-              value: null,
-              child: Text(context.l10n.voiceDefaultDevice),
-            ),
-            for (final d in list)
-              DropdownMenuItem(
-                value: d.id,
-                child: Text(d.label, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: onChanged,
-        ),
-      ],
-    );
-
-    final inDev = deviceBox(
-      context.l10n.voiceInputDevice,
-      inputs,
-      settings.inputDeviceId,
-      (v) => unawaited(
+    final inDev = VoiceDeviceDropdown(
+      key: const Key('voiceSettings.inputDevice'),
+      title: context.l10n.voiceInputDevice,
+      devices: inputs,
+      value: settings.inputDeviceId,
+      onChanged: (v) => unawaited(
         _update(
           (s) => s.copyWith(inputDeviceId: v, clearInputDevice: v == null),
         ),
       ),
     );
-    final outDev = deviceBox(
-      context.l10n.voiceOutputDevice,
-      outputs,
-      settings.outputDeviceId,
-      (v) => unawaited(
+    final outDev = VoiceDeviceDropdown(
+      key: const Key('voiceSettings.outputDevice'),
+      title: context.l10n.voiceOutputDevice,
+      devices: outputs,
+      value: settings.outputDeviceId,
+      onChanged: (v) => unawaited(
         _update(
           (s) => s.copyWith(outputDeviceId: v, clearOutputDevice: v == null),
         ),

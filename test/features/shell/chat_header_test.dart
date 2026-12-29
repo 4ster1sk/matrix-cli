@@ -9,7 +9,10 @@ import 'package:sardry/app/navigation.dart';
 import 'package:sardry/app/responsive.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/features/chat/chat_header.dart';
+import 'package:sardry/features/chat/chat_settings.dart';
+import 'package:sardry/features/chat/chat_settings_button.dart';
 import 'package:sardry/features/chat/members_toggle.dart';
+import 'package:sardry/features/chat/threads_toggle.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -71,7 +74,17 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('スレッドボタンを表示しない', (tester) async {
+  void expectRightButtonsInHeader(WidgetTester tester) {
+    final headerRect = tester.getRect(find.byType(ChatHeader));
+    final settingsRect = tester.getRect(find.byType(ChatSettingsButton));
+    final threadsRect = tester.getRect(find.byType(ThreadsToggle));
+    expect(headerRect.contains(settingsRect.center), isTrue);
+    expect(headerRect.contains(threadsRect.center), isTrue);
+    expect(headerRect.right - settingsRect.right, inInclusiveRange(0, 24));
+    expect(threadsRect.right, lessThan(settingsRect.left));
+  }
+
+  testWidgets('デスクトップではスレッド・メンバー・表示設定ボタンを表示する', (tester) async {
     await _pumpChatHeader(
       tester,
       room: _room(),
@@ -79,19 +92,20 @@ void main() {
       showRightPanel: true,
     );
 
-    expect(find.byIcon(Icons.forum_outlined), findsNothing);
-    expect(find.byTooltip(l10n.chatThreads), findsNothing);
+    expect(find.byType(ThreadsToggle), findsOneWidget);
+    expect(find.byType(MembersToggle), findsOneWidget);
+    expect(find.byType(ChatSettingsButton), findsOneWidget);
+    expect(find.byTooltip(l10n.chatThreads), findsOneWidget);
+    expect(find.byTooltip(l10n.chatMembers), findsOneWidget);
+    expect(find.byTooltip(l10n.chatDisplaySettings), findsOneWidget);
+    expectRightButtonsInHeader(tester);
+
+    final membersRect = tester.getRect(find.byType(MembersToggle));
+    final settingsRect = tester.getRect(find.byType(ChatSettingsButton));
+    expect(membersRect.right, lessThan(settingsRect.left));
   });
 
-  void expectMembersToggleAtRightEdge(WidgetTester tester) {
-    expect(find.byType(MembersToggle), findsOneWidget);
-    final headerRect = tester.getRect(find.byType(ChatHeader));
-    final toggleRect = tester.getRect(find.byType(MembersToggle));
-    expect(headerRect.contains(toggleRect.center), isTrue);
-    expect(headerRect.right - toggleRect.right, inInclusiveRange(0, 24));
-  }
-
-  testWidgets('デスクトップで右パネルが閉じているときはメンバーボタンを右端に表示する', (tester) async {
+  testWidgets('デスクトップで右パネルが閉じているときもメンバーボタンを表示する', (tester) async {
     await _pumpChatHeader(
       tester,
       room: _room(),
@@ -99,22 +113,12 @@ void main() {
       showRightPanel: false,
     );
 
-    expectMembersToggleAtRightEdge(tester);
+    expect(find.byType(MembersToggle), findsOneWidget);
     expect(find.byTooltip(l10n.chatMembers), findsOneWidget);
+    expectRightButtonsInHeader(tester);
   });
 
-  testWidgets('デスクトップで右パネルが開いていてもチャットヘッダー右端にメンバーボタンを表示する', (tester) async {
-    await _pumpChatHeader(
-      tester,
-      room: _room(),
-      size: const Size(1200, 700),
-      showRightPanel: true,
-    );
-
-    expectMembersToggleAtRightEdge(tester);
-  });
-
-  testWidgets('デスクトップのコンパクトレイアウトではメンバーボタンを右端に表示しドロワーを開く', (tester) async {
+  testWidgets('デスクトップのコンパクトレイアウトではメンバーボタンでドロワーを開く', (tester) async {
     var opened = false;
     await _pumpChatHeader(
       tester,
@@ -124,22 +128,108 @@ void main() {
       onOpenMembers: () => opened = true,
     );
 
-    expectMembersToggleAtRightEdge(tester);
+    expect(find.byType(MembersToggle), findsOneWidget);
+    expectRightButtonsInHeader(tester);
 
     await tester.tap(find.byType(MembersToggle));
     expect(opened, isTrue);
   });
 
-  testWidgets('モバイルではコンパクトレイアウトでメンバーボタンを表示しない', (tester) async {
+  testWidgets('モバイルではメンバーボタンを表示せず、スレッドと表示設定ボタンを表示する', (tester) async {
     await _pumpChatHeader(
       tester,
       room: _room(),
-      size: const Size(800, 700),
+      size: const Size(400, 700),
       showRightPanel: true,
       isDesktop: false,
     );
 
     expect(find.byType(MembersToggle), findsNothing);
     expect(find.byIcon(Icons.group_outlined), findsNothing);
+    expect(find.byType(ThreadsToggle), findsOneWidget);
+    expect(find.byType(ChatSettingsButton), findsOneWidget);
+    expect(find.byTooltip(l10n.chatThreads), findsOneWidget);
+    expect(find.byTooltip(l10n.chatDisplaySettings), findsOneWidget);
+    expectRightButtonsInHeader(tester);
+  });
+
+  testWidgets('スレッドボタンでスレッド一覧の表示状態を切り替える', (tester) async {
+    final container = await _pumpChatHeader(
+      tester,
+      room: _room(),
+      size: const Size(1200, 700),
+    );
+    expect(container.read(navProvider).showThreadList, isFalse);
+
+    await tester.tap(find.byType(ThreadsToggle));
+    await tester.pump();
+    expect(container.read(navProvider).showThreadList, isTrue);
+    final context = tester.element(find.byType(ThreadsToggle));
+    final activeIcon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byType(ThreadsToggle),
+        matching: find.byIcon(Icons.forum_outlined),
+      ),
+    );
+    expect(activeIcon.color, context.appColors.accentBright);
+
+    await tester.tap(find.byType(ThreadsToggle));
+    await tester.pump();
+    expect(container.read(navProvider).showThreadList, isFalse);
+  });
+
+  testWidgets('表示設定メニューにはスレッド返信のインライン表示のみがあり ON/OFF できる', (tester) async {
+    final container = await _pumpChatHeader(
+      tester,
+      room: _room(),
+      size: const Size(1200, 700),
+    );
+    expect(
+      container.read(chatSettingsProvider).value?.showThreadRepliesInTimeline,
+      isTrue,
+    );
+
+    await tester.tap(find.byType(ChatSettingsButton));
+    await tester.pumpAndSettle();
+    expect(find.byType(CheckedPopupMenuItem<String>), findsOneWidget);
+    expect(find.text(l10n.chatThreadRepliesShowInTimeline), findsOneWidget);
+
+    final repliesMenuFinder = find.ancestor(
+      of: find.text(l10n.chatThreadRepliesShowInTimeline),
+      matching: find.byType(CheckedPopupMenuItem<String>),
+    );
+    final repliesItem = tester.widget<CheckedPopupMenuItem<String>>(
+      repliesMenuFinder,
+    );
+    expect(repliesItem.checked, isTrue);
+
+    await tester.tap(repliesMenuFinder);
+    await tester.pumpAndSettle();
+    expect(
+      container.read(chatSettingsProvider).value?.showThreadRepliesInTimeline,
+      isFalse,
+    );
+
+    await tester.tap(find.byType(ChatSettingsButton));
+    await tester.pumpAndSettle();
+    final offItem = tester.widget<CheckedPopupMenuItem<String>>(
+      find.ancestor(
+        of: find.text(l10n.chatThreadRepliesShowInTimeline),
+        matching: find.byType(CheckedPopupMenuItem<String>),
+      ),
+    );
+    expect(offItem.checked, isFalse);
+
+    await tester.tap(
+      find.ancestor(
+        of: find.text(l10n.chatThreadRepliesShowInTimeline),
+        matching: find.byType(CheckedPopupMenuItem<String>),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      container.read(chatSettingsProvider).value?.showThreadRepliesInTimeline,
+      isTrue,
+    );
   });
 }

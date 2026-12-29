@@ -1,11 +1,39 @@
 // 音声キャプチャオプション・ノイズ抑制モード・発話判定の単体テスト。
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
+import 'package:sardry/features/voice/controller/voice_mic_meter_controller.dart';
 import 'package:sardry/features/voice/rtc/call_membership.dart';
 import 'package:sardry/features/voice/vad_gate.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
 import 'package:sardry/features/voice/voice_models.dart';
+
+class _FakeMicLevelMeter implements MicLevelMeter {
+  _FakeMicLevelMeter({this.failStart = false});
+
+  final bool failStart;
+  int startCalls = 0;
+  int stopCalls = 0;
+
+  @override
+  bool receivedFrame = false;
+
+  @override
+  int? lastFrameMs;
+
+  @override
+  Future<void> start() async {
+    startCalls++;
+    if (failStart) throw StateError('start failed');
+  }
+
+  @override
+  Future<void> stop() async {
+    stopCalls++;
+  }
+}
 
 bool? _findOptionalFlag(Map<String, dynamic> constraints, String key) {
   final optional = (constraints['optional'] as List)
@@ -358,6 +386,198 @@ void main() {
         ),
         isTrue,
       );
+    });
+  });
+
+  group('VoiceMicMeterController の setKeepRecording', () {
+    test('Android で失敗しても true に固定せず再試行する', () async {
+      final calls = <bool>[];
+      var keepRequests = 0;
+      final meters = <_FakeMicLevelMeter>[];
+      final controller = VoiceMicMeterController(
+        settings: () => const AudioSettings(),
+        isNeeded: () => true,
+        isTransmitting: () => false,
+        onTransmitStateChanged: () {},
+        onSpeakingChanged: () {},
+        isAndroid: true,
+        setKeepRecording: (keep) async {
+          calls.add(keep);
+          if (!keep) return true;
+          keepRequests++;
+          // 最初の要求は失敗し、次の要求で成功する。
+          return keepRequests >= 2;
+        },
+        meterFactory: (_, _) {
+          final meter = _FakeMicLevelMeter(failStart: meters.isEmpty);
+          meters.add(meter);
+          return meter;
+        },
+      );
+      addTearDown(controller.dispose);
+
+      await controller.update();
+      expect(calls, [true]);
+      expect(meters.single.startCalls, 1);
+
+      await controller.update();
+      expect(calls, [true, true]);
+      expect(meters, hasLength(2));
+      expect(meters.last.startCalls, 1);
+
+      // 成功後は同じ要求を繰り返さない。
+      await controller.update();
+      expect(calls, [true, true]);
+    });
+
+    test('meter.start が失敗したら true を解除し、次の update で再要求する', () async {
+      final calls = <bool>[];
+      var keepRequests = 0;
+      final meters = <_FakeMicLevelMeter>[];
+      final controller = VoiceMicMeterController(
+        settings: () => const AudioSettings(),
+        isNeeded: () => true,
+        isTransmitting: () => false,
+        onTransmitStateChanged: () {},
+        onSpeakingChanged: () {},
+        isAndroid: true,
+        setKeepRecording: (keep) async {
+          calls.add(keep);
+          if (!keep) return true;
+          keepRequests++;
+          return true;
+        },
+        meterFactory: (_, _) {
+          final meter = _FakeMicLevelMeter(failStart: meters.isEmpty);
+          meters.add(meter);
+          return meter;
+        },
+      );
+      addTearDown(controller.dispose);
+
+      await controller.update();
+      expect(calls, [true, false]);
+      expect(keepRequests, 1);
+
+      await controller.update();
+      expect(calls, [true, false, true]);
+      expect(keepRequests, 2);
+    });
+
+    test('最初の true 要求が未完了のまま stop しても、次の update で再度 true を要求する', () async {
+      final calls = <bool>[];
+      final firstTrue = Completer<bool>();
+      var trueRequests = 0;
+      final controller = VoiceMicMeterController(
+        settings: () => const AudioSettings(),
+        isNeeded: () => true,
+        isTransmitting: () => false,
+        onTransmitStateChanged: () {},
+        onSpeakingChanged: () {},
+        isAndroid: true,
+        setKeepRecording: (keep) {
+          calls.add(keep);
+          if (!keep) return Future.value(true);
+          trueRequests++;
+          if (trueRequests == 1) return firstTrue.future;
+          return Future.value(true);
+        },
+        meterFactory: (_, _) => _FakeMicLevelMeter(),
+      );
+      addTearDown(controller.dispose);
+
+      final firstUpdate = controller.update();
+      expect(calls, [true]);
+      await controller.stop();
+      expect(calls, [true, false]);
+
+      // stop 後に古い true 要求が成功しても false 状態を上書きしない。
+      firstTrue.complete(true);
+      await firstUpdate;
+
+      calls.clear();
+      await controller.update();
+      expect(calls, [true]);
+      expect(trueRequests, 2);
+    });
+
+    test('restart 中に meter.start 後の true 要求が遅れて完了しても最新の状態を上書きしない', () async {
+      final calls = <bool>[];
+      final secondTrue = Completer<bool>();
+      final secondTrueStarted = Completer<void>();
+      final falseGate = Completer<bool>();
+      final falseStarted = Completer<void>();
+      var trueRequests = 0;
+      final meters = <_FakeMicLevelMeter>[];
+      final controller = VoiceMicMeterController(
+        settings: () => const AudioSettings(),
+        isNeeded: () => true,
+        isTransmitting: () => false,
+        onTransmitStateChanged: () {},
+        onSpeakingChanged: () {},
+        isAndroid: true,
+        setKeepRecording: (keep) {
+          calls.add(keep);
+          if (!keep) {
+            if (!falseStarted.isCompleted) falseStarted.complete();
+            return falseGate.future;
+          }
+          trueRequests++;
+          if (trueRequests == 1) return Future.value(false);
+          if (trueRequests == 2) {
+            secondTrueStarted.complete();
+            return secondTrue.future;
+          }
+          return Future.value(true);
+        },
+        meterFactory: (_, _) {
+          final meter = _FakeMicLevelMeter();
+          meters.add(meter);
+          return meter;
+        },
+      );
+      addTearDown(controller.dispose);
+
+      final firstUpdate = controller.update();
+      await secondTrueStarted.future;
+      expect(calls, [true, true]);
+
+      final restartFuture = controller.restart();
+      await falseStarted.future;
+      expect(calls, [true, true, false]);
+      secondTrue.complete(true);
+      await firstUpdate;
+      falseGate.complete(true);
+      await restartFuture;
+
+      expect(calls, [true, true, false, true]);
+      expect(trueRequests, 3);
+      expect(meters, hasLength(2));
+    });
+
+    test('Android で keep を解除すると false を要求して状態を戻す', () async {
+      final calls = <bool>[];
+      final controller = VoiceMicMeterController(
+        settings: () => const AudioSettings(),
+        isNeeded: () => true,
+        isTransmitting: () => false,
+        onTransmitStateChanged: () {},
+        onSpeakingChanged: () {},
+        isAndroid: true,
+        setKeepRecording: (keep) async {
+          calls.add(keep);
+          return true;
+        },
+        meterFactory: (_, _) => _FakeMicLevelMeter(),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.update();
+      expect(calls, contains(true));
+
+      calls.clear();
+      await controller.stop();
+      expect(calls, [false]);
     });
   });
 

@@ -18,6 +18,7 @@ class GroupableItem<T> {
     required this.time,
     this.isMessage = true,
     this.isReply = false,
+    this.groupContext,
   });
 
   final T value;
@@ -29,6 +30,10 @@ class GroupableItem<T> {
 
   /// 返信は Discord と同じく新しいグループとして表示する。
   final bool isReply;
+
+  /// グループを区切る文脈（インライン表示されたスレッド返信の root ID など）。
+  /// 前後のメッセージで値が異なる場合は同じグループにまとめない。
+  final String? groupContext;
 }
 
 sealed class TimelineRow<T> {
@@ -81,6 +86,7 @@ List<TimelineRow<T>> groupMessages<T>(List<GroupableItem<T>> items) {
         item.isMessage &&
         prev.isMessage &&
         !item.isReply &&
+        prev.groupContext == item.groupContext &&
         prev.senderId == item.senderId &&
         item.time.difference(prev.time) <= groupingWindow &&
         !item.time.isBefore(prev.time);

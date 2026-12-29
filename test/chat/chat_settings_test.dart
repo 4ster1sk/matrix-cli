@@ -42,6 +42,35 @@ void main() {
       expect(ChatSettings.fromJson(const {}).sendKeyMode, SendKeyMode.enter);
     });
 
+    test('showThreadRepliesInTimeline は既定で true、JSON で往復し、不正値は true に戻る', () {
+      expect(const ChatSettings().showThreadRepliesInTimeline, isTrue);
+      expect(
+        ChatSettings.fromJson(const {}).showThreadRepliesInTimeline,
+        isTrue,
+      );
+      expect(
+        ChatSettings.fromJson(const {'showThreadRepliesInTimeline': 'false'})
+            .showThreadRepliesInTimeline,
+        isTrue,
+      );
+      expect(
+        ChatSettings.fromJson(const {'showThreadRepliesInTimeline': 0})
+            .showThreadRepliesInTimeline,
+        isTrue,
+      );
+
+      final off = const ChatSettings(showThreadRepliesInTimeline: false);
+      expect(
+        ChatSettings.fromJson(off.toJson()).showThreadRepliesInTimeline,
+        isFalse,
+      );
+      final on = const ChatSettings(showThreadRepliesInTimeline: true);
+      expect(
+        ChatSettings.fromJson(on.toJson()).showThreadRepliesInTimeline,
+        isTrue,
+      );
+    });
+
     test('ChatSettingsNotifier が SharedPreferences へ保存・復元する', () async {
       SharedPreferences.setMockInitialValues({});
 
@@ -68,7 +97,38 @@ void main() {
       );
     });
 
-    test('壊れた JSON や Map 以外の JSON が保存されていても既定値にフォールバックする', () async {
+    test(
+      'ChatSettingsNotifier が showThreadRepliesInTimeline を保存・復元する',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+
+        final c1 = ProviderContainer();
+        addTearDown(c1.dispose);
+        expect(
+          (await c1.read(chatSettingsProvider.future))
+              .showThreadRepliesInTimeline,
+          isTrue,
+        );
+
+        await c1
+            .read(chatSettingsProvider.notifier)
+            .change((s) => s.copyWith(showThreadRepliesInTimeline: false));
+        expect(
+          c1.read(chatSettingsProvider).value?.showThreadRepliesInTimeline,
+          isFalse,
+        );
+
+        final c2 = ProviderContainer();
+        addTearDown(c2.dispose);
+        expect(
+          (await c2.read(chatSettingsProvider.future))
+              .showThreadRepliesInTimeline,
+          isFalse,
+        );
+      },
+    );
+
+    test('壊れた JSON や旧キーを含む JSON が保存されていても安全に読み込める', () async {
       SharedPreferences.setMockInitialValues({'chat_settings.v1': '{broken'});
       final c1 = ProviderContainer();
       addTearDown(c1.dispose);
@@ -84,6 +144,16 @@ void main() {
         (await c2.read(chatSettingsProvider.future)).sendKeyMode,
         SendKeyMode.enter,
       );
+
+      SharedPreferences.setMockInitialValues({
+        'chat_settings.v1':
+            '{"sendKeyMode":"ctrlEnter","showThreadsInTimeline":false}',
+      });
+      final c3 = ProviderContainer();
+      addTearDown(c3.dispose);
+      final loaded = await c3.read(chatSettingsProvider.future);
+      expect(loaded.sendKeyMode, SendKeyMode.ctrlEnter);
+      expect(loaded.showThreadRepliesInTimeline, isTrue);
     });
   });
 
