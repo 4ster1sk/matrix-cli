@@ -161,6 +161,42 @@ void main() {
       expect(names(), ['a.txt', 'b.txt', 'c.txt']);
     });
 
+    test('replacePending は同一インスタンスを同じ位置で置き換え、見つからなければ no-op', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final sub = container.listen(composerUiProvider(key), (_, _) {});
+      addTearDown(sub.close);
+      final notifier = container.read(composerUiProvider(key).notifier);
+      final a = PendingFile('a.png', Uint8List.fromList([1]));
+      final b = PendingFile('b.png', Uint8List.fromList([2]));
+      final c = PendingFile('c.png', Uint8List.fromList([3]));
+      notifier.addPendingFiles([a, b, c]);
+
+      final replacement = PendingFile(
+        'b_cropped.png',
+        Uint8List.fromList([9]),
+        originalBytes: b.bytes,
+        originalName: b.name,
+      );
+      notifier.replacePending(b, replacement);
+      final pending = container.read(composerUiProvider(key)).pending;
+      expect(pending.map((f) => f.name), ['a.png', 'b_cropped.png', 'c.png']);
+      expect(identical(pending[0], a), isTrue);
+      expect(identical(pending[1], replacement), isTrue);
+      expect(identical(pending[2], c), isTrue);
+
+      // 同じ内容でも別インスタンスは対象にならない。
+      final clone = PendingFile('a.png', Uint8List.fromList([1]));
+      notifier.replacePending(
+        clone,
+        PendingFile('x.png', Uint8List.fromList([0])),
+      );
+      expect(
+        container.read(composerUiProvider(key)).pending.map((f) => f.name),
+        ['a.png', 'b_cropped.png', 'c.png'],
+      );
+    });
+
     test('clearPending は添付だけを空にし、他の状態を保持する', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);

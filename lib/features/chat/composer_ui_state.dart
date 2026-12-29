@@ -72,6 +72,15 @@ class ComposerUiController extends Notifier<ComposerUiState> {
     state = state.copyWith(pending: next);
   }
 
+  /// [target] と同じインスタンスの添付を [replacement] に置き換える。
+  void replacePending(PendingFile target, PendingFile replacement) {
+    final index = state.pending.indexWhere((file) => identical(file, target));
+    if (index < 0) return;
+    final next = List<PendingFile>.of(state.pending);
+    next[index] = replacement;
+    state = state.copyWith(pending: next);
+  }
+
   void clearPending() {
     if (state.pending.isEmpty) return;
     state = state.copyWith(pending: const []);
