@@ -319,33 +319,33 @@ void main() {
   });
 
   group('クラッシュログ', () {
-    testWidgets('既定は OFF で、Switch を切り替えると永続化されロガーへ反映される', (tester) async {
+    testWidgets('既定は ON で、Switch を切り替えると永続化されロガーへ反映される', (tester) async {
       final cache = _MockAppCache();
       final logger = _FakeCrashLogger();
       await pumpAbout(tester, cache, crashLogger: logger);
 
       final toggle = find.byKey(const Key('settings.crashLogs.enabled'));
       expect(toggle, findsOneWidget);
-      expect(tester.widget<Switch>(toggle).value, isFalse);
-      expect(find.text(l10n.settingsCrashLogsStatusDisabled), findsOneWidget);
-
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
       expect(tester.widget<Switch>(toggle).value, isTrue);
-      expect(logger.calls, [true]);
       expect(
         find.text(l10n.settingsCrashLogsStatusEnabledNoLogs),
         findsOneWidget,
       );
-      final prefs = await SharedPreferences.getInstance();
-      expect(jsonDecode(prefs.getString(crashLogSettingsPrefsKey)!), {
-        'enabled': true,
-      });
 
       await tester.tap(toggle);
       await tester.pumpAndSettle();
       expect(tester.widget<Switch>(toggle).value, isFalse);
-      expect(logger.calls, [true, false]);
+      expect(logger.calls, [false]);
+      expect(find.text(l10n.settingsCrashLogsStatusDisabled), findsOneWidget);
+      final prefs = await SharedPreferences.getInstance();
+      expect(jsonDecode(prefs.getString(crashLogSettingsPrefsKey)!), {
+        'enabled': false,
+      });
+
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(toggle).value, isTrue);
+      expect(logger.calls, [false, true]);
     });
 
     testWidgets('過去ログがあると状態表示とボタンが有効になり、確認後に全削除できる', (tester) async {
@@ -370,7 +370,7 @@ void main() {
       );
 
       expect(
-        find.text(l10n.settingsCrashLogsStatusDisabledWithLogs(1)),
+        find.text(l10n.settingsCrashLogsStatusEnabledWithLogs(1)),
         findsOneWidget,
       );
       expect(
@@ -422,7 +422,10 @@ void main() {
         isFalse,
       );
       expect(File('${support.path}/crash_logs/keep.txt').existsSync(), isTrue);
-      expect(find.text(l10n.settingsCrashLogsStatusDisabled), findsOneWidget);
+      expect(
+        find.text(l10n.settingsCrashLogsStatusEnabledNoLogs),
+        findsOneWidget,
+      );
       expect(find.text(l10n.settingsCrashLogsDeletedAll), findsOneWidget);
     });
 

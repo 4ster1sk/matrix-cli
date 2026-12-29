@@ -1,4 +1,4 @@
-// クラッシュログ保存の有効／無効設定（端末ローカル・既定は無効）。
+// クラッシュログ保存の有効／無効設定（端末ローカル・既定は有効）。
 
 import 'dart:convert';
 
@@ -15,13 +15,13 @@ const String crashLogSettingsPrefsKey = 'crash_log_settings.v1';
 
 @freezed
 class CrashLogSettings with _$CrashLogSettings {
-  const CrashLogSettings({this.enabled = false});
+  const CrashLogSettings({this.enabled = true});
 
   factory CrashLogSettings.fromJson(Map<String, Object?> j) => CrashLogSettings(
-    enabled: j['enabled'] is bool ? j['enabled']! as bool : false,
+    enabled: j['enabled'] is bool ? j['enabled']! as bool : true,
   );
 
-  /// クラッシュログを保存するか。既定は無効。
+  /// クラッシュログを保存するか。既定は有効。
   final bool enabled;
 
   Map<String, Object?> toJson() => {'enabled': enabled};

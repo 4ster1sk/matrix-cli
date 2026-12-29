@@ -1,6 +1,6 @@
 // sardry 固有のクラッシュログ統合テスト。
 //
-// Matrix 固有マスクルール・既定無効の設定永続化・書き出し／フォルダオープンの
+// Matrix 固有マスクルール・既定有効の設定永続化・書き出し／フォルダオープンの
 // アダプタ・ログ連携を検証する。プラグイン本体の詳細は sardry_crash_logger 側で
 // テストする。
 
@@ -203,16 +203,16 @@ void main() {
   });
 
   group('CrashLogSettings', () {
-    test('既定は無効で、JSON の欠落・型不正も無効として読み込む', () async {
-      expect(const CrashLogSettings().enabled, isFalse);
-      expect(CrashLogSettings.fromJson(const {}).enabled, isFalse);
+    test('既定は有効で、JSON の欠落・型不正も有効として読み込む', () async {
+      expect(const CrashLogSettings().enabled, isTrue);
+      expect(CrashLogSettings.fromJson(const {}).enabled, isTrue);
       expect(
         CrashLogSettings.fromJson(const {'enabled': 'yes'}).enabled,
-        isFalse,
+        isTrue,
       );
-      expect((await loadCrashLogSettings()).enabled, isFalse);
+      expect((await loadCrashLogSettings()).enabled, isTrue);
       SharedPreferences.setMockInitialValues({crashLogSettingsPrefsKey: 123});
-      expect((await loadCrashLogSettings()).enabled, isFalse);
+      expect((await loadCrashLogSettings()).enabled, isTrue);
     });
 
     test('setEnabled で永続化し、ロガー・マーカー・ネイティブ設定へ反映する', () async {
@@ -223,7 +223,7 @@ void main() {
       addTearDown(logger.resetForTest);
       await logger.initialize(
         config: crashLoggerConfigFor(const BuildInfo()),
-        enabled: false,
+        enabled: true,
       );
 
       final container = ProviderContainer(
@@ -232,33 +232,32 @@ void main() {
       addTearDown(container.dispose);
       expect(
         (await container.read(crashLogSettingsProvider.future)).enabled,
-        isFalse,
+        isTrue,
       );
 
-      final notifier = container.read(crashLogSettingsProvider.notifier);
-      await notifier.setEnabled(true);
-      expect(container.read(crashLogSettingsProvider).value?.enabled, isTrue);
-      expect(logger.enabled, isTrue);
-
       final crashDir = Directory('${support.path}/crash_logs');
-      expect(File('${crashDir.path}/.enabled').existsSync(), isTrue);
-      final prefs = await SharedPreferences.getInstance();
-      expect(jsonDecode(prefs.getString(crashLogSettingsPrefsKey)!), {
-        'enabled': true,
-      });
-      expect((await loadCrashLogSettings()).enabled, isTrue);
-      expect(channelCalls.last.method, 'configure');
-      final configureArgs =
-          channelCalls.last.arguments as Map<Object?, Object?>;
-      expect(configureArgs['enabled'], isTrue);
-      expect(configureArgs['directory'], crashDir.path);
-      expect(configureArgs['appInfo'], isA<String>());
-
-      await notifier.change((s) => s.copyWith(enabled: false));
+      final notifier = container.read(crashLogSettingsProvider.notifier);
+      await notifier.setEnabled(false);
       expect(container.read(crashLogSettingsProvider).value?.enabled, isFalse);
       expect(logger.enabled, isFalse);
       expect(File('${crashDir.path}/.enabled').existsSync(), isFalse);
-      expect(channelCalls.last.arguments['enabled'], isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(jsonDecode(prefs.getString(crashLogSettingsPrefsKey)!), {
+        'enabled': false,
+      });
+      expect((await loadCrashLogSettings()).enabled, isFalse);
+      expect(channelCalls.last.method, 'configure');
+      final configureArgs =
+          channelCalls.last.arguments as Map<Object?, Object?>;
+      expect(configureArgs['enabled'], isFalse);
+      expect(configureArgs['directory'], crashDir.path);
+      expect(configureArgs['appInfo'], isA<String>());
+
+      await notifier.change((s) => s.copyWith(enabled: true));
+      expect(container.read(crashLogSettingsProvider).value?.enabled, isTrue);
+      expect(logger.enabled, isTrue);
+      expect(File('${crashDir.path}/.enabled').existsSync(), isTrue);
+      expect(channelCalls.last.arguments['enabled'], isTrue);
     });
 
     test('無効時はディレクトリもマーカーもバッファも作られない', () async {
