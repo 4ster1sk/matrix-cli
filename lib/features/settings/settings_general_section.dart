@@ -44,29 +44,20 @@ class SettingsGeneralSection extends ConsumerWidget {
       padding: const EdgeInsets.all(24),
       children: [
         Text(l10n.settingsGeneralImageLoadTitle, style: text.section),
-        const SizedBox(height: 6),
-        Text(l10n.settingsGeneralImageLoadDescription, style: text.dim),
         const SizedBox(height: 10),
-        for (final mode in ImageAutoLoadMode.values) ...[
+        for (final mode in ImageAutoLoadMode.values)
           SettingsChoiceCard(
             selected: s.imageAutoLoadMode == mode,
             title: mode.label(l10n),
-            subtitle: mode.description(l10n),
+            subtitle: mode == ImageAutoLoadMode.wifiOnly && !isMobile
+                ? l10n.imageAutoLoadWifiOnlyMobileOnly
+                : mode.description(l10n),
             tapKey: Key('settings.imageAutoLoad.${mode.name}'),
             enabled: mode != ImageAutoLoadMode.wifiOnly || isMobile,
             onTap: () => unawaited(
               n.change((cur) => cur.copyWith(imageAutoLoadMode: mode)),
             ),
           ),
-          if (mode == ImageAutoLoadMode.wifiOnly && !isMobile)
-            Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 8),
-              child: Text(
-                l10n.imageAutoLoadWifiOnlyMobileOnly,
-                style: text.handle,
-              ),
-            ),
-        ],
         const SizedBox(height: 24),
         Text(l10n.settingsGeneralVoiceTitle, style: text.section),
         const SizedBox(height: 10),
