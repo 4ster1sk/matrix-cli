@@ -10,6 +10,7 @@ import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/core/logging.dart';
 import 'package:sardry/features/chat/custom_emoji_view.dart';
 import 'package:sardry/features/chat/emoji_packs.dart';
 import 'package:sardry/features/chat/mention_view.dart';
@@ -341,12 +342,92 @@ void main() {
       }
     });
 
-    test('URL 直後の日本語テキストは URL スパン外としてピル化できる', () {
+    test('非 GFM 構成（RoomLinkInlineSyntax 単体）では ASCII URL 終端（pos == end）直後のラベルを URL スパン外としてピル化できる', () {
       final links = _linksWithLabel('確認', '!check:example.org');
       final nodes = _parseWithoutGfm('https://example.com/確認', links: links);
       final roomLinks = _elementsOf(nodes, kRoomLinkTag).toList();
       expect(roomLinks, hasLength(1));
       expect(roomLinks.single.attributes['target'], '!check:example.org');
+    });
+
+    test('日本語パスを含む URL は全体が 1 つのリンクになりパス内ラベルでピル化しない', () {
+      final links = _linksWithLabel('確認', '!check:example.org');
+      final nodes = _parseGfm('https://example.com/確認', links: links);
+      expect(_elementsOf(nodes, kRoomLinkTag), isEmpty);
+      final anchors = _elementsOf(nodes, 'a').toList();
+      expect(anchors, hasLength(1));
+      expect(anchors.single.textContent, 'https://example.com/確認');
+      expect(
+        anchors.single.attributes['href'],
+        Uri.parse('https://example.com/確認').toString(),
+      );
+    });
+
+    test('同一インスタンスで異なる入力をパースしても URL スパンキャッシュが更新される', () {
+      final links = _linksWithLabel('foo', '!foo:example.org');
+      final syntax = RoomLinkInlineSyntax(links);
+      final document = md.Document(
+        inlineSyntaxes: [syntax],
+        extensionSet: md.ExtensionSet.gitHubFlavored,
+        encodeHtml: false,
+      );
+
+      final first = document.parse('https://example.com/foo');
+      expect(_elementsOf(first, kRoomLinkTag), isEmpty);
+      expect(_elementsOf(first, 'a'), hasLength(1));
+
+      final second = document.parse('xx foo');
+      final secondPills = _elementsOf(second, kRoomLinkTag).toList();
+      expect(secondPills, hasLength(1));
+      expect(secondPills.single.attributes['target'], '!foo:example.org');
+
+      final third = document.parse('https://example.com/foo');
+      expect(_elementsOf(third, kRoomLinkTag), isEmpty);
+      expect(_elementsOf(third, 'a'), hasLength(1));
+    });
+
+    test('複数 URL スパンがある入力でも二分探索で正しいスパン内を判定する', () {
+      final links = _linksWithLabel('foo', '!foo:example.org');
+
+      final between = _parseGfm(
+        'https://example.com/a foo https://example.com/b',
+        links: links,
+      );
+      final betweenPills = _elementsOf(between, kRoomLinkTag).toList();
+      expect(betweenPills, hasLength(1));
+      expect(betweenPills.single.attributes['target'], '!foo:example.org');
+
+      final inside = _parseGfm(
+        'https://example.com/a https://example.com/foo',
+        links: links,
+      );
+      expect(_elementsOf(inside, kRoomLinkTag), isEmpty);
+      expect(_elementsOf(inside, 'a'), hasLength(2));
+    });
+
+    test('長大な反復文字列でも URL スパン判定が破綻せず正しくパースできる', () {
+      final aliasInput = '#a:a' * 2000;
+      final aliasNodes = _parseGfm(aliasInput);
+      expect(_elementsOf(aliasNodes, kRoomLinkTag), isEmpty);
+      expect(aliasNodes.map((n) => n.textContent).join(), aliasInput);
+
+      final separatedAliases = List.filled(2000, '#a:a').join(' ');
+      final separatedNodes = _parseGfm(separatedAliases);
+      expect(_elementsOf(separatedNodes, kRoomLinkTag), hasLength(2000));
+
+      final repeated = 'a' * 4000;
+      final repeatedLinks = _linksWithLabel('a', '!a:example.org');
+      final repeatedNodes = _parseGfm(repeated, links: repeatedLinks);
+      expect(_elementsOf(repeatedNodes, kRoomLinkTag), isEmpty);
+      expect(repeatedNodes.map((n) => n.textContent).join(), repeated);
+
+      final longUrl = 'https://example.com/${'foo' * 1000}';
+      final urlLinks = _linksWithLabel('foo', '!foo:example.org');
+      final urlNodes = _parseGfm(longUrl, links: urlLinks);
+      expect(_elementsOf(urlNodes, kRoomLinkTag), isEmpty);
+      final anchors = _elementsOf(urlNodes, 'a').toList();
+      expect(anchors, hasLength(1));
+      expect(anchors.single.attributes['href'], longUrl);
     });
 
     test('末尾句読点付き・大文字スキームの非 matrix.to URL も GFM でリンクになる', () {
@@ -626,6 +707,70 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('起動失敗ログに URL のパス・クエリ・フラグメント・メールアドレスを残さない', (tester) async {
+      final messages = <String>[];
+      final subscription = log('chat').onRecord
+          .listen((record) => messages.add(record.message));
+      addTearDown(subscription.cancel);
+
+      late BuildContext context;
+      await tester.pumpWidget(
+        _wrap(
+          Builder(
+            builder: (ctx) {
+              context = ctx;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      const url =
+          'https://example.com/private/path?token=secret#private-fragment';
+      await openExternalUrl(context, url, launcher: (_) async => false);
+      expect(messages, hasLength(1));
+      final urlLog = messages.single;
+      expect(urlLog, contains('scheme=https'));
+      expect(urlLog, contains('host=example.com'));
+      expect(urlLog, isNot(contains('/private/path')));
+      expect(urlLog, isNot(contains('token=secret')));
+      expect(urlLog, isNot(contains('private-fragment')));
+      expect(urlLog, isNot(contains(url)));
+
+      messages.clear();
+      const userInfoUrl =
+          'https://alice:secret@example.com/private/path?token=secret#frag';
+      await openExternalUrl(
+        context,
+        userInfoUrl,
+        launcher: (_) async => throw Exception('launch failed'),
+      );
+      expect(messages, hasLength(1));
+      final userInfoLog = messages.single;
+      expect(userInfoLog, contains('scheme=https'));
+      expect(userInfoLog, contains('host=example.com'));
+      expect(userInfoLog, isNot(contains('alice')));
+      expect(userInfoLog, isNot(contains('secret')));
+      expect(userInfoLog, isNot(contains('/private/path')));
+      expect(userInfoLog, isNot(contains('token=secret')));
+      expect(userInfoLog, isNot(contains('frag')));
+      expect(userInfoLog, isNot(contains(userInfoUrl)));
+
+      messages.clear();
+      const mail = 'mailto:alice@example.org?subject=secret';
+      await openExternalUrl(
+        context,
+        mail,
+        launcher: (_) async => throw Exception('launch failed'),
+      );
+      expect(messages, hasLength(1));
+      final mailLog = messages.single;
+      expect(mailLog, contains('scheme=mailto'));
+      expect(mailLog, isNot(contains('alice@example.org')));
+      expect(mailLog, isNot(contains('secret')));
+      expect(mailLog, isNot(contains(mail)));
     });
 
     testWidgets('ルームリンク・メンション・カスタム絵文字構文と併用しても URL がリンクになる', (tester) async {

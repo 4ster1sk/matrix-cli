@@ -39,8 +39,6 @@ const _urlTrailingPunctuation = '.,!?;:)]}\'"';
 final _whitespace = RegExp(r'\s');
 final _asciiWord = RegExp(r'[A-Za-z0-9_]');
 final _urlPattern = RegExp(_urlPatternSource);
-final _urlSchemePattern = RegExp(r'[Hh][Tt][Tt][Pp][Ss]?://');
-final _urlCharPattern = RegExp(r"[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]");
 final _labelPrefix = RegExp(r'[\p{L}\p{M}\p{N}_.%+@-]', unicode: true);
 final _labelSuffix = RegExp(r'[\p{L}\p{M}\p{N}@_+%]', unicode: true);
 final _contChar = RegExp(r'[.\-:]');
@@ -261,20 +259,6 @@ String _trimUrlTrailingPunctuation(String raw) {
   return raw.substring(0, end);
 }
 
-/// [pos] が、より前から始まる http(s) URL のスパン内にあるか。
-bool _isInsideUrl(String input, int pos) {
-  var runStart = pos;
-  while (runStart > 0 && _urlCharPattern.hasMatch(input[runStart - 1])) {
-    runStart--;
-  }
-  for (var i = runStart; i < pos; i++) {
-    if (_urlSchemePattern.matchAsPrefix(input, i) == null) continue;
-    final match = _urlPattern.matchAsPrefix(input, i);
-    if (match != null && match.end > pos) return true;
-  }
-  return false;
-}
-
 md.Element _roomLinkElement(MatrixRoomLink link, String label) =>
     md.Element.text(kRoomLinkTag, label)
       ..attributes['target'] = link.target
@@ -286,6 +270,36 @@ class RoomLinkInlineSyntax extends md.InlineSyntax {
   RoomLinkInlineSyntax(this.links) : super(_buildPattern(links));
 
   final EventRoomLinkSet links;
+
+  String? _urlSpansSource;
+  List<({int start, int end})> _urlSpans = const [];
+
+  /// [pos] が、より前から始まる http(s) URL のスパン内にあるか。
+  ///
+  /// URL スパン一覧は input ごとに 1 回だけ構築し、判定は二分探索で行う。
+  bool _isInsideUrl(String input, int pos) {
+    if (!identical(_urlSpansSource, input)) {
+      _urlSpansSource = input;
+      _urlSpans = [
+        for (final match in _urlPattern.allMatches(input))
+          (start: match.start, end: match.end),
+      ];
+    }
+    final spans = _urlSpans;
+    if (spans.isEmpty) return false;
+    var low = 0;
+    var high = spans.length;
+    while (low < high) {
+      final mid = low + ((high - low) >> 1);
+      if (spans[mid].start < pos) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    if (low == 0) return false;
+    return pos < spans[low - 1].end;
+  }
 
   static String _buildPattern(EventRoomLinkSet links) {
     final tokens = {...links.formattedLabels.keys, ...links.linksByTarget.keys}

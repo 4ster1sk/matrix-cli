@@ -73,6 +73,14 @@ Uri? parseLaunchableExternalUri(String? href) {
   return null;
 }
 
+String _describeUriForLog(Uri uri) {
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme == 'http' || scheme == 'https') {
+    return 'scheme=${uri.scheme} host=${uri.host}';
+  }
+  return 'scheme=${uri.scheme}';
+}
+
 /// 検証済みの外部 URL を開き、失敗時はログとスナックバーで通知する。
 Future<void> openExternalUrl(
   BuildContext context,
@@ -97,10 +105,11 @@ Future<void> openExternalUrl(
       stackTrace = s;
     }
     if (opened) return;
+    final description = _describeUriForLog(uri);
     if (error != null) {
-      log('chat').warning('外部 URL を開けませんでした: $uri', error, stackTrace);
+      log('chat').warning('外部 URL を開けませんでした: $description', error, stackTrace);
     } else {
-      log('chat').warning('外部 URL を開けませんでした: $uri');
+      log('chat').warning('外部 URL を開けませんでした: $description');
     }
     if (messenger != null && messenger.mounted) {
       messenger.showSnackBar(SnackBar(content: Text(message)));
