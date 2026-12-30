@@ -12,6 +12,7 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -39,6 +40,16 @@ final _animatedGifBytes = base64Decode(
   'AAAAAgACAAAIBgABCAQQEAAh+QQIAAAAACwAAAAAAgACAIEAAP8AAAAAAAAAAAAIBgABCAQQ'
   'EAAh+QQIAAAAACwAAAAAAgACAIEA/wAAAAAAAAAAAAAIBgABCAQQEAA7',
 );
+
+/// 2x2 の 2 フレーム（赤・青）のアニメーション GIF（各フレーム 30ms）。
+final _normalDelayGifBytes = () {
+  final first = img.Image(width: 2, height: 2)..frameDuration = 30;
+  img.fill(first, color: img.ColorRgb8(255, 0, 0));
+  final second = img.Image(width: 2, height: 2)..frameDuration = 30;
+  img.fill(second, color: img.ColorRgb8(0, 0, 255));
+  first.addFrame(second);
+  return img.encodeGif(first);
+}();
 
 class _GifCacheManager extends Fake implements BaseCacheManager {
   _GifCacheManager(this.file);
@@ -427,6 +438,8 @@ void main() {
         if (stream != null && listener != null) {
           stream.removeListener(listener);
         }
+        PaintingBinding.instance.imageCache.clear();
+        PaintingBinding.instance.imageCache.clearLiveImages();
         resetCustomEmojiCacheForTest();
         if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
       });
@@ -448,25 +461,20 @@ void main() {
         ),
       );
 
-      // URI 解決後に CachedNetworkImage が構築されるまで決定的に pump する。
+      // URI 解決後に Image（ResizeImage でラップされた元画像プロバイダ）が
+      // 構築されるまで決定的に pump する。
       for (var i = 0; i < 10; i++) {
         await tester.pump();
-        if (find.byType(CachedNetworkImage).evaluate().isNotEmpty) break;
+        if (find.byType(Image).evaluate().isNotEmpty) break;
       }
-      final cached = tester.widget<CachedNetworkImage>(
-        find.byType(CachedNetworkImage),
-      );
-      expect(cached.minFrameDuration, const Duration(milliseconds: 100));
+      final imageWidget = tester.widget<Image>(find.byType(Image));
+      final provider = imageWidget.image as ResizeImage;
+      expect(provider.policy, ResizeImagePolicy.fit);
+      final baseProvider = provider.imageProvider as CachedNetworkImageProvider;
+      expect(baseProvider.minFrameDuration, const Duration(milliseconds: 100));
 
-      // ウィジェットと同じ条件のプロバイダを resolve し、最初のフレームと
-      // 次のフレームの変化を Completer で待つ。
-      final provider = CachedNetworkImageProvider(
-        cached.imageUrl,
-        cacheKey: cached.cacheKey,
-        cacheManager: cached.cacheManager,
-        headers: cached.httpHeaders,
-        minFrameDuration: cached.minFrameDuration,
-      );
+      // ウィジェットと同じ ResizeImage プロバイダを resolve し、最初の
+      // フレームと次のフレームの変化を Completer で待つ。
       final firstFrame = Completer<ui.Image>();
       final nextFrame = Completer<ui.Image>();
       ui.Image? firstImage;
@@ -505,6 +513,100 @@ void main() {
       await pumpUntilFrame(firstFrame);
       final first = await firstFrame.future;
       await pumpUntilFrame(nextFrame);
+      final next = await nextFrame.future;
+      expect(next, isNot(same(first)));
+
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('通常フレーム遅延のアニメーション GIF は minFrameDuration 100ms でも減速されない', (
+      tester,
+    ) async {
+      final tempDir = Directory.systemTemp.createTempSync(
+        'sardry_normal_delay_gif_test_',
+      );
+      ImageStream? stream;
+      ImageStreamListener? listener;
+      addTearDown(() {
+        if (stream != null && listener != null) {
+          stream.removeListener(listener);
+        }
+        PaintingBinding.instance.imageCache.clear();
+        PaintingBinding.instance.imageCache.clearLiveImages();
+        resetCustomEmojiCacheForTest();
+        if (tempDir.existsSync()) tempDir.deleteSync(recursive: true);
+      });
+      final file = File('${tempDir.path}/normal.gif')
+        ..writeAsBytesSync(_normalDelayGifBytes);
+      CustomEmojiCache.instance = CustomEmojiCache(
+        cacheManagerFactory: () =>
+            _GifCacheManager(const LocalFileSystem().file(file.path)),
+        deleteCacheDirectory: () async {},
+      );
+
+      await tester.pumpWidget(
+        wrap(
+          CustomEmoteImage(
+            mxc: Uri.parse('mxc://example.org/normal-delay-gif'),
+            shortcode: 'anim',
+            size: kCustomEmoteInlineSize,
+          ),
+        ),
+      );
+
+      for (var i = 0; i < 10; i++) {
+        await tester.pump();
+        if (find.byType(Image).evaluate().isNotEmpty) break;
+      }
+      final imageWidget = tester.widget<Image>(find.byType(Image));
+      final provider = imageWidget.image as ResizeImage;
+      final baseProvider = provider.imageProvider as CachedNetworkImageProvider;
+      expect(baseProvider.minFrameDuration, const Duration(milliseconds: 100));
+
+      final firstFrame = Completer<ui.Image>();
+      final nextFrame = Completer<ui.Image>();
+      ui.Image? firstImage;
+      stream = provider.resolve(ImageConfiguration.empty);
+      listener = ImageStreamListener(
+        (info, _) {
+          if (firstImage == null) {
+            firstImage = info.image;
+            if (!firstFrame.isCompleted) firstFrame.complete(info.image);
+          } else if (!identical(info.image, firstImage) &&
+              !nextFrame.isCompleted) {
+            nextFrame.complete(info.image);
+          }
+        },
+        onError: (error, stackTrace) {
+          if (!firstFrame.isCompleted) {
+            firstFrame.completeError(error, stackTrace);
+          }
+          if (!nextFrame.isCompleted) {
+            nextFrame.completeError(error, stackTrace);
+          }
+        },
+      );
+      stream.addListener(listener);
+
+      // 実時間のスリープを使わず、デコード完了のイベントループに譲りながら
+      // 偽の時計を進めずに最初のフレームを待つ。
+      for (var i = 0; i < 50 && !firstFrame.isCompleted; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump(Duration.zero);
+      }
+      expect(firstFrame.isCompleted, isTrue);
+      final first = await firstFrame.future;
+
+      // 2 フレーム目のデコードを進めつつ、30ms のフレーム遅延は経過させない。
+      for (var i = 0; i < 50 && !nextFrame.isCompleted; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump(Duration.zero);
+      }
+      expect(nextFrame.isCompleted, isFalse);
+
+      // 30ms の通常フレームは 40ms 経過で切り替わる（100ms に減速されない）。
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(nextFrame.isCompleted, isTrue);
       final next = await nextFrame.future;
       expect(next, isNot(same(first)));
 
