@@ -9,6 +9,8 @@ import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../app/ui_action.dart';
 import '../../core/client_manager.dart';
+import '../spaces/invite_actions.dart';
+import '../spaces/invite_dialog.dart';
 import '../spaces/space_actions.dart';
 import '../spaces/space_hierarchy_cache.dart';
 import '../spaces/space_tree.dart';
@@ -143,6 +145,8 @@ class SpaceHeader extends ConsumerWidget {
                 ),
               );
             }
+          case 'invite-user':
+            await showInviteUserDialog(context, room: space);
           case 'leave':
             // 退出するとこのヘッダーは破棄されるので、ref は await の前に読んでおく。
             final nav = ref.read(navProvider.notifier);
@@ -160,6 +164,8 @@ class SpaceHeader extends ConsumerWidget {
           PopupMenuItem(value: 'text', child: Text(l10n.shellCreateTextRoom)),
           PopupMenuItem(value: 'voice', child: Text(l10n.shellCreateVoiceRoom)),
         ],
+        if (!space.isDirectChat && canInviteToRoom(space))
+          PopupMenuItem(value: 'invite-user', child: Text(l10n.inviteUserMenu)),
         PopupMenuItem(value: 'invite', child: Text(l10n.shellInviteLink)),
         const PopupMenuDivider(),
         PopupMenuItem(

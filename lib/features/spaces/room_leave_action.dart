@@ -10,6 +10,8 @@ import '../../app/theme.dart';
 import '../../app/ui_action.dart';
 import '../voice/voice_models.dart';
 import '../voice/voice_providers.dart';
+import 'invite_actions.dart';
+import 'invite_dialog.dart';
 
 /// 退出処理中のルーム ID（同一ルームの二重実行を防ぐ）。
 final Set<String> _leavingRoomIds = {};
@@ -93,12 +95,19 @@ Future<void> showRoomContextMenu(
       overlay.size.height - local.dy,
     ),
     items: [
+      if (!room.isDirectChat && canInviteToRoom(room))
+        PopupMenuItem(value: 'invite-user', child: Text(l10n.inviteUserMenu)),
       PopupMenuItem(
         value: 'leave',
         child: Text(l10n.roomLeave, style: TextStyle(color: colors.danger)),
       ),
     ],
   );
+  if (selected == 'invite-user') {
+    if (!context.mounted) return;
+    await showInviteUserDialog(context, room: room);
+    return;
+  }
   if (selected != 'leave') return;
   if (!context.mounted) return;
   await confirmAndLeaveRoom(context, ref, room);
