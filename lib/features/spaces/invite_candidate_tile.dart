@@ -78,20 +78,20 @@ class InviteCandidateTile extends StatelessWidget {
   Widget _buildTrailing(BuildContext context) {
     final l10n = context.l10n;
     final text = context.appText;
-    if (inviting) {
+    final actionState = inviteTargetActionState(
+      inviting: inviting,
+      invited: invited,
+      targetState: targetState,
+    );
+    if (actionState == InviteTargetActionState.inviting) {
       return const SizedBox.square(
         dimension: 20,
         child: CircularProgressIndicator(strokeWidth: 2),
       );
     }
-    if (invited || targetState == InviteTargetState.invited) {
-      return Text(l10n.inviteUserInvited, style: text.dim);
-    }
-    if (targetState == InviteTargetState.joined) {
-      return Text(l10n.inviteUserJoined, style: text.dim);
-    }
-    if (targetState == InviteTargetState.banned) {
-      return Text(l10n.inviteUserBanned, style: text.dim);
+    final label = inviteTargetActionLabel(l10n, actionState);
+    if (label != null) {
+      return Text(label, style: text.dim);
     }
     return FilledButton(
       style: FilledButton.styleFrom(

@@ -228,6 +228,82 @@ void main() {
     });
   });
 
+  group('inviteTargetActionState', () {
+    test('招待中・招待済み・参加済み・禁止・招待可能を優先順位付きで解決する', () {
+      expect(
+        inviteTargetActionState(
+          inviting: true,
+          invited: true,
+          targetState: InviteTargetState.joined,
+        ),
+        InviteTargetActionState.inviting,
+      );
+      expect(
+        inviteTargetActionState(
+          inviting: false,
+          invited: true,
+          targetState: InviteTargetState.joined,
+        ),
+        InviteTargetActionState.invited,
+      );
+      expect(
+        inviteTargetActionState(
+          inviting: false,
+          invited: false,
+          targetState: InviteTargetState.invited,
+        ),
+        InviteTargetActionState.invited,
+      );
+      expect(
+        inviteTargetActionState(
+          inviting: false,
+          invited: false,
+          targetState: InviteTargetState.joined,
+        ),
+        InviteTargetActionState.joined,
+      );
+      expect(
+        inviteTargetActionState(
+          inviting: false,
+          invited: false,
+          targetState: InviteTargetState.banned,
+        ),
+        InviteTargetActionState.banned,
+      );
+      expect(
+        inviteTargetActionState(
+          inviting: false,
+          invited: false,
+          targetState: InviteTargetState.none,
+        ),
+        InviteTargetActionState.actionable,
+      );
+    });
+
+    test('招待中・招待可能以外は表示文言を返す', () {
+      expect(
+        inviteTargetActionLabel(l10n, InviteTargetActionState.inviting),
+        isNull,
+      );
+      expect(
+        inviteTargetActionLabel(l10n, InviteTargetActionState.actionable),
+        isNull,
+      );
+      expect(
+        inviteTargetActionLabel(l10n, InviteTargetActionState.invited),
+        l10n.inviteUserInvited,
+      );
+      expect(
+        inviteTargetActionLabel(l10n, InviteTargetActionState.joined),
+        l10n.inviteUserJoined,
+      );
+      expect(
+        inviteTargetActionLabel(l10n, InviteTargetActionState.banned),
+        l10n.inviteUserBanned,
+      );
+    });
+  });
+
   group('formatInviteFailure', () {
     test('すべての失敗理由で空でない文言を返す', () {
       for (final failure in InviteFailure.values) {

@@ -75,33 +75,47 @@ class _InviteUserDialogState extends ConsumerState<InviteUserDialog> {
     final typedTargetState = typedId != null && room != null
         ? inviteTargetState(room, typedId)
         : InviteTargetState.none;
-    final failure = state.failure;
+    final typedActionState = inviteTargetActionState(
+      inviting: typedInviting,
+      invited: typedInvited,
+      targetState: typedTargetState,
+    );
+    final failure = typedIdString != null
+        ? state.manualFailuresByUserId[typedIdString]
+        : state.inputFailure;
+    final failureDetail = typedIdString != null
+        ? state.manualFailureDetailsByUserId[typedIdString]
+        : state.inputFailureDetail;
 
     return AlertDialog(
       title: Text(l10n.inviteUserDialogTitle(widget.roomName)),
       content: SizedBox(
         width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _textController,
-              autofocus: true,
-              decoration: InputDecoration(hintText: l10n.inviteUserSearchHint),
-              onChanged: controller.setQuery,
-              onSubmitted: _submit,
-            ),
-            if (failure != null) ...[
-              const SizedBox(height: MvSize.gap),
-              Text(
-                formatInviteFailure(l10n, failure, detail: state.failureDetail),
-                style: text.dim.copyWith(color: colors.danger),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: _textController,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: l10n.inviteUserSearchHint,
+                ),
+                onChanged: controller.setQuery,
+                onSubmitted: _submit,
               ),
+              if (failure != null) ...[
+                const SizedBox(height: MvSize.gap),
+                Text(
+                  formatInviteFailure(l10n, failure, detail: failureDetail),
+                  style: text.dim.copyWith(color: colors.danger),
+                ),
+              ],
+              const SizedBox(height: 12),
+              _buildSearchBody(context, state, room, controller),
             ],
-            const SizedBox(height: 12),
-            _buildSearchBody(context, state, room, controller),
-          ],
+          ),
         ),
       ),
       actions: [
@@ -112,9 +126,7 @@ class _InviteUserDialogState extends ConsumerState<InviteUserDialog> {
         _buildManualInviteButton(
           context,
           state: state,
-          inviting: typedInviting,
-          invited: typedInvited,
-          targetState: typedTargetState,
+          actionState: typedActionState,
         ),
       ],
     );
@@ -172,30 +184,20 @@ class _InviteUserDialogState extends ConsumerState<InviteUserDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 280),
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: results.length,
-            itemBuilder: (context, index) {
-              final profile = results[index];
-              final userId = profile.userId;
-              final targetState = room == null
-                  ? InviteTargetState.none
-                  : inviteTargetState(room, userId);
-              return InviteCandidateTile(
-                profile: profile,
-                targetState: targetState,
-                inviting: state.inviting.contains(userId),
-                invited: state.invited.contains(userId),
-                failure: state.failuresByUserId[userId],
-                failureDetail: state.failureDetailsByUserId[userId],
-                onInvite: () =>
-                    unawaited(controller.invite(userId, fromCandidate: true)),
-              );
-            },
+        for (final profile in results)
+          InviteCandidateTile(
+            profile: profile,
+            targetState: room == null
+                ? InviteTargetState.none
+                : inviteTargetState(room, profile.userId),
+            inviting: state.inviting.contains(profile.userId),
+            invited: state.invited.contains(profile.userId),
+            failure: state.failuresByUserId[profile.userId],
+            failureDetail: state.failureDetailsByUserId[profile.userId],
+            onInvite: () => unawaited(
+              controller.invite(profile.userId, fromCandidate: true),
+            ),
           ),
-        ),
         if (limited) ...[
           const SizedBox(height: 4),
           Text(l10n.inviteUserSearchLimited, style: text.dim),
@@ -207,12 +209,10 @@ class _InviteUserDialogState extends ConsumerState<InviteUserDialog> {
   Widget _buildManualInviteButton(
     BuildContext context, {
     required InviteDialogState state,
-    required bool inviting,
-    required bool invited,
-    required InviteTargetState targetState,
+    required InviteTargetActionState actionState,
   }) {
     final l10n = context.l10n;
-    if (inviting) {
+    if (actionState == InviteTargetActionState.inviting) {
       return const FilledButton(
         onPressed: null,
         child: SizedBox.square(
@@ -221,14 +221,9 @@ class _InviteUserDialogState extends ConsumerState<InviteUserDialog> {
         ),
       );
     }
-    if (invited || targetState == InviteTargetState.invited) {
-      return FilledButton(onPressed: null, child: Text(l10n.inviteUserInvited));
-    }
-    if (targetState == InviteTargetState.joined) {
-      return FilledButton(onPressed: null, child: Text(l10n.inviteUserJoined));
-    }
-    if (targetState == InviteTargetState.banned) {
-      return FilledButton(onPressed: null, child: Text(l10n.inviteUserBanned));
+    final label = inviteTargetActionLabel(l10n, actionState);
+    if (label != null) {
+      return FilledButton(onPressed: null, child: Text(label));
     }
     return FilledButton(
       onPressed: state.query.trim().isEmpty ? null : () => _submit(state.query),

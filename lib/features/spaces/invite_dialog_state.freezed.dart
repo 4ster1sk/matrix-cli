@@ -445,20 +445,20 @@ $InviteDialogStateCopyWith<InviteDialogState> get copyWith => _$InviteDialogStat
 @override
 bool operator ==(Object other) {
   final _this = this as InviteDialogState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is InviteDialogState&&(identical(other.query, _this.query) || other.query == _this.query)&&(identical(other.search, _this.search) || other.search == _this.search)&&const DeepCollectionEquality().equals(other.inviting, _this.inviting)&&const DeepCollectionEquality().equals(other.invited, _this.invited)&&(identical(other.failure, _this.failure) || other.failure == _this.failure)&&(identical(other.failureDetail, _this.failureDetail) || other.failureDetail == _this.failureDetail)&&const DeepCollectionEquality().equals(other.failuresByUserId, _this.failuresByUserId)&&const DeepCollectionEquality().equals(other.failureDetailsByUserId, _this.failureDetailsByUserId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is InviteDialogState&&(identical(other.query, _this.query) || other.query == _this.query)&&(identical(other.search, _this.search) || other.search == _this.search)&&const DeepCollectionEquality().equals(other.inviting, _this.inviting)&&const DeepCollectionEquality().equals(other.invited, _this.invited)&&(identical(other.inputFailure, _this.inputFailure) || other.inputFailure == _this.inputFailure)&&(identical(other.inputFailureDetail, _this.inputFailureDetail) || other.inputFailureDetail == _this.inputFailureDetail)&&const DeepCollectionEquality().equals(other.manualFailuresByUserId, _this.manualFailuresByUserId)&&const DeepCollectionEquality().equals(other.manualFailureDetailsByUserId, _this.manualFailureDetailsByUserId)&&const DeepCollectionEquality().equals(other.failuresByUserId, _this.failuresByUserId)&&const DeepCollectionEquality().equals(other.failureDetailsByUserId, _this.failureDetailsByUserId));
 }
 
 
 @override
 int get hashCode {
   final _this = this as InviteDialogState;
-  return Object.hash(runtimeType,_this.query,_this.search,const DeepCollectionEquality().hash(_this.inviting),const DeepCollectionEquality().hash(_this.invited),_this.failure,_this.failureDetail,const DeepCollectionEquality().hash(_this.failuresByUserId),const DeepCollectionEquality().hash(_this.failureDetailsByUserId));
+  return Object.hash(runtimeType,_this.query,_this.search,const DeepCollectionEquality().hash(_this.inviting),const DeepCollectionEquality().hash(_this.invited),_this.inputFailure,_this.inputFailureDetail,const DeepCollectionEquality().hash(_this.manualFailuresByUserId),const DeepCollectionEquality().hash(_this.manualFailureDetailsByUserId),const DeepCollectionEquality().hash(_this.failuresByUserId),const DeepCollectionEquality().hash(_this.failureDetailsByUserId));
 }
 
 @override
 String toString() {
   final _this = this as InviteDialogState;
-  return 'InviteDialogState(query: ${_this.query}, search: ${_this.search}, inviting: ${_this.inviting}, invited: ${_this.invited}, failure: ${_this.failure}, failureDetail: ${_this.failureDetail}, failuresByUserId: ${_this.failuresByUserId}, failureDetailsByUserId: ${_this.failureDetailsByUserId})';
+  return 'InviteDialogState(query: ${_this.query}, search: ${_this.search}, inviting: ${_this.inviting}, invited: ${_this.invited}, inputFailure: ${_this.inputFailure}, inputFailureDetail: ${_this.inputFailureDetail}, manualFailuresByUserId: ${_this.manualFailuresByUserId}, manualFailureDetailsByUserId: ${_this.manualFailureDetailsByUserId}, failuresByUserId: ${_this.failuresByUserId}, failureDetailsByUserId: ${_this.failureDetailsByUserId})';
 }
 
 
@@ -469,7 +469,7 @@ abstract mixin class $InviteDialogStateCopyWith<$Res>  {
   factory $InviteDialogStateCopyWith(InviteDialogState value, $Res Function(InviteDialogState) _then) = _$InviteDialogStateCopyWithImpl;
 @useResult
 $Res call({
- InviteSearchState search, String query, Set<String> inviting, Set<String> invited, InviteFailure? failure, String? failureDetail, Map<String, InviteFailure> failuresByUserId, Map<String, String> failureDetailsByUserId
+ InviteSearchState search, String query, Set<String> inviting, Set<String> invited, InviteFailure? inputFailure, String? inputFailureDetail, Map<String, InviteFailure> manualFailuresByUserId, Map<String, String> manualFailureDetailsByUserId, Map<String, InviteFailure> failuresByUserId, Map<String, String> failureDetailsByUserId
 });
 
 
@@ -486,15 +486,17 @@ class _$InviteDialogStateCopyWithImpl<$Res>
 
 /// Create a copy of InviteDialogState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? search = null,Object? query = null,Object? inviting = null,Object? invited = null,Object? failure = freezed,Object? failureDetail = freezed,Object? failuresByUserId = null,Object? failureDetailsByUserId = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? search = null,Object? query = null,Object? inviting = null,Object? invited = null,Object? inputFailure = freezed,Object? inputFailureDetail = freezed,Object? manualFailuresByUserId = null,Object? manualFailureDetailsByUserId = null,Object? failuresByUserId = null,Object? failureDetailsByUserId = null,}) {
   return _then(InviteDialogState(
 search: null == search ? _self.search : search // ignore: cast_nullable_to_non_nullable
 as InviteSearchState,query: null == query ? _self.query : query // ignore: cast_nullable_to_non_nullable
 as String,inviting: null == inviting ? _self.inviting : inviting // ignore: cast_nullable_to_non_nullable
 as Set<String>,invited: null == invited ? _self.invited : invited // ignore: cast_nullable_to_non_nullable
-as Set<String>,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
-as InviteFailure?,failureDetail: freezed == failureDetail ? _self.failureDetail : failureDetail // ignore: cast_nullable_to_non_nullable
-as String?,failuresByUserId: null == failuresByUserId ? _self.failuresByUserId : failuresByUserId // ignore: cast_nullable_to_non_nullable
+as Set<String>,inputFailure: freezed == inputFailure ? _self.inputFailure : inputFailure // ignore: cast_nullable_to_non_nullable
+as InviteFailure?,inputFailureDetail: freezed == inputFailureDetail ? _self.inputFailureDetail : inputFailureDetail // ignore: cast_nullable_to_non_nullable
+as String?,manualFailuresByUserId: null == manualFailuresByUserId ? _self.manualFailuresByUserId : manualFailuresByUserId // ignore: cast_nullable_to_non_nullable
+as Map<String, InviteFailure>,manualFailureDetailsByUserId: null == manualFailureDetailsByUserId ? _self.manualFailureDetailsByUserId : manualFailureDetailsByUserId // ignore: cast_nullable_to_non_nullable
+as Map<String, String>,failuresByUserId: null == failuresByUserId ? _self.failuresByUserId : failuresByUserId // ignore: cast_nullable_to_non_nullable
 as Map<String, InviteFailure>,failureDetailsByUserId: null == failureDetailsByUserId ? _self.failureDetailsByUserId : failureDetailsByUserId // ignore: cast_nullable_to_non_nullable
 as Map<String, String>,
   ));

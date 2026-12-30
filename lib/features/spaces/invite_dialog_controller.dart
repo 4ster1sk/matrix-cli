@@ -47,16 +47,16 @@ class InviteDialogController extends Notifier<InviteDialogState> {
       state = state.copyWith(
         query: raw,
         search: const InviteSearchState.idle(),
-        failure: null,
-        failureDetail: null,
+        inputFailure: null,
+        inputFailureDetail: null,
       );
       return;
     }
     state = state.copyWith(
       query: raw,
       search: const InviteSearchState.loading(),
-      failure: null,
-      failureDetail: null,
+      inputFailure: null,
+      inputFailureDetail: null,
     );
     _debounce = Timer(ref.read(inviteSearchDebounceProvider), () {
       unawaited(_search(term, generation));
@@ -102,31 +102,27 @@ class InviteDialogController extends Notifier<InviteDialogState> {
     if (target == null) {
       if (fromCandidate) return;
       state = state.copyWith(
-        failure: InviteFailure.invalidUserId,
-        failureDetail: null,
+        inputFailure: InviteFailure.invalidUserId,
+        inputFailureDetail: null,
       );
       return;
     }
     final targetId = target.toString();
     if (state.invited.contains(targetId)) {
       if (fromCandidate) return;
-      state = state.copyWith(
-        failure: InviteFailure.alreadyInvited,
-        failureDetail: null,
+      _recordFailure(
+        targetId,
+        InviteFailure.alreadyInvited,
+        null,
+        fromCandidate: false,
       );
       return;
     }
     if (state.inviting.contains(targetId)) return;
 
-    // 同じユーザーを再試行するときは、そのユーザーの行エラーだけを消す。
-    if (state.failuresByUserId.containsKey(targetId) ||
-        state.failureDetailsByUserId.containsKey(targetId)) {
-      state = state.copyWith(
-        failuresByUserId: {...state.failuresByUserId}..remove(targetId),
-        failureDetailsByUserId: {...state.failureDetailsByUserId}
-          ..remove(targetId),
-      );
-    }
+    // 同じユーザーを再試行するときは、そのユーザーの手入力・候補行の
+    // エラーだけを消す。他のユーザーのエラーは保持する。
+    _clearFailures(targetId);
 
     final client = ref.read(clientProvider);
     final room = client.getRoomById(RoomId(roomId));
@@ -155,11 +151,7 @@ class InviteDialogController extends Notifier<InviteDialogState> {
       return;
     }
 
-    state = state.copyWith(
-      inviting: {...state.inviting, targetId},
-      failure: fromCandidate ? state.failure : null,
-      failureDetail: fromCandidate ? state.failureDetail : null,
-    );
+    state = state.copyWith(inviting: {...state.inviting, targetId});
     try {
       await client.inviteUser(room.id, target);
       if (!ref.mounted) return;
@@ -169,25 +161,38 @@ class InviteDialogController extends Notifier<InviteDialogState> {
         failuresByUserId: {...state.failuresByUserId}..remove(targetId),
         failureDetailsByUserId: {...state.failureDetailsByUserId}
           ..remove(targetId),
-        failure: fromCandidate ? state.failure : null,
-        failureDetail: fromCandidate ? state.failureDetail : null,
+        manualFailuresByUserId: {...state.manualFailuresByUserId}
+          ..remove(targetId),
+        manualFailureDetailsByUserId: {...state.manualFailureDetailsByUserId}
+          ..remove(targetId),
       );
     } on Object catch (e, s) {
       if (!ref.mounted) return;
       log('spaces').warning('ユーザー $targetId をルーム $roomId に招待できませんでした', e, s);
+      state = state.copyWith(inviting: {...state.inviting}..remove(targetId));
       final failure = mapInviteFailure(e);
       final detail = e is MatrixException ? e.errorMessage : '$e';
-      if (fromCandidate) {
-        state = state.copyWith(inviting: {...state.inviting}..remove(targetId));
-        _recordFailure(targetId, failure, detail, fromCandidate: true);
-      } else {
-        state = state.copyWith(
-          inviting: {...state.inviting}..remove(targetId),
-          failure: failure,
-          failureDetail: detail,
-        );
-      }
+      _recordFailure(targetId, failure, detail, fromCandidate: fromCandidate);
     }
+  }
+
+  /// 対象ユーザー ID に紐づく手入力・候補行のエラーを消す。
+  void _clearFailures(String targetId) {
+    final hasFailure =
+        state.failuresByUserId.containsKey(targetId) ||
+        state.failureDetailsByUserId.containsKey(targetId) ||
+        state.manualFailuresByUserId.containsKey(targetId) ||
+        state.manualFailureDetailsByUserId.containsKey(targetId);
+    if (!hasFailure) return;
+    state = state.copyWith(
+      failuresByUserId: {...state.failuresByUserId}..remove(targetId),
+      failureDetailsByUserId: {...state.failureDetailsByUserId}
+        ..remove(targetId),
+      manualFailuresByUserId: {...state.manualFailuresByUserId}
+        ..remove(targetId),
+      manualFailureDetailsByUserId: {...state.manualFailureDetailsByUserId}
+        ..remove(targetId),
+    );
   }
 
   void _recordFailure(
@@ -196,19 +201,31 @@ class InviteDialogController extends Notifier<InviteDialogState> {
     String? detail, {
     required bool fromCandidate,
   }) {
-    if (!fromCandidate) {
-      state = state.copyWith(failure: failure, failureDetail: detail);
+    if (fromCandidate) {
+      final details = {...state.failureDetailsByUserId};
+      if (detail != null && detail.trim().isNotEmpty) {
+        details[targetId] = detail;
+      } else {
+        details.remove(targetId);
+      }
+      state = state.copyWith(
+        failuresByUserId: {...state.failuresByUserId, targetId: failure},
+        failureDetailsByUserId: details,
+      );
       return;
     }
-    final details = {...state.failureDetailsByUserId};
+    final details = {...state.manualFailureDetailsByUserId};
     if (detail != null && detail.trim().isNotEmpty) {
       details[targetId] = detail;
     } else {
       details.remove(targetId);
     }
     state = state.copyWith(
-      failuresByUserId: {...state.failuresByUserId, targetId: failure},
-      failureDetailsByUserId: details,
+      manualFailuresByUserId: {
+        ...state.manualFailuresByUserId,
+        targetId: failure,
+      },
+      manualFailureDetailsByUserId: details,
     );
   }
 }

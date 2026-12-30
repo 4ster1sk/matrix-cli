@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/core/client_manager.dart';
+import 'package:sardry/features/spaces/invite_actions.dart';
 import 'package:sardry/features/spaces/invite_candidate_tile.dart';
 import 'package:sardry/features/spaces/invite_dialog.dart';
 import 'package:sardry/features/spaces/invite_dialog_controller.dart';
@@ -52,7 +53,19 @@ Future<void> _pumpInviteDialog(
   WidgetTester tester, {
   required MockClient client,
   required MockRoom room,
+  Size? physicalSize,
+  double keyboardInset = 0,
 }) async {
+  if (physicalSize != null) {
+    tester.view.physicalSize = physicalSize;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+  }
+  if (keyboardInset > 0) {
+    tester.view.viewInsets = FakeViewPadding(bottom: keyboardInset);
+    addTearDown(tester.view.resetViewInsets);
+  }
   await tester.pumpWidget(
     ProviderScope(
       key: UniqueKey(),
@@ -607,6 +620,78 @@ void main() {
     expect(find.text(l10n.roomLeave), findsNothing);
   });
 
+  testWidgets('キーボード表示中の小さい画面でも検索結果をスクロールできる', (tester) async {
+    final room = joinedRoom(roomIdA, 'テストルーム');
+    final client = clientWith({roomIdA: room});
+    _stubClient(client);
+    when(() => client.searchUserDirectory(any(), limit: any(named: 'limit')))
+        .thenAnswer(
+          (_) async => SearchUserDirectoryResponse(
+            limited: false,
+            results: [
+              for (var i = 0; i < 20; i++)
+                Profile(
+                  userId: UserId('@user$i:example.org'),
+                  displayName: 'User $i',
+                ),
+            ],
+          ),
+        );
+
+    await _pumpInviteDialog(
+      tester,
+      client: client,
+      room: room,
+      physicalSize: const Size(400, 800),
+      keyboardInset: 300,
+    );
+    await tester.enterText(find.byType(TextField), 'user');
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await tester.drag(
+      find.byType(SingleChildScrollView),
+      const Offset(0, -600),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('User 19'), findsOneWidget);
+  });
+
+  testWidgets('手入力の失敗は対象ユーザーの入力中だけ表示され別ユーザーの成功で消えない', (tester) async {
+    final room = joinedRoom(roomIdA, 'テストルーム');
+    final client = clientWith({roomIdA: room});
+    _stubClient(client);
+    when(() => client.inviteUser(any(), any())).thenAnswer((inv) async {
+      final userId = inv.positionalArguments[1] as UserId;
+      if (userId == const UserId('@a:example.org')) {
+        throw MatrixException.fromJson({
+          'errcode': 'M_FORBIDDEN',
+          'error': 'nope',
+        });
+      }
+    });
+
+    await _pumpInviteDialog(tester, client: client, room: room);
+
+    await tester.enterText(find.byType(TextField), '@a:example.org');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, l10n.inviteUserAction));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.inviteFailureForbidden), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), '@b:example.org');
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.inviteFailureForbidden), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, l10n.inviteUserAction));
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.inviteFailureForbidden), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '@a:example.org');
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.inviteFailureForbidden), findsOneWidget);
+  });
+
   group('InviteDialogController', () {
     ProviderContainer containerWith(MockClient client) => ProviderContainer(
       overrides: [
@@ -702,6 +787,83 @@ void main() {
         subscription.close();
         container.dispose();
       });
+    });
+
+    test('手入力の失敗はユーザーごとに保持され並行招待で干渉しない', () async {
+      final room = joinedRoom(roomIdA, 'テストルーム');
+      final client = clientWith({roomIdA: room});
+      _stubClient(client);
+      final first = Completer<void>();
+      final second = Completer<void>();
+      when(() => client.inviteUser(any(), any())).thenAnswer((inv) {
+        final userId = inv.positionalArguments[1] as UserId;
+        return userId == const UserId('@a:example.org')
+            ? first.future
+            : second.future;
+      });
+      final container = containerWith(client);
+      addTearDown(container.dispose);
+      final provider = inviteDialogControllerProvider(roomIdA);
+      final subscription = container.listen(provider, (_, _) {});
+      addTearDown(subscription.close);
+      final controller = container.read(provider.notifier);
+
+      final firstFuture = controller.invite('@a:example.org');
+      final secondFuture = controller.invite('@b:example.org');
+      first.completeError(
+        MatrixException.fromJson({'errcode': 'M_FORBIDDEN', 'error': 'no'}),
+      );
+      await firstFuture;
+      second.complete();
+      await secondFuture;
+
+      final state = container.read(provider);
+      expect(
+        state.manualFailuresByUserId['@a:example.org'],
+        InviteFailure.forbidden,
+      );
+      expect(
+        state.manualFailuresByUserId.containsKey('@b:example.org'),
+        isFalse,
+      );
+      expect(state.invited, contains('@b:example.org'));
+    });
+
+    test('候補行からの招待成功で同じユーザーの手入力エラーも消える', () async {
+      final room = joinedRoom(roomIdA, 'テストルーム');
+      final client = clientWith({roomIdA: room});
+      _stubClient(client);
+      var shouldFail = true;
+      when(() => client.inviteUser(any(), any())).thenAnswer((_) async {
+        if (shouldFail) {
+          throw MatrixException.fromJson({
+            'errcode': 'M_FORBIDDEN',
+            'error': 'no',
+          });
+        }
+      });
+      final container = containerWith(client);
+      addTearDown(container.dispose);
+      final provider = inviteDialogControllerProvider(roomIdA);
+      final subscription = container.listen(provider, (_, _) {});
+      addTearDown(subscription.close);
+      final controller = container.read(provider.notifier);
+
+      await controller.invite('@a:example.org');
+      expect(
+        container.read(provider).manualFailuresByUserId['@a:example.org'],
+        InviteFailure.forbidden,
+      );
+
+      shouldFail = false;
+      await controller.invite('@a:example.org', fromCandidate: true);
+      final state = container.read(provider);
+      expect(
+        state.manualFailuresByUserId.containsKey('@a:example.org'),
+        isFalse,
+      );
+      expect(state.failuresByUserId.containsKey('@a:example.org'), isFalse);
+      expect(state.invited, contains('@a:example.org'));
     });
   });
 }

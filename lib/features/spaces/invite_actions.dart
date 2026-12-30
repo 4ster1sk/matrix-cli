@@ -22,6 +22,11 @@ enum InviteFailure {
 /// 招待対象ユーザーの現在のメンバーシップ状態。
 enum InviteTargetState { none, joined, invited, banned }
 
+/// 招待ボタン・候補行に表示する対象ユーザーの操作状態。
+///
+/// 優先順位をここに集約し、手入力ボタンと検索結果の候補行で同じ判定を使う。
+enum InviteTargetActionState { inviting, invited, joined, banned, actionable }
+
 final _whitespacePattern = RegExp(r'\s');
 
 /// 入力文字列から招待対象の Matrix ユーザー ID を解析する。
@@ -56,6 +61,36 @@ InviteTargetState inviteTargetState(Room room, UserId target) {
     _ => InviteTargetState.none,
   };
 }
+
+/// 招待中・招待済み・参加済み・禁止・招待可能の優先順位を解決する。
+InviteTargetActionState inviteTargetActionState({
+  required bool inviting,
+  required bool invited,
+  required InviteTargetState targetState,
+}) {
+  if (inviting) return InviteTargetActionState.inviting;
+  if (invited || targetState == InviteTargetState.invited) {
+    return InviteTargetActionState.invited;
+  }
+  return switch (targetState) {
+    InviteTargetState.joined => InviteTargetActionState.joined,
+    InviteTargetState.banned => InviteTargetActionState.banned,
+    InviteTargetState.invited ||
+    InviteTargetState.none => InviteTargetActionState.actionable,
+  };
+}
+
+/// 招待操作できない状態の表示文言を返す。招待可能・招待中なら null。
+String? inviteTargetActionLabel(
+  AppLocalizations l10n,
+  InviteTargetActionState actionState,
+) => switch (actionState) {
+  InviteTargetActionState.invited => l10n.inviteUserInvited,
+  InviteTargetActionState.joined => l10n.inviteUserJoined,
+  InviteTargetActionState.banned => l10n.inviteUserBanned,
+  InviteTargetActionState.inviting ||
+  InviteTargetActionState.actionable => null,
+};
 
 /// 招待リクエスト前に分かる失敗理由を返す。問題なければ null。
 InviteFailure? precheckInvite(Room room, UserId target, UserId self) {

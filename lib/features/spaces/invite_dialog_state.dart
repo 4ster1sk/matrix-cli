@@ -38,8 +38,10 @@ class InviteDialogState with _$InviteDialogState {
     this.query = '',
     this.inviting = const <String>{},
     this.invited = const <String>{},
-    this.failure,
-    this.failureDetail,
+    this.inputFailure,
+    this.inputFailureDetail,
+    this.manualFailuresByUserId = const <String, InviteFailure>{},
+    this.manualFailureDetailsByUserId = const <String, String>{},
     this.failuresByUserId = const <String, InviteFailure>{},
     this.failureDetailsByUserId = const <String, String>{},
   });
@@ -56,11 +58,17 @@ class InviteDialogState with _$InviteDialogState {
   /// このダイアログから招待に成功したユーザー ID。
   final Set<String> invited;
 
-  /// 手入力からの招待失敗理由。
-  final InviteFailure? failure;
+  /// ユーザー ID として解釈できない手入力の失敗理由。
+  final InviteFailure? inputFailure;
 
-  /// 手入力からの招待失敗の詳細（サーバーのエラーメッセージなど）。
-  final String? failureDetail;
+  /// ユーザー ID として解釈できない手入力の失敗詳細。
+  final String? inputFailureDetail;
+
+  /// 手入力からの招待失敗理由（ユーザー ID ごと）。
+  final Map<String, InviteFailure> manualFailuresByUserId;
+
+  /// 手入力からの招待失敗の詳細（ユーザー ID ごと）。
+  final Map<String, String> manualFailureDetailsByUserId;
 
   /// 検索結果の候補行に表示する、ユーザー ID ごとの招待失敗理由。
   final Map<String, InviteFailure> failuresByUserId;
