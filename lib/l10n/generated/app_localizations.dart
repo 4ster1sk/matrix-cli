@@ -469,6 +469,48 @@ abstract class AppLocalizations {
   /// **'アニメーション画像はそのまま送信します'**
   String get settingsChatConvertUploadImagesToWebpSub;
 
+  /// No description provided for @settingsChatRandomFileNameTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル名のランダム化'**
+  String get settingsChatRandomFileNameTitle;
+
+  /// No description provided for @randomFileNameModeNoneLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'元のファイル名のまま送信'**
+  String get randomFileNameModeNoneLabel;
+
+  /// No description provided for @randomFileNameModeNoneDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル名を変更しません（既定）'**
+  String get randomFileNameModeNoneDescription;
+
+  /// No description provided for @randomFileNameModeMediaOnlyLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像・動画のみランダムにする'**
+  String get randomFileNameModeMediaOnlyLabel;
+
+  /// No description provided for @randomFileNameModeMediaOnlyDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像と動画のファイル名だけをランダムにします'**
+  String get randomFileNameModeMediaOnlyDescription;
+
+  /// No description provided for @randomFileNameModeAllLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'すべてのファイルをランダムにする'**
+  String get randomFileNameModeAllLabel;
+
+  /// No description provided for @randomFileNameModeAllDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'添付するすべてのファイル名をランダムにします'**
+  String get randomFileNameModeAllDescription;
+
   /// No description provided for @settingsLanguageTitle.
   ///
   /// In ja, this message translates to:
@@ -2070,6 +2112,18 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'追加'**
   String get chatPendingAttachmentAdd;
+
+  /// No description provided for @chatRandomFileNameOn.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル名をランダム化して送信します（クリックで元に戻す）'**
+  String get chatRandomFileNameOn;
+
+  /// No description provided for @chatRandomFileNameOff.
+  ///
+  /// In ja, this message translates to:
+  /// **'元のファイル名で送信します（クリックでランダム化）'**
+  String get chatRandomFileNameOff;
 
   /// No description provided for @chatCropAction.
   ///

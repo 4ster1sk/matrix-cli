@@ -122,6 +122,21 @@ class SettingsChatSection extends ConsumerWidget {
             ),
           ),
         ),
+        const SizedBox(height: 24),
+        Text(l10n.settingsChatRandomFileNameTitle, style: text.section),
+        const SizedBox(height: 10),
+        for (final mode in RandomFileNameMode.values)
+          SettingsChoiceCard(
+            selected: general.randomFileNameMode == mode,
+            title: mode.label(l10n),
+            subtitle: mode.description(l10n),
+            tapKey: Key('settings.randomFileNameMode.${mode.name}'),
+            onTap: () => unawaited(
+              generalNotifier.change(
+                (cur) => cur.copyWith(randomFileNameMode: mode),
+              ),
+            ),
+          ),
       ],
     );
   }

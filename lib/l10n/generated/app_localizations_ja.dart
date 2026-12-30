@@ -207,6 +207,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsChatConvertUploadImagesToWebpSub => 'アニメーション画像はそのまま送信します';
 
   @override
+  String get settingsChatRandomFileNameTitle => 'ファイル名のランダム化';
+
+  @override
+  String get randomFileNameModeNoneLabel => '元のファイル名のまま送信';
+
+  @override
+  String get randomFileNameModeNoneDescription => 'ファイル名を変更しません（既定）';
+
+  @override
+  String get randomFileNameModeMediaOnlyLabel => '画像・動画のみランダムにする';
+
+  @override
+  String get randomFileNameModeMediaOnlyDescription => '画像と動画のファイル名だけをランダムにします';
+
+  @override
+  String get randomFileNameModeAllLabel => 'すべてのファイルをランダムにする';
+
+  @override
+  String get randomFileNameModeAllDescription => '添付するすべてのファイル名をランダムにします';
+
+  @override
   String get settingsLanguageTitle => '言語';
 
   @override
@@ -1137,6 +1158,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatPendingAttachmentAdd => '追加';
+
+  @override
+  String get chatRandomFileNameOn => 'ファイル名をランダム化して送信します（クリックで元に戻す）';
+
+  @override
+  String get chatRandomFileNameOff => '元のファイル名で送信します（クリックでランダム化）';
 
   @override
   String get chatCropAction => '切り抜き';

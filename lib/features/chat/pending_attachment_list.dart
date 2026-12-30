@@ -7,8 +7,10 @@ import 'package:sardry_image_tools/sardry_image_tools.dart'
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
+import '../settings/general_settings.dart';
 import 'pending_attachment_strip.dart';
 import 'pending_file.dart';
+import 'random_file_name.dart';
 
 /// ファイルサイズを読みやすい単位で整形する。
 String formatPendingFileSize(int bytes) {
@@ -43,6 +45,8 @@ class PendingAttachmentList extends StatelessWidget {
     this.onCrop,
     this.onAddAttachment,
     this.enabled = true,
+    this.randomFileNameMode = RandomFileNameMode.none,
+    this.onToggleRandomFileName,
   });
 
   final List<PendingFile> files;
@@ -61,6 +65,12 @@ class PendingAttachmentList extends StatelessWidget {
 
   /// 追加・削除・並び替えを許可するか。送信中は無効化する。
   final bool enabled;
+
+  /// ファイル名をランダム化するグローバル設定。
+  final RandomFileNameMode randomFileNameMode;
+
+  /// 添付ごとのランダム名トグルが押されたときに呼ばれる。null なら表示しない。
+  final ValueChanged<PendingFile>? onToggleRandomFileName;
 
   @override
   Widget build(BuildContext context) {
@@ -152,6 +162,13 @@ class PendingAttachmentList extends StatelessWidget {
     final extension = pendingFileExtensionLabel(file.name);
     final size = formatPendingFileSize(file.bytes.length);
     final meta = extension.isEmpty ? size : '$extension · $size';
+    final onToggleRandomFileName = this.onToggleRandomFileName;
+    final randomizeActive = shouldRandomizeFileName(
+      mode: randomFileNameMode,
+      name: file.name,
+      bytes: file.bytes,
+      override: file.randomizeFileNameOverride,
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -204,6 +221,45 @@ class PendingAttachmentList extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onToggleRandomFileName != null)
+                Semantics(
+                  key: Key(
+                    'detailedComposer.pendingAttachment.randomName.semantics.$index',
+                  ),
+                  container: true,
+                  button: true,
+                  toggled: randomizeActive,
+                  enabled: enabled,
+                  label: randomizeActive
+                      ? l10n.chatRandomFileNameOn
+                      : l10n.chatRandomFileNameOff,
+                  onTap: enabled ? () => onToggleRandomFileName(file) : null,
+                  excludeSemantics: true,
+                  child: IconButton(
+                    key: Key(
+                      'detailedComposer.pendingAttachment.randomName.$index',
+                    ),
+                    tooltip: randomizeActive
+                        ? l10n.chatRandomFileNameOn
+                        : l10n.chatRandomFileNameOff,
+                    onPressed: enabled
+                        ? () => onToggleRandomFileName(file)
+                        : null,
+                    style: IconButton.styleFrom(
+                      backgroundColor: randomizeActive
+                          ? colors.accentSurface
+                          : null,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(
+                      Icons.shuffle,
+                      size: 18,
+                      color: randomizeActive
+                          ? colors.accentText
+                          : colors.textMuted,
+                    ),
+                  ),
+                ),
               if (showCrop)
                 IconButton(
                   key: Key('detailedComposer.pendingAttachment.crop.$index'),

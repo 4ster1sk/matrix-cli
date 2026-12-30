@@ -3,8 +3,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../app/l10n.dart';
 import '../../app/theme.dart';
+import '../settings/general_settings.dart';
+import 'pending_attachment_randomize_button.dart';
 import 'pending_file.dart';
+import 'random_file_name.dart';
 
 const _previewableImageExtensions = {
   '.png',
@@ -57,11 +61,23 @@ class PendingAttachmentStrip extends StatelessWidget {
     required this.files,
     required this.onRemove,
     this.onTapImage,
+    this.randomFileNameMode = RandomFileNameMode.none,
+    this.onToggleRandomFileName,
+    this.enabled = true,
   });
 
   final List<PendingFile> files;
   final ValueChanged<PendingFile> onRemove;
   final ValueChanged<PendingFile>? onTapImage;
+
+  /// ファイル名をランダム化するグローバル設定。
+  final RandomFileNameMode randomFileNameMode;
+
+  /// 添付ごとのランダム名トグルが押されたときに呼ばれる。null なら表示しない。
+  final ValueChanged<PendingFile>? onToggleRandomFileName;
+
+  /// ランダム名トグルを操作可能にするか。送信中は無効化する。
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +95,11 @@ class PendingAttachmentStrip extends StatelessWidget {
                 file: files[i],
                 onRemove: () => onRemove(files[i]),
                 onTap: onTapImage == null ? null : () => onTapImage!(files[i]),
+                randomFileNameMode: randomFileNameMode,
+                onToggleRandomFileName: onToggleRandomFileName == null
+                    ? null
+                    : () => onToggleRandomFileName!(files[i]),
+                randomNameEnabled: enabled,
               ),
             ],
           ],
@@ -99,6 +120,9 @@ class PendingAttachmentTile extends StatelessWidget {
     required this.onRemove,
     this.index,
     this.onTap,
+    this.randomFileNameMode = RandomFileNameMode.none,
+    this.onToggleRandomFileName,
+    this.randomNameEnabled = true,
   });
 
   final PendingFile file;
@@ -106,9 +130,24 @@ class PendingAttachmentTile extends StatelessWidget {
   final int? index;
   final VoidCallback? onTap;
 
+  /// ファイル名をランダム化するグローバル設定。
+  final RandomFileNameMode randomFileNameMode;
+
+  /// 添付ごとのランダム名トグルが押されたときに呼ばれる。null なら表示しない。
+  final VoidCallback? onToggleRandomFileName;
+
+  /// ランダム名トグルを操作可能にするか。
+  final bool randomNameEnabled;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final randomizeActive = shouldRandomizeFileName(
+      mode: randomFileNameMode,
+      name: file.name,
+      bytes: file.bytes,
+      override: file.randomizeFileNameOverride,
+    );
 
     final fallback = Center(
       child: Icon(
@@ -152,6 +191,27 @@ class PendingAttachmentTile extends StatelessWidget {
               ),
             ),
           ),
+          if (onToggleRandomFileName != null)
+            Positioned(
+              top: 0,
+              left: 0,
+              child: PendingAttachmentRandomizeButton(
+                buttonKey: index != null
+                    ? Key('composer.pendingAttachment.randomName.$index')
+                    : null,
+                semanticsKey: index != null
+                    ? Key(
+                        'composer.pendingAttachment.randomName.semantics.$index',
+                      )
+                    : null,
+                active: randomizeActive,
+                enabled: randomNameEnabled,
+                tooltip: randomizeActive
+                    ? context.l10n.chatRandomFileNameOn
+                    : context.l10n.chatRandomFileNameOff,
+                onTap: onToggleRandomFileName!,
+              ),
+            ),
           Positioned(
             top: 4,
             right: 4,
