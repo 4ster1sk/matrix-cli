@@ -265,6 +265,108 @@
       }
     }
   },
+  "inviteUserMenu": "ユーザーを招待",
+  "@inviteUserMenu": {
+    "description": "スペース・ルームのメニューに表示するユーザー招待項目"
+  },
+  "inviteUserDialogTitle": "「{room}」にユーザーを招待",
+  "@inviteUserDialogTitle": {
+    "description": "ユーザー招待ダイアログのタイトル",
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "inviteUserSearchHint": "@user:server または表示名で検索",
+  "@inviteUserSearchHint": {
+    "description": "ユーザー招待ダイアログの検索入力欄のヒント"
+  },
+  "inviteUserSearchUnavailable": "ユーザー検索は利用できません。ユーザー ID を直接入力して招待してください",
+  "@inviteUserSearchUnavailable": {
+    "description": "サーバーでユーザー検索が利用できないときの案内"
+  },
+  "inviteUserSearchFailed": "ユーザーを検索できませんでした",
+  "@inviteUserSearchFailed": {
+    "description": "ユーザー検索が失敗したときの表示"
+  },
+  "inviteUserSearchEmpty": "該当するユーザーが見つかりません",
+  "@inviteUserSearchEmpty": {
+    "description": "ユーザー検索結果が空のときの表示"
+  },
+  "inviteUserSearchLimited": "検索結果は一部のみ表示されています",
+  "@inviteUserSearchLimited": {
+    "description": "ユーザー検索結果が上限で打ち切られたときの注記"
+  },
+  "inviteUserAction": "招待",
+  "@inviteUserAction": {
+    "description": "ユーザーを招待するボタン"
+  },
+  "inviteUserInvited": "招待済み",
+  "@inviteUserInvited": {
+    "description": "招待に成功したユーザーに表示するラベル"
+  },
+  "inviteUserJoined": "参加済み",
+  "@inviteUserJoined": {
+    "description": "すでにルームに参加しているユーザーに表示するラベル"
+  },
+  "inviteUserBanned": "禁止",
+  "@inviteUserBanned": {
+    "description": "このルームから禁止されているユーザーに表示するラベル"
+  },
+  "inviteFailureInvalidUserId": "ユーザー ID は @user:server の形式で入力してください",
+  "@inviteFailureInvalidUserId": {
+    "description": "招待先のユーザー ID が不正なときのエラー"
+  },
+  "inviteFailureSelf": "自分自身は招待できません",
+  "@inviteFailureSelf": {
+    "description": "自分自身を招待しようとしたときのエラー"
+  },
+  "inviteFailureAlreadyJoined": "このユーザーはすでに参加しています",
+  "@inviteFailureAlreadyJoined": {
+    "description": "すでに参加しているユーザーを招待しようとしたときのエラー"
+  },
+  "inviteFailureAlreadyInvited": "このユーザーはすでに招待済みです",
+  "@inviteFailureAlreadyInvited": {
+    "description": "すでに招待済みのユーザーを招待しようとしたときのエラー"
+  },
+  "inviteFailureBanned": "このユーザーはこのルームから禁止されています",
+  "@inviteFailureBanned": {
+    "description": "禁止されているユーザーを招待しようとしたときのエラー"
+  },
+  "inviteFailureNoPermission": "このルームにユーザーを招待する権限がありません",
+  "@inviteFailureNoPermission": {
+    "description": "招待権限がないときのエラー"
+  },
+  "inviteFailureForbidden": "招待できませんでした（権限がありません）",
+  "@inviteFailureForbidden": {
+    "description": "招待 API が権限エラーを返したときのエラー"
+  },
+  "inviteFailureBlocked": "招待はブロックされました",
+  "@inviteFailureBlocked": {
+    "description": "招待 API が招待ブロックを返したときのエラー"
+  },
+  "inviteFailureRateLimited": "リクエストが多すぎます。しばらく待ってから再試行してください",
+  "@inviteFailureRateLimited": {
+    "description": "招待 API がレート制限を返したときのエラー"
+  },
+  "inviteFailureUnsupportedRoomVersion": "このルームのバージョンでは招待できません",
+  "@inviteFailureUnsupportedRoomVersion": {
+    "description": "このルームバージョンでは招待できないときのエラー"
+  },
+  "inviteFailureUnknown": "ユーザーを招待できませんでした",
+  "@inviteFailureUnknown": {
+    "description": "詳細不明の招待エラー"
+  },
+  "inviteFailureUnknownDetail": "ユーザーを招待できませんでした: {detail}",
+  "@inviteFailureUnknownDetail": {
+    "description": "詳細付きの招待エラー",
+    "placeholders": {
+      "detail": {
+        "type": "String"
+      }
+    }
+  },
   "spacesDefaultTextCategory": "テキストルーム",
   "spacesDefaultVoiceCategory": "ボイスルーム",
   "shellSpaceNotFound": "スペースが見つかりません",

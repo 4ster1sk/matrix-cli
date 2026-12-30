@@ -472,6 +472,81 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get inviteUserMenu => 'ユーザーを招待';
+
+  @override
+  String inviteUserDialogTitle(String room) {
+    return '「$room」にユーザーを招待';
+  }
+
+  @override
+  String get inviteUserSearchHint => '@user:server または表示名で検索';
+
+  @override
+  String get inviteUserSearchUnavailable =>
+      'ユーザー検索は利用できません。ユーザー ID を直接入力して招待してください';
+
+  @override
+  String get inviteUserSearchFailed => 'ユーザーを検索できませんでした';
+
+  @override
+  String get inviteUserSearchEmpty => '該当するユーザーが見つかりません';
+
+  @override
+  String get inviteUserSearchLimited => '検索結果は一部のみ表示されています';
+
+  @override
+  String get inviteUserAction => '招待';
+
+  @override
+  String get inviteUserInvited => '招待済み';
+
+  @override
+  String get inviteUserJoined => '参加済み';
+
+  @override
+  String get inviteUserBanned => '禁止';
+
+  @override
+  String get inviteFailureInvalidUserId =>
+      'ユーザー ID は @user:server の形式で入力してください';
+
+  @override
+  String get inviteFailureSelf => '自分自身は招待できません';
+
+  @override
+  String get inviteFailureAlreadyJoined => 'このユーザーはすでに参加しています';
+
+  @override
+  String get inviteFailureAlreadyInvited => 'このユーザーはすでに招待済みです';
+
+  @override
+  String get inviteFailureBanned => 'このユーザーはこのルームから禁止されています';
+
+  @override
+  String get inviteFailureNoPermission => 'このルームにユーザーを招待する権限がありません';
+
+  @override
+  String get inviteFailureForbidden => '招待できませんでした（権限がありません）';
+
+  @override
+  String get inviteFailureBlocked => '招待はブロックされました';
+
+  @override
+  String get inviteFailureRateLimited => 'リクエストが多すぎます。しばらく待ってから再試行してください';
+
+  @override
+  String get inviteFailureUnsupportedRoomVersion => 'このルームのバージョンでは招待できません';
+
+  @override
+  String get inviteFailureUnknown => 'ユーザーを招待できませんでした';
+
+  @override
+  String inviteFailureUnknownDetail(String detail) {
+    return 'ユーザーを招待できませんでした: $detail';
+  }
+
+  @override
   String get spacesDefaultTextCategory => 'テキストルーム';
 
   @override

@@ -943,6 +943,144 @@ abstract class AppLocalizations {
   /// **'DM を開始できませんでした: {error}'**
   String spacesDmStartFailed(String error);
 
+  /// スペース・ルームのメニューに表示するユーザー招待項目
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザーを招待'**
+  String get inviteUserMenu;
+
+  /// ユーザー招待ダイアログのタイトル
+  ///
+  /// In ja, this message translates to:
+  /// **'「{room}」にユーザーを招待'**
+  String inviteUserDialogTitle(String room);
+
+  /// ユーザー招待ダイアログの検索入力欄のヒント
+  ///
+  /// In ja, this message translates to:
+  /// **'@user:server または表示名で検索'**
+  String get inviteUserSearchHint;
+
+  /// サーバーでユーザー検索が利用できないときの案内
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザー検索は利用できません。ユーザー ID を直接入力して招待してください'**
+  String get inviteUserSearchUnavailable;
+
+  /// ユーザー検索が失敗したときの表示
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザーを検索できませんでした'**
+  String get inviteUserSearchFailed;
+
+  /// ユーザー検索結果が空のときの表示
+  ///
+  /// In ja, this message translates to:
+  /// **'該当するユーザーが見つかりません'**
+  String get inviteUserSearchEmpty;
+
+  /// ユーザー検索結果が上限で打ち切られたときの注記
+  ///
+  /// In ja, this message translates to:
+  /// **'検索結果は一部のみ表示されています'**
+  String get inviteUserSearchLimited;
+
+  /// ユーザーを招待するボタン
+  ///
+  /// In ja, this message translates to:
+  /// **'招待'**
+  String get inviteUserAction;
+
+  /// 招待に成功したユーザーに表示するラベル
+  ///
+  /// In ja, this message translates to:
+  /// **'招待済み'**
+  String get inviteUserInvited;
+
+  /// すでにルームに参加しているユーザーに表示するラベル
+  ///
+  /// In ja, this message translates to:
+  /// **'参加済み'**
+  String get inviteUserJoined;
+
+  /// このルームから禁止されているユーザーに表示するラベル
+  ///
+  /// In ja, this message translates to:
+  /// **'禁止'**
+  String get inviteUserBanned;
+
+  /// 招待先のユーザー ID が不正なときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザー ID は @user:server の形式で入力してください'**
+  String get inviteFailureInvalidUserId;
+
+  /// 自分自身を招待しようとしたときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'自分自身は招待できません'**
+  String get inviteFailureSelf;
+
+  /// すでに参加しているユーザーを招待しようとしたときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'このユーザーはすでに参加しています'**
+  String get inviteFailureAlreadyJoined;
+
+  /// すでに招待済みのユーザーを招待しようとしたときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'このユーザーはすでに招待済みです'**
+  String get inviteFailureAlreadyInvited;
+
+  /// 禁止されているユーザーを招待しようとしたときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'このユーザーはこのルームから禁止されています'**
+  String get inviteFailureBanned;
+
+  /// 招待権限がないときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'このルームにユーザーを招待する権限がありません'**
+  String get inviteFailureNoPermission;
+
+  /// 招待 API が権限エラーを返したときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'招待できませんでした（権限がありません）'**
+  String get inviteFailureForbidden;
+
+  /// 招待 API が招待ブロックを返したときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'招待はブロックされました'**
+  String get inviteFailureBlocked;
+
+  /// 招待 API がレート制限を返したときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'リクエストが多すぎます。しばらく待ってから再試行してください'**
+  String get inviteFailureRateLimited;
+
+  /// このルームバージョンでは招待できないときのエラー
+  ///
+  /// In ja, this message translates to:
+  /// **'このルームのバージョンでは招待できません'**
+  String get inviteFailureUnsupportedRoomVersion;
+
+  /// 詳細不明の招待エラー
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザーを招待できませんでした'**
+  String get inviteFailureUnknown;
+
+  /// 詳細付きの招待エラー
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザーを招待できませんでした: {detail}'**
+  String inviteFailureUnknownDetail(String detail);
+
   /// No description provided for @spacesDefaultTextCategory.
   ///
   /// In ja, this message translates to:

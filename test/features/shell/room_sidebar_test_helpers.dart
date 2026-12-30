@@ -66,6 +66,8 @@ MockRoom spaceRoom(String id, String name, List<SpaceChild> children) {
   when(() => room.encrypted).thenReturn(false);
   when(() => room.topic).thenReturn('');
   when(() => room.canonicalAlias).thenReturn(const RoomAlias(''));
+  when(() => room.isDirectChat).thenReturn(false);
+  when(() => room.ownPowerLevel).thenReturn(PowerLevel.admin);
   when(() => room.canChangeStateEvent(EventTypes.SpaceChild)).thenReturn(true);
   return room;
 }
@@ -87,6 +89,7 @@ MockRoom joinedRoom(String id, String name, {bool voice = false}) {
   when(() => room.encrypted).thenReturn(false);
   when(() => room.topic).thenReturn('');
   when(() => room.canonicalAlias).thenReturn(const RoomAlias(''));
+  when(() => room.ownPowerLevel).thenReturn(PowerLevel.admin);
   if (voice) {
     final event = MockStrippedStateEvent();
     when(() => event.content).thenReturn({'type': AppConfig.voiceRoomType});

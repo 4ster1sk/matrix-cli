@@ -43,6 +43,7 @@ _MockRoom _space(String id, String name) {
   when(() => room.encrypted).thenReturn(false);
   when(() => room.topic).thenReturn('');
   when(() => room.canonicalAlias).thenReturn(const RoomAlias(''));
+  when(() => room.ownPowerLevel).thenReturn(PowerLevel.admin);
   when(() => room.canChangeStateEvent(EventTypes.SpaceChild)).thenReturn(false);
   return room;
 }
