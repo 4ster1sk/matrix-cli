@@ -76,4 +76,9 @@ abstract final class AppConfig {
   static const legacyRoomEmotesEventType = 'im.ponies.room_emotes';
   static const legacyEmoteRoomsAccountDataType = 'im.ponies.emote_rooms';
   static const legacyUserEmotesAccountDataType = 'im.ponies.user_emotes';
+
+  /// トップレベルスペースの並び順（MSC3230）。
+  static const spaceOrderAccountDataType = 'm.space_order';
+  static const unstableSpaceOrderAccountDataType =
+      'org.matrix.msc3230.space_order';
 }

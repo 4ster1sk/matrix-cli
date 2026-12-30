@@ -5,6 +5,14 @@
 
 import 'dart:async';
 
+import 'package:flutter/gestures.dart'
+    show
+        DelayedMultiDragGestureRecognizer,
+        MultiDragGestureRecognizer,
+        PointerDeviceKind,
+        VerticalMultiDragGestureRecognizer,
+        kPrimaryButton;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -12,12 +20,14 @@ import 'package:matrix/matrix.dart';
 import '../../app/l10n.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
+import '../../app/ui_action.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/client_manager.dart';
 import '../chat/unread_badges.dart';
 import '../settings/settings_page.dart';
 import '../spaces/space_actions.dart';
+import '../spaces/space_order.dart';
 import '../spaces/space_tree.dart';
 
 class SpaceRail extends ConsumerWidget {
@@ -34,12 +44,25 @@ class SpaceRail extends ConsumerWidget {
     ref.watch(syncTickProvider);
     final nav = ref.watch(navProvider);
     final l10n = context.l10n;
-    final spaces = topLevelSpaces(client);
+    final orderOverrides = ref.watch(spaceOrderProvider);
+    final spaces = topLevelSpaces(client, orderOverrides: orderOverrides);
     final home = unreadOfDirectChats(client);
 
     void select(String? id) {
       ref.read(navProvider.notifier).selectSpace(id);
       onNavigate?.call();
+    }
+
+    void moveBy(String spaceId, int delta) {
+      unawaited(
+        runUiAction(
+          context,
+          () => ref
+              .read(spaceOrderProvider.notifier)
+              .moveBy(spaces, spaceId, delta),
+          errorMessage: l10n.shellReorderSpaceFailed,
+        ),
+      );
     }
 
     return MvCard(
@@ -66,12 +89,41 @@ class SpaceRail extends ConsumerWidget {
             ),
             const Divider(indent: 18, endIndent: 18),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                children: [
-                  for (final s in spaces)
-                    _RailItem(
-                      key: ValueKey(s.id),
+              child: ReorderableListView.builder(
+                buildDefaultDragHandles: false,
+                padding: EdgeInsets.zero,
+                itemCount: spaces.length,
+                onReorderItem: (oldIndex, newIndex) {
+                  unawaited(
+                    runUiAction(
+                      context,
+                      () => ref
+                          .read(spaceOrderProvider.notifier)
+                          .reorder(spaces, oldIndex, newIndex),
+                      errorMessage: l10n.shellReorderSpaceFailed,
+                    ),
+                  );
+                },
+                proxyDecorator: (child, index, animation) => AnimatedBuilder(
+                  animation: animation,
+                  child: child,
+                  builder: (context, child) => Transform.scale(
+                    scale: 1 + 0.06 * animation.value,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: child,
+                    ),
+                  ),
+                ),
+                itemBuilder: (context, index) {
+                  final s = spaces[index];
+                  final canMoveUp = index > 0;
+                  final canMoveDown = index < spaces.length - 1;
+                  return _SpaceReorderDragListener(
+                    key: ValueKey(s.id),
+                    index: index,
+                    enabled: spaces.length > 1,
+                    child: _RailItem(
                       selected: nav.spaceId == s.id,
                       unread: unreadOfSpace(s, client),
                       tooltip: s.getLocalizedDisplayname(),
@@ -79,33 +131,39 @@ class SpaceRail extends ConsumerWidget {
                       avatar: s.avatar,
                       name: s.getLocalizedDisplayname(),
                       seed: s.id,
+                      showMoveActions: spaces.length > 1,
+                      canMoveUp: canMoveUp,
+                      canMoveDown: canMoveDown,
+                      onMoveUp: canMoveUp ? () => moveBy(s.id, -1) : null,
+                      onMoveDown: canMoveDown ? () => moveBy(s.id, 1) : null,
                     ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Center(
-                      child: Tooltip(
-                        message: l10n.shellAddSpace,
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () =>
-                              unawaited(showAddSpaceDialog(context, ref)),
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: colors.accent,
-                                width: 1.4,
-                              ),
+                  );
+                },
+                footer: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Center(
+                    child: Tooltip(
+                      message: l10n.shellAddSpace,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () =>
+                            unawaited(showAddSpaceDialog(context, ref)),
+                        child: Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: colors.accent,
+                              width: 1.4,
                             ),
-                            child: Icon(Icons.add, color: colors.accentBright),
                           ),
+                          child: Icon(Icons.add, color: colors.accentBright),
                         ),
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
             MvRoundButton(
@@ -126,7 +184,6 @@ class SpaceRail extends ConsumerWidget {
 
 class _RailItem extends StatefulWidget {
   const _RailItem({
-    super.key,
     required this.selected,
     required this.unread,
     required this.tooltip,
@@ -136,6 +193,11 @@ class _RailItem extends StatefulWidget {
     this.avatar,
     this.name,
     this.seed,
+    this.showMoveActions = false,
+    this.canMoveUp = false,
+    this.canMoveDown = false,
+    this.onMoveUp,
+    this.onMoveDown,
   });
 
   final bool selected;
@@ -147,6 +209,11 @@ class _RailItem extends StatefulWidget {
   final Uri? avatar;
   final String? name;
   final String? seed;
+  final bool showMoveActions;
+  final bool canMoveUp;
+  final bool canMoveDown;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
 
   @override
   State<_RailItem> createState() => _RailItemState();
@@ -158,10 +225,12 @@ class _RailItemState extends State<_RailItem> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
+    final l10n = context.l10n;
 
     final selected = widget.selected;
     const size = 46.0;
-    final Widget face = widget.name != null
+    final isSpaceItem = widget.name != null;
+    final Widget face = isSpaceItem
         ? MvAvatar(
             name: widget.name!,
             seed: widget.seed!,
@@ -190,7 +259,7 @@ class _RailItemState extends State<_RailItem> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: selected && widget.name != null
+          color: selected && isSpaceItem
               ? colors.accentBright
               : colors.accentBright.withValues(alpha: 0),
           width: 2,
@@ -199,17 +268,21 @@ class _RailItemState extends State<_RailItem> {
       child: face,
     );
 
-    return Padding(
+    Widget item = Padding(
       padding: EdgeInsets.symmetric(vertical: widget.verticalPadding),
       child: Tooltip(
         message: widget.tooltip,
         preferBelow: false,
+        triggerMode: isSpaceItem ? TooltipTriggerMode.manual : null,
         child: MouseRegion(
           onEnter: (_) => setState(() => _hover = true),
           onExit: (_) => setState(() => _hover = false),
           cursor: SystemMouseCursors.click,
           child: GestureDetector(
             onTap: widget.onTap,
+            onSecondaryTapDown: isSpaceItem && widget.showMoveActions
+                ? (details) => _showMoveMenu(details.globalPosition)
+                : null,
             child: SizedBox(
               width: MvSize.spaceRail,
               height: 54,
@@ -247,6 +320,97 @@ class _RailItemState extends State<_RailItem> {
           ),
         ),
       ),
+    );
+
+    if (isSpaceItem && widget.showMoveActions) {
+      final actions = <CustomSemanticsAction, VoidCallback>{
+        if (widget.onMoveUp != null)
+          CustomSemanticsAction(label: l10n.shellMoveSpaceUp): widget.onMoveUp!,
+        if (widget.onMoveDown != null)
+          CustomSemanticsAction(label: l10n.shellMoveSpaceDown):
+              widget.onMoveDown!,
+      };
+      if (actions.isNotEmpty) {
+        item = Semantics(customSemanticsActions: actions, child: item);
+      }
+    }
+    return item;
+  }
+
+  Future<void> _showMoveMenu(Offset globalPosition) async {
+    final l10n = context.l10n;
+    final overlay = Overlay.maybeOf(context)?.context.findRenderObject();
+    if (overlay is! RenderBox || !overlay.hasSize) return;
+    final local = overlay.globalToLocal(globalPosition);
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        local.dx,
+        local.dy,
+        overlay.size.width - local.dx,
+        overlay.size.height - local.dy,
+      ),
+      items: [
+        PopupMenuItem(
+          value: 'up',
+          enabled: widget.canMoveUp,
+          child: Text(l10n.shellMoveSpaceUp),
+        ),
+        PopupMenuItem(
+          value: 'down',
+          enabled: widget.canMoveDown,
+          child: Text(l10n.shellMoveSpaceDown),
+        ),
+      ],
+    );
+    if (!mounted) return;
+    if (selected == 'up') {
+      widget.onMoveUp?.call();
+    } else if (selected == 'down') {
+      widget.onMoveDown?.call();
+    }
+  }
+}
+
+class _SpaceReorderDragListener extends StatelessWidget {
+  const _SpaceReorderDragListener({
+    super.key,
+    required this.index,
+    required this.enabled,
+    required this.child,
+  });
+
+  final int index;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: enabled ? (event) => _startDragging(context, event) : null,
+      child: child,
+    );
+  }
+
+  void _startDragging(BuildContext context, PointerDownEvent event) {
+    final MultiDragGestureRecognizer recognizer;
+    if (event.kind == PointerDeviceKind.mouse ||
+        event.kind == PointerDeviceKind.trackpad) {
+      if (event.buttons != kPrimaryButton) return;
+      recognizer = VerticalMultiDragGestureRecognizer(debugOwner: this);
+    } else {
+      recognizer = DelayedMultiDragGestureRecognizer(debugOwner: this);
+    }
+    final list = SliverReorderableList.maybeOf(context);
+    if (list == null) {
+      recognizer.dispose();
+      return;
+    }
+    recognizer.gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
+    list.startItemDragReorder(
+      index: index,
+      event: event,
+      recognizer: recognizer,
     );
   }
 }
