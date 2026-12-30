@@ -36,11 +36,6 @@ const _loadingSpinner = SizedBox(
   height: 28,
   child: CircularProgressIndicator(strokeWidth: 2.5),
 );
-const _applySpinner = SizedBox(
-  width: 14,
-  height: 14,
-  child: CircularProgressIndicator(strokeWidth: 2),
-);
 Future<ImageCropDialogResult?> showImageCropDialog(
   BuildContext context, {
   required Uint8List bytes,
@@ -196,95 +191,14 @@ class _ImageCropDialogState extends State<ImageCropDialog> {
     return KeyEventResult.ignored;
   }
 
-  Widget _frame(
-    BuildContext context, {
-    required bool wide,
-    required Widget child,
-    double wideMaxHeight = 700.0,
-  }) {
-    final colors = context.appColors;
-    if (!wide) {
-      return Dialog.fullscreen(
-        backgroundColor: colors.card,
-        child: SafeArea(
-          minimum: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-          child: child,
-        ),
-      );
-    }
-    final media = MediaQuery.sizeOf(context);
-    final height = math.min(
-      math.max(0.0, media.height - 48.0),
-      math.min(media.height * 0.9, wideMaxHeight),
-    );
-    return Dialog(
-      backgroundColor: colors.card,
-      surfaceTintColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(24),
-      constraints: const BoxConstraints(maxWidth: 920),
-      shape: RoundedRectangleBorder(
-        borderRadius: MvRadius.brCard,
-        side: BorderSide(color: colors.border),
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        height: height,
-        child: Padding(padding: const EdgeInsets.all(16), child: child),
-      ),
-    );
-  }
-
-  Widget _header(
-    BuildContext context, {
-    required ImageCropPreview? preview,
-    required VoidCallback? onClose,
-  }) {
-    final l10n = context.l10n;
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(l10n.chatCropTitle, style: context.appText.section),
-              if (preview != null) ...[
-                const SizedBox(height: 2),
-                Text(
-                  l10n.chatCropSubtitle(
-                    widget.name,
-                    preview.imageWidth,
-                    preview.imageHeight,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: context.appText.dim,
-                ),
-              ],
-            ],
-          ),
-        ),
-        IconButton(
-          key: const Key('imageCrop.close'),
-          tooltip: l10n.commonClose,
-          onPressed: onClose,
-          icon: const Icon(Icons.close, size: 18),
-          color: context.appColors.textMuted,
-          visualDensity: VisualDensity.compact,
-        ),
-      ],
-    );
-  }
-
   Widget _buildLoading(BuildContext context, {required bool wide}) {
-    return _frame(
-      context,
+    return CropDialogFrame(
       wide: wide,
       wideMaxHeight: 320.0,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _header(context, preview: null, onClose: _cancel),
+          CropDialogHeader(name: widget.name, preview: null, onClose: _cancel),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -328,108 +242,12 @@ class _ImageCropDialogState extends State<ImageCropDialog> {
       child: CropRatioBar(controller: _controller!),
     ),
   );
-  Widget _outputText(BuildContext context, String formatLabel) {
-    final controller = _controller!;
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) => Text(
-        context.l10n.chatCropOutput(
-          controller.outputWidth,
-          controller.outputHeight,
-          formatLabel,
-        ),
-        key: const Key('imageCrop.output'),
-        style: context.appText.dim,
-      ),
-    );
-  }
 
   Widget _errorText(BuildContext context, Object error) => Text(
     context.l10n.chatCropFailed('$error'),
     key: const Key('imageCrop.error'),
     style: context.appText.dim.copyWith(color: context.appColors.danger),
   );
-  Widget _applyButton(BuildContext context) {
-    final l10n = context.l10n;
-    return FilledButton(
-      key: const Key('imageCrop.apply'),
-      onPressed: _applying ? null : () => unawaited(_apply()),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (_applying) ...[_applySpinner, const SizedBox(width: 8)],
-          Text(l10n.chatCropApply),
-        ],
-      ),
-    );
-  }
-
-  List<Widget> _secondaryButtons(BuildContext context) => [
-    TextButton(
-      key: const Key('imageCrop.cancel'),
-      onPressed: _applying ? null : _cancel,
-      child: Text(context.l10n.commonCancel),
-    ),
-    if (widget.canRevertOriginal)
-      OutlinedButton(
-        key: const Key('imageCrop.revertOriginal'),
-        onPressed: _applying ? null : _revertOriginal,
-        child: Text(context.l10n.chatCropRevertOriginal),
-      ),
-  ];
-  Widget _wideFooter(
-    BuildContext context,
-    String formatLabel, {
-    required bool wrap,
-  }) {
-    final output = _outputText(context, formatLabel);
-    final buttons = [..._secondaryButtons(context), _applyButton(context)];
-    if (wrap) {
-      return Wrap(
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: [output, ...buttons],
-      );
-    }
-    return Row(
-      children: [
-        Expanded(child: output),
-        const SizedBox(width: 12),
-        for (var i = 0; i < buttons.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          buttons[i],
-        ],
-      ],
-    );
-  }
-
-  Widget _compactSecondaryButtons(
-    BuildContext context, {
-    required bool stacked,
-  }) {
-    final buttons = _secondaryButtons(context);
-    if (stacked || buttons.length == 1) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < buttons.length; i++) ...[
-            if (i > 0) const SizedBox(height: 6),
-            buttons[i],
-          ],
-        ],
-      );
-    }
-    return Row(
-      children: [
-        for (var i = 0; i < buttons.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          Expanded(child: buttons[i]),
-        ],
-      ],
-    );
-  }
 
   Widget _buildContent(
     BuildContext context,
@@ -437,8 +255,11 @@ class _ImageCropDialogState extends State<ImageCropDialog> {
     bool wide,
   ) {
     final formatLabel = _formatLabels[preview.mimeType] ?? 'JPEG';
-    return _frame(
-      context,
+    final outputLabel = CropOutputLabel(
+      controller: _controller!,
+      formatLabel: formatLabel,
+    );
+    return CropDialogFrame(
       wide: wide,
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -453,9 +274,20 @@ class _ImageCropDialogState extends State<ImageCropDialog> {
           final canvasWidget = tight
               ? SizedBox(height: canvasHeight, child: canvas)
               : Expanded(child: canvas);
+          final footer = CropDialogFooter(
+            wide: wide,
+            wrap: tight,
+            stacked: textScale > 1.4,
+            applying: _applying,
+            canRevertOriginal: widget.canRevertOriginal,
+            outputLabel: outputLabel,
+            onApply: () => unawaited(_apply()),
+            onCancel: _cancel,
+            onRevertOriginal: _revertOriginal,
+          );
           final children = <Widget>[
-            _header(
-              context,
+            CropDialogHeader(
+              name: widget.name,
               preview: preview,
               onClose: _applying ? null : _cancel,
             ),
@@ -467,21 +299,15 @@ class _ImageCropDialogState extends State<ImageCropDialog> {
               const SizedBox(height: 10),
               _ratioBar(),
               _gapH8,
-              _outputText(context, formatLabel),
+              outputLabel,
             ],
             if (error != null) ...[
               if (!wide) const SizedBox(height: 4),
               _errorText(context, error),
               if (wide) _gapH8,
             ],
-            if (wide)
-              _wideFooter(context, formatLabel, wrap: tight)
-            else ...[
-              _gapH8,
-              SizedBox(width: double.infinity, child: _applyButton(context)),
-              const SizedBox(height: 6),
-              _compactSecondaryButtons(context, stacked: textScale > 1.4),
-            ],
+            if (!wide) _gapH8,
+            footer,
           ];
           final column = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

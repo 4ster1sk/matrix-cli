@@ -1906,7 +1906,7 @@ abstract class AppLocalizations {
   /// 画像切り抜きダイアログの出力サイズと形式
   ///
   /// In ja, this message translates to:
-  /// **'出力  {width} × {height} px ・ {format}'**
+  /// **'出力 {width} × {height} px ・ {format}'**
   String chatCropOutput(int width, int height, String format);
 
   /// No description provided for @chatCropApply.

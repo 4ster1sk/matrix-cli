@@ -26,7 +26,7 @@ Future<void> showPendingAttachmentPreview(
   required List<PendingFile> files,
   required PendingFile initialFile,
   required ValueChanged<PendingFile> onRemove,
-  void Function(PendingFile oldFile, PendingFile newFile)? onReplace,
+  bool Function(PendingFile oldFile, PendingFile newFile)? onReplace,
   PreviewThumbnailZoomBehavior thumbnailZoomBehavior =
       kDefaultPreviewThumbnailZoomBehavior,
 }) {
@@ -60,7 +60,7 @@ class PendingAttachmentPreview extends StatefulWidget {
   final List<PendingFile> initialFiles;
   final int initialIndex;
   final ValueChanged<PendingFile> onRemove;
-  final void Function(PendingFile oldFile, PendingFile newFile)? onReplace;
+  final bool Function(PendingFile oldFile, PendingFile newFile)? onReplace;
   final PreviewThumbnailZoomBehavior thumbnailZoomBehavior;
 
   @override
@@ -245,7 +245,8 @@ class _PendingAttachmentPreviewState extends State<PendingAttachmentPreview> {
       if (!mounted || _closing || updated == null) return;
       final idx = _files.indexWhere((file) => identical(file, current));
       if (idx < 0) return;
-      widget.onReplace?.call(current, updated);
+      final onReplace = widget.onReplace;
+      if (onReplace != null && !onReplace(current, updated)) return;
       _imageKeys.remove(current);
       setState(() {
         _files[idx] = updated;

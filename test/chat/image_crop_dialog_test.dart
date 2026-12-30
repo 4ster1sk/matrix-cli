@@ -11,18 +11,8 @@ import 'package:sardry/features/chat/image_crop_dialog.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:sardry_image_tools/sardry_image_tools.dart';
 
+import 'composer_attachment_test_helpers.dart' show waitForPump;
 import 'image_crop_test_images.dart';
-
-Future<void> _waitUntil(WidgetTester tester, bool Function() condition) async {
-  for (var i = 0; i < 200; i++) {
-    if (condition()) return;
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 10)),
-    );
-    await tester.pump();
-  }
-  fail('条件がタイムアウトまでに満たされませんでした');
-}
 
 Widget _buildTestApp(Widget home) => MaterialApp(
   key: UniqueKey(),
@@ -327,7 +317,11 @@ void main() {
       await tester.pump();
       await tester.tap(applyButton);
       await tester.pump();
-      await _waitUntil(tester, () => pngCapture.completed);
+      await waitForPump(
+        tester,
+        () => pngCapture.completed,
+        reason: 'png crop applied',
+      );
       final png = pngCapture.result! as ImageCropDialogApplied;
       expect(png.image.format, ImageCropFormat.png);
       expect(png.image.mimeType, 'image/png');
@@ -352,7 +346,11 @@ void main() {
       await tester.pump();
       await tester.tap(applyButton);
       await tester.pump();
-      await _waitUntil(tester, () => jpegCapture.completed);
+      await waitForPump(
+        tester,
+        () => jpegCapture.completed,
+        reason: 'jpeg crop applied',
+      );
       final jpeg = jpegCapture.result! as ImageCropDialogApplied;
       expect(jpeg.image.format, ImageCropFormat.jpeg);
       expect(jpeg.image.mimeType, 'image/jpeg');

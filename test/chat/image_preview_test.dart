@@ -922,7 +922,10 @@ void main() {
       await pumpDirectPreview(
         tester,
         files: [original],
-        onReplace: (o, n) => replaced.add((o, n)),
+        onReplace: (o, n) {
+          replaced.add((o, n));
+          return true;
+        },
       );
       await tester.tap(cropButton);
       await tester.pump();
@@ -940,7 +943,7 @@ void main() {
       await pumpDirectPreview(
         tester,
         files: [image, ...unsupported],
-        onReplace: (_, _) {},
+        onReplace: (_, _) => true,
       );
       expect(cropButton, findsOneWidget);
       for (var i = 0; i < unsupported.length; i++) {
@@ -1055,6 +1058,10 @@ void main() {
       final pending = container.read(composerUiProvider(key)).pending;
       expect(pending, hasLength(1));
       expect(identical(pending.single, original), isTrue);
+      // プレビュー側のローカル表示も切り抜き後に置き換わらず元のまま維持される。
+      expect(zoomableForFile(original), findsOneWidget);
+      expect(find.byTooltip(l10n.chatCropAction), findsOneWidget);
+      expect(find.byTooltip(l10n.chatCropEdit), findsNothing);
     });
 
     testWidgets('送信中は切り抜き結果で添付を置き換えない', (tester) async {
@@ -1079,6 +1086,10 @@ void main() {
       final pending = container.read(composerUiProvider(key)).pending;
       expect(pending, hasLength(1));
       expect(identical(pending.single, original), isTrue);
+      // プレビュー側のローカル表示も切り抜き後に置き換わらず元のまま維持される。
+      expect(zoomableForFile(original), findsOneWidget);
+      expect(find.byTooltip(l10n.chatCropAction), findsOneWidget);
+      expect(find.byTooltip(l10n.chatCropEdit), findsNothing);
     });
   });
 

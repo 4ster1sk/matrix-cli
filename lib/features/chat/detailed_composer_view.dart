@@ -495,11 +495,11 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                               _ui.removePending(removed);
                             },
                             onReplace: (oldFile, newFile) {
-                              if (!mounted) return;
+                              if (!mounted) return false;
                               if (ref.read(composerUiProvider(_key)).sending) {
-                                return;
+                                return false;
                               }
-                              _ui.replacePending(oldFile, newFile);
+                              return _ui.replacePending(oldFile, newFile);
                             },
                           ),
                         );

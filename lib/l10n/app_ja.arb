@@ -863,7 +863,7 @@
   "chatCropRatio34": "3:4",
   "chatCropRatio916": "9:16",
   "chatCropReset": "リセット",
-  "chatCropOutput": "出力  {width} × {height} px ・ {format}",
+  "chatCropOutput": "出力 {width} × {height} px ・ {format}",
   "@chatCropOutput": {
     "description": "画像切り抜きダイアログの出力サイズと形式",
     "placeholders": {

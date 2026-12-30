@@ -91,7 +91,7 @@ Future<void> pumpDirectPreview(
   required List<PendingFile> files,
   int initialIndex = 0,
   ValueChanged<PendingFile>? onRemove,
-  void Function(PendingFile oldFile, PendingFile newFile)? onReplace,
+  bool Function(PendingFile oldFile, PendingFile newFile)? onReplace,
   bool isDesktop = false,
 }) async {
   await pumpPreviewHost(
@@ -117,20 +117,15 @@ Future<void> waitForCropDialogReady(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 250));
 }
 
-/// 切り抜きダイアログが閉じるまで実時間とアニメーションを進める。
+/// 切り抜きダイアログが閉じるまで待機してアニメーションを進める。
 Future<void> waitForCropDialogClosed(WidgetTester tester) async {
-  final deadline = DateTime.now().add(const Duration(seconds: 15));
-  while (DateTime.now().isBefore(deadline)) {
-    if (find.byKey(const Key('imageCrop.apply')).evaluate().isEmpty) {
-      await tester.pump(const Duration(milliseconds: 250));
-      return;
-    }
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
-    );
-    await tester.pump(const Duration(milliseconds: 50));
-  }
-  fail('timed out waiting for crop dialog closed');
+  await waitForPump(tester, () {
+    final elements = find.byKey(const Key('imageCrop.apply')).evaluate();
+    if (elements.isEmpty) return true;
+    final route = ModalRoute.of(elements.single);
+    return route != null && !route.isCurrent;
+  }, reason: 'crop dialog closed');
+  await tester.pump(const Duration(milliseconds: 250));
 }
 
 /// 比率プリセットを選んで切り抜きを適用し、ダイアログが閉じるまで待つ。

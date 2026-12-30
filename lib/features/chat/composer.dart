@@ -274,11 +274,11 @@ class _ComposerState extends ConsumerState<Composer> {
                       _ui.removePending(removed);
                     },
                     onReplace: (oldFile, newFile) {
-                      if (!mounted || _key != openKey) return;
+                      if (!mounted || _key != openKey) return false;
                       if (ref.read(composerUiProvider(openKey)).sending) {
-                        return;
+                        return false;
                       }
-                      _ui.replacePending(oldFile, newFile);
+                      return _ui.replacePending(oldFile, newFile);
                     },
                   ),
                 );

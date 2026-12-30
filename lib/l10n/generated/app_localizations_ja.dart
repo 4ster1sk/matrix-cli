@@ -1043,7 +1043,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String chatCropOutput(int width, int height, String format) {
-    return '出力  $width × $height px ・ $format';
+    return '出力 $width × $height px ・ $format';
   }
 
   @override

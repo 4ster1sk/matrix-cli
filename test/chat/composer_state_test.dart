@@ -177,7 +177,7 @@ void main() {
         Uint8List.fromList([9]),
         originalBytes: b.bytes,
       );
-      notifier.replacePending(b, replacement);
+      expect(notifier.replacePending(b, replacement), isTrue);
       final pending = container.read(composerUiProvider(key)).pending;
       expect(pending.map((f) => f.name), ['a.png', 'b.png', 'c.png']);
       expect(identical(pending[0], a), isTrue);
@@ -186,9 +186,12 @@ void main() {
 
       // 同じ内容でも別インスタンスは対象にならない。
       final clone = PendingFile('a.png', Uint8List.fromList([1]));
-      notifier.replacePending(
-        clone,
-        PendingFile('x.png', Uint8List.fromList([0])),
+      expect(
+        notifier.replacePending(
+          clone,
+          PendingFile('x.png', Uint8List.fromList([0])),
+        ),
+        isFalse,
       );
       expect(
         container.read(composerUiProvider(key)).pending.map((f) => f.name),
