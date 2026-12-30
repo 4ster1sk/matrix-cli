@@ -739,6 +739,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatOpenFullscreen => 'チャットを全画面で開く';
 
   @override
+  String get chatOpenLinkFailed => 'リンクを開けませんでした';
+
+  @override
   String get chatCloseSidePane => 'チャットサイドペインを閉じる';
 
   @override
