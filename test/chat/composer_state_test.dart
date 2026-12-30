@@ -173,14 +173,13 @@ void main() {
       notifier.addPendingFiles([a, b, c]);
 
       final replacement = PendingFile(
-        'b_cropped.png',
+        b.name,
         Uint8List.fromList([9]),
         originalBytes: b.bytes,
-        originalName: b.name,
       );
       notifier.replacePending(b, replacement);
       final pending = container.read(composerUiProvider(key)).pending;
-      expect(pending.map((f) => f.name), ['a.png', 'b_cropped.png', 'c.png']);
+      expect(pending.map((f) => f.name), ['a.png', 'b.png', 'c.png']);
       expect(identical(pending[0], a), isTrue);
       expect(identical(pending[1], replacement), isTrue);
       expect(identical(pending[2], c), isTrue);
@@ -193,7 +192,7 @@ void main() {
       );
       expect(
         container.read(composerUiProvider(key)).pending.map((f) => f.name),
-        ['a.png', 'b_cropped.png', 'c.png'],
+        ['a.png', 'b.png', 'c.png'],
       );
     });
 

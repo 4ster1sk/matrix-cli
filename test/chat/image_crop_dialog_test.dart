@@ -108,29 +108,6 @@ Future<void> _pumpOpenDialog(
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
 
-  group('croppedFileName', () {
-    test('拡張子を置き換えて _cropped を付ける', () {
-      expect(
-        croppedFileName('photo.jpg', ImageCropFormat.jpeg),
-        'photo_cropped.jpg',
-      );
-      expect(
-        croppedFileName('image.png', ImageCropFormat.jpeg),
-        'image_cropped.jpg',
-      );
-      expect(
-        croppedFileName('pasted_123.png', ImageCropFormat.webp),
-        'pasted_123_cropped.webp',
-      );
-      expect(croppedFileName('foo', ImageCropFormat.png), 'foo_cropped.png');
-      expect(croppedFileName('a.b.c', ImageCropFormat.jpeg), 'a.b_cropped.jpg');
-      expect(
-        croppedFileName('/path/photo.PNG', ImageCropFormat.jpeg),
-        '/path/photo_cropped.jpg',
-      );
-    });
-  });
-
   group('ImageCropDialog', () {
     final openButton = find.byKey(const Key('open'));
     final applyButton = find.byKey(const Key('imageCrop.apply'));

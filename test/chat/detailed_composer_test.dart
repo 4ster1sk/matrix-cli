@@ -1006,12 +1006,11 @@ void main() {
 
     final cropped = container.read(composerUiProvider(roomKey)).pending.single;
     expect(cropped.isCropped, isTrue);
-    expect(cropped.name, 'photo_cropped.png');
-    expect(cropped.originalName, 'photo.png');
+    expect(cropped.name, 'photo.png');
     expect(identical(cropped.originalBytes, original.bytes), isTrue);
     expect(cropped.cropRect, isNotNull);
     expect(cropped.bytes, isNot(equals(original.bytes)));
-    expect(inDetailed(find.text('photo_cropped.png')), findsOneWidget);
+    expect(inDetailed(find.text('photo.png')), findsOneWidget);
 
     await tester.tap(
       find.byKey(const Key('detailedComposer.pendingAttachment.crop.0')),

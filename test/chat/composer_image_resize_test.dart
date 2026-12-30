@@ -1132,89 +1132,84 @@ void main() {
     expect(sendCalls, 1);
   });
 
-  testWidgets(
-    '切り抜き後に長辺 2048px 超の EXIF/GPS 付き JPEG は自動リサイズされ _cropped.jpg で送信される',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({
-        'general_settings.v1':
-            '{"autoResizeUploadImages":true,"convertUploadImagesToWebp":false}',
-      });
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+  testWidgets('切り抜き後に長辺 2048px 超の EXIF/GPS 付き JPEG は自動リサイズされ元のファイル名で送信される', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'general_settings.v1':
+          '{"autoResizeUploadImages":true,"convertUploadImagesToWebp":false}',
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
 
-      await tester.pumpWidget(buildApp(container));
-      await attachFiles(tester, [
-        (name: 'photo.jpg', bytes: makeExifJpeg(2200, 2100)),
-      ]);
-      await cropPendingFromPreview(tester);
+    await tester.pumpWidget(buildApp(container));
+    await attachFiles(tester, [
+      (name: 'photo.jpg', bytes: makeExifJpeg(2200, 2100)),
+    ]);
+    await cropPendingFromPreview(tester);
 
-      final cropped = container
-          .read(composerUiProvider('!room:example.org'))
-          .pending
-          .single;
-      expect(cropped.isCropped, isTrue);
-      expect(cropped.name, 'photo_cropped.jpg');
-      final croppedDecoded = img.decodeImage(cropped.bytes)!;
-      expect(croppedDecoded.width, 2100);
-      expect(croppedDecoded.height, 2100);
+    final cropped = container
+        .read(composerUiProvider('!room:example.org'))
+        .pending
+        .single;
+    expect(cropped.isCropped, isTrue);
+    expect(cropped.name, 'photo.jpg');
+    final croppedDecoded = img.decodeImage(cropped.bytes)!;
+    expect(croppedDecoded.width, 2100);
+    expect(croppedDecoded.height, 2100);
 
-      final sentFiles = mockSendFileEvents();
-      await tapSendAndWait(tester, () => sentFiles.isNotEmpty);
-      expect(sentFiles.single.name, 'photo_cropped.jpg');
-      expect(sentFiles.single.mimeType, 'image/jpeg');
-      expect(sentFiles.single.bytes, isNot(equals(cropped.bytes)));
-      final sentDecoded = img.decodeImage(sentFiles.single.bytes)!;
-      expect(sentDecoded.width, 2048);
-      expect(sentDecoded.height, 2048);
-      expect(sentDecoded.exif.hasTag(0x8825), isFalse);
-      expect(sentDecoded.exif.hasTag(0x0112), isFalse);
-      expect(
-        latin1.decode(sentFiles.single.bytes, allowInvalid: true),
-        isNot(contains('Sardry Secret')),
-      );
-    },
-  );
+    final sentFiles = mockSendFileEvents();
+    await tapSendAndWait(tester, () => sentFiles.isNotEmpty);
+    expect(sentFiles.single.name, 'photo.jpg');
+    expect(sentFiles.single.mimeType, 'image/jpeg');
+    expect(sentFiles.single.bytes, isNot(equals(cropped.bytes)));
+    final sentDecoded = img.decodeImage(sentFiles.single.bytes)!;
+    expect(sentDecoded.width, 2048);
+    expect(sentDecoded.height, 2048);
+    expect(sentDecoded.exif.hasTag(0x8825), isFalse);
+    expect(sentDecoded.exif.hasTag(0x0112), isFalse);
+    expect(
+      latin1.decode(sentFiles.single.bytes, allowInvalid: true),
+      isNot(contains('Sardry Secret')),
+    );
+  });
 
-  testWidgets(
-    'EXIF/GPS 付き JPEG を切り抜き後に WebP 変換すると _cropped.webp になりメタデータが残らない',
-    (tester) async {
-      SharedPreferences.setMockInitialValues({
-        'general_settings.v1':
-            '{"autoResizeUploadImages":false,"convertUploadImagesToWebp":true}',
-      });
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+  testWidgets('EXIF/GPS 付き JPEG を切り抜き後に WebP 変換すると .webp になりメタデータが残らない', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'general_settings.v1':
+          '{"autoResizeUploadImages":false,"convertUploadImagesToWebp":true}',
+    });
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
 
-      await tester.pumpWidget(buildApp(container));
-      await attachFiles(tester, [
-        (name: 'photo.jpg', bytes: fixtureBytes('sample_exif_gps_orient6.jpg')),
-      ]);
-      await cropPendingFromPreview(tester);
+    await tester.pumpWidget(buildApp(container));
+    await attachFiles(tester, [
+      (name: 'photo.jpg', bytes: fixtureBytes('sample_exif_gps_orient6.jpg')),
+    ]);
+    await cropPendingFromPreview(tester);
 
-      final cropped = container
-          .read(composerUiProvider('!room:example.org'))
-          .pending
-          .single;
-      expect(cropped.isCropped, isTrue);
-      expect(cropped.name, 'photo_cropped.jpg');
+    final cropped = container
+        .read(composerUiProvider('!room:example.org'))
+        .pending
+        .single;
+    expect(cropped.isCropped, isTrue);
+    expect(cropped.name, 'photo.jpg');
 
-      final sentFiles = mockSendFileEvents();
-      await tapSendAndWait(tester, () => sentFiles.length == 1);
-      expect(sentFiles.single.name, 'photo_cropped.webp');
-      expect(sentFiles.single.mimeType, 'image/webp');
-      expect(isWebp(sentFiles.single.bytes), isTrue);
-      final sentDecoded = img.decodeImage(sentFiles.single.bytes)!;
-      expect(sentDecoded.width, 24);
-      expect(sentDecoded.exif.hasTag(0x8825), isFalse);
-      expect(sentDecoded.exif.hasTag(0x0112), isFalse);
-      final sentText = latin1.decode(
-        sentFiles.single.bytes,
-        allowInvalid: true,
-      );
-      expect(sentText, isNot(contains('SardryCam')));
-      expect(sentText, isNot(contains('Sardry Secret')));
-    },
-  );
+    final sentFiles = mockSendFileEvents();
+    await tapSendAndWait(tester, () => sentFiles.length == 1);
+    expect(sentFiles.single.name, 'photo.webp');
+    expect(sentFiles.single.mimeType, 'image/webp');
+    expect(isWebp(sentFiles.single.bytes), isTrue);
+    final sentDecoded = img.decodeImage(sentFiles.single.bytes)!;
+    expect(sentDecoded.width, 24);
+    expect(sentDecoded.exif.hasTag(0x8825), isFalse);
+    expect(sentDecoded.exif.hasTag(0x0112), isFalse);
+    final sentText = latin1.decode(sentFiles.single.bytes, allowInvalid: true);
+    expect(sentText, isNot(contains('SardryCam')));
+    expect(sentText, isNot(contains('Sardry Secret')));
+  });
 
   test('既定の uploadImageProcessorProvider は破損・非画像データをそのまま返す', () async {
     final container = ProviderContainer();

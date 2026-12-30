@@ -1,4 +1,4 @@
-// 画像切り抜きダイアログの結果型とファイル名ヘルパー。
+// 画像切り抜きダイアログの結果型と送信待ち添付の編集ヘルパー。
 
 import 'package:material_ui/material_ui.dart';
 import 'package:sardry_image_tools/sardry_image_tools.dart';
@@ -34,26 +34,6 @@ final class ImageCropDialogFailed extends ImageCropDialogResult {
   final Object error;
 }
 
-/// 切り抜き後のファイル名を作る。
-///
-/// 元の拡張子を除いた名前に `_cropped` を付け、出力形式の拡張子を付ける。
-/// パス区切り（`/` と `\`）より前は変更せず、最後の区切りより後ろの
-/// 最後の `.` だけを拡張子とみなす。
-String croppedFileName(String originalName, ImageCropFormat format) {
-  final slash = originalName.lastIndexOf('/');
-  final backslash = originalName.lastIndexOf(r'\');
-  final separator = slash > backslash ? slash : backslash;
-  final dot = originalName.lastIndexOf('.');
-  final hasExtension = dot > separator + 1 && dot < originalName.length - 1;
-  final base = hasExtension ? originalName.substring(0, dot) : originalName;
-  final extension = switch (format) {
-    ImageCropFormat.jpeg => '.jpg',
-    ImageCropFormat.png => '.png',
-    ImageCropFormat.webp => '.webp',
-  };
-  return '${base}_cropped$extension';
-}
-
 /// 送信待ちの添付ファイルを切り抜きダイアログで編集する。
 ///
 /// キャンセル・非対応画像・失敗時は null を返す。
@@ -62,13 +42,12 @@ Future<PendingFile?> cropPendingFile(
   PendingFile file,
 ) async {
   final sourceBytes = file.originalBytes ?? file.bytes;
-  final sourceName = file.originalName ?? file.name;
   if (!isCroppableImage(sourceBytes)) return null;
   final l10n = context.l10n;
   final result = await showImageCropDialog(
     context,
     bytes: sourceBytes,
-    name: sourceName,
+    name: file.name,
     initialRect: file.cropRect,
     canRevertOriginal: file.isCropped,
   );
@@ -76,17 +55,16 @@ Future<PendingFile?> cropPendingFile(
     case null:
       return null;
     case ImageCropDialogRevertOriginal():
-      return PendingFile(sourceName, sourceBytes);
+      return PendingFile(file.name, sourceBytes);
     case ImageCropDialogApplied(:final image, :final rect):
       // 全範囲パススルー時は切り抜き済み状態も解除して元へ戻す。
       if (image.isOriginal) {
-        return PendingFile(sourceName, sourceBytes);
+        return PendingFile(file.name, sourceBytes);
       }
       return PendingFile(
-        croppedFileName(sourceName, image.format),
+        file.name,
         image.bytes,
         originalBytes: sourceBytes,
-        originalName: sourceName,
         cropRect: rect,
       );
     case ImageCropDialogFailed(:final error):

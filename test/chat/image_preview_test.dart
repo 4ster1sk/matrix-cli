@@ -962,10 +962,10 @@ void main() {
       expect(identical(replaced.single.$1, original), isTrue);
       final cropped = replaced.single.$2;
       expect(cropped.isCropped, isTrue);
-      expect(cropped.name, 'photo_cropped.png');
+      expect(cropped.name, 'photo.png');
       expect(identical(cropped.originalBytes, original.bytes), isTrue);
       expect(cropped.bytes, isNot(equals(original.bytes)));
-      expect(find.text('photo_cropped.png'), findsOneWidget);
+      expect(find.text('photo.png'), findsOneWidget);
       expect(find.byTooltip(l10n.chatCropEdit), findsOneWidget);
       expect(zoomableForFile(cropped), findsOneWidget);
 
