@@ -175,6 +175,22 @@ Set<String> _moveActionLabels(WidgetTester tester, String id) {
   return labels;
 }
 
+VoidCallback _moveAction(WidgetTester tester, String id, String label) {
+  for (final widget in tester.widgetList<Semantics>(
+    find.descendant(
+      of: find.byKey(ValueKey(id)),
+      matching: find.byType(Semantics),
+    ),
+  )) {
+    final actions = widget.properties.customSemanticsActions;
+    if (actions == null) continue;
+    for (final entry in actions.entries) {
+      if (entry.key.label == label) return entry.value;
+    }
+  }
+  throw StateError('move action not found: $label');
+}
+
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
 
@@ -380,6 +396,24 @@ void main() {
     });
     expect(_moveActionLabels(tester, _idC), {l10n.shellMoveSpaceUp});
     semantics.dispose();
+  });
+
+  testWidgets('再ビルドを挟んだ連続移動でも最新の順序を基準に移動する', (tester) async {
+    final result = await _pumpRail(
+      tester,
+      rooms: [
+        _space(_idA, 'Alpha'),
+        _space(_idB, 'Beta'),
+        _space(_idC, 'Gamma'),
+      ],
+    );
+
+    final moveDown = _moveAction(tester, _idA, l10n.shellMoveSpaceDown);
+    moveDown();
+    moveDown();
+    await tester.pumpAndSettle();
+
+    expect(_order(result.container, result.client), [_idB, _idC, _idA]);
   });
 
   testWidgets('右クリックメニュー表示中に並びが変わっても古い位置で誤移動しない', (tester) async {

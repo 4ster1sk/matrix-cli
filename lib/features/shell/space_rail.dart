@@ -55,13 +55,15 @@ class SpaceRail extends ConsumerWidget {
 
     void moveBy(String spaceId, int delta) {
       unawaited(
-        runUiAction(
-          context,
-          () => ref
+        runUiAction(context, () {
+          final latest = topLevelSpaces(
+            ref.read(clientProvider),
+            orderOverrides: ref.read(spaceOrderProvider),
+          );
+          return ref
               .read(spaceOrderProvider.notifier)
-              .moveBy(spaces, spaceId, delta),
-          errorMessage: l10n.shellReorderSpaceFailed,
-        ),
+              .moveBy(latest, spaceId, delta);
+        }, errorMessage: l10n.shellReorderSpaceFailed),
       );
     }
 

@@ -677,63 +677,212 @@ void main() {
       expect(c.read(spaceOrderProvider).keys, [_roomB]);
     });
 
-    test('in-flight 中の order 更新と order 以外の /sync ではオーバーライドを解除しない', () async {
-      final completer = Completer<void>();
-      when(() => client.setAccountDataPerRoom(any(), any(), any(), any()))
-          .thenAnswer((_) => completer.future);
-      final a = _room(_roomA, unstable: 'a');
-      final b = _room(_roomB, unstable: 'z');
-      final c = container();
-      final notifier = c.read(spaceOrderProvider.notifier);
+    test(
+      'in-flight 中の order 以外の /sync と通常完了ではオーバーライドを維持し、エコー到着で解除する',
+      () async {
+        final completer = Completer<void>();
+        when(() => client.setAccountDataPerRoom(any(), any(), any(), any()))
+            .thenAnswer((_) => completer.future);
+        final a = _room(_roomA, unstable: 'a');
+        final b = _room(_roomB, unstable: 'z');
+        final c = container();
+        final notifier = c.read(spaceOrderProvider.notifier);
 
-      final future = notifier.reorder([a, b], 1, 0);
-      final optimistic = c.read(spaceOrderProvider)[_roomB];
-      expect(isValidSpaceOrder(optimistic), isTrue);
+        final future = notifier.reorder([a, b], 1, 0);
+        final optimistic = c.read(spaceOrderProvider)[_roomB];
+        expect(isValidSpaceOrder(optimistic), isTrue);
 
-      SyncUpdate orderSync() => SyncUpdate(
-        nextBatch: 's',
-        rooms: RoomsUpdate(
-          join: {
-            _roomB: JoinedRoomUpdate(
-              accountData: [
-                BasicEvent(
-                  type: AppConfig.unstableSpaceOrderAccountDataType,
-                  content: {'order': 'b'},
-                ),
-              ],
-            ),
-          },
-        ),
-      );
-
-      sync.add(orderSync());
-      await pumpEventQueue();
-      expect(c.read(spaceOrderProvider)[_roomB], optimistic);
-
-      completer.complete();
-      await future;
-      expect(c.read(spaceOrderProvider)[_roomB], optimistic);
-
-      sync.add(
-        SyncUpdate(
-          nextBatch: 's2',
+        SyncUpdate orderSync() => SyncUpdate(
+          nextBatch: 's',
           rooms: RoomsUpdate(
             join: {
               _roomB: JoinedRoomUpdate(
                 accountData: [
-                  BasicEvent(type: 'm.room.name', content: {'name': 'x'}),
+                  BasicEvent(
+                    type: AppConfig.unstableSpaceOrderAccountDataType,
+                    content: {'order': 'b'},
+                  ),
                 ],
               ),
             },
           ),
-        ),
-      );
-      await pumpEventQueue();
-      expect(c.read(spaceOrderProvider)[_roomB], optimistic);
+        );
 
-      sync.add(orderSync());
-      await pumpEventQueue();
+        sync.add(
+          SyncUpdate(
+            nextBatch: 's0',
+            rooms: RoomsUpdate(
+              join: {
+                _roomB: JoinedRoomUpdate(
+                  accountData: [
+                    BasicEvent(type: 'm.room.name', content: {'name': 'x'}),
+                  ],
+                ),
+              },
+            ),
+          ),
+        );
+        await pumpEventQueue();
+        expect(c.read(spaceOrderProvider)[_roomB], optimistic);
+
+        completer.complete();
+        await future;
+        expect(c.read(spaceOrderProvider)[_roomB], optimistic);
+
+        sync.add(
+          SyncUpdate(
+            nextBatch: 's2',
+            rooms: RoomsUpdate(
+              join: {
+                _roomB: JoinedRoomUpdate(
+                  accountData: [
+                    BasicEvent(type: 'm.room.name', content: {'name': 'x'}),
+                  ],
+                ),
+              },
+            ),
+          ),
+        );
+        await pumpEventQueue();
+        expect(c.read(spaceOrderProvider)[_roomB], optimistic);
+
+        sync.add(orderSync());
+        await pumpEventQueue();
+        expect(c.read(spaceOrderProvider), isEmpty);
+      },
+    );
+
+    test(
+      'in-flight 中に別端末の order 更新が /sync で届いたら書き込み完了後にオーバーライドを解除する',
+      () async {
+        final completer = Completer<void>();
+        when(() => client.setAccountDataPerRoom(any(), any(), any(), any()))
+            .thenAnswer((_) => completer.future);
+        final a = _room(_roomA, unstable: 'm');
+        final b = _room(_roomB, unstable: 'x');
+        when(() => client.getRoomById(const RoomId(_roomB))).thenReturn(b);
+        final c = container();
+        final notifier = c.read(spaceOrderProvider.notifier);
+
+        final future = notifier.reorder([a, b], 1, 0);
+        final optimistic = c.read(spaceOrderProvider)[_roomB];
+        expect(optimistic, isNotNull);
+        expect(optimistic!.compareTo('m'), lessThan(0));
+
+        sync.add(
+          SyncUpdate(
+            nextBatch: 's1',
+            rooms: RoomsUpdate(
+              join: {
+                _roomB: JoinedRoomUpdate(
+                  accountData: [
+                    BasicEvent(
+                      type: AppConfig.unstableSpaceOrderAccountDataType,
+                      content: {'order': 'x'},
+                    ),
+                  ],
+                ),
+              },
+            ),
+          ),
+        );
+        await pumpEventQueue();
+        expect(c.read(spaceOrderProvider)[_roomB], optimistic);
+
+        completer.complete();
+        await future;
+
+        final overrides = c.read(spaceOrderProvider);
+        expect(overrides, isEmpty);
+        expect(readSpaceOrder(b, overrides: overrides), 'x');
+      },
+    );
+
+    test('m.space_order の書き込み失敗時に unstable を旧値へ補償してロールバックする', () async {
+      final accountData = <String, BasicEvent>{
+        AppConfig.spaceOrderAccountDataType: BasicEvent(
+          type: AppConfig.spaceOrderAccountDataType,
+          content: {'order': 'old'},
+        ),
+        AppConfig.unstableSpaceOrderAccountDataType: BasicEvent(
+          type: AppConfig.unstableSpaceOrderAccountDataType,
+          content: {'order': 'old-unstable'},
+        ),
+      };
+      final a = _room(_roomA, accountData: accountData);
+      final b = _room(_roomB, unstable: 'a');
+      when(() => client.getRoomById(const RoomId(_roomA))).thenReturn(a);
+      final calls =
+          <({String roomId, String type, Map<String, Object?> body})>[];
+      when(() => client.setAccountDataPerRoom(any(), any(), any(), any()))
+          .thenAnswer((inv) async {
+            final type = inv.positionalArguments[2] as String;
+            final body = Map<String, Object?>.of(
+              inv.positionalArguments[3] as Map<String, Object?>,
+            );
+            calls.add((
+              roomId: (inv.positionalArguments[1] as RoomId).value,
+              type: type,
+              body: body,
+            ));
+            if (type == AppConfig.spaceOrderAccountDataType) {
+              throw Exception('stable failed');
+            }
+          });
+      final c = container();
+
+      await expectLater(
+        c.read(spaceOrderProvider.notifier).reorder([b, a], 1, 0),
+        throwsException,
+      );
+
       expect(c.read(spaceOrderProvider), isEmpty);
+      expect(calls, hasLength(3));
+      expect(calls[0].type, AppConfig.unstableSpaceOrderAccountDataType);
+      expect(calls[1].type, AppConfig.spaceOrderAccountDataType);
+      expect(calls[2].roomId, _roomA);
+      expect(calls[2].type, AppConfig.unstableSpaceOrderAccountDataType);
+      expect(calls[2].body, {'order': 'old-unstable'});
+    });
+
+    test('m.space_order の書き込み失敗時、unstable 未設定なら空の内容へ補償する', () async {
+      final accountData = <String, BasicEvent>{
+        AppConfig.spaceOrderAccountDataType: BasicEvent(
+          type: AppConfig.spaceOrderAccountDataType,
+          content: {'order': 'old'},
+        ),
+      };
+      final a = _room(_roomA, accountData: accountData);
+      final b = _room(_roomB, unstable: 'a');
+      when(() => client.getRoomById(const RoomId(_roomA))).thenReturn(a);
+      final calls =
+          <({String roomId, String type, Map<String, Object?> body})>[];
+      when(() => client.setAccountDataPerRoom(any(), any(), any(), any()))
+          .thenAnswer((inv) async {
+            final type = inv.positionalArguments[2] as String;
+            final body = Map<String, Object?>.of(
+              inv.positionalArguments[3] as Map<String, Object?>,
+            );
+            calls.add((
+              roomId: (inv.positionalArguments[1] as RoomId).value,
+              type: type,
+              body: body,
+            ));
+            if (type == AppConfig.spaceOrderAccountDataType) {
+              throw Exception('stable failed');
+            }
+          });
+      final c = container();
+
+      await expectLater(
+        c.read(spaceOrderProvider.notifier).reorder([b, a], 1, 0),
+        throwsException,
+      );
+
+      expect(c.read(spaceOrderProvider), isEmpty);
+      expect(calls, hasLength(3));
+      expect(calls[2].type, AppConfig.unstableSpaceOrderAccountDataType);
+      expect(calls[2].body, isEmpty);
     });
   });
 }
