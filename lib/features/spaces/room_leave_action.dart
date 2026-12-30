@@ -1,5 +1,7 @@
 // ルームから退出する共通アクションとコンテキストメニュー。
 
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -78,13 +80,61 @@ Future<void> confirmAndLeaveRoom(BuildContext context, Room room) async {
       // 退出中に画面が切り替わっている場合があるため、現在のスペースは
       // 退出処理後に読み直す。
       final activeSpaceId = container.read(navProvider).spaceId;
+      final cache = container.read(spaceHierarchyCacheProvider.notifier);
       for (final spaceId in containingSpaceIds) {
-        container.invalidate(spaceHierarchyProvider(spaceId));
-        if (spaceId != activeSpaceId) {
-          container
-              .read(spaceHierarchyCacheProvider.notifier)
-              .remove(spaceId, generation: cacheGeneration);
+        final provider = spaceHierarchyProvider(spaceId);
+        final isWatched =
+            spaceId == activeSpaceId && container.read(provider.exists);
+        if (!isWatched) {
+          container.invalidate(provider);
+          cache.remove(spaceId, generation: cacheGeneration);
+          continue;
         }
+        final expectedRevision = cache.revisionOf(spaceId);
+        container.invalidate(provider);
+        void removeStale() {
+          cache.remove(
+            spaceId,
+            generation: cacheGeneration,
+            expectedRevision: expectedRevision,
+          );
+        }
+
+        ProviderSubscription<bool>? existsSub;
+        var existsSubClosed = false;
+        void closeExistsSub() {
+          if (existsSubClosed) return;
+          existsSubClosed = true;
+          existsSub?.close();
+          existsSub = null;
+        }
+
+        // 再取得完了前に購読者が外れてプロバイダが破棄された場合も、
+        // 完了を待たずに古いキャッシュを削除する。
+        existsSub = container.listen(provider.exists, (_, exists) {
+          if (!exists) {
+            removeStale();
+            closeExistsSub();
+          }
+        });
+        unawaited(
+          container
+              .read(provider.future)
+              .then<void>(
+                (_) {
+                  // 途中ページ失敗などで再取得がキャッシュを更新しなかった場合も
+                  // 退出済みルームを含む古いキャッシュを残さない。
+                  if (cache.revisionOf(spaceId) == expectedRevision) {
+                    removeStale();
+                  }
+                  closeExistsSub();
+                },
+                onError: (Object _, StackTrace _) {
+                  removeStale();
+                  closeExistsSub();
+                },
+              ),
+        );
       }
     }, errorMessage: l10n.roomLeaveFailed);
   } finally {

@@ -149,15 +149,20 @@ class SpaceHierarchyCacheNotifier
   int _generation = 0;
   bool _loaded = false;
   final Set<String> _modifiedSpaces = {};
+  final Map<String, int> _spaceRevisions = {};
 
   /// ログアウト後に旧世代の取得結果を書き込まないための世代番号。
   int get generation => _generation;
+
+  /// スペース単位の更新リビジョン。古い再取得結果による削除を防ぐために使う。
+  int revisionOf(String spaceId) => _spaceRevisions[spaceId] ?? 0;
 
   @override
   Map<String, Map<String, SpaceRoomInfo>> build() {
     final generation = ++_generation;
     _loaded = false;
     _modifiedSpaces.clear();
+    _spaceRevisions.clear();
     unawaited(_load(generation));
     return const {};
   }
@@ -192,14 +197,18 @@ class SpaceHierarchyCacheNotifier
     if (!ref.mounted) return;
     if (generation != null && generation != _generation) return;
     _modifiedSpaces.add(spaceId);
+    _spaceRevisions[spaceId] = (_spaceRevisions[spaceId] ?? 0) + 1;
     state = {...state, spaceId: Map<String, SpaceRoomInfo>.of(rooms)};
     if (!_loaded) return;
     unawaited(ref.read(spaceHierarchyCacheStoreProvider).saveAll(state));
   }
 
-  void remove(String spaceId, {int? generation}) {
+  void remove(String spaceId, {int? generation, int? expectedRevision}) {
     if (!ref.mounted) return;
     if (generation != null && generation != _generation) return;
+    if (expectedRevision != null && revisionOf(spaceId) != expectedRevision) {
+      return;
+    }
     _modifiedSpaces.add(spaceId);
     final next = Map<String, Map<String, SpaceRoomInfo>>.of(state)
       ..remove(spaceId);
@@ -212,6 +221,7 @@ class SpaceHierarchyCacheNotifier
     if (!ref.mounted) return;
     _generation++;
     _modifiedSpaces.clear();
+    _spaceRevisions.clear();
     _loaded = true;
     state = const {};
     await ref.read(spaceHierarchyCacheStoreProvider).clear();

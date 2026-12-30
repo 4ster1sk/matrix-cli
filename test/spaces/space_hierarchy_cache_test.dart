@@ -711,6 +711,54 @@ void main() {
       expect(container.read(spaceHierarchyCacheProvider), isEmpty);
       expect(await store.load(), isEmpty);
     });
+
+    test('revisionOf は put で進み、expectedRevision 不一致の remove を無視し、resetForLogout でリセットする', () async {
+      final store = _DelayedCacheStore();
+      store.loadCompleter.complete({});
+      final container = ProviderContainer(
+        overrides: [spaceHierarchyCacheStoreProvider.overrideWithValue(store)],
+      );
+      addTearDown(container.dispose);
+
+      final notifier = container.read(spaceHierarchyCacheProvider.notifier);
+      await pumpEventQueue();
+      const spaceId = '!a:example.org';
+      const roomId = '!room:example.org';
+      Map<String, SpaceRoomInfo> rooms(String name) => {
+        roomId: SpaceRoomInfo(id: roomId, name: name),
+      };
+
+      expect(notifier.revisionOf(spaceId), 0);
+      notifier.put(spaceId, rooms('v1'));
+      expect(notifier.revisionOf(spaceId), 1);
+
+      // 古いリビジョンを期待する削除は無視される。
+      notifier.remove(spaceId, expectedRevision: 0);
+      expect(
+        container.read(spaceHierarchyCacheProvider)[spaceId]?[roomId]?.name,
+        'v1',
+      );
+
+      notifier.put(spaceId, rooms('v2'));
+      expect(notifier.revisionOf(spaceId), 2);
+      notifier.remove(spaceId, expectedRevision: 1);
+      expect(
+        container.read(spaceHierarchyCacheProvider)[spaceId]?[roomId]?.name,
+        'v2',
+      );
+
+      // 一致するリビジョンなら削除される。
+      notifier.remove(spaceId, expectedRevision: 2);
+      expect(
+        container.read(spaceHierarchyCacheProvider).containsKey(spaceId),
+        isFalse,
+      );
+
+      await notifier.resetForLogout();
+      expect(notifier.revisionOf(spaceId), 0);
+      notifier.put(spaceId, rooms('v3'));
+      expect(notifier.revisionOf(spaceId), 1);
+    });
   });
 
   group('hasAllKnownChildrenJoined', () {
