@@ -919,6 +919,24 @@ abstract class AppLocalizations {
   /// **'スペースのメニュー'**
   String get shellSpaceMenu;
 
+  /// No description provided for @shellMoveSpaceUp.
+  ///
+  /// In ja, this message translates to:
+  /// **'上へ移動'**
+  String get shellMoveSpaceUp;
+
+  /// No description provided for @shellMoveSpaceDown.
+  ///
+  /// In ja, this message translates to:
+  /// **'下へ移動'**
+  String get shellMoveSpaceDown;
+
+  /// No description provided for @shellReorderSpaceFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'スペースの並び順を保存できませんでした'**
+  String get shellReorderSpaceFailed;
+
   /// No description provided for @shellInviteLink.
   ///
   /// In ja, this message translates to:

@@ -453,6 +453,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shellSpaceMenu => 'スペースのメニュー';
 
   @override
+  String get shellMoveSpaceUp => '上へ移動';
+
+  @override
+  String get shellMoveSpaceDown => '下へ移動';
+
+  @override
+  String get shellReorderSpaceFailed => 'スペースの並び順を保存できませんでした';
+
+  @override
   String get shellInviteLink => '招待リンク';
 
   @override
