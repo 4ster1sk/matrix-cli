@@ -423,15 +423,6 @@
       }
     }
   },
-  "shellInCallMuted": "{call}に参加中（消音）",
-  "@shellInCallMuted": {
-    "description": "メンバーが参加している通話名（ミュート中）",
-    "placeholders": {
-      "call": {
-        "type": "String"
-      }
-    }
-  },
   "shellAdminsSection": "管理者 — {count}",
   "@shellAdminsSection": {
     "description": "メンバー一覧の管理者見出し",
