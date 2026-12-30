@@ -4350,6 +4350,210 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'ここにメッセージが表示されます'**
   String get settingsThemeEditorPreviewMessage2;
+
+  /// No description provided for @settingsCrashLogsTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'クラッシュログ'**
+  String get settingsCrashLogsTitle;
+
+  /// No description provided for @settingsCrashLogsDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'アプリがクラッシュしたときの診断ログを端末内に保存します。トークンなどの機密情報は自動でマスクされます。'**
+  String get settingsCrashLogsDescription;
+
+  /// No description provided for @settingsCrashLogsStatusDisabled.
+  ///
+  /// In ja, this message translates to:
+  /// **'無効'**
+  String get settingsCrashLogsStatusDisabled;
+
+  /// クラッシュログが無効で過去ログがあるときの状態表示
+  ///
+  /// In ja, this message translates to:
+  /// **'無効（保存済みのログ: {count} 件）'**
+  String settingsCrashLogsStatusDisabledWithLogs(int count);
+
+  /// No description provided for @settingsCrashLogsStatusEnabledNoLogs.
+  ///
+  /// In ja, this message translates to:
+  /// **'有効（保存されたログはありません）'**
+  String get settingsCrashLogsStatusEnabledNoLogs;
+
+  /// クラッシュログが有効で保存済みログがあるときの状態表示
+  ///
+  /// In ja, this message translates to:
+  /// **'有効（保存済みのログ: {count} 件）'**
+  String settingsCrashLogsStatusEnabledWithLogs(int count);
+
+  /// No description provided for @settingsCrashLogsView.
+  ///
+  /// In ja, this message translates to:
+  /// **'ログを確認'**
+  String get settingsCrashLogsView;
+
+  /// No description provided for @settingsCrashLogsOpenFolder.
+  ///
+  /// In ja, this message translates to:
+  /// **'フォルダを開く'**
+  String get settingsCrashLogsOpenFolder;
+
+  /// No description provided for @settingsCrashLogsDeleteAll.
+  ///
+  /// In ja, this message translates to:
+  /// **'すべて削除'**
+  String get settingsCrashLogsDeleteAll;
+
+  /// No description provided for @settingsCrashLogsDeleteAllConfirmTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'クラッシュログをすべて削除しますか？'**
+  String get settingsCrashLogsDeleteAllConfirmTitle;
+
+  /// No description provided for @settingsCrashLogsDeleteAllConfirmBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存されているクラッシュログをすべて削除します。この操作は取り消せません。'**
+  String get settingsCrashLogsDeleteAllConfirmBody;
+
+  /// No description provided for @settingsCrashLogsDeleteAllConfirmAction.
+  ///
+  /// In ja, this message translates to:
+  /// **'削除する'**
+  String get settingsCrashLogsDeleteAllConfirmAction;
+
+  /// No description provided for @settingsCrashLogsDeletedAll.
+  ///
+  /// In ja, this message translates to:
+  /// **'すべてのクラッシュログを削除しました'**
+  String get settingsCrashLogsDeletedAll;
+
+  /// クラッシュログの一括削除に失敗したときのスナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'クラッシュログを削除できませんでした: {error}'**
+  String settingsCrashLogsDeleteAllFailed(String error);
+
+  /// クラッシュログのフォルダを開けなかったときのスナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'フォルダを開けませんでした: {error}'**
+  String settingsCrashLogsOpenFolderFailed(String error);
+
+  /// No description provided for @settingsCrashLogsOpenFolderUnavailable.
+  ///
+  /// In ja, this message translates to:
+  /// **'フォルダを開けませんでした'**
+  String get settingsCrashLogsOpenFolderUnavailable;
+
+  /// No description provided for @settingsCrashLogsSaveSettingsFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'クラッシュログの設定を保存できませんでした'**
+  String get settingsCrashLogsSaveSettingsFailed;
+
+  /// No description provided for @settingsCrashLogsPageTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'クラッシュログ'**
+  String get settingsCrashLogsPageTitle;
+
+  /// No description provided for @settingsCrashLogsEmpty.
+  ///
+  /// In ja, this message translates to:
+  /// **'保存されているクラッシュログはありません'**
+  String get settingsCrashLogsEmpty;
+
+  /// クラッシュログの一覧を読み込めなかったときのエラー表示
+  ///
+  /// In ja, this message translates to:
+  /// **'クラッシュログを読み込めませんでした: {error}'**
+  String settingsCrashLogsLoadFailed(String error);
+
+  /// No description provided for @settingsCrashLogsRetry.
+  ///
+  /// In ja, this message translates to:
+  /// **'再読み込み'**
+  String get settingsCrashLogsRetry;
+
+  /// クラッシュログの本文を読み込めなかったときのエラー表示
+  ///
+  /// In ja, this message translates to:
+  /// **'クラッシュログを開けませんでした: {error}'**
+  String settingsCrashLogsReadFailed(String error);
+
+  /// No description provided for @settingsCrashLogsCopy.
+  ///
+  /// In ja, this message translates to:
+  /// **'コピー'**
+  String get settingsCrashLogsCopy;
+
+  /// No description provided for @settingsCrashLogsCopied.
+  ///
+  /// In ja, this message translates to:
+  /// **'クラッシュログをコピーしました'**
+  String get settingsCrashLogsCopied;
+
+  /// No description provided for @settingsCrashLogsSave.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイルに保存'**
+  String get settingsCrashLogsSave;
+
+  /// No description provided for @settingsCrashLogsExportDialogTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'クラッシュログを保存'**
+  String get settingsCrashLogsExportDialogTitle;
+
+  /// クラッシュログの書き出しに成功したときのスナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'{fileName} を保存しました'**
+  String settingsCrashLogsExported(String fileName);
+
+  /// クラッシュログの書き出しに失敗したときのスナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'保存に失敗しました: {error}'**
+  String settingsCrashLogsExportFailed(String error);
+
+  /// No description provided for @settingsCrashLogsDelete.
+  ///
+  /// In ja, this message translates to:
+  /// **'削除'**
+  String get settingsCrashLogsDelete;
+
+  /// クラッシュログを削除したときのスナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'{fileName} を削除しました'**
+  String settingsCrashLogsDeleted(String fileName);
+
+  /// クラッシュログの削除に失敗したときのスナックバー
+  ///
+  /// In ja, this message translates to:
+  /// **'削除できませんでした: {error}'**
+  String settingsCrashLogsDeleteFailed(String error);
+
+  /// No description provided for @settingsCrashLogsPreviewPlaceholder.
+  ///
+  /// In ja, this message translates to:
+  /// **'一覧からログを選択してください'**
+  String get settingsCrashLogsPreviewPlaceholder;
+
+  /// No description provided for @settingsCrashLogsLoading.
+  ///
+  /// In ja, this message translates to:
+  /// **'読み込んでいます…'**
+  String get settingsCrashLogsLoading;
+
+  /// No description provided for @settingsCrashLogsDetailTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ログの詳細'**
+  String get settingsCrashLogsDetailTitle;
 }
 
 class _AppLocalizationsDelegate

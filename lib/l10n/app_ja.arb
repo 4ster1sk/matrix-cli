@@ -1724,5 +1724,119 @@
   "settingsThemeErrorInvalidStructure": "テーマファイルの構造が正しくありません",
   "settingsThemeErrorWriteFailed": "ファイルを書き出せませんでした",
   "settingsThemeErrorSaveFailed": "テーマ設定を保存できませんでした",
-  "settingsThemeEditorPreviewMessage2": "ここにメッセージが表示されます"
+  "settingsThemeEditorPreviewMessage2": "ここにメッセージが表示されます",
+  "settingsCrashLogsTitle": "クラッシュログ",
+  "settingsCrashLogsDescription": "アプリがクラッシュしたときの診断ログを端末内に保存します。トークンなどの機密情報は自動でマスクされます。",
+  "settingsCrashLogsStatusDisabled": "無効",
+  "settingsCrashLogsStatusDisabledWithLogs": "無効（保存済みのログ: {count} 件）",
+  "@settingsCrashLogsStatusDisabledWithLogs": {
+    "description": "クラッシュログが無効で過去ログがあるときの状態表示",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsCrashLogsStatusEnabledNoLogs": "有効（保存されたログはありません）",
+  "settingsCrashLogsStatusEnabledWithLogs": "有効（保存済みのログ: {count} 件）",
+  "@settingsCrashLogsStatusEnabledWithLogs": {
+    "description": "クラッシュログが有効で保存済みログがあるときの状態表示",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsCrashLogsView": "ログを確認",
+  "settingsCrashLogsOpenFolder": "フォルダを開く",
+  "settingsCrashLogsDeleteAll": "すべて削除",
+  "settingsCrashLogsDeleteAllConfirmTitle": "クラッシュログをすべて削除しますか？",
+  "settingsCrashLogsDeleteAllConfirmBody": "保存されているクラッシュログをすべて削除します。この操作は取り消せません。",
+  "settingsCrashLogsDeleteAllConfirmAction": "削除する",
+  "settingsCrashLogsDeletedAll": "すべてのクラッシュログを削除しました",
+  "settingsCrashLogsDeleteAllFailed": "クラッシュログを削除できませんでした: {error}",
+  "@settingsCrashLogsDeleteAllFailed": {
+    "description": "クラッシュログの一括削除に失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCrashLogsOpenFolderFailed": "フォルダを開けませんでした: {error}",
+  "@settingsCrashLogsOpenFolderFailed": {
+    "description": "クラッシュログのフォルダを開けなかったときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCrashLogsOpenFolderUnavailable": "フォルダを開けませんでした",
+  "settingsCrashLogsSaveSettingsFailed": "クラッシュログの設定を保存できませんでした",
+  "settingsCrashLogsPageTitle": "クラッシュログ",
+  "settingsCrashLogsEmpty": "保存されているクラッシュログはありません",
+  "settingsCrashLogsLoadFailed": "クラッシュログを読み込めませんでした: {error}",
+  "@settingsCrashLogsLoadFailed": {
+    "description": "クラッシュログの一覧を読み込めなかったときのエラー表示",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCrashLogsRetry": "再読み込み",
+  "settingsCrashLogsReadFailed": "クラッシュログを開けませんでした: {error}",
+  "@settingsCrashLogsReadFailed": {
+    "description": "クラッシュログの本文を読み込めなかったときのエラー表示",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCrashLogsCopy": "コピー",
+  "settingsCrashLogsCopied": "クラッシュログをコピーしました",
+  "settingsCrashLogsSave": "ファイルに保存",
+  "settingsCrashLogsExportDialogTitle": "クラッシュログを保存",
+  "settingsCrashLogsExported": "{fileName} を保存しました",
+  "@settingsCrashLogsExported": {
+    "description": "クラッシュログの書き出しに成功したときのスナックバー",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCrashLogsExportFailed": "保存に失敗しました: {error}",
+  "@settingsCrashLogsExportFailed": {
+    "description": "クラッシュログの書き出しに失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCrashLogsDelete": "削除",
+  "settingsCrashLogsDeleted": "{fileName} を削除しました",
+  "@settingsCrashLogsDeleted": {
+    "description": "クラッシュログを削除したときのスナックバー",
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCrashLogsDeleteFailed": "削除できませんでした: {error}",
+  "@settingsCrashLogsDeleteFailed": {
+    "description": "クラッシュログの削除に失敗したときのスナックバー",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCrashLogsPreviewPlaceholder": "一覧からログを選択してください",
+  "settingsCrashLogsLoading": "読み込んでいます…",
+  "settingsCrashLogsDetailTitle": "ログの詳細"
 }
