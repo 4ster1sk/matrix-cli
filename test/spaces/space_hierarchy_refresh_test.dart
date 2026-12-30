@@ -90,6 +90,7 @@ void main() {
     client = _MockClient();
     roomStateController = CachedStreamController();
     when(() => client.onRoomState).thenReturn(roomStateController);
+    when(() => client.rooms).thenReturn(const []);
     when(() => client.getRoomById(any())).thenReturn(null);
   });
 

@@ -1,7 +1,10 @@
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/space_child.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/core/app_config.dart';
 import 'package:sardry/features/spaces/space_tree.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 
@@ -9,27 +12,46 @@ class _MockClient extends Mock implements Client {}
 
 class _MockRoom extends Mock implements Room {}
 
+class _MockStrippedStateEvent extends Mock implements StrippedStateEvent {}
+
+SpaceChild _spaceChild(String roomId) {
+  final event = _MockStrippedStateEvent();
+  when(() => event.type).thenReturn(EventTypes.SpaceChild);
+  when(() => event.stateKey).thenReturn(roomId);
+  when(() => event.content).thenReturn(const <String, Object?>{});
+  return SpaceChild.fromState(event);
+}
+
 /// roomToInfo / isVoiceRoom が読むプロパティだけを持つ Room のモック。
 _MockRoom _mockRoom(
   String id, {
   Membership membership = Membership.join,
   bool isSpace = false,
   String canonicalAlias = '',
+  String? displayName,
+  List<SpaceChild> spaceChildren = const [],
+  Map<String, BasicEvent> roomAccountData = const {},
 }) {
   final room = _MockRoom();
   when(() => room.id).thenReturn(RoomId(id));
   when(() => room.canonicalAlias).thenReturn(RoomAlias(canonicalAlias));
-  when(() => room.getLocalizedDisplayname()).thenReturn(id);
+  when(() => room.getLocalizedDisplayname()).thenReturn(displayName ?? id);
   when(() => room.isSpace).thenReturn(isSpace);
   when(() => room.membership).thenReturn(membership);
   when(() => room.getState(EventTypes.RoomCreate)).thenReturn(null);
-  when(() => room.spaceChildren).thenReturn(const []);
+  when(() => room.spaceChildren).thenReturn(spaceChildren);
+  when(() => room.roomAccountData).thenReturn(roomAccountData);
   when(() => room.notificationCount).thenReturn(0);
   when(() => room.highlightCount).thenReturn(0);
   when(() => room.encrypted).thenReturn(false);
   when(() => room.topic).thenReturn('');
   return room;
 }
+
+BasicEvent _orderEvent(String type, String? order) => BasicEvent(
+  type: type,
+  content: order == null ? const <String, Object?>{} : {'order': order},
+);
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
@@ -204,6 +226,39 @@ void main() {
       expect(entry.parentSpaceVia, isEmpty);
     });
 
+    test('SpaceRoomInfo の canonicalAlias を RoomEntry に引き継ぐ', () {
+      final rooms = {
+        '!a:example.org': const SpaceRoomInfo(
+          id: '!a:example.org',
+          name: 'a',
+          canonicalAlias: '#general:example.org',
+        ),
+        '!b:example.org': room('!b:example.org', 'b'),
+      };
+      const space = SpaceRoomInfo(
+        id: '!s:example.org',
+        name: 's',
+        isSpace: true,
+        children: [
+          SpaceChildRef('!a:example.org'),
+          SpaceChildRef('!b:example.org'),
+        ],
+      );
+      final entries = buildRoomTree(
+        space,
+        (id) => rooms[id],
+        l10n: l10n,
+      )[0].rooms;
+      expect(
+        entries.firstWhere((e) => e.roomId == '!a:example.org').canonicalAlias,
+        '#general:example.org',
+      );
+      expect(
+        entries.firstWhere((e) => e.roomId == '!b:example.org').canonicalAlias,
+        isNull,
+      );
+    });
+
     test('未参加の子スペース配下ルームは親の情報も引き継ぐ', () {
       final rooms = <String, SpaceRoomInfo>{
         '!sub:example.org': const SpaceRoomInfo(
@@ -338,6 +393,112 @@ void main() {
       final info = spaceRoomInfo(client, hierarchy, '!unknown:example.org');
       expect(info?.name, 'unknown');
       expect(info?.joined, isFalse);
+    });
+  });
+
+  group('topLevelSpaces', () {
+    test('入力順に依存せず名前→ID の順で並べる', () {
+      final rooms = [
+        _mockRoom('!b', isSpace: true, displayName: 'Beta'),
+        _mockRoom('!z', isSpace: true, displayName: 'alpha'),
+        _mockRoom('!a', isSpace: true, displayName: 'alpha'),
+      ];
+      final client = _MockClient();
+      when(() => client.rooms).thenReturn(rooms);
+
+      expect(topLevelSpaces(client).map((r) => r.id), ['!a', '!z', '!b']);
+    });
+
+    test('m.space_order を優先し、不正値は無視して unstable にフォールバックする', () {
+      final rooms = [
+        _mockRoom(
+          '!stable',
+          isSpace: true,
+          displayName: 'A',
+          roomAccountData: {
+            AppConfig.spaceOrderAccountDataType: _orderEvent(
+              AppConfig.spaceOrderAccountDataType,
+              'b',
+            ),
+            AppConfig.unstableSpaceOrderAccountDataType: _orderEvent(
+              AppConfig.unstableSpaceOrderAccountDataType,
+              'a',
+            ),
+          },
+        ),
+        _mockRoom(
+          '!unstable',
+          isSpace: true,
+          displayName: 'B',
+          roomAccountData: {
+            AppConfig.spaceOrderAccountDataType: _orderEvent(
+              AppConfig.spaceOrderAccountDataType,
+              '\n',
+            ),
+            AppConfig.unstableSpaceOrderAccountDataType: _orderEvent(
+              AppConfig.unstableSpaceOrderAccountDataType,
+              'a',
+            ),
+          },
+        ),
+        _mockRoom('!none', isSpace: true, displayName: 'C'),
+      ];
+      final client = _MockClient();
+      when(() => client.rooms).thenReturn(rooms);
+
+      expect(topLevelSpaces(client).map((r) => r.id), [
+        '!unstable',
+        '!stable',
+        '!none',
+      ]);
+    });
+
+    test('orderOverrides がアカウントデータより優先される', () {
+      final rooms = [
+        _mockRoom(
+          '!a',
+          isSpace: true,
+          displayName: 'A',
+          roomAccountData: {
+            AppConfig.unstableSpaceOrderAccountDataType: _orderEvent(
+              AppConfig.unstableSpaceOrderAccountDataType,
+              'a',
+            ),
+          },
+        ),
+        _mockRoom(
+          '!b',
+          isSpace: true,
+          displayName: 'B',
+          roomAccountData: {
+            AppConfig.unstableSpaceOrderAccountDataType: _orderEvent(
+              AppConfig.unstableSpaceOrderAccountDataType,
+              'b',
+            ),
+          },
+        ),
+      ];
+      final client = _MockClient();
+      when(() => client.rooms).thenReturn(rooms);
+
+      expect(
+        topLevelSpaces(client, orderOverrides: {'!a': 'c'}).map((r) => r.id),
+        ['!b', '!a'],
+      );
+    });
+
+    test('子スペースはトップレベルから除外する', () {
+      final parent = _mockRoom(
+        '!parent',
+        isSpace: true,
+        displayName: 'Parent',
+        spaceChildren: [_spaceChild('!child')],
+      );
+      final child = _mockRoom('!child', isSpace: true, displayName: 'Child');
+      final client = _MockClient();
+      when(() => client.rooms).thenReturn([child, parent]);
+
+      expect(topLevelSpaces(client).map((r) => r.id), ['!parent']);
     });
   });
 

@@ -11,6 +11,7 @@ import 'package:matrix/matrix.dart';
 
 import '../../core/app_config.dart';
 import '../../l10n/generated/app_localizations.dart';
+import 'space_order.dart';
 
 enum RoomKind { text, voice }
 
@@ -157,7 +158,7 @@ class SpaceChildRef {
     }
     return SpaceChildRef(
       roomId,
-      order: order is String && _validOrder(order) ? order : null,
+      order: order is String && isValidSpaceOrder(order) ? order : null,
       suggested: suggested is bool ? suggested : false,
       via: via,
     );
@@ -175,6 +176,7 @@ class RoomEntry {
     this.encrypted = false,
     this.topic = '',
     this.via = const [],
+    this.canonicalAlias,
     this.parentSpaceId,
     this.parentSpaceJoined = true,
     this.parentSpaceVia = const [],
@@ -183,6 +185,9 @@ class RoomEntry {
   final String roomId;
   final String name;
   final RoomKind kind;
+
+  /// ルームの正規エイリアス（未設定なら null）。
+  final String? canonicalAlias;
 
   /// 参加していないルーム（スペース階層 API から得たもの）。
   final bool joined;
@@ -230,13 +235,6 @@ class RoomCategory {
   String toString() => '$name$rooms';
 }
 
-/// m.space.child の order の妥当性（仕様: 0x20〜0x7E の 50 文字以下）。
-bool _validOrder(String? o) =>
-    o != null &&
-    o.isNotEmpty &&
-    o.length <= 50 &&
-    o.codeUnits.every((c) => c >= 0x20 && c <= 0x7E);
-
 /// via から空文字を除き、重複を落とす（参加時の via 解決でも使う）。
 List<String> normalizeSpaceVia(Iterable<String> via) {
   final result = <String>[];
@@ -251,8 +249,8 @@ int compareSpaceChildren(
   ({String? order, String name, String id}) a,
   ({String? order, String name, String id}) b,
 ) {
-  final ao = _validOrder(a.order) ? a.order : null;
-  final bo = _validOrder(b.order) ? b.order : null;
+  final ao = isValidSpaceOrder(a.order) ? a.order : null;
+  final bo = isValidSpaceOrder(b.order) ? b.order : null;
   if (ao != null && bo != null) {
     final c = ao.compareTo(bo);
     if (c != 0) return c;
@@ -288,6 +286,7 @@ List<RoomCategory> buildRoomTree(
     encrypted: r.encrypted,
     topic: r.topic,
     via: normalizeSpaceVia(via),
+    canonicalAlias: r.canonicalAlias,
     parentSpaceId: parentSpaceId,
     parentSpaceJoined: parentSpaceJoined,
     parentSpaceVia: normalizeSpaceVia(parentSpaceVia),
@@ -492,7 +491,13 @@ List<Room> orphanRooms(Client client) {
 }
 
 /// トップレベルのスペース（他の参加中スペースの子になっていないもの）。
-List<Room> topLevelSpaces(Client client) {
+///
+/// MSC3230 の order（楽観的オーバーライドを含む）→ 名前 → ID で
+/// 決定論的に並べる。
+List<Room> topLevelSpaces(
+  Client client, {
+  Map<String, String> orderOverrides = const {},
+}) {
   final spaces = client.rooms
       .where((r) => r.isSpace && r.membership == Membership.join)
       .toList();
@@ -501,5 +506,20 @@ List<Room> topLevelSpaces(Client client) {
       for (final c in s.spaceChildren)
         if (c.roomId != null) c.roomId!,
   };
-  return spaces.where((s) => !childIds.contains(s.id)).toList();
+  final top = spaces.where((s) => !childIds.contains(s.id)).toList();
+  top.sort(
+    (a, b) => compareSpaceChildren(
+      (
+        order: readSpaceOrder(a, overrides: orderOverrides),
+        name: a.getLocalizedDisplayname(),
+        id: a.id,
+      ),
+      (
+        order: readSpaceOrder(b, overrides: orderOverrides),
+        name: b.getLocalizedDisplayname(),
+        id: b.id,
+      ),
+    ),
+  );
+  return top;
 }

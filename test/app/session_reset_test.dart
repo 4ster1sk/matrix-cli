@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
+// ignore: implementation_imports
+import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/app.dart';
 import 'package:sardry/app/navigation.dart';
@@ -16,6 +18,7 @@ import 'package:sardry/features/chat/composer_ui_state.dart';
 import 'package:sardry/features/e2ee/bootstrap_wizard.dart';
 import 'package:sardry/features/e2ee/key_backup.dart';
 import 'package:sardry/features/spaces/space_hierarchy_cache.dart';
+import 'package:sardry/features/spaces/space_order.dart';
 import 'package:sardry/features/spaces/space_tree.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
@@ -26,8 +29,22 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../chat/attachment_cache_test_helpers.dart';
 import 'auth_gate_test_helpers.dart';
 
+class _SpaceOrderMockRoom extends Mock implements Room {}
+
+_SpaceOrderMockRoom _spaceOrderRoom(String id) {
+  final room = _SpaceOrderMockRoom();
+  when(() => room.id).thenReturn(RoomId(id));
+  when(() => room.roomAccountData).thenReturn(const {});
+  return room;
+}
+
 void main() {
-  setUpAll(registerAuthGateFallbacks);
+  setUpAll(() {
+    registerAuthGateFallbacks();
+    registerFallbackValue(const UserId('@fallback:example.org'));
+    registerFallbackValue(const RoomId('!fallback:example.org'));
+    registerFallbackValue(<String, Object?>{});
+  });
   setUp(useFakeAttachmentCache);
 
   test('resetSessionProviders が E2EE スキップ・ナビ・コンポーザ・暗号化情報・VoiceController をすべて初期化する', () async {
@@ -141,6 +158,31 @@ void main() {
         roomId: '!after:example.org',
       ),
     );
+  });
+
+  test('resetSessionProviders がスペース順序のオーバーライドをリセットする', () async {
+    SharedPreferences.setMockInitialValues({});
+    final sync = CachedStreamController<SyncUpdate>();
+    addTearDown(sync.close);
+    final client = MockClient();
+    when(() => client.onSync).thenReturn(sync);
+    when(() => client.userID).thenReturn(const UserId('@alice:example.org'));
+    when(() => client.setAccountDataPerRoom(any(), any(), any(), any()))
+        .thenAnswer((_) async {});
+    when(() => client.getRoomById(any())).thenReturn(null);
+
+    final container = ProviderContainer(
+      overrides: [clientProvider.overrideWithValue(client)],
+    );
+    addTearDown(container.dispose);
+    final a = _spaceOrderRoom('!space-a:example.org');
+    final b = _spaceOrderRoom('!space-b:example.org');
+    await container.read(spaceOrderProvider.notifier).reorder([a, b], 1, 0);
+    expect(container.read(spaceOrderProvider), isNotEmpty);
+
+    await resetSessionProviders(container);
+
+    expect(container.read(spaceOrderProvider), isEmpty);
   });
 
   test('resetSessionProviders がスペース階層キャッシュを消去する', () async {

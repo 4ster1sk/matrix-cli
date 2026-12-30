@@ -13,6 +13,7 @@ import '../features/chat/custom_emoji_cache.dart';
 import '../features/e2ee/bootstrap_wizard.dart';
 import '../features/e2ee/key_backup.dart';
 import '../features/spaces/space_hierarchy_cache.dart';
+import '../features/spaces/space_order.dart';
 import '../features/voice/voice_providers.dart';
 import 'navigation.dart';
 import 'widgets/mv_avatar.dart';
@@ -68,6 +69,9 @@ Future<void> _resetSessionProviders(ProviderContainer container) async {
   // navProvider は invalidate せずリセットする（空状態の保存で clear を
   // 上書きしないようにするため）。
   container.read(navProvider.notifier).resetForLogout();
+  if (container.read(spaceOrderProvider.exists)) {
+    container.read(spaceOrderProvider.notifier).resetForLogout();
+  }
   await container.read(spaceHierarchyCacheProvider.notifier).resetForLogout();
   unawaited(container.read(navLocationStoreProvider).clear());
   container
