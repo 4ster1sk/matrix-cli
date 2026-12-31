@@ -3871,29 +3871,17 @@ abstract class AppLocalizations {
   /// **'バージョンを自動で確認する'**
   String get settingsUpdateAutoCheck;
 
-  /// No description provided for @settingsUpdateStatusDevBuild.
-  ///
-  /// In ja, this message translates to:
-  /// **'Nightly ビルドではないため、新しいビルドは確かめません。'**
-  String get settingsUpdateStatusDevBuild;
-
   /// No description provided for @settingsUpdateStatusChecking.
   ///
   /// In ja, this message translates to:
-  /// **'確かめています…'**
+  /// **'最新のバージョンを確認しています…'**
   String get settingsUpdateStatusChecking;
 
   /// 設定画面でのアップデート確認失敗メッセージ
   ///
   /// In ja, this message translates to:
-  /// **'確かめられませんでした: {error}'**
+  /// **'最新のバージョンを確認できませんでした: {error}'**
   String settingsUpdateStatusFailed(String error);
-
-  /// No description provided for @settingsUpdateStatusUnchecked.
-  ///
-  /// In ja, this message translates to:
-  /// **'まだ確かめていません。'**
-  String get settingsUpdateStatusUnchecked;
 
   /// 設定画面で新しい Nightly ビルドが見つかったときのメッセージ
   ///
@@ -3916,7 +3904,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateErrorRateLimited.
   ///
   /// In ja, this message translates to:
-  /// **'GitHub の利用制限に達しました。しばらくしてから確かめてください'**
+  /// **'GitHub の利用制限に達しました。しばらくしてからもう一度確認してください'**
   String get updateErrorRateLimited;
 
   /// Nightly マニフェスト取得時の HTTP エラー

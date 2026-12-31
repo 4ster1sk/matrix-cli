@@ -2128,18 +2128,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsUpdateAutoCheck => 'バージョンを自動で確認する';
 
   @override
-  String get settingsUpdateStatusDevBuild => 'Nightly ビルドではないため、新しいビルドは確かめません。';
-
-  @override
-  String get settingsUpdateStatusChecking => '確かめています…';
+  String get settingsUpdateStatusChecking => '最新のバージョンを確認しています…';
 
   @override
   String settingsUpdateStatusFailed(String error) {
-    return '確かめられませんでした: $error';
+    return '最新のバージョンを確認できませんでした: $error';
   }
-
-  @override
-  String get settingsUpdateStatusUnchecked => 'まだ確かめていません。';
 
   @override
   String settingsUpdateStatusAvailable(int buildNumber, String sha) {
@@ -2153,7 +2147,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsUpdateCheckNow => '今すぐ確認';
 
   @override
-  String get updateErrorRateLimited => 'GitHub の利用制限に達しました。しばらくしてから確かめてください';
+  String get updateErrorRateLimited =>
+      'GitHub の利用制限に達しました。しばらくしてからもう一度確認してください';
 
   @override
   String updateErrorHttp(int statusCode) {

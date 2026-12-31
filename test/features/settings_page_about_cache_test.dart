@@ -941,7 +941,9 @@ void main() {
       );
 
       expect(find.text('新しいビルドを確かめない設定になっています。'), findsNothing);
-      expect(find.text(l10n.settingsUpdateStatusUnchecked), findsNothing);
+      expect(find.textContaining('確認しています'), findsNothing);
+      expect(find.textContaining('最新のビルド'), findsNothing);
+      expect(find.textContaining('確認できませんでした'), findsNothing);
       expect(find.text(l10n.settingsUpdateCheckNow), findsOneWidget);
       final autoCheckSwitch = tester.widget<Switch>(
         find.byKey(const Key('settings.update.autoCheck')),
@@ -1019,7 +1021,9 @@ void main() {
         updateSettings: const UpdateSettings(enabled: true),
       );
 
-      expect(find.text(l10n.settingsUpdateStatusUnchecked), findsOneWidget);
+      expect(find.textContaining('確認しています'), findsNothing);
+      expect(find.textContaining('最新のビルド'), findsNothing);
+      expect(find.textContaining('確認できませんでした'), findsNothing);
       expect(find.text(l10n.settingsUpdateCheckNow), findsOneWidget);
       final autoCheckSwitch = tester.widget<Switch>(
         find.byKey(const Key('settings.update.autoCheck')),
@@ -1028,11 +1032,14 @@ void main() {
       expect(autoCheckSwitch.onChanged, isNotNull);
     });
 
-    testWidgets('開発ビルドでは従来どおり開発ビルド向けメッセージを表示し、確認ボタンを出さない', (tester) async {
+    testWidgets('開発ビルドでは状態メッセージを表示せず、確認ボタンを出さない', (tester) async {
       final cache = _MockAppCache();
       await pumpAbout(tester, cache);
 
-      expect(find.text(l10n.settingsUpdateStatusDevBuild), findsOneWidget);
+      expect(find.textContaining('Nightly ビルドではない'), findsNothing);
+      expect(find.textContaining('確認しています'), findsNothing);
+      expect(find.textContaining('最新のビルド'), findsNothing);
+      expect(find.textContaining('確認できませんでした'), findsNothing);
       expect(find.text(l10n.settingsUpdateCheckNow), findsNothing);
       final autoCheckSwitch = tester.widget<Switch>(
         find.byKey(const Key('settings.update.autoCheck')),

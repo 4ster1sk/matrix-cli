@@ -1653,9 +1653,8 @@
   "updateOpenDownloadPage": "ダウンロードページを開く",
   "updateBannerDismissTooltip": "このビルドの通知を閉じる",
   "settingsUpdateAutoCheck": "バージョンを自動で確認する",
-  "settingsUpdateStatusDevBuild": "Nightly ビルドではないため、新しいビルドは確かめません。",
-  "settingsUpdateStatusChecking": "確かめています…",
-  "settingsUpdateStatusFailed": "確かめられませんでした: {error}",
+  "settingsUpdateStatusChecking": "最新のバージョンを確認しています…",
+  "settingsUpdateStatusFailed": "最新のバージョンを確認できませんでした: {error}",
   "@settingsUpdateStatusFailed": {
     "description": "設定画面でのアップデート確認失敗メッセージ",
     "placeholders": {
@@ -1664,7 +1663,6 @@
       }
     }
   },
-  "settingsUpdateStatusUnchecked": "まだ確かめていません。",
   "settingsUpdateStatusAvailable": "新しい Nightly ビルドがあります: {buildNumber}（{sha}）",
   "@settingsUpdateStatusAvailable": {
     "description": "設定画面で新しい Nightly ビルドが見つかったときのメッセージ",
@@ -1679,7 +1677,7 @@
   },
   "settingsUpdateStatusUpToDate": "最新のビルドです。",
   "settingsUpdateCheckNow": "今すぐ確認",
-  "updateErrorRateLimited": "GitHub の利用制限に達しました。しばらくしてから確かめてください",
+  "updateErrorRateLimited": "GitHub の利用制限に達しました。しばらくしてからもう一度確認してください",
   "updateErrorHttp": "GitHub から応答がありません（HTTP {statusCode}）",
   "@updateErrorHttp": {
     "description": "Nightly マニフェスト取得時の HTTP エラー",
