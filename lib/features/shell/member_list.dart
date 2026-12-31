@@ -261,7 +261,6 @@ class _RightColumnState extends ConsumerState<RightColumn> {
 
 /// メンバー一覧でのロール区分。
 ///
-/// チャット側の権限タグ（`powerTagOf`）と基準を揃え、
 /// Room v12+ の作成者（[PowerLevel.owner]）も [admin] にまとめる。
 enum MemberRoleGroup { admin, moderator, member }
 

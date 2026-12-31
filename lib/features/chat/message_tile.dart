@@ -10,7 +10,6 @@ import '../../app/l10n.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
-import '../../app/widgets/mv_card.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'emoji_packs.dart';
 import 'emoji_packs_provider.dart';
@@ -28,14 +27,6 @@ import 'timeline_event_builder.dart';
 export 'message_body.dart';
 export 'system_event_tile.dart';
 export 'timeline_event_builder.dart';
-
-/// 権限レベルのタグ。
-String? powerTagOf(Room room, String userId) {
-  final level = room.getPowerLevelByUserId(UserId(userId)).level;
-  if (level >= 100) return 'Admin';
-  if (level >= 50) return 'Mod';
-  return null;
-}
 
 class MessageTile extends ConsumerStatefulWidget {
   const MessageTile({
@@ -182,8 +173,6 @@ class _MessageTileState extends ConsumerState<MessageTile> {
               children: [
                 Text(name, style: text.user.copyWith(fontSize: 14)),
                 if (!compact) Text(event.senderId, style: text.handle),
-                if (powerTagOf(event.room, event.senderId) case final tag?)
-                  MvTag(tag),
                 Text(
                   formatRelativeTime(event.originServerTs, l10n) +
                       (edited ? ' ${l10n.chatEditedSuffix}' : ''),
