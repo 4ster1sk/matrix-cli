@@ -469,6 +469,48 @@ abstract class AppLocalizations {
   /// **'アニメーション画像はそのまま送信します'**
   String get settingsChatConvertUploadImagesToWebpSub;
 
+  /// No description provided for @settingsChatRandomFileNameTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル名のランダム化'**
+  String get settingsChatRandomFileNameTitle;
+
+  /// No description provided for @randomFileNameModeNoneLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'元のファイル名のまま送信'**
+  String get randomFileNameModeNoneLabel;
+
+  /// No description provided for @randomFileNameModeNoneDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'ファイル名を変更しません（既定）'**
+  String get randomFileNameModeNoneDescription;
+
+  /// No description provided for @randomFileNameModeMediaOnlyLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像・動画のみランダムにする'**
+  String get randomFileNameModeMediaOnlyLabel;
+
+  /// No description provided for @randomFileNameModeMediaOnlyDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'画像と動画のファイル名だけをランダムにします'**
+  String get randomFileNameModeMediaOnlyDescription;
+
+  /// No description provided for @randomFileNameModeAllLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'すべてのファイルをランダムにする'**
+  String get randomFileNameModeAllLabel;
+
+  /// No description provided for @randomFileNameModeAllDescription.
+  ///
+  /// In ja, this message translates to:
+  /// **'添付するすべてのファイル名をランダムにします'**
+  String get randomFileNameModeAllDescription;
+
   /// No description provided for @settingsLanguageTitle.
   ///
   /// In ja, this message translates to:
@@ -1224,12 +1266,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'{call}に参加中'**
   String shellInCall(String call);
-
-  /// メンバーが参加している通話名（ミュート中）
-  ///
-  /// In ja, this message translates to:
-  /// **'{call}に参加中（消音）'**
-  String shellInCallMuted(String call);
 
   /// メンバー一覧の管理者見出し
   ///
@@ -2112,6 +2148,30 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'追加'**
   String get chatPendingAttachmentAdd;
+
+  /// No description provided for @chatPendingAttachmentMoreActions.
+  ///
+  /// In ja, this message translates to:
+  /// **'その他の操作'**
+  String get chatPendingAttachmentMoreActions;
+
+  /// No description provided for @chatPendingAttachmentRandomFileName.
+  ///
+  /// In ja, this message translates to:
+  /// **'ランダムなファイル名で送信'**
+  String get chatPendingAttachmentRandomFileName;
+
+  /// No description provided for @chatPendingAttachmentRandomNameIndicator.
+  ///
+  /// In ja, this message translates to:
+  /// **'ランダム名'**
+  String get chatPendingAttachmentRandomNameIndicator;
+
+  /// No description provided for @chatPendingAttachmentRemove.
+  ///
+  /// In ja, this message translates to:
+  /// **'削除'**
+  String get chatPendingAttachmentRemove;
 
   /// No description provided for @chatCropAction.
   ///
@@ -3913,35 +3973,17 @@ abstract class AppLocalizations {
   /// **'バージョンを自動で確認する'**
   String get settingsUpdateAutoCheck;
 
-  /// No description provided for @settingsUpdateStatusDevBuild.
-  ///
-  /// In ja, this message translates to:
-  /// **'Nightly ビルドではないため、新しいビルドは確かめません。'**
-  String get settingsUpdateStatusDevBuild;
-
-  /// No description provided for @settingsUpdateStatusDisabled.
-  ///
-  /// In ja, this message translates to:
-  /// **'新しいビルドを確かめない設定になっています。'**
-  String get settingsUpdateStatusDisabled;
-
   /// No description provided for @settingsUpdateStatusChecking.
   ///
   /// In ja, this message translates to:
-  /// **'確かめています…'**
+  /// **'最新のバージョンを確認しています…'**
   String get settingsUpdateStatusChecking;
 
   /// 設定画面でのアップデート確認失敗メッセージ
   ///
   /// In ja, this message translates to:
-  /// **'確かめられませんでした: {error}'**
+  /// **'最新のバージョンを確認できませんでした: {error}'**
   String settingsUpdateStatusFailed(String error);
-
-  /// No description provided for @settingsUpdateStatusUnchecked.
-  ///
-  /// In ja, this message translates to:
-  /// **'まだ確かめていません。'**
-  String get settingsUpdateStatusUnchecked;
 
   /// 設定画面で新しい Nightly ビルドが見つかったときのメッセージ
   ///
@@ -3964,7 +4006,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateErrorRateLimited.
   ///
   /// In ja, this message translates to:
-  /// **'GitHub の利用制限に達しました。しばらくしてから確かめてください'**
+  /// **'GitHub の利用制限に達しました。しばらくしてからもう一度確認してください'**
   String get updateErrorRateLimited;
 
   /// Nightly マニフェスト取得時の HTTP エラー

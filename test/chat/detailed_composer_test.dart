@@ -78,6 +78,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openAttachmentMenu(WidgetTester tester, int index) async {
+    await tester.tap(
+      find.byKey(Key('detailedComposer.pendingAttachment.menu.$index')),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> selectAttachmentMenuAction(
+    WidgetTester tester,
+    int index,
+    String action,
+  ) async {
+    await openAttachmentMenu(tester, index);
+    await tester.tap(
+      find.byKey(Key('detailedComposer.pendingAttachment.menu.$action.$index')),
+    );
+    if (action == 'crop') {
+      // 切り抜きダイアログは読み込み中に進捗表示が回り続けるため、
+      // pumpAndSettle せずに開くところまで進める。
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    } else {
+      await tester.pumpAndSettle();
+    }
+  }
+
   IconButton detailedIconButton(WidgetTester tester, String tooltip) {
     return tester.widget<IconButton>(
       inDetailed(
@@ -998,7 +1024,7 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('詳細入力の添付一覧は静止画のみクロップボタンを表示し、送信中は無効化される', (tester) async {
+  testWidgets('詳細入力の添付一覧は静止画のみクロップ項目を表示し、送信中はメニューが無効化される', (tester) async {
     final container = ProviderContainer();
     addTearDown(container.dispose);
     final image = previewImageFile('photo.png');
@@ -1018,26 +1044,86 @@ void main() {
     await tester.pump();
     await openDetailed(tester);
 
+    final listScrollable = find
+        .descendant(
+          of: find.byType(PendingAttachmentList),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+
+    await openAttachmentMenu(tester, 0);
     expect(
-      find.byKey(const Key('detailedComposer.pendingAttachment.crop.0')),
+      find.byKey(const Key('detailedComposer.pendingAttachment.menu.crop.0')),
       findsOneWidget,
     );
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+
     for (final index in [1, 2, 3, 4]) {
+      await tester.scrollUntilVisible(
+        find.byKey(Key('detailedComposer.pendingAttachment.menu.$index')),
+        50,
+        scrollable: listScrollable,
+      );
+      await tester.pumpAndSettle();
+      await openAttachmentMenu(tester, index);
       expect(
-        find.byKey(Key('detailedComposer.pendingAttachment.crop.$index')),
+        find.byKey(Key('detailedComposer.pendingAttachment.menu.crop.$index')),
         findsNothing,
         reason: 'index $index',
       );
+      await tester.tapAt(const Offset(2, 2));
+      await tester.pumpAndSettle();
     }
+
+    await tester.drag(listScrollable, const Offset(0, 500));
+    await tester.pumpAndSettle();
+
+    final menuIconFinder = find.descendant(
+      of: find.byKey(const Key('detailedComposer.pendingAttachment.menu.0')),
+      matching: find.byIcon(Icons.more_horiz),
+    );
+    final enabledIconColor = tester.widget<Icon>(menuIconFinder).color!;
 
     final notifier = container.read(composerUiProvider(roomKey).notifier);
     final sendingFiles = notifier.beginSend();
     notifier.prependPending(sendingFiles);
     await tester.pump();
-    final cropButton = tester.widget<IconButton>(
-      find.byKey(const Key('detailedComposer.pendingAttachment.crop.0')),
+    final menuButton = tester.widget<PopupMenuButton<dynamic>>(
+      find.byKey(const Key('detailedComposer.pendingAttachment.menu.0')),
     );
-    expect(cropButton.onPressed, isNull);
+    expect(menuButton.enabled, isFalse);
+    final disabledIconColor = tester.widget<Icon>(menuIconFinder).color!;
+    expect(disabledIconColor.a, lessThan(enabledIconColor.a));
+    await tester.tap(
+      find.byKey(const Key('detailedComposer.pendingAttachment.menu.0')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('detailedComposer.pendingAttachment.menu.crop.0')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('詳細入力の添付一覧のメニューから削除できる', (tester) async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final image = previewImageFile('photo.png');
+    final doc = PendingFile('doc.pdf', Uint8List.fromList([1, 2, 3, 4]));
+    await tester.pumpWidget(buildApp(container));
+    container.read(composerUiProvider(roomKey).notifier).addPendingFiles([
+      image,
+      doc,
+    ]);
+    await tester.pump();
+    await openDetailed(tester);
+
+    await selectAttachmentMenuAction(tester, 0, 'remove');
+
+    final pending = container.read(composerUiProvider(roomKey)).pending;
+    expect(pending, hasLength(1));
+    expect(pending.single.name, 'doc.pdf');
+    expect(inDetailed(find.text('photo.png')), findsNothing);
   });
 
   testWidgets('詳細入力の添付一覧から切り抜き・再編集・元画像復元ができる', (tester) async {
@@ -1051,10 +1137,7 @@ void main() {
     await tester.pump();
     await openDetailed(tester);
 
-    await tester.tap(
-      find.byKey(const Key('detailedComposer.pendingAttachment.crop.0')),
-    );
-    await tester.pump();
+    await selectAttachmentMenuAction(tester, 0, 'crop');
     await applyCropRatio(tester, 'square');
 
     final cropped = container.read(composerUiProvider(roomKey)).pending.single;
@@ -1065,10 +1148,13 @@ void main() {
     expect(cropped.bytes, isNot(equals(original.bytes)));
     expect(inDetailed(find.text('photo.png')), findsOneWidget);
 
+    await openAttachmentMenu(tester, 0);
+    expect(find.text(l10n.chatCropEdit), findsOneWidget);
     await tester.tap(
-      find.byKey(const Key('detailedComposer.pendingAttachment.crop.0')),
+      find.byKey(const Key('detailedComposer.pendingAttachment.menu.crop.0')),
     );
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await waitForCropDialogReady(tester);
     expect(find.byKey(const Key('imageCrop.revertOriginal')), findsOneWidget);
     await tester.tap(find.byKey(const Key('imageCrop.revertOriginal')));
@@ -1094,10 +1180,7 @@ void main() {
     await tester.pump();
     await openDetailed(tester);
 
-    await tester.tap(
-      find.byKey(const Key('detailedComposer.pendingAttachment.crop.0')),
-    );
-    await tester.pump();
+    await selectAttachmentMenuAction(tester, 0, 'crop');
     await waitForCropDialogReady(tester);
 
     // ダイアログ表示中に送信状態へ切り替える。

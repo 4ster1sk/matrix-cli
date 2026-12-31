@@ -1,3 +1,5 @@
+[English](development_en.md) | 日本語
+
 # 開発者向けガイド
 
 このドキュメントは開発者向けです。利用者向けの概要や機能は [README](../README.md) を参照してください。
@@ -239,5 +241,4 @@ CI はビルド情報を `--dart-define` で埋め込みます。Nightly は `--
 
 ## 関連ドキュメント
 
-- [設計書（implementation_plan.md）](design/implementation_plan.md)
 - [Android リリース署名の設定](android-release-signing.md)

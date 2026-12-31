@@ -32,7 +32,7 @@
 // await vc.dispose();
 // ```
 //
-// ## 参加の流れ（docs/design/implementation_plan.md「参加シーケンス」）
+// ## 参加の流れ（参加シーケンス）
 //
 // 1. トランスポートの探索（/rtc/transports → well-known）
 // 2. OpenID トークン → lk-jwt-service で JWT（`/sfu/get` → `/get_token` の順。

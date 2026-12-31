@@ -55,17 +55,26 @@ Future<PendingFile?> cropPendingFile(
     case null:
       return null;
     case ImageCropDialogRevertOriginal():
-      return PendingFile(file.name, sourceBytes);
+      return PendingFile(
+        file.name,
+        sourceBytes,
+        randomizeFileNameOverride: file.randomizeFileNameOverride,
+      );
     case ImageCropDialogApplied(:final image, :final rect):
       // 全範囲パススルー時は切り抜き済み状態も解除して元へ戻す。
       if (image.isOriginal) {
-        return PendingFile(file.name, sourceBytes);
+        return PendingFile(
+          file.name,
+          sourceBytes,
+          randomizeFileNameOverride: file.randomizeFileNameOverride,
+        );
       }
       return PendingFile(
         file.name,
         image.bytes,
         originalBytes: sourceBytes,
         cropRect: rect,
+        randomizeFileNameOverride: file.randomizeFileNameOverride,
       );
     case ImageCropDialogFailed(:final error):
       log('chat').warning('画像の切り抜きに失敗しました: $error', error);

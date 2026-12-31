@@ -457,7 +457,7 @@ class FileAttachmentCard extends StatelessWidget {
       _ => Icons.insert_drive_file_outlined,
     };
     return Container(
-      constraints: const BoxConstraints(maxWidth: 380),
+      width: 380,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: colors.cardRaised,
@@ -465,7 +465,7 @@ class FileAttachmentCard extends StatelessWidget {
         border: Border.all(color: colors.accent.withValues(alpha: 0.45)),
       ),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: MainAxisSize.max,
         children: [
           Container(
             width: 40,
@@ -477,7 +477,7 @@ class FileAttachmentCard extends StatelessWidget {
             child: Icon(icon, color: colors.accentBright, size: 22),
           ),
           const SizedBox(width: 12),
-          Flexible(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,

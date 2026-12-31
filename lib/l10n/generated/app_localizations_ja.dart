@@ -207,6 +207,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsChatConvertUploadImagesToWebpSub => 'アニメーション画像はそのまま送信します';
 
   @override
+  String get settingsChatRandomFileNameTitle => 'ファイル名のランダム化';
+
+  @override
+  String get randomFileNameModeNoneLabel => '元のファイル名のまま送信';
+
+  @override
+  String get randomFileNameModeNoneDescription => 'ファイル名を変更しません（既定）';
+
+  @override
+  String get randomFileNameModeMediaOnlyLabel => '画像・動画のみランダムにする';
+
+  @override
+  String get randomFileNameModeMediaOnlyDescription => '画像と動画のファイル名だけをランダムにします';
+
+  @override
+  String get randomFileNameModeAllLabel => 'すべてのファイルをランダムにする';
+
+  @override
+  String get randomFileNameModeAllDescription => '添付するすべてのファイル名をランダムにします';
+
+  @override
   String get settingsLanguageTitle => '言語';
 
   @override
@@ -624,11 +645,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String shellInCall(String call) {
     return '$callに参加中';
-  }
-
-  @override
-  String shellInCallMuted(String call) {
-    return '$callに参加中（消音）';
   }
 
   @override
@@ -1158,6 +1174,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get chatPendingAttachmentAdd => '追加';
+
+  @override
+  String get chatPendingAttachmentMoreActions => 'その他の操作';
+
+  @override
+  String get chatPendingAttachmentRandomFileName => 'ランダムなファイル名で送信';
+
+  @override
+  String get chatPendingAttachmentRandomNameIndicator => 'ランダム名';
+
+  @override
+  String get chatPendingAttachmentRemove => '削除';
 
   @override
   String get chatCropAction => '切り抜き';
@@ -2149,21 +2177,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsUpdateAutoCheck => 'バージョンを自動で確認する';
 
   @override
-  String get settingsUpdateStatusDevBuild => 'Nightly ビルドではないため、新しいビルドは確かめません。';
-
-  @override
-  String get settingsUpdateStatusDisabled => '新しいビルドを確かめない設定になっています。';
-
-  @override
-  String get settingsUpdateStatusChecking => '確かめています…';
+  String get settingsUpdateStatusChecking => '最新のバージョンを確認しています…';
 
   @override
   String settingsUpdateStatusFailed(String error) {
-    return '確かめられませんでした: $error';
+    return '最新のバージョンを確認できませんでした: $error';
   }
-
-  @override
-  String get settingsUpdateStatusUnchecked => 'まだ確かめていません。';
 
   @override
   String settingsUpdateStatusAvailable(int buildNumber, String sha) {
@@ -2177,7 +2196,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsUpdateCheckNow => '今すぐ確認';
 
   @override
-  String get updateErrorRateLimited => 'GitHub の利用制限に達しました。しばらくしてから確かめてください';
+  String get updateErrorRateLimited =>
+      'GitHub の利用制限に達しました。しばらくしてからもう一度確認してください';
 
   @override
   String updateErrorHttp(int statusCode) {

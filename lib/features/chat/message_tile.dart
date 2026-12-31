@@ -10,7 +10,6 @@ import '../../app/l10n.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
-import '../../app/widgets/mv_card.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'emoji_packs.dart';
 import 'emoji_packs_provider.dart';
@@ -29,14 +28,6 @@ export 'message_body.dart';
 export 'system_event_tile.dart';
 export 'timeline_event_builder.dart';
 
-/// 権限レベルのタグ。
-String? powerTagOf(Room room, String userId) {
-  final level = room.getPowerLevelByUserId(UserId(userId)).level;
-  if (level >= 100) return 'Admin';
-  if (level >= 50) return 'Mod';
-  return null;
-}
-
 class MessageTile extends ConsumerStatefulWidget {
   const MessageTile({
     super.key,
@@ -47,6 +38,7 @@ class MessageTile extends ConsumerStatefulWidget {
     this.threadSummary,
     this.threadRootId,
     this.onOpenThread,
+    this.onOpenThreadReply,
   });
 
   final Event event;
@@ -62,6 +54,10 @@ class MessageTile extends ConsumerStatefulWidget {
   /// スレッドパネル内のメッセージなら root の ID。
   final String? threadRootId;
   final VoidCallback? onOpenThread;
+
+  /// インラインスレッド返信のコンテキストから、その返信をフォーカスして開く。
+  /// 未指定なら [onOpenThread] にフォールバックする。
+  final VoidCallback? onOpenThreadReply;
 
   @override
   ConsumerState<MessageTile> createState() => _MessageTileState();
@@ -182,8 +178,6 @@ class _MessageTileState extends ConsumerState<MessageTile> {
               children: [
                 Text(name, style: text.user.copyWith(fontSize: 14)),
                 if (!compact) Text(event.senderId, style: text.handle),
-                if (powerTagOf(event.room, event.senderId) case final tag?)
-                  MvTag(tag),
                 Text(
                   formatRelativeTime(event.originServerTs, l10n) +
                       (edited ? ' ${l10n.chatEditedSuffix}' : ''),
@@ -196,7 +190,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           _ThreadReplyContext(
             timeline: widget.timeline,
             rootEventId: inlineThreadRootId,
-            onTap: widget.onOpenThread,
+            onTap: widget.onOpenThreadReply ?? widget.onOpenThread,
           ),
         if (widget.threadRootId == null && inlineThreadRootId == null)
           _threadSummary(),

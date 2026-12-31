@@ -15,6 +15,7 @@ import '../../app/l10n.dart';
 import '../../app/responsive.dart';
 import '../../app/theme.dart';
 import '../../l10n/generated/app_localizations.dart';
+import '../settings/general_settings.dart';
 import 'chat_settings.dart';
 import 'composer_keyboard.dart';
 import 'composer_state.dart';
@@ -28,6 +29,7 @@ import 'mention_list.dart';
 import 'pending_attachment_list.dart';
 import 'pending_attachment_preview.dart';
 import 'pending_file.dart';
+import 'random_file_name.dart';
 import 'reactions.dart';
 import 'target_bar.dart';
 
@@ -327,6 +329,9 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
     final isMobile = ref.watch(isMobilePlatformProvider);
     final chatSettings =
         ref.watch(chatSettingsProvider).value ?? const ChatSettings();
+    final randomFileNameMode =
+        (ref.watch(generalSettingsProvider).value ?? const GeneralSettings())
+            .randomFileNameMode;
     ref.listen(composerTargetProvider(_key), (prev, next) {
       if (!next.isEmpty) _focus.requestFocus();
     });
@@ -354,6 +359,7 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
           ui: ui,
           chatSettings: chatSettings,
           isMobile: isMobile,
+          randomFileNameMode: randomFileNameMode,
         ),
       ),
     );
@@ -370,6 +376,7 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
     required ComposerUiState ui,
     required ChatSettings chatSettings,
     required bool isMobile,
+    required RandomFileNameMode randomFileNameMode,
   }) {
     final colors = context.appColors;
     final l10n = context.l10n;
@@ -486,6 +493,21 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                     child: PendingAttachmentList(
                       files: ui.pending,
                       enabled: canEdit,
+                      randomFileNameMode: randomFileNameMode,
+                      onToggleRandomFileName: (file) {
+                        if (!mounted) return;
+                        final latest = ref.read(composerUiProvider(_key));
+                        if (latest.sending) return;
+                        _ui.setPendingRandomizeFileNameOverride(
+                          file,
+                          toggledRandomizeFileNameOverride(
+                            mode: randomFileNameMode,
+                            name: file.name,
+                            bytes: file.bytes,
+                            currentOverride: file.randomizeFileNameOverride,
+                          ),
+                        );
+                      },
                       onRemove: _ui.removePending,
                       onReorder: _ui.reorderPending,
                       onTapImage: (file) {

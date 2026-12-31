@@ -60,6 +60,9 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
       navProvider.select((s) => s.voiceChatPaneWidth),
     );
     final threadRootId = ref.watch(navProvider.select((s) => s.threadRootId));
+    final threadFocusEventId = ref.watch(
+      navProvider.select((s) => s.threadFocusEventId),
+    );
     final width = clampVoiceChatPaneWidth(
       _dragWidth ?? storedWidth,
       maxAvailable: widget.maxAvailableWidth,
@@ -169,6 +172,7 @@ class _VoiceChatSidePaneState extends ConsumerState<VoiceChatSidePane> {
                           key: ValueKey('voice-thread:$threadRootId'),
                           roomId: widget.roomId,
                           rootId: threadRootId,
+                          focusEventId: threadFocusEventId,
                           showHeader: false,
                         ),
                       ),

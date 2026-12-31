@@ -7,8 +7,10 @@ import 'package:sardry_image_tools/sardry_image_tools.dart'
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
+import '../settings/general_settings.dart';
 import 'pending_attachment_strip.dart';
 import 'pending_file.dart';
+import 'random_file_name.dart';
 
 /// ファイルサイズを読みやすい単位で整形する。
 String formatPendingFileSize(int bytes) {
@@ -32,6 +34,8 @@ String pendingFileExtensionLabel(String name) {
   return extension.isEmpty ? '' : extension.substring(1).toUpperCase();
 }
 
+enum _PendingAttachmentMenuAction { toggleRandomFileName, crop, remove }
+
 /// 送信待ち添付ファイルを縦リストで表示し、長押しまたはグリップで並び替えられるようにする。
 class PendingAttachmentList extends StatelessWidget {
   const PendingAttachmentList({
@@ -43,6 +47,8 @@ class PendingAttachmentList extends StatelessWidget {
     this.onCrop,
     this.onAddAttachment,
     this.enabled = true,
+    this.randomFileNameMode = RandomFileNameMode.none,
+    this.onToggleRandomFileName,
   });
 
   final List<PendingFile> files;
@@ -61,6 +67,12 @@ class PendingAttachmentList extends StatelessWidget {
 
   /// 追加・削除・並び替えを許可するか。送信中は無効化する。
   final bool enabled;
+
+  /// ファイル名をランダム化するグローバル設定。
+  final RandomFileNameMode randomFileNameMode;
+
+  /// 添付ごとのランダム名トグルが押されたときに呼ばれる。null なら表示しない。
+  final ValueChanged<PendingFile>? onToggleRandomFileName;
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +163,18 @@ class PendingAttachmentList extends StatelessWidget {
         onCrop != null && isCroppableImage(file.originalBytes ?? file.bytes);
     final extension = pendingFileExtensionLabel(file.name);
     final size = formatPendingFileSize(file.bytes.length);
-    final meta = extension.isEmpty ? size : '$extension · $size';
+    final onToggleRandomFileName = this.onToggleRandomFileName;
+    final randomizeActive = shouldRandomizeFileName(
+      mode: randomFileNameMode,
+      name: file.name,
+      bytes: file.bytes,
+      override: file.randomizeFileNameOverride,
+    );
+    final meta = [
+      if (extension.isNotEmpty) extension,
+      size,
+      if (randomizeActive) l10n.chatPendingAttachmentRandomNameIndicator,
+    ].join(' · ');
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -204,28 +227,67 @@ class PendingAttachmentList extends StatelessWidget {
                   ],
                 ),
               ),
-              if (showCrop)
-                IconButton(
-                  key: Key('detailedComposer.pendingAttachment.crop.$index'),
-                  tooltip: file.isCropped
-                      ? l10n.chatCropEdit
-                      : l10n.chatCropAction,
-                  onPressed: enabled ? () => onCrop(file) : null,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.crop,
-                    size: 18,
-                    color: file.isCropped
-                        ? colors.accentText
-                        : colors.textMuted,
-                  ),
+              PopupMenuButton<_PendingAttachmentMenuAction>(
+                key: Key('detailedComposer.pendingAttachment.menu.$index'),
+                enabled: enabled,
+                tooltip: l10n.chatPendingAttachmentMoreActions,
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  Icons.more_horiz,
+                  size: 18,
+                  color: enabled
+                      ? colors.textMuted
+                      : colors.textMuted.withValues(alpha: 0.38),
                 ),
-              IconButton(
-                key: Key('detailedComposer.pendingAttachment.remove.$index'),
-                tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-                onPressed: enabled ? () => onRemove(file) : null,
-                visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.close, size: 18, color: colors.textMuted),
+                onSelected: (action) {
+                  if (!enabled) return;
+                  switch (action) {
+                    case _PendingAttachmentMenuAction.toggleRandomFileName:
+                      onToggleRandomFileName?.call(file);
+                    case _PendingAttachmentMenuAction.crop:
+                      onCrop?.call(file);
+                    case _PendingAttachmentMenuAction.remove:
+                      onRemove(file);
+                  }
+                },
+                itemBuilder: (context) => [
+                  if (onToggleRandomFileName != null)
+                    CheckedPopupMenuItem<_PendingAttachmentMenuAction>(
+                      key: Key(
+                        'detailedComposer.pendingAttachment.menu.randomName.$index',
+                      ),
+                      value: _PendingAttachmentMenuAction.toggleRandomFileName,
+                      checked: randomizeActive,
+                      enabled: enabled,
+                      child: Text(l10n.chatPendingAttachmentRandomFileName),
+                    ),
+                  if (showCrop)
+                    PopupMenuItem<_PendingAttachmentMenuAction>(
+                      key: Key(
+                        'detailedComposer.pendingAttachment.menu.crop.$index',
+                      ),
+                      value: _PendingAttachmentMenuAction.crop,
+                      enabled: enabled,
+                      child: Text(
+                        file.isCropped
+                            ? l10n.chatCropEdit
+                            : l10n.chatCropAction,
+                      ),
+                    ),
+                  if (onToggleRandomFileName != null || showCrop)
+                    const PopupMenuDivider(),
+                  PopupMenuItem<_PendingAttachmentMenuAction>(
+                    key: Key(
+                      'detailedComposer.pendingAttachment.menu.remove.$index',
+                    ),
+                    value: _PendingAttachmentMenuAction.remove,
+                    enabled: enabled,
+                    child: Text(
+                      l10n.chatPendingAttachmentRemove,
+                      style: TextStyle(color: colors.danger),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

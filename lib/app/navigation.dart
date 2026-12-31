@@ -100,6 +100,7 @@ class NavState with _$NavState {
     this.roomId,
     this.mainView = MainView.chat,
     this.threadRootId,
+    this.threadFocusEventId,
     this.rightPanel = RightPanel.members,
     this.showRightPanel = true,
     this.showVoiceChatPane = false,
@@ -115,6 +116,9 @@ class NavState with _$NavState {
   final String? roomId;
   final MainView mainView;
   final String? threadRootId;
+
+  /// スレッドを開いたときにスクロールして表示する返信のイベント ID。
+  final String? threadFocusEventId;
   final RightPanel rightPanel;
   final bool showRightPanel;
 
@@ -323,6 +327,7 @@ class NavController extends Notifier<NavState> {
       roomId: roomId,
       mainView: view,
       threadRootId: null,
+      threadFocusEventId: null,
       rightPanel: RightPanel.members,
       // チャットサイドペインはボイス画面専用。テキストチャットからボイス画面へ
       // 入るときは閉じておき、テキストチャットのメンバー一覧の開閉状態を引き継ぐ。
@@ -342,6 +347,7 @@ class NavController extends Notifier<NavState> {
     state = state.copyWith(
       mainView: view,
       threadRootId: clearThread ? null : state.threadRootId,
+      threadFocusEventId: clearThread ? null : state.threadFocusEventId,
       rightPanel: view == MainView.voice && !state.showVoiceChatPane
           ? RightPanel.members
           : state.rightPanel,
@@ -363,21 +369,29 @@ class NavController extends Notifier<NavState> {
 
   void setThreadList(bool show) => state = state.copyWith(showThreadList: show);
 
-  void openThread(String rootEventId) => state = state.copyWith(
-    threadRootId: rootEventId,
-    rightPanel: RightPanel.thread,
-    // ボイス画面ではスレッドはチャットサイドペインに表示され、右カラムより
-    // 優先される。右カラムの開閉設定自体は変更しない。
-    showRightPanel: state.mainView == MainView.voice
-        ? state.showRightPanel
-        : true,
-    showVoiceChatPane: state.mainView == MainView.voice
-        ? true
-        : state.showVoiceChatPane,
-  );
+  void openThread(String rootEventId, {String? focusEventId}) =>
+      state = state.copyWith(
+        threadRootId: rootEventId,
+        threadFocusEventId: focusEventId,
+        rightPanel: RightPanel.thread,
+        // ボイス画面ではスレッドはチャットサイドペインに表示され、右カラムより
+        // 優先される。右カラムの開閉設定自体は変更しない。
+        showRightPanel: state.mainView == MainView.voice
+            ? state.showRightPanel
+            : true,
+        showVoiceChatPane: state.mainView == MainView.voice
+            ? true
+            : state.showVoiceChatPane,
+      );
+
+  void clearThreadFocus() {
+    if (state.threadFocusEventId == null) return;
+    state = state.copyWith(threadFocusEventId: null);
+  }
 
   void closeThread() => state = state.copyWith(
     threadRootId: null,
+    threadFocusEventId: null,
     rightPanel: RightPanel.members,
   );
 
@@ -395,6 +409,9 @@ class NavController extends Notifier<NavState> {
       rightPanel: next,
       showRightPanel: true,
       threadRootId: next == RightPanel.members ? null : state.threadRootId,
+      threadFocusEventId: next == RightPanel.members
+          ? null
+          : state.threadFocusEventId,
       showVoiceChatPane: hideVoiceChat ? false : state.showVoiceChatPane,
     );
   }
@@ -417,6 +434,7 @@ class NavController extends Notifier<NavState> {
     state = state.copyWith(
       showVoiceChatPane: nextShow,
       threadRootId: !nextShow ? null : state.threadRootId,
+      threadFocusEventId: !nextShow ? null : state.threadFocusEventId,
       rightPanel: !nextShow ? RightPanel.members : state.rightPanel,
     );
   }
@@ -427,6 +445,7 @@ class NavController extends Notifier<NavState> {
     state = state.copyWith(
       showVoiceChatPane: show,
       threadRootId: !show ? null : state.threadRootId,
+      threadFocusEventId: !show ? null : state.threadFocusEventId,
       rightPanel: !show ? RightPanel.members : state.rightPanel,
     );
   }
@@ -460,6 +479,7 @@ class NavController extends Notifier<NavState> {
         roomId: null,
         mainView: MainView.chat,
         threadRootId: null,
+        threadFocusEventId: null,
         rightPanel: RightPanel.members,
         showVoiceChatPane: false,
         showThreadList: false,
@@ -478,6 +498,7 @@ class NavController extends Notifier<NavState> {
   void clearRoom() => state = state.copyWith(
     roomId: null,
     threadRootId: null,
+    threadFocusEventId: null,
     rightPanel: RightPanel.members,
     // ボイス画面から離れるので、チャットサイドペインの状態も捨てる。
     showVoiceChatPane: false,

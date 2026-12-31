@@ -84,6 +84,27 @@ class ComposerUiController extends Notifier<ComposerUiState> {
     return true;
   }
 
+  /// [target] と同じインスタンスの添付ファイルのファイル名ランダム化上書きを
+  /// [override] に更新する。
+  ///
+  /// 対象が見つかって更新した場合は `true`、見つからなかった場合は `false` を返す。
+  bool setPendingRandomizeFileNameOverride(PendingFile target, bool? override) {
+    final index = state.pending.indexWhere((file) => identical(file, target));
+    if (index < 0) return false;
+    final file = state.pending[index];
+    if (file.randomizeFileNameOverride == override) return true;
+    final next = List<PendingFile>.of(state.pending);
+    next[index] = PendingFile(
+      file.name,
+      file.bytes,
+      originalBytes: file.originalBytes,
+      cropRect: file.cropRect,
+      randomizeFileNameOverride: override,
+    );
+    state = state.copyWith(pending: next);
+    return true;
+  }
+
   void clearPending() {
     if (state.pending.isEmpty) return;
     state = state.copyWith(pending: const []);

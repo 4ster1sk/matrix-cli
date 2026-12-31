@@ -82,6 +82,13 @@
   "settingsChatAutoResizeUploadImagesSub": "長辺 2048px を超える画像を縮小",
   "settingsChatConvertUploadImagesToWebp": "JPEG・PNG を WebP に変換してアップロードする",
   "settingsChatConvertUploadImagesToWebpSub": "アニメーション画像はそのまま送信します",
+  "settingsChatRandomFileNameTitle": "ファイル名のランダム化",
+  "randomFileNameModeNoneLabel": "元のファイル名のまま送信",
+  "randomFileNameModeNoneDescription": "ファイル名を変更しません（既定）",
+  "randomFileNameModeMediaOnlyLabel": "画像・動画のみランダムにする",
+  "randomFileNameModeMediaOnlyDescription": "画像と動画のファイル名だけをランダムにします",
+  "randomFileNameModeAllLabel": "すべてのファイルをランダムにする",
+  "randomFileNameModeAllDescription": "添付するすべてのファイル名をランダムにします",
   "settingsLanguageTitle": "言語",
   "settingsLanguageSystem": "システムに従う",
   "settingsNotificationsShow": "通知を表示",
@@ -417,15 +424,6 @@
   "shellInCall": "{call}に参加中",
   "@shellInCall": {
     "description": "メンバーが参加している通話名",
-    "placeholders": {
-      "call": {
-        "type": "String"
-      }
-    }
-  },
-  "shellInCallMuted": "{call}に参加中（消音）",
-  "@shellInCallMuted": {
-    "description": "メンバーが参加している通話名（ミュート中）",
     "placeholders": {
       "call": {
         "type": "String"
@@ -1031,6 +1029,10 @@
     }
   },
   "chatPendingAttachmentAdd": "追加",
+  "chatPendingAttachmentMoreActions": "その他の操作",
+  "chatPendingAttachmentRandomFileName": "ランダムなファイル名で送信",
+  "chatPendingAttachmentRandomNameIndicator": "ランダム名",
+  "chatPendingAttachmentRemove": "削除",
   "chatCropAction": "切り抜き",
   "chatCropEdit": "切り抜きを編集",
   "chatCropTitle": "画像を切り抜き",
@@ -1681,10 +1683,8 @@
   "updateOpenDownloadPage": "ダウンロードページを開く",
   "updateBannerDismissTooltip": "このビルドの通知を閉じる",
   "settingsUpdateAutoCheck": "バージョンを自動で確認する",
-  "settingsUpdateStatusDevBuild": "Nightly ビルドではないため、新しいビルドは確かめません。",
-  "settingsUpdateStatusDisabled": "新しいビルドを確かめない設定になっています。",
-  "settingsUpdateStatusChecking": "確かめています…",
-  "settingsUpdateStatusFailed": "確かめられませんでした: {error}",
+  "settingsUpdateStatusChecking": "最新のバージョンを確認しています…",
+  "settingsUpdateStatusFailed": "最新のバージョンを確認できませんでした: {error}",
   "@settingsUpdateStatusFailed": {
     "description": "設定画面でのアップデート確認失敗メッセージ",
     "placeholders": {
@@ -1693,7 +1693,6 @@
       }
     }
   },
-  "settingsUpdateStatusUnchecked": "まだ確かめていません。",
   "settingsUpdateStatusAvailable": "新しい Nightly ビルドがあります: {buildNumber}（{sha}）",
   "@settingsUpdateStatusAvailable": {
     "description": "設定画面で新しい Nightly ビルドが見つかったときのメッセージ",
@@ -1708,7 +1707,7 @@
   },
   "settingsUpdateStatusUpToDate": "最新のビルドです。",
   "settingsUpdateCheckNow": "今すぐ確認",
-  "updateErrorRateLimited": "GitHub の利用制限に達しました。しばらくしてから確かめてください",
+  "updateErrorRateLimited": "GitHub の利用制限に達しました。しばらくしてからもう一度確認してください",
   "updateErrorHttp": "GitHub から応答がありません（HTTP {statusCode}）",
   "@updateErrorHttp": {
     "description": "Nightly マニフェスト取得時の HTTP エラー",

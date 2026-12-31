@@ -1,3 +1,5 @@
+[English](fdroid-repo_en.md) | 日本語
+
 # F-Droid リポジトリの設定
 
 このドキュメントは、Sardry Nightly の APK を自前の F-Droid リポジトリとして GitHub Pages に公開するための初回セットアップ手順をまとめたものです。リポジトリの署名鍵は GitHub Actions の Repository secrets に保管し、リポジトリにはコミットしません。

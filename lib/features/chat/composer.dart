@@ -35,6 +35,7 @@ import 'message_tile.dart';
 import 'pending_attachment_preview.dart';
 import 'pending_attachment_strip.dart';
 import 'pending_file.dart';
+import 'random_file_name.dart';
 import 'reactions.dart';
 import 'target_bar.dart';
 
