@@ -1010,8 +1010,10 @@
     }
   },
   "chatPendingAttachmentAdd": "追加",
-  "chatRandomFileNameOn": "ファイル名をランダム化して送信します（クリックで元に戻す）",
-  "chatRandomFileNameOff": "元のファイル名で送信します（クリックでランダム化）",
+  "chatPendingAttachmentMoreActions": "その他の操作",
+  "chatPendingAttachmentRandomFileName": "ランダムなファイル名で送信",
+  "chatPendingAttachmentRandomNameIndicator": "ランダム名",
+  "chatPendingAttachmentRemove": "削除",
   "chatCropAction": "切り抜き",
   "chatCropEdit": "切り抜きを編集",
   "chatCropTitle": "画像を切り抜き",

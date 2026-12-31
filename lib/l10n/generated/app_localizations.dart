@@ -2113,17 +2113,29 @@ abstract class AppLocalizations {
   /// **'追加'**
   String get chatPendingAttachmentAdd;
 
-  /// No description provided for @chatRandomFileNameOn.
+  /// No description provided for @chatPendingAttachmentMoreActions.
   ///
   /// In ja, this message translates to:
-  /// **'ファイル名をランダム化して送信します（クリックで元に戻す）'**
-  String get chatRandomFileNameOn;
+  /// **'その他の操作'**
+  String get chatPendingAttachmentMoreActions;
 
-  /// No description provided for @chatRandomFileNameOff.
+  /// No description provided for @chatPendingAttachmentRandomFileName.
   ///
   /// In ja, this message translates to:
-  /// **'元のファイル名で送信します（クリックでランダム化）'**
-  String get chatRandomFileNameOff;
+  /// **'ランダムなファイル名で送信'**
+  String get chatPendingAttachmentRandomFileName;
+
+  /// No description provided for @chatPendingAttachmentRandomNameIndicator.
+  ///
+  /// In ja, this message translates to:
+  /// **'ランダム名'**
+  String get chatPendingAttachmentRandomNameIndicator;
+
+  /// No description provided for @chatPendingAttachmentRemove.
+  ///
+  /// In ja, this message translates to:
+  /// **'削除'**
+  String get chatPendingAttachmentRemove;
 
   /// No description provided for @chatCropAction.
   ///

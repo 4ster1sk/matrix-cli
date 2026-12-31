@@ -34,6 +34,8 @@ String pendingFileExtensionLabel(String name) {
   return extension.isEmpty ? '' : extension.substring(1).toUpperCase();
 }
 
+enum _PendingAttachmentMenuAction { toggleRandomFileName, crop, remove }
+
 /// 送信待ち添付ファイルを縦リストで表示し、長押しまたはグリップで並び替えられるようにする。
 class PendingAttachmentList extends StatelessWidget {
   const PendingAttachmentList({
@@ -161,7 +163,6 @@ class PendingAttachmentList extends StatelessWidget {
         onCrop != null && isCroppableImage(file.originalBytes ?? file.bytes);
     final extension = pendingFileExtensionLabel(file.name);
     final size = formatPendingFileSize(file.bytes.length);
-    final meta = extension.isEmpty ? size : '$extension · $size';
     final onToggleRandomFileName = this.onToggleRandomFileName;
     final randomizeActive = shouldRandomizeFileName(
       mode: randomFileNameMode,
@@ -169,6 +170,11 @@ class PendingAttachmentList extends StatelessWidget {
       bytes: file.bytes,
       override: file.randomizeFileNameOverride,
     );
+    final meta = [
+      if (extension.isNotEmpty) extension,
+      size,
+      if (randomizeActive) l10n.chatPendingAttachmentRandomNameIndicator,
+    ].join(' · ');
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -221,67 +227,67 @@ class PendingAttachmentList extends StatelessWidget {
                   ],
                 ),
               ),
-              if (onToggleRandomFileName != null)
-                Semantics(
-                  key: Key(
-                    'detailedComposer.pendingAttachment.randomName.semantics.$index',
-                  ),
-                  container: true,
-                  button: true,
-                  toggled: randomizeActive,
-                  enabled: enabled,
-                  label: randomizeActive
-                      ? l10n.chatRandomFileNameOn
-                      : l10n.chatRandomFileNameOff,
-                  onTap: enabled ? () => onToggleRandomFileName(file) : null,
-                  excludeSemantics: true,
-                  child: IconButton(
+              PopupMenuButton<_PendingAttachmentMenuAction>(
+                key: Key('detailedComposer.pendingAttachment.menu.$index'),
+                enabled: enabled,
+                tooltip: l10n.chatPendingAttachmentMoreActions,
+                padding: EdgeInsets.zero,
+                icon: Icon(
+                  Icons.more_horiz,
+                  size: 18,
+                  color: enabled
+                      ? colors.textMuted
+                      : colors.textMuted.withValues(alpha: 0.38),
+                ),
+                onSelected: (action) {
+                  if (!enabled) return;
+                  switch (action) {
+                    case _PendingAttachmentMenuAction.toggleRandomFileName:
+                      onToggleRandomFileName?.call(file);
+                    case _PendingAttachmentMenuAction.crop:
+                      onCrop?.call(file);
+                    case _PendingAttachmentMenuAction.remove:
+                      onRemove(file);
+                  }
+                },
+                itemBuilder: (context) => [
+                  if (onToggleRandomFileName != null)
+                    CheckedPopupMenuItem<_PendingAttachmentMenuAction>(
+                      key: Key(
+                        'detailedComposer.pendingAttachment.menu.randomName.$index',
+                      ),
+                      value: _PendingAttachmentMenuAction.toggleRandomFileName,
+                      checked: randomizeActive,
+                      enabled: enabled,
+                      child: Text(l10n.chatPendingAttachmentRandomFileName),
+                    ),
+                  if (showCrop)
+                    PopupMenuItem<_PendingAttachmentMenuAction>(
+                      key: Key(
+                        'detailedComposer.pendingAttachment.menu.crop.$index',
+                      ),
+                      value: _PendingAttachmentMenuAction.crop,
+                      enabled: enabled,
+                      child: Text(
+                        file.isCropped
+                            ? l10n.chatCropEdit
+                            : l10n.chatCropAction,
+                      ),
+                    ),
+                  if (onToggleRandomFileName != null || showCrop)
+                    const PopupMenuDivider(),
+                  PopupMenuItem<_PendingAttachmentMenuAction>(
                     key: Key(
-                      'detailedComposer.pendingAttachment.randomName.$index',
+                      'detailedComposer.pendingAttachment.menu.remove.$index',
                     ),
-                    tooltip: randomizeActive
-                        ? l10n.chatRandomFileNameOn
-                        : l10n.chatRandomFileNameOff,
-                    onPressed: enabled
-                        ? () => onToggleRandomFileName(file)
-                        : null,
-                    style: IconButton.styleFrom(
-                      backgroundColor: randomizeActive
-                          ? colors.accentSurface
-                          : null,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      Icons.shuffle,
-                      size: 18,
-                      color: randomizeActive
-                          ? colors.accentText
-                          : colors.textMuted,
+                    value: _PendingAttachmentMenuAction.remove,
+                    enabled: enabled,
+                    child: Text(
+                      l10n.chatPendingAttachmentRemove,
+                      style: TextStyle(color: colors.danger),
                     ),
                   ),
-                ),
-              if (showCrop)
-                IconButton(
-                  key: Key('detailedComposer.pendingAttachment.crop.$index'),
-                  tooltip: file.isCropped
-                      ? l10n.chatCropEdit
-                      : l10n.chatCropAction,
-                  onPressed: enabled ? () => onCrop(file) : null,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(
-                    Icons.crop,
-                    size: 18,
-                    color: file.isCropped
-                        ? colors.accentText
-                        : colors.textMuted,
-                  ),
-                ),
-              IconButton(
-                key: Key('detailedComposer.pendingAttachment.remove.$index'),
-                tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-                onPressed: enabled ? () => onRemove(file) : null,
-                visualDensity: VisualDensity.compact,
-                icon: Icon(Icons.close, size: 18, color: colors.textMuted),
+                ],
               ),
             ],
           ),

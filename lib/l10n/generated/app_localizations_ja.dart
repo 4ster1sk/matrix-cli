@@ -1160,10 +1160,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatPendingAttachmentAdd => '追加';
 
   @override
-  String get chatRandomFileNameOn => 'ファイル名をランダム化して送信します（クリックで元に戻す）';
+  String get chatPendingAttachmentMoreActions => 'その他の操作';
 
   @override
-  String get chatRandomFileNameOff => '元のファイル名で送信します（クリックでランダム化）';
+  String get chatPendingAttachmentRandomFileName => 'ランダムなファイル名で送信';
+
+  @override
+  String get chatPendingAttachmentRandomNameIndicator => 'ランダム名';
+
+  @override
+  String get chatPendingAttachmentRemove => '削除';
 
   @override
   String get chatCropAction => '切り抜き';

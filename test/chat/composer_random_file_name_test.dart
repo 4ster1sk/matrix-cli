@@ -10,6 +10,8 @@ import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/features/chat/attachment_preprocessor.dart';
 import 'package:sardry/features/chat/composer_ui_state.dart';
+import 'package:sardry/features/chat/pending_attachment_list.dart';
+import 'package:sardry/features/chat/pending_attachment_preview.dart';
 import 'package:sardry/features/chat/pending_attachment_strip.dart';
 import 'package:sardry/features/settings/general_settings.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
@@ -157,6 +159,61 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openDetailed(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('composer.expand')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openAttachmentMenu(WidgetTester tester, int index) async {
+    await tester.tap(
+      find.byKey(Key('detailedComposer.pendingAttachment.menu.$index')),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> dismissMenu(WidgetTester tester) async {
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> toggleRandomNameViaMenu(WidgetTester tester, int index) async {
+    await openAttachmentMenu(tester, index);
+    await tester.tap(
+      find.byKey(
+        Key('detailedComposer.pendingAttachment.menu.randomName.$index'),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> selectAttachmentMenuAction(
+    WidgetTester tester,
+    int index,
+    String action,
+  ) async {
+    await openAttachmentMenu(tester, index);
+    await tester.tap(
+      find.byKey(Key('detailedComposer.pendingAttachment.menu.$action.$index')),
+    );
+    if (action == 'crop') {
+      // 切り抜きダイアログは読み込み中に進捗表示が回り続けるため、
+      // pumpAndSettle せずに開くところまで進める。
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+    } else {
+      await tester.pumpAndSettle();
+    }
+  }
+
+  CheckedPopupMenuItem<dynamic> randomNameMenuItem(
+    WidgetTester tester,
+    int index,
+  ) => tester.widget<CheckedPopupMenuItem<dynamic>>(
+    find.byKey(
+      Key('detailedComposer.pendingAttachment.menu.randomName.$index'),
+    ),
+  );
+
   void expectRandomFileName(
     String name, {
     required String extension,
@@ -281,7 +338,7 @@ void main() {
     expect(sentFiles[4].name, 'doc.pdf');
   });
 
-  testWidgets('通常コンポーザの添付ごとのトグルで上書きでき、設定と同じ値に戻すと上書きが解除される', (tester) async {
+  testWidgets('通常コンポーザの添付タイルにはランダム名ボタンがなく、削除とプレビューは従来どおり操作できる', (tester) async {
     final container = createContainer(
       settings: const GeneralSettings(autoResizeUploadImages: false),
     );
@@ -291,27 +348,59 @@ void main() {
       (name: 'doc.pdf', bytes: pdfBytes),
     ]);
 
-    final toggle = find.byKey(
-      const Key('composer.pendingAttachment.randomName.0'),
-    );
-    expect(toggle, findsOneWidget);
     expect(
       find.descendant(
-        of: find.byKey(const Key('composer.pendingAttachment.randomName.0')),
+        of: find.byType(PendingAttachmentTile),
         matching: find.byIcon(Icons.shuffle),
       ),
-      findsOneWidget,
-    );
-    expect(
-      container
-          .read(composerUiProvider(roomKey))
-          .pending[0]
-          .randomizeFileNameOverride,
-      isNull,
+      findsNothing,
     );
 
-    await tester.tap(toggle);
+    await tester.tap(
+      find.byKey(const Key('composer.pendingAttachment.tile.0')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PendingAttachmentPreview), findsOneWidget);
+    await tester.tap(find.byKey(const Key('imagePreview.close')));
+    await tester.pumpAndSettle();
+
+    await tester.tap(
+      find.byKey(const Key('composer.pendingAttachment.remove.1')),
+    );
     await tester.pump();
+    final pending = container.read(composerUiProvider(roomKey)).pending;
+    expect(pending.map((f) => f.name), ['photo.jpg']);
+    expect(find.byType(PendingAttachmentTile), findsOneWidget);
+  });
+
+  testWidgets('詳細入力画面の添付メニューから上書きでき、設定と同じ値に戻すと上書きが解除される', (tester) async {
+    final container = createContainer(
+      settings: const GeneralSettings(autoResizeUploadImages: false),
+    );
+    await tester.pumpWidget(buildApp(container));
+    await attachFiles(tester, [
+      (name: 'photo.jpg', bytes: fixtureBytes('sample_exif_gps_orient6.jpg')),
+      (name: 'doc.pdf', bytes: pdfBytes),
+    ]);
+    await openDetailed(tester);
+
+    final menuButton = tester.widget<PopupMenuButton<dynamic>>(
+      find.byKey(const Key('detailedComposer.pendingAttachment.menu.0')),
+    );
+    expect(menuButton.tooltip, l10n.chatPendingAttachmentMoreActions);
+    expect(
+      find.textContaining(l10n.chatPendingAttachmentRandomNameIndicator),
+      findsNothing,
+    );
+
+    await openAttachmentMenu(tester, 0);
+    expect(randomNameMenuItem(tester, 0).checked, isFalse);
+    await tester.tap(
+      find.byKey(
+        const Key('detailedComposer.pendingAttachment.menu.randomName.0'),
+      ),
+    );
+    await tester.pumpAndSettle();
     expect(
       container
           .read(composerUiProvider(roomKey))
@@ -319,14 +408,20 @@ void main() {
           .randomizeFileNameOverride,
       isTrue,
     );
-    final activeTooltip = tester.widget<Tooltip>(
-      find.ancestor(of: toggle, matching: find.byType(Tooltip)),
+    expect(
+      find.textContaining(l10n.chatPendingAttachmentRandomNameIndicator),
+      findsOneWidget,
     );
-    expect(activeTooltip.message, l10n.chatRandomFileNameOn);
 
+    await openAttachmentMenu(tester, 0);
+    expect(randomNameMenuItem(tester, 0).checked, isTrue);
+    await tester.tap(
+      find.byKey(
+        const Key('detailedComposer.pendingAttachment.menu.randomName.0'),
+      ),
+    );
+    await tester.pumpAndSettle();
     // もう一度押すとグローバル設定（none）と同じ false になるため上書きを解除する。
-    await tester.tap(toggle);
-    await tester.pump();
     expect(
       container
           .read(composerUiProvider(roomKey))
@@ -334,11 +429,18 @@ void main() {
           .randomizeFileNameOverride,
       isNull,
     );
+    expect(
+      find.textContaining(l10n.chatPendingAttachmentRandomNameIndicator),
+      findsNothing,
+    );
 
-    await tester.tap(toggle);
-    await tester.pump();
+    await toggleRandomNameViaMenu(tester, 0);
     final sentFiles = mockSendFileEvents();
-    await sendAndWait(tester, () => sentFiles.length == 2);
+    await sendAndWait(
+      tester,
+      () => sentFiles.length == 2,
+      sendButton: find.byKey(const Key('detailedComposer.send')),
+    );
 
     expectRandomFileName(
       sentFiles[0].name,
@@ -348,7 +450,7 @@ void main() {
     expect(sentFiles[1].name, 'doc.pdf');
   });
 
-  testWidgets('all の設定でも添付ごとのトグルで元のファイル名に戻せる', (tester) async {
+  testWidgets('all の設定でも添付メニューから元のファイル名に戻せる', (tester) async {
     final container = createContainer(
       settings: const GeneralSettings(
         autoResizeUploadImages: false,
@@ -360,17 +462,19 @@ void main() {
       (name: 'doc.pdf', bytes: pdfBytes),
       (name: 'note.txt', bytes: textBytes),
     ]);
+    await openDetailed(tester);
 
-    await tester.tap(
-      find.byKey(const Key('composer.pendingAttachment.randomName.0')),
-    );
-    await tester.pump();
+    await toggleRandomNameViaMenu(tester, 0);
     final pending = container.read(composerUiProvider(roomKey)).pending;
     expect(pending[0].randomizeFileNameOverride, isFalse);
     expect(pending[1].randomizeFileNameOverride, isNull);
 
     final sentFiles = mockSendFileEvents();
-    await sendAndWait(tester, () => sentFiles.length == 2);
+    await sendAndWait(
+      tester,
+      () => sentFiles.length == 2,
+      sendButton: find.byKey(const Key('detailedComposer.send')),
+    );
 
     expect(sentFiles[0].name, 'doc.pdf');
     expectRandomFileName(
@@ -380,7 +484,7 @@ void main() {
     );
   });
 
-  testWidgets('詳細入力画面の添付一覧からも上書きできる', (tester) async {
+  testWidgets('詳細入力画面の添付一覧のメニューで上書きでき、チェック状態と表示が反映される', (tester) async {
     final container = createContainer(
       settings: const GeneralSettings(autoResizeUploadImages: false),
     );
@@ -389,21 +493,14 @@ void main() {
       (name: 'photo.jpg', bytes: fixtureBytes('sample_exif_gps_orient6.jpg')),
       (name: 'doc.pdf', bytes: pdfBytes),
     ]);
+    await openDetailed(tester);
 
-    await tester.tap(find.byKey(const Key('composer.expand')));
-    await tester.pumpAndSettle();
+    await openAttachmentMenu(tester, 0);
+    expect(randomNameMenuItem(tester, 0).checked, isFalse);
+    expect(find.text(l10n.chatPendingAttachmentRandomFileName), findsOneWidget);
+    await dismissMenu(tester);
 
-    final detailedToggle = find.byKey(
-      const Key('detailedComposer.pendingAttachment.randomName.0'),
-    );
-    expect(detailedToggle, findsOneWidget);
-    expect(
-      tester.widget<IconButton>(detailedToggle).tooltip,
-      l10n.chatRandomFileNameOff,
-    );
-
-    await tester.tap(detailedToggle);
-    await tester.pump();
+    await toggleRandomNameViaMenu(tester, 0);
     expect(
       container
           .read(composerUiProvider(roomKey))
@@ -411,27 +508,24 @@ void main() {
           .randomizeFileNameOverride,
       isTrue,
     );
+    await openAttachmentMenu(tester, 0);
+    expect(randomNameMenuItem(tester, 0).checked, isTrue);
+    await dismissMenu(tester);
     expect(
-      tester.widget<IconButton>(detailedToggle).tooltip,
-      l10n.chatRandomFileNameOn,
+      find.textContaining(l10n.chatPendingAttachmentRandomNameIndicator),
+      findsOneWidget,
     );
-    final activeIcon = tester.widget<Icon>(
-      find.descendant(of: detailedToggle, matching: find.byType(Icon)),
-    );
-    final inactiveIcon = tester.widget<Icon>(
-      find.descendant(
-        of: find.byKey(
-          const Key('detailedComposer.pendingAttachment.randomName.1'),
-        ),
-        matching: find.byType(Icon),
-      ),
-    );
-    expect(activeIcon.color, isNot(inactiveIcon.color));
+
+    await openAttachmentMenu(tester, 1);
+    expect(randomNameMenuItem(tester, 1).checked, isFalse);
+    await dismissMenu(tester);
 
     final sentFiles = mockSendFileEvents();
-    await tester.tap(find.byKey(const Key('detailedComposer.send')));
-    await waitForPump(tester, () => sentFiles.length == 2);
-    await tester.pumpAndSettle();
+    await sendAndWait(
+      tester,
+      () => sentFiles.length == 2,
+      sendButton: find.byKey(const Key('detailedComposer.send')),
+    );
     expectRandomFileName(
       sentFiles[0].name,
       extension: '.jpg',
@@ -440,7 +534,7 @@ void main() {
     expect(sentFiles[1].name, 'doc.pdf');
   });
 
-  testWidgets('送信中は通常・詳細の添付トグルが無効になる', (tester) async {
+  testWidgets('送信中は添付メニューが無効になり、通常タイルにもランダム名ボタンはない', (tester) async {
     final container = createContainer(
       settings: const GeneralSettings(autoResizeUploadImages: false),
     );
@@ -452,17 +546,29 @@ void main() {
     notifier.prependPending(sendingFiles);
     await tester.pump();
 
-    final compactInkWell = tester.widget<InkWell>(
-      find.byKey(const Key('composer.pendingAttachment.randomName.0')),
+    expect(
+      find.descendant(
+        of: find.byType(PendingAttachmentTile),
+        matching: find.byIcon(Icons.shuffle),
+      ),
+      findsNothing,
     );
-    expect(compactInkWell.onTap, isNull);
 
-    await tester.tap(find.byKey(const Key('composer.expand')));
-    await tester.pumpAndSettle();
-    final detailedButton = tester.widget<IconButton>(
-      find.byKey(const Key('detailedComposer.pendingAttachment.randomName.0')),
+    await openDetailed(tester);
+    final menuButton = tester.widget<PopupMenuButton<dynamic>>(
+      find.byKey(const Key('detailedComposer.pendingAttachment.menu.0')),
     );
-    expect(detailedButton.onPressed, isNull);
+    expect(menuButton.enabled, isFalse);
+    await tester.tap(
+      find.byKey(const Key('detailedComposer.pendingAttachment.menu.0')),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(
+        const Key('detailedComposer.pendingAttachment.menu.randomName.0'),
+      ),
+      findsNothing,
+    );
     expect(
       container
           .read(composerUiProvider(roomKey))
@@ -514,11 +620,9 @@ void main() {
     await attachFiles(tester, [
       (name: 'photo.png', bytes: fixtureBytes('sample_exif_orient3.png')),
     ]);
+    await openDetailed(tester);
 
-    await tester.tap(
-      find.byKey(const Key('composer.pendingAttachment.randomName.0')),
-    );
-    await tester.pump();
+    await toggleRandomNameViaMenu(tester, 0);
     expect(
       container
           .read(composerUiProvider(roomKey))
@@ -529,7 +633,7 @@ void main() {
     );
 
     await tester.tap(
-      find.byKey(const Key('composer.pendingAttachment.tile.0')),
+      find.byKey(const Key('detailedComposer.pendingAttachment.thumbnail.0')),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pendingAttachmentPreview.crop')));
@@ -543,7 +647,7 @@ void main() {
     expect(cropped.randomizeFileNameOverride, isTrue);
 
     await tester.tap(
-      find.byKey(const Key('composer.pendingAttachment.tile.0')),
+      find.byKey(const Key('detailedComposer.pendingAttachment.thumbnail.0')),
     );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('pendingAttachmentPreview.crop')));
@@ -570,18 +674,13 @@ void main() {
       (name: 'photo.jpg', bytes: fixtureBytes('sample_exif_gps_orient6.jpg')),
       (name: 'doc.pdf', bytes: pdfBytes),
     ]);
+    await openDetailed(tester);
 
-    await tester.tap(
-      find.byKey(const Key('composer.pendingAttachment.randomName.0')),
-    );
-    await tester.pump();
-    await tester.tap(
-      find.byKey(const Key('composer.pendingAttachment.randomName.1')),
-    );
-    await tester.pump();
+    await toggleRandomNameViaMenu(tester, 0);
+    await toggleRandomNameViaMenu(tester, 1);
 
     final sentFiles = mockSendFileEvents(failAtCall: 2);
-    await tester.tap(find.byKey(const Key('composer.send')));
+    await tester.tap(find.byKey(const Key('detailedComposer.send')));
     await waitForPump(
       tester,
       () =>
@@ -600,11 +699,15 @@ void main() {
     expect(remaining, hasLength(1));
     expect(remaining.single.name, 'doc.pdf');
     expect(remaining.single.randomizeFileNameOverride, isTrue);
-    expect(find.byType(PendingAttachmentTile), findsOneWidget);
+    expect(find.byType(PendingAttachmentList), findsOneWidget);
 
     // 再送信しても上書きが維持され、ランダム名で送信される。
     final retrySent = mockSendFileEvents();
-    await sendAndWait(tester, () => retrySent.length == 1);
+    await sendAndWait(
+      tester,
+      () => retrySent.length == 1,
+      sendButton: find.byKey(const Key('detailedComposer.send')),
+    );
     expectRandomFileName(
       retrySent.single.name,
       extension: '.pdf',
@@ -650,16 +753,9 @@ void main() {
     await attachFiles(tester, [
       (name: 'photo.png', bytes: fixtureBytes('sample_exif_orient3.png')),
     ]);
-    await tester.tap(find.byKey(const Key('composer.expand')));
-    await tester.pumpAndSettle();
-    await tester.tap(
-      find.byKey(const Key('detailedComposer.pendingAttachment.randomName.0')),
-    );
-    await tester.pump();
-    await tester.tap(
-      find.byKey(const Key('detailedComposer.pendingAttachment.crop.0')),
-    );
-    await tester.pump();
+    await openDetailed(tester);
+    await toggleRandomNameViaMenu(tester, 0);
+    await selectAttachmentMenuAction(tester, 0, 'crop');
     await applyCropRatio(tester, 'square');
 
     final cropped = container.read(composerUiProvider(roomKey)).pending.single;
@@ -667,9 +763,11 @@ void main() {
     expect(cropped.randomizeFileNameOverride, isTrue);
 
     final sentFiles = mockSendFileEvents();
-    await tester.tap(find.byKey(const Key('detailedComposer.send')));
-    await waitForPump(tester, () => sentFiles.length == 1);
-    await tester.pumpAndSettle();
+    await sendAndWait(
+      tester,
+      () => sentFiles.length == 1,
+      sendButton: find.byKey(const Key('detailedComposer.send')),
+    );
     expectRandomFileName(
       sentFiles.single.name,
       extension: '.png',
@@ -689,12 +787,10 @@ void main() {
       (name: 'photo.jpg', bytes: fixtureBytes('sample_exif_gps_orient6.jpg')),
       (name: 'doc.pdf', bytes: pdfBytes),
     ]);
+    await openDetailed(tester);
 
     // doc.pdf だけ OFF にする（明示的な上書き false）。
-    await tester.tap(
-      find.byKey(const Key('composer.pendingAttachment.randomName.1')),
-    );
-    await tester.pump();
+    await toggleRandomNameViaMenu(tester, 1);
     expect(
       container
           .read(composerUiProvider(roomKey))
@@ -716,23 +812,24 @@ void main() {
     final pending = container.read(composerUiProvider(roomKey)).pending;
     expect(pending[0].randomizeFileNameOverride, isNull);
     expect(pending[1].randomizeFileNameOverride, isFalse);
-    final photoTooltip = tester.widget<Tooltip>(
-      find.ancestor(
-        of: find.byKey(const Key('composer.pendingAttachment.randomName.0')),
-        matching: find.byType(Tooltip),
-      ),
+    expect(
+      find.textContaining(l10n.chatPendingAttachmentRandomNameIndicator),
+      findsOneWidget,
     );
-    final docTooltip = tester.widget<Tooltip>(
-      find.ancestor(
-        of: find.byKey(const Key('composer.pendingAttachment.randomName.1')),
-        matching: find.byType(Tooltip),
-      ),
-    );
-    expect(photoTooltip.message, l10n.chatRandomFileNameOn);
-    expect(docTooltip.message, l10n.chatRandomFileNameOff);
+
+    await openAttachmentMenu(tester, 0);
+    expect(randomNameMenuItem(tester, 0).checked, isTrue);
+    await dismissMenu(tester);
+    await openAttachmentMenu(tester, 1);
+    expect(randomNameMenuItem(tester, 1).checked, isFalse);
+    await dismissMenu(tester);
 
     final sentFiles = mockSendFileEvents();
-    await sendAndWait(tester, () => sentFiles.length == 2);
+    await sendAndWait(
+      tester,
+      () => sentFiles.length == 2,
+      sendButton: find.byKey(const Key('detailedComposer.send')),
+    );
     expectRandomFileName(
       sentFiles[0].name,
       extension: '.jpg',
@@ -741,57 +838,56 @@ void main() {
     expect(sentFiles[1].name, 'doc.pdf');
   });
 
-  testWidgets('添付トグルのセマンティクスにラベルとタップアクションがあり操作できる', (tester) async {
+  testWidgets('添付メニューのセマンティクスにラベルとタップアクションがあり操作できる', (tester) async {
     final handle = tester.ensureSemantics();
     final container = createContainer(
       settings: const GeneralSettings(autoResizeUploadImages: false),
     );
     await tester.pumpWidget(buildApp(container));
     await attachFiles(tester, [(name: 'doc.pdf', bytes: pdfBytes)]);
+    expect(
+      find.descendant(
+        of: find.byType(PendingAttachmentTile),
+        matching: find.byIcon(Icons.shuffle),
+      ),
+      findsNothing,
+    );
+    await openDetailed(tester);
 
-    final compactNode = tester.getSemantics(
-      find.byKey(
-        const Key('composer.pendingAttachment.randomName.semantics.0'),
+    final menuNode = tester.getSemantics(
+      find.descendant(
+        of: find.byKey(const Key('detailedComposer.pendingAttachment.menu.0')),
+        matching: find.byType(IconButton),
       ),
     );
-    expect(compactNode.label, l10n.chatRandomFileNameOff);
     expect(
-      compactNode.getSemanticsData().hasAction(SemanticsAction.tap),
-      isTrue,
+      menuNode.getSemanticsData().tooltip,
+      l10n.chatPendingAttachmentMoreActions,
     );
-    compactNode.owner!.performAction(compactNode.id, SemanticsAction.tap);
-    await tester.pump();
-    expect(
-      container
-          .read(composerUiProvider(roomKey))
-          .pending
-          .single
-          .randomizeFileNameOverride,
-      isTrue,
-    );
-
-    await tester.tap(find.byKey(const Key('composer.expand')));
+    expect(menuNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    menuNode.owner!.performAction(menuNode.id, SemanticsAction.tap);
     await tester.pumpAndSettle();
-    final detailedNode = tester.getSemantics(
-      find.byKey(
-        const Key('detailedComposer.pendingAttachment.randomName.semantics.0'),
-      ),
-    );
-    expect(detailedNode.label, l10n.chatRandomFileNameOn);
-    expect(
-      detailedNode.getSemanticsData().hasAction(SemanticsAction.tap),
-      isTrue,
-    );
-    detailedNode.owner!.performAction(detailedNode.id, SemanticsAction.tap);
-    await tester.pump();
+
+    expect(randomNameMenuItem(tester, 0).checked, isFalse);
+    final itemNode = find.semantics
+        .byLabel(l10n.chatPendingAttachmentRandomFileName)
+        .evaluate()
+        .single;
+    expect(itemNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    itemNode.owner!.performAction(itemNode.id, SemanticsAction.tap);
+    await tester.pumpAndSettle();
     expect(
       container
           .read(composerUiProvider(roomKey))
           .pending
           .single
           .randomizeFileNameOverride,
-      isNull,
+      isTrue,
     );
+
+    await openAttachmentMenu(tester, 0);
+    expect(randomNameMenuItem(tester, 0).checked, isTrue);
+    await dismissMenu(tester);
     handle.dispose();
   });
 }

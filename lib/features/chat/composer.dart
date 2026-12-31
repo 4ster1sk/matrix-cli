@@ -218,9 +218,6 @@ class _ComposerState extends ConsumerState<Composer> {
     final isMobile = ref.watch(isMobilePlatformProvider);
     final chatSettings =
         ref.watch(chatSettingsProvider).value ?? const ChatSettings();
-    final randomFileNameMode =
-        (ref.watch(generalSettingsProvider).value ?? const GeneralSettings())
-            .randomFileNameMode;
     // 編集を始めたら本文を入力欄に入れる。
     ref.listen(composerTargetProvider(_key), (prev, next) {
       final e = next.editing;
@@ -259,22 +256,6 @@ class _ComposerState extends ConsumerState<Composer> {
           if (ui.pending.isNotEmpty)
             PendingAttachmentStrip(
               files: ui.pending,
-              enabled: !ui.sending,
-              randomFileNameMode: randomFileNameMode,
-              onToggleRandomFileName: (file) {
-                if (!mounted) return;
-                final latest = ref.read(composerUiProvider(_key));
-                if (latest.sending) return;
-                _ui.setPendingRandomizeFileNameOverride(
-                  file,
-                  toggledRandomizeFileNameOverride(
-                    mode: randomFileNameMode,
-                    name: file.name,
-                    bytes: file.bytes,
-                    currentOverride: file.randomizeFileNameOverride,
-                  ),
-                );
-              },
               onRemove: _ui.removePending,
               onTapImage: (file) {
                 if (!mounted) return;
