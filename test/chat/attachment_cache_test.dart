@@ -137,6 +137,16 @@ _MockEvent _event(String id, {bool hasThumbnail = true}) {
   return event;
 }
 
+_MockEvent _fileEvent(String id, {required String filename}) {
+  final event = _event(id);
+  when(() => event.messageType).thenReturn(MessageTypes.File);
+  when(() => event.content).thenReturn(<String, Object?>{'filename': filename});
+  when(() => event.body).thenReturn(filename);
+  when(() => event.infoMap).thenReturn(const <String, Object?>{});
+  when(() => event.isAttachmentEncrypted).thenReturn(false);
+  return event;
+}
+
 String _key(String id, String variant) => '$_roomId|$id:$variant';
 
 MatrixFile _image(String name) =>
@@ -715,5 +725,66 @@ void main() {
     await expectLater(failingCache.clear(), throwsA(isA<Exception>()));
 
     expect(await failingCache.getCachedFile(event, thumbnail: true), isNull);
+  });
+
+  testWidgets('ファイル添付カードの幅はファイル名の長さによらず 380px で固定される', (tester) async {
+    Future<void> pumpCard(String id, String filename) async {
+      final event = _fileEvent(id, filename: filename);
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            locale: const Locale('ja'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: Center(child: FileAttachmentCard(event: event)),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    await pumpCard(r'$shortName', 'a.txt');
+    expect(tester.getSize(find.byType(FileAttachmentCard)).width, 380);
+
+    // 短いファイル名でもダウンロードボタンがカード右端（padding 12px + 枠線 1px
+    // 内側）に配置される。
+    final shortCardRect = tester.getRect(find.byType(FileAttachmentCard));
+    final shortButtonRect = tester.getRect(
+      find.descendant(
+        of: find.byType(FileAttachmentCard),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(shortButtonRect.right, closeTo(shortCardRect.right - 12, 1));
+
+    await pumpCard(r'$longName', '${'very_long_filename_' * 20}.pdf');
+    expect(tester.getSize(find.byType(FileAttachmentCard)).width, 380);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ファイル添付カードは親幅が 380px 未満なら親幅に収まる', (tester) async {
+    final event = _fileEvent(r'$narrowParent', filename: 'a.txt');
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          locale: const Locale('ja'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280),
+                child: FileAttachmentCard(event: event),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.getSize(find.byType(FileAttachmentCard)).width, 280);
   });
 }
