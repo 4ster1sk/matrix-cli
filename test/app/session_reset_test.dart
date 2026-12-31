@@ -27,6 +27,7 @@ import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
 import 'package:sardry/features/voice/voice_models.dart';
 import 'package:sardry/features/voice/voice_providers.dart';
+import 'package:sardry/features/voice/whip/whip_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/attachment_cache_test_helpers.dart';
@@ -39,6 +40,18 @@ _SpaceOrderMockRoom _spaceOrderRoom(String id) {
   when(() => room.id).thenReturn(RoomId(id));
   when(() => room.roomAccountData).thenReturn(const {});
   return room;
+}
+
+class _TestWhipRuntime extends WhipRuntime {
+  _TestWhipRuntime(this.onBuild);
+
+  final void Function() onBuild;
+
+  @override
+  WhipRuntimeState build() {
+    onBuild();
+    return const WhipRuntimeState();
+  }
 }
 
 void main() {
@@ -148,6 +161,27 @@ void main() {
     expect(identical(firstVoice, secondVoice), isFalse);
     expect(voiceCreated, 2);
     verify(() => firstVoice.dispose()).called(1);
+  });
+
+  test('resetSessionProviders が WHIP ランタイムを破棄して作り直す', () async {
+    SharedPreferences.setMockInitialValues({});
+    var builds = 0;
+    final container = ProviderContainer(
+      overrides: [
+        whipRuntimeProvider.overrideWith(
+          () => _TestWhipRuntime(() => builds++),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(whipRuntimeProvider, (_, _) {});
+    addTearDown(sub.close);
+    expect(builds, 1);
+
+    await resetSessionProviders(container);
+    await pumpEventQueue();
+    expect(container.read(whipRuntimeProvider.notifier), isA<WhipRuntime>());
+    expect(builds, 2);
   });
 
   test('resetSessionProviders が保存した画面位置を消し、次の操作から保存を再開する', () async {

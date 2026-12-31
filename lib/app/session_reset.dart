@@ -16,6 +16,7 @@ import '../features/e2ee/key_backup.dart';
 import '../features/spaces/space_hierarchy_cache.dart';
 import '../features/spaces/space_order.dart';
 import '../features/voice/voice_providers.dart';
+import '../features/voice/whip/whip_providers.dart';
 import 'navigation.dart';
 import 'widgets/mv_avatar.dart';
 import 'widgets/mxc_image.dart';
@@ -83,7 +84,8 @@ Future<void> _resetSessionProviders(ProviderContainer container) async {
     ..invalidate(composerUiProvider)
     ..invalidate(composerDraftProvider)
     ..invalidate(userAvatarFallbackProvider)
-    ..invalidate(voiceControllerProvider);
+    ..invalidate(voiceControllerProvider)
+    ..invalidate(whipRuntimeProvider);
   await Future.wait([clearAttachmentCache(), clearCustomEmojiCache()]);
 }
 

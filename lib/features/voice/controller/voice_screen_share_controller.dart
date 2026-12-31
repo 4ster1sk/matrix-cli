@@ -15,7 +15,12 @@ import '../broadcast_settings.dart';
 import '../screen_share_options.dart';
 import '../voice_error_format.dart';
 import '../voice_models.dart';
+import '../whip/whip_models.dart';
+import '../whip/whip_publish_monitor.dart';
+import '../whip/whip_send_stats.dart';
 import 'voice_track_utils.dart';
+
+export '../whip/whip_send_stats.dart';
 
 // コンストラクタの引数名を読みやすい公開名に保つため、private フィールドへの
 // 代入には initializing formal を使わない。
@@ -43,6 +48,21 @@ class PreparedScreenShare {
 
   final lk.LocalVideoTrack videoTrack;
   final lk.LocalAudioTrack? audioTrack;
+}
+
+/// WHIP（OBS 入力）で共有するソース。テストでは偽物に差し替える。
+///
+/// セッションそのものは渡さず、共有に必要な値（リレーのソース ID、
+/// ネゴシエートされた映像コーデック、音声のリレーの有無）だけを公開する。
+abstract interface class WhipScreenShareSource {
+  /// エンコード済みリレーのソース ID（`whip-relay:<id>`）。
+  String get sourceId;
+
+  /// OBS とネゴシエートした映像コーデック。
+  WhipVideoCodec get codec;
+
+  /// 音声のリレーが動いているか。false なら映像だけで共有する。
+  bool get hasAudio;
 }
 
 /// 既定の画面共有トラック生成。
@@ -182,6 +202,18 @@ class VoiceScreenShareController {
   lk.LocalTrackPublication<lk.LocalVideoTrack>? _publication;
   lk.LocalAudioTrack? _audioTrack;
   lk.LocalTrackPublication<lk.LocalAudioTrack>? _audioPublication;
+
+  /// 共有中の WHIP パススルーの映像コーデック（通常の共有・未共有なら null）。
+  WhipVideoCodec? _whipCodec;
+
+  late final WhipPublishMonitor _whipMonitor = WhipPublishMonitor(
+    room: _room,
+    generation: _generation,
+    isSharing: () => _track != null,
+    codec: () => _whipCodec,
+    trackCodec: () => _publication?.track?.codec,
+    stopShare: stop,
+  );
 
   /// 画面共有の開始・停止を直列化するための実行中 Future。
   Future<void>? _op;
@@ -351,6 +383,28 @@ class VoiceScreenShareController {
     );
   }
 
+  /// WHIP（OBS 入力）で画面共有を開始する。
+  ///
+  /// 映像と音声（`screenShareAudio`）はエンコード済みリレー由来のトラックを
+  /// そのままパススルー配信する。開始条件（接続済み・未共有・非処理中）は
+  /// [start] と同じ。配信コーデックがサーバー側で書き換えられていた場合は、
+  /// 開始後の配信側検査で検知して共有を停止する。
+  Future<void> startWhip({
+    required WhipScreenShareSource source,
+    String? sourceName,
+  }) async {
+    if (_room() == null || !_isConnected()) {
+      return;
+    }
+    if (_track != null || _busy) return;
+    _stopRequested = false;
+    _busy = true;
+    _onStateChanged(busy: true, clearSourceName: false);
+    await _runScreenShareOp(
+      () => _startWhipScreenShare(source: source, sourceName: sourceName),
+    );
+  }
+
   /// 画面共有を停止する。
   ///
   /// 共有中でも開始処理中でもないときは何もしない。停止は再接続中でも実行し、
@@ -396,9 +450,23 @@ class VoiceScreenShareController {
     }
   }
 
+  Future<void> _startWhipScreenShare({
+    required WhipScreenShareSource source,
+    String? sourceName,
+  }) async {
+    await _startScreenShare(
+      sourceId: source.sourceId,
+      sourceName: sourceName,
+      whipCodec: source.codec,
+      whipAudio: source.hasAudio,
+    );
+  }
+
   Future<void> _startScreenShare({
     required String sourceId,
     String? sourceName,
+    WhipVideoCodec? whipCodec,
+    bool whipAudio = false,
   }) async {
     if (_track != null) return;
     final room = _room();
@@ -415,6 +483,7 @@ class VoiceScreenShareController {
     final options = buildScreenShareCaptureOptions(
       _broadcastSettings(),
       sourceId: sourceId,
+      whipAudio: whipAudio,
     );
     List<lk.LocalTrack> tracks;
     try {
@@ -440,6 +509,7 @@ class VoiceScreenShareController {
       audioTrack: audioTrack,
       gen: gen,
       sourceName: sourceName,
+      whipCodec: whipCodec,
     );
   }
 
@@ -477,6 +547,7 @@ class VoiceScreenShareController {
     required lk.LocalAudioTrack? audioTrack,
     required int gen,
     String? sourceName,
+    WhipVideoCodec? whipCodec,
   }) async {
     var activeAudioTrack = audioTrack;
     // publish 前に OS 側でキャプチャが終了したか。
@@ -514,7 +585,10 @@ class VoiceScreenShareController {
     try {
       publication = await local.publishVideoTrack(
         video,
-        publishOptions: buildScreenSharePublishOptions(_broadcastSettings()),
+        publishOptions: buildScreenSharePublishOptions(
+          _broadcastSettings(),
+          codec: whipCodec,
+        ),
       );
     } on Object catch (e) {
       await discardTracks();
@@ -580,15 +654,26 @@ class VoiceScreenShareController {
     _audioTrack = activeAudioTrack;
     _audioPublication = audioPublication;
     _sourceName = sourceName;
+    _whipCodec = whipCodec;
     final localId = _localStreamId();
     if (localId != null) _onLocalStreamStarted(localId);
     // E2EE ルームでは自分の鍵インデックスを画面共有の送信側にも適用する。
     if (_isE2ee()) await _applyOwnKeyIndex();
     _onRebuildParticipants();
+    if (whipCodec != null) _whipMonitor.begin(gen);
   }
+
+  // ---------------------------------------------------------------- WHIP 配信側検査
+
+  /// 共有中の WHIP 配信の、配信側統計の最新スナップショット。
+  WhipSendStats? get whipSendStats => _whipMonitor.stats;
+
+  /// 共有中の WHIP 配信の統計を現在値へ更新する。
+  Future<WhipSendStats?> refreshSendStats() => _whipMonitor.refresh();
 
   Future<void> _stopScreenShare() async {
     final gen = _generation();
+    _whipMonitor.cancel();
     // 先にフィールドを空にし、停止待ちの間に再開始・参照されないようにする。
     final track = _track;
     final audioTrack = _audioTrack;
@@ -603,6 +688,7 @@ class VoiceScreenShareController {
     _audioTrack = null;
     _audioPublication = null;
     _sourceName = null;
+    _whipCodec = null;
     final local = _room()?.localParticipant;
     if (local != null) {
       if (publication != null) {
@@ -733,6 +819,9 @@ class VoiceScreenShareController {
   Future<void> applyEncoding(BroadcastSettings settings) async {
     final sender = _track?.sender;
     if (sender == null) return;
+    // WHIP パススルーは OBS のエンコーダーが送出を決めるため、配信設定の
+    // ビットレート・フレームレートは適用しない（applyEncoding は無視）。
+    if (_whipCodec != null) return;
     try {
       final params = sender.parameters;
       final encodings = params.encodings;
@@ -789,6 +878,7 @@ class VoiceScreenShareController {
   ({lk.LocalVideoTrack? video, lk.LocalAudioTrack? audio}) beginTeardown() {
     _stopRequested = true;
     _busy = false;
+    _whipMonitor.cancel();
     final video = _track;
     final audio = _audioTrack;
     _track = null;
@@ -796,6 +886,7 @@ class VoiceScreenShareController {
     _audioTrack = null;
     _audioPublication = null;
     _sourceName = null;
+    _whipCodec = null;
     return (video: video, audio: audio);
   }
 }

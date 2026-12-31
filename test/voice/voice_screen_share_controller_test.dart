@@ -15,6 +15,8 @@ import 'package:sardry/features/voice/screen_share_options.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
 import 'package:sardry/features/voice/voice_error_format.dart';
 import 'package:sardry/features/voice/voice_models.dart';
+import 'package:sardry/features/voice/whip/whip_models.dart';
+import 'package:sardry/features/voice/whip/whip_send_stats.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeDb extends Fake implements DatabaseApi {}
@@ -69,6 +71,20 @@ class _FakeMediaStream extends Fake implements rtc.MediaStream {
 
   @override
   String get id => _id;
+}
+
+/// WHIP（OBS 入力）の共有ソースのフェイク。
+class _FakeWhipSource implements WhipScreenShareSource {
+  _FakeWhipSource({this.codec = WhipVideoCodec.h264, this.hasAudio = true});
+
+  @override
+  String get sourceId => 'whip-relay:42';
+
+  @override
+  final WhipVideoCodec codec;
+
+  @override
+  final bool hasAudio;
 }
 
 void main() {
@@ -1511,5 +1527,339 @@ void main() {
         expect(videoMediaTrack.stopCount, 0);
       },
     );
+  });
+
+  group('WHIP（OBS 入力）での共有', () {
+    test('パススルーで映像と音声公開し、音声リレー中は screenShareAudio も配信する', () async {
+      final video = screenShareVideoTrack();
+      final audio = screenShareAudioTrack();
+      final videoPub = videoPublication('TR_W', track: video);
+      final audioPub = audioPublication('TR_WA', track: audio);
+      MvScreenShareCaptureOptions? captured;
+
+      final vc = createController(
+        tracksFactory: (options) async {
+          captured = options;
+          return [video, audio];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+      stubPublishAudio(audioPub);
+
+      await vc.startWhipScreenShare(
+        _FakeWhipSource(hasAudio: true),
+        sourceName: 'OBS (WHIP)',
+      );
+
+      // リレー由来のソース。解像度上限は付けず、音声はリレーから取る。
+      expect(captured, isNotNull);
+      expect(captured!.sourceId, 'whip-relay:42');
+      expect(captured!.captureScreenAudio, isTrue);
+      expect(captured!.maxWidth, isNull);
+      expect(captured!.maxHeight, isNull);
+
+      final published = verify(
+        () => participant.publishVideoTrack(
+          captureAny(),
+          publishOptions: captureAny(named: 'publishOptions'),
+        ),
+      ).captured;
+      final options = published[1] as lk.VideoPublishOptions;
+      expect(options.videoCodec, 'h264');
+      expect(options.backupVideoCodec.enabled, isFalse);
+      expect(options.simulcast, isFalse);
+      // OBS の設定に従うため、アプリのスライダー上限は使わない。
+      expect(
+        options.screenShareEncoding!.maxBitrate,
+        kWhipPassthroughMaxBitrate,
+      );
+
+      verify(() => audio.start()).called(1);
+      verify(
+        () => participant.publishAudioTrack(
+          audio,
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).called(1);
+      expect(vc.state.screenShareEnabled, isTrue);
+      expect(vc.state.screenShareSourceName, 'OBS (WHIP)');
+    });
+
+    test('音声なしのセッションは captureScreenAudio なしで映像だけ配信する', () async {
+      final video = screenShareVideoTrack();
+      final videoPub = videoPublication('TR_W', track: video);
+      MvScreenShareCaptureOptions? captured;
+
+      final vc = createController(
+        tracksFactory: (options) async {
+          captured = options;
+          return [video];
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+
+      await vc.startWhipScreenShare(_FakeWhipSource(hasAudio: false));
+
+      expect(captured!.captureScreenAudio, isFalse);
+      verifyNever(
+        () => participant.publishAudioTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      );
+      expect(vc.state.screenShareEnabled, isTrue);
+    });
+
+    test('サーバーが配信コーデックを書き換えた検査は配信側統計で行う（公開はそのまま始まる）', () async {
+      // flutter_webrtc の sender.parameters はアテにできないため、書き換え
+      // 検査は publish 完了後の配信側統計 (_checkWhipPublish) で行う。
+      // ここでは公開そのものが成功することだけを確認する。
+      final video = screenShareVideoTrack();
+      final videoPub = videoPublication('TR_W', track: video);
+
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+
+      await vc.startWhipScreenShare(
+        _FakeWhipSource(codec: WhipVideoCodec.h264),
+      );
+
+      expect(vc.state.screenShareEnabled, isTrue);
+      expect(vc.whipSendStats, isNull); // 検査完了前は未取得
+    });
+
+    test('WHIP 共有中は配信設定の即時反映 (applyEncoding) を無視する', () async {
+      final encoding = rtc.RTCRtpEncoding(maxBitrate: 1, maxFramerate: 1);
+      final sender = _MockRtpSender();
+      when(() => sender.parameters).thenReturn(
+        rtc.RTCRtpParameters(
+          codecs: [rtc.RTCRTPCodec(name: 'H264')],
+          encodings: [encoding],
+        ),
+      );
+      when(() => sender.setParameters(any())).thenAnswer((_) async => true);
+      final video = screenShareVideoTrack();
+      when(() => video.sender).thenReturn(sender);
+      final videoPub = videoPublication('TR_W', track: video);
+
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+
+      await vc.startWhipScreenShare(_FakeWhipSource());
+      expect(vc.state.screenShareEnabled, isTrue);
+
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(
+          screenShareBitrateKbps: 1000,
+          screenShareFps: 10,
+        ),
+      );
+      verifyNever(() => sender.setParameters(any()));
+    });
+
+    test('共有を止めてもソース (WHIP セッション) はそのまま', () async {
+      final video = screenShareVideoTrack();
+      final videoPub = videoPublication('TR_W', track: video);
+      final vc = createController(tracksFactory: (_) async => [video]);
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+
+      final source = _FakeWhipSource();
+      await vc.startWhipScreenShare(source);
+      await vc.stopScreenShare();
+
+      expect(vc.state.screenShareEnabled, isFalse);
+      // セッション側 (呼び出し側) はそのまま再度開始できる。
+      await vc.startWhipScreenShare(source);
+      expect(vc.state.screenShareEnabled, isTrue);
+      verify(
+        () => participant.publishVideoTrack(
+          video,
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).called(2);
+    });
+  });
+
+  group('WHIP 配信側統計の読み取り', () {
+    rtc.StatsReport report(
+      String id,
+      String type,
+      Map<String, Object?> values,
+    ) => rtc.StatsReport(id, type, 0, values);
+
+    test('videoCodecsInSdp: 映像の m= 行から RTX などを除いて順に返す', () {
+      final sdp = [
+        'v=0',
+        'm=audio 9 UDP/TLS/RTP/SAVPF 111',
+        'a=rtpmap:111 opus/48000/2',
+        'm=video 9 UDP/TLS/RTP/SAVPF 45 96 98 99 100',
+        'a=rtpmap:45 AV1/90000',
+        'a=rtpmap:96 VP8/90000',
+        'a=rtpmap:98 rtx/90000',
+        'a=rtpmap:99 VP9/90000',
+        'a=rtpmap:100 H264/90000',
+      ].join('\n');
+      expect(videoCodecsInSdp(sdp), ['av1', 'vp8', 'vp9', 'h264']);
+      expect(videoCodecsInSdp('v=0\n'), isEmpty);
+      expect(videoCodecsInSdp(null), isEmpty);
+    });
+
+    test('映像の outbound-rtp が無ければ null', () {
+      expect(
+        parseWhipSendStats([
+          report('out-audio', 'outbound-rtp', {
+            'kind': 'audio',
+            'framesSent': 9,
+          }),
+        ]),
+        isNull,
+      );
+    });
+
+    test('outbound-rtp と codec-stats からコーデック・実装・フレーム数を求める', () {
+      final stats = parseWhipSendStats([
+        report('codec-1', 'codec', {'mimeType': 'video/H264'}),
+        report('out-vid', 'outbound-rtp', {
+          'kind': 'video',
+          'codecId': 'codec-1',
+          'encoderImplementation': 'PassthroughH264',
+          'framesSent': 120,
+          'framesPerSecond': 29.5,
+          'pliCount': 7,
+          'firCount': 1,
+          'nackCount': 23,
+          'retransmittedPacketsSent': 15,
+          'hugeFramesSent': 4,
+          'packetsSent': 2200,
+          'bytesSent': 1040000,
+          'ssrc': 333, // ネイティブ実体は int (kUint32 → Dart int)。
+          'active': true,
+          'targetBitrate': 8500000,
+        }),
+      ]);
+      expect(stats, isNotNull);
+      expect(stats!.codecName, 'h264');
+      expect(stats.encoderImplementation, 'PassthroughH264');
+      expect(stats.framesSent, 120);
+      expect(stats.framesPerSecond, 29.5);
+      expect(stats.pliCount, 7);
+      expect(stats.firCount, 1);
+      expect(stats.nackCount, 23);
+      expect(stats.retransmittedPacketsSent, 15);
+      expect(stats.hugeFramesSent, 4);
+      expect(stats.packetsSent, 2200);
+      expect(stats.bytesSent, 1040000);
+      expect(stats.ssrc, '333');
+      expect(stats.active, true);
+      expect(stats.targetBitrate, 8500000);
+    });
+
+    test('mediaType が video の古い形式も映像として扱う', () {
+      final stats = parseWhipSendStats([
+        report('out-vid', 'outbound-rtp', {
+          'mediaType': 'video',
+          'framesSent': 3,
+        }),
+      ]);
+      expect(stats, isNotNull);
+      expect(stats!.codecName, isNull);
+      expect(stats.framesSent, 3);
+      // 統計に出ていないカウンタは 0、targetBitrate は null。
+      expect(stats.pliCount, 0);
+      expect(stats.nackCount, 0);
+      expect(stats.packetsSent, 0);
+      expect(stats.ssrc, isNull);
+      expect(stats.active, isNull);
+      expect(stats.targetBitrate, isNull);
+    });
+
+    test('whipCodecMismatch: 実際のコーデックが読めなければ検証しない', () {
+      expect(
+        whipCodecMismatch(
+          trackCodec: null,
+          statsCodecName: null,
+          requested: WhipVideoCodec.h264,
+        ),
+        isNull,
+      );
+      expect(
+        whipCodecMismatch(
+          trackCodec: '',
+          statsCodecName: '',
+          requested: WhipVideoCodec.h264,
+        ),
+        isNull,
+      );
+    });
+
+    test('whipCodecMismatch: 一致なら null（統計を優先）', () {
+      expect(
+        whipCodecMismatch(
+          trackCodec: 'H264',
+          statsCodecName: 'H264',
+          requested: WhipVideoCodec.h264,
+        ),
+        isNull,
+      );
+      expect(
+        whipCodecMismatch(
+          trackCodec: null,
+          statsCodecName: 'h264',
+          requested: WhipVideoCodec.h264,
+        ),
+        isNull,
+      );
+      expect(
+        whipCodecMismatch(
+          trackCodec: 'H264',
+          statsCodecName: null,
+          requested: WhipVideoCodec.h264,
+        ),
+        isNull,
+      );
+    });
+
+    test('whipCodecMismatch: 統計が要求と違えば trackCodec が一致していても検出する', () {
+      // livekit_client の track.codec は要求した h264 のままでも、実際に
+      // ネゴシエートされた統計が vp8 ならサーバー側で別コーデックに
+      // フォールバックしている。
+      expect(
+        whipCodecMismatch(
+          trackCodec: 'h264',
+          statsCodecName: 'vp8',
+          requested: WhipVideoCodec.h264,
+        ),
+        'vp8',
+      );
+      expect(
+        whipCodecMismatch(
+          trackCodec: 'vp8',
+          statsCodecName: 'h264',
+          requested: WhipVideoCodec.h264,
+        ),
+        isNull,
+      );
+    });
+
+    test('whipCodecMismatch: 統計が読めなければ trackCodec で検証する', () {
+      expect(
+        whipCodecMismatch(
+          trackCodec: 'vp8',
+          statsCodecName: null,
+          requested: WhipVideoCodec.h264,
+        ),
+        'vp8',
+      );
+    });
   });
 }

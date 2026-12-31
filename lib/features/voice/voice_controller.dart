@@ -109,6 +109,8 @@ export 'controller/voice_screen_share_controller.dart'
         ScreenShareTracksFactory,
         DesktopSourcesFetcher,
         PreparedScreenShare,
+        WhipScreenShareSource,
+        WhipSendStats,
         isLinuxWaylandSession,
         desktopCaptureSourceTypes;
 
@@ -1388,6 +1390,24 @@ class VoiceController {
     required String sourceId,
     String? sourceName,
   }) => _screenShare.start(sourceId: sourceId, sourceName: sourceName);
+
+  /// WHIP（OBS 入力）で画面共有を開始する。
+  ///
+  /// リレー由来の映像・音声トラックをパススルー配信する。開始条件と失敗時の
+  /// 挙動は [startScreenShare] と同じ。
+  Future<void> startWhipScreenShare(
+    WhipScreenShareSource source, {
+    String? sourceName,
+  }) => _screenShare.startWhip(source: source, sourceName: sourceName);
+
+  /// 共有中の WHIP 配信の、配信側 (LiveKit 送信) 統計の最新スナップショット。
+  ///
+  /// WHIP 共有中・検査完了前は null。
+  WhipSendStats? get whipSendStats => _screenShare.whipSendStats;
+
+  /// 共有中の WHIP 配信の統計を現在値へ更新し、その結果を返す。
+  Future<WhipSendStats?> refreshWhipSendStats() =>
+      _screenShare.refreshSendStats();
 
   /// 画面共有を停止する。
   ///
