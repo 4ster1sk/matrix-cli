@@ -199,6 +199,58 @@ void main() {
       );
     });
 
+    test(
+      'setPendingRandomizeFileNameOverride は同一インスタンスだけ更新し、見つからなければ no-op',
+      () async {
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+        final sub = container.listen(composerUiProvider(key), (_, _) {});
+        addTearDown(sub.close);
+        final notifier = container.read(composerUiProvider(key).notifier);
+        final a = PendingFile(
+          'a.png',
+          Uint8List.fromList([1]),
+          originalBytes: Uint8List.fromList([9]),
+        );
+        final b = PendingFile('b.png', Uint8List.fromList([2]));
+        notifier.addPendingFiles([a, b]);
+
+        expect(notifier.setPendingRandomizeFileNameOverride(a, true), isTrue);
+        final pending = container.read(composerUiProvider(key)).pending;
+        expect(pending[0].randomizeFileNameOverride, isTrue);
+        expect(pending[0].originalBytes, a.originalBytes);
+        expect(pending[1].randomizeFileNameOverride, isNull);
+        expect(identical(pending[1], b), isTrue);
+
+        // 同じ値なら置き換えず true。
+        expect(
+          notifier.setPendingRandomizeFileNameOverride(pending[0], true),
+          isTrue,
+        );
+        expect(
+          identical(
+            container.read(composerUiProvider(key)).pending[0],
+            pending[0],
+          ),
+          isTrue,
+        );
+
+        // 同じ内容でも別インスタンスは対象にならない。
+        final clone = PendingFile('a.png', Uint8List.fromList([1]));
+        expect(
+          notifier.setPendingRandomizeFileNameOverride(clone, false),
+          isFalse,
+        );
+        expect(
+          container
+              .read(composerUiProvider(key))
+              .pending[0]
+              .randomizeFileNameOverride,
+          isTrue,
+        );
+      },
+    );
+
     test('clearPending は添付だけを空にし、他の状態を保持する', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);

@@ -58,6 +58,7 @@ extension _ComposerSend on _ComposerState {
     try {
       var autoResizeUploadImages = false;
       var convertUploadImagesToWebp = false;
+      var randomFileNameMode = RandomFileNameMode.none;
       UploadImageProcessor? processImage;
       if (files.isNotEmpty) {
         // 添付がある場合のみ設定と画像プロセッサーを解決する。テキストのみの
@@ -75,7 +76,9 @@ extension _ComposerSend on _ComposerState {
         if (!mounted) return false;
         autoResizeUploadImages = generalSettings.autoResizeUploadImages;
         convertUploadImagesToWebp = generalSettings.convertUploadImagesToWebp;
+        randomFileNameMode = generalSettings.randomFileNameMode;
       }
+      final usedRandomNames = <String>{};
       for (final f in files) {
         if (!mounted) return false;
         var uploadBytes = f.bytes;
@@ -99,6 +102,19 @@ extension _ComposerSend on _ComposerState {
           }
         }
         if (!mounted) return false;
+        // 画像前処理（WebP 変換など）の後、実際にアップロードする名前だけを
+        // ランダム化する。表示用の PendingFile.name は変更しない。
+        if (shouldRandomizeFileName(
+          mode: randomFileNameMode,
+          name: uploadName,
+          bytes: uploadBytes,
+          override: f.randomizeFileNameOverride,
+        )) {
+          uploadName = generateRandomFileName(
+            originalName: uploadName,
+            usedNames: usedRandomNames,
+          );
+        }
         await room.sendFileEvent(
           MatrixFile.fromMimeType(bytes: uploadBytes, name: uploadName),
           threadRootEventId: threadRoot,

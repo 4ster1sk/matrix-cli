@@ -44,6 +44,39 @@ enum ImageAutoLoadMode {
   }
 }
 
+/// 送信時に添付ファイル名をランダム化する範囲。
+enum RandomFileNameMode {
+  /// 元のファイル名のまま送信する（既定）。
+  none,
+
+  /// 画像と動画だけファイル名をランダム化する。
+  mediaOnly,
+
+  /// すべての添付ファイル名をランダム化する。
+  all;
+
+  String label(AppLocalizations l10n) => switch (this) {
+    RandomFileNameMode.none => l10n.randomFileNameModeNoneLabel,
+    RandomFileNameMode.mediaOnly => l10n.randomFileNameModeMediaOnlyLabel,
+    RandomFileNameMode.all => l10n.randomFileNameModeAllLabel,
+  };
+
+  String? description(AppLocalizations l10n) => switch (this) {
+    RandomFileNameMode.none => l10n.randomFileNameModeNoneDescription,
+    RandomFileNameMode.mediaOnly => l10n.randomFileNameModeMediaOnlyDescription,
+    RandomFileNameMode.all => l10n.randomFileNameModeAllDescription,
+  };
+
+  static RandomFileNameMode fromName(Object? raw) {
+    if (raw is String) {
+      for (final m in values) {
+        if (m.name == raw) return m;
+      }
+    }
+    return RandomFileNameMode.none;
+  }
+}
+
 /// 現在の設定と回線種別から、画像を自動で読み込んでよいかを判定する。
 ///
 /// [mode] が [ImageAutoLoadMode.wifiOnly] で [isMobileNetwork] が未確定（`null`）の間は
@@ -64,6 +97,7 @@ class GeneralSettings with _$GeneralSettings {
     this.autoWatchVideoStreams = false,
     this.autoResizeUploadImages = true,
     this.convertUploadImagesToWebp = false,
+    this.randomFileNameMode = RandomFileNameMode.none,
   });
 
   factory GeneralSettings.fromJson(Map<String, Object?> j) => GeneralSettings(
@@ -77,18 +111,21 @@ class GeneralSettings with _$GeneralSettings {
     convertUploadImagesToWebp: j['convertUploadImagesToWebp'] is bool
         ? j['convertUploadImagesToWebp']! as bool
         : false,
+    randomFileNameMode: RandomFileNameMode.fromName(j['randomFileNameMode']),
   );
 
   final ImageAutoLoadMode imageAutoLoadMode;
   final bool autoWatchVideoStreams;
   final bool autoResizeUploadImages;
   final bool convertUploadImagesToWebp;
+  final RandomFileNameMode randomFileNameMode;
 
   Map<String, Object?> toJson() => {
     'imageAutoLoadMode': imageAutoLoadMode.name,
     'autoWatchVideoStreams': autoWatchVideoStreams,
     'autoResizeUploadImages': autoResizeUploadImages,
     'convertUploadImagesToWebp': convertUploadImagesToWebp,
+    'randomFileNameMode': randomFileNameMode.name,
   };
 }
 

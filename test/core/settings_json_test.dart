@@ -216,27 +216,35 @@ void main() {
         "imageAutoLoadMode": ["wifiOnly"],
         "autoWatchVideoStreams": true,
         "autoResizeUploadImages": "false",
-        "convertUploadImagesToWebp": true
+        "convertUploadImagesToWebp": true,
+        "randomFileNameMode": "mediaOnly"
       }''');
       expect(validPreserved.imageAutoLoadMode, ImageAutoLoadMode.always);
       expect(validPreserved.autoWatchVideoStreams, isTrue);
       expect(validPreserved.autoResizeUploadImages, isTrue);
       expect(validPreserved.convertUploadImagesToWebp, isTrue);
+      expect(validPreserved.randomFileNameMode, RandomFileNameMode.mediaOnly);
 
       final allInvalid = await loadWith('''{
         "imageAutoLoadMode": 1,
         "autoWatchVideoStreams": "true",
         "autoResizeUploadImages": 0,
-        "convertUploadImagesToWebp": null
+        "convertUploadImagesToWebp": null,
+        "randomFileNameMode": ["all"]
       }''');
       const d = GeneralSettings();
       expect(allInvalid.imageAutoLoadMode, d.imageAutoLoadMode);
       expect(allInvalid.autoWatchVideoStreams, d.autoWatchVideoStreams);
       expect(allInvalid.autoResizeUploadImages, d.autoResizeUploadImages);
       expect(allInvalid.convertUploadImagesToWebp, d.convertUploadImagesToWebp);
+      expect(allInvalid.randomFileNameMode, RandomFileNameMode.none);
 
       final unknownEnum = await loadWith('{"imageAutoLoadMode": "unknown"}');
       expect(unknownEnum.imageAutoLoadMode, ImageAutoLoadMode.always);
+      final unknownRandomName = await loadWith(
+        '{"randomFileNameMode": "unknown"}',
+      );
+      expect(unknownRandomName.randomFileNameMode, RandomFileNameMode.none);
     });
 
     test(
@@ -249,6 +257,7 @@ void main() {
         expect(loaded.autoWatchVideoStreams, isTrue);
         expect(loaded.autoResizeUploadImages, isTrue);
         expect(loaded.convertUploadImagesToWebp, isFalse);
+        expect(loaded.randomFileNameMode, RandomFileNameMode.none);
       },
     );
 
@@ -258,9 +267,19 @@ void main() {
         autoWatchVideoStreams: true,
         autoResizeUploadImages: false,
         convertUploadImagesToWebp: true,
+        randomFileNameMode: RandomFileNameMode.all,
       );
       expect(GeneralSettings.fromJson(s.toJson()), s);
       expect(GeneralSettings.fromJson(const {}), const GeneralSettings());
+      expect(
+        const GeneralSettings().randomFileNameMode,
+        RandomFileNameMode.none,
+      );
+      for (final mode in RandomFileNameMode.values) {
+        expect(RandomFileNameMode.fromName(mode.name), mode);
+      }
+      expect(RandomFileNameMode.fromName(null), RandomFileNameMode.none);
+      expect(RandomFileNameMode.fromName(1), RandomFileNameMode.none);
     });
 
     test('GeneralSettingsNotifier が変更を SharedPreferences へ保存・復元する', () async {
@@ -277,6 +296,7 @@ void main() {
         autoWatchVideoStreams: true,
         autoResizeUploadImages: false,
         convertUploadImagesToWebp: true,
+        randomFileNameMode: RandomFileNameMode.mediaOnly,
       );
       await c1.read(generalSettingsProvider.notifier).change((_) => updated);
       expect(c1.read(generalSettingsProvider).value, updated);
@@ -284,6 +304,7 @@ void main() {
       final saved = prefs.getString('general_settings.v1') ?? '';
       expect(saved, contains('"autoResizeUploadImages":false'));
       expect(saved, contains('"convertUploadImagesToWebp":true'));
+      expect(saved, contains('"randomFileNameMode":"mediaOnly"'));
 
       final c2 = ProviderContainer();
       addTearDown(c2.dispose);

@@ -11,6 +11,7 @@ import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
 import 'package:sardry/features/settings/general_settings.dart';
 import 'package:sardry/features/settings/settings_page.dart';
+import 'package:sardry/features/settings/settings_widgets.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
 import 'package:sardry/features/voice/ui/camera_settings_page.dart';
@@ -426,6 +427,91 @@ void main() {
       expect(
         prefs.getString('general_settings.v1'),
         contains('"convertUploadImagesToWebp":true'),
+      );
+    });
+
+    testWidgets('ファイル名のランダム化は既定 none で、3 モードを選択して永続化できる', (tester) async {
+      final container = await openChat(tester);
+
+      SettingsChoiceCard cardFor(String mode) =>
+          tester.widget<SettingsChoiceCard>(
+            find.ancestor(
+              of: find.byKey(Key('settings.randomFileNameMode.$mode')),
+              matching: find.byType(SettingsChoiceCard),
+            ),
+          );
+
+      final titleFinder = find.text(l10n.settingsChatRandomFileNameTitle);
+      await tester.ensureVisible(titleFinder);
+      await tester.pumpAndSettle();
+      final webpY = tester
+          .getTopLeft(find.text(l10n.settingsChatConvertUploadImagesToWebp))
+          .dy;
+      expect(webpY, lessThan(tester.getTopLeft(titleFinder).dy));
+      expect(find.text(l10n.randomFileNameModeNoneLabel), findsOneWidget);
+      expect(find.text(l10n.randomFileNameModeMediaOnlyLabel), findsOneWidget);
+      expect(find.text(l10n.randomFileNameModeAllLabel), findsOneWidget);
+
+      expect(
+        container.read(generalSettingsProvider).value?.randomFileNameMode,
+        RandomFileNameMode.none,
+      );
+      expect(cardFor('none').selected, isTrue);
+      expect(cardFor('mediaOnly').selected, isFalse);
+      expect(cardFor('all').selected, isFalse);
+
+      final allCard = find.byKey(const Key('settings.randomFileNameMode.all'));
+      await tester.ensureVisible(allCard);
+      await tester.tap(allCard);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(generalSettingsProvider).value?.randomFileNameMode,
+        RandomFileNameMode.all,
+      );
+      expect(cardFor('all').selected, isTrue);
+      expect(cardFor('none').selected, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(
+        prefs.getString('general_settings.v1'),
+        contains('"randomFileNameMode":"all"'),
+      );
+
+      final mediaCard = find.byKey(
+        const Key('settings.randomFileNameMode.mediaOnly'),
+      );
+      await tester.ensureVisible(mediaCard);
+      await tester.tap(mediaCard);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(generalSettingsProvider).value?.randomFileNameMode,
+        RandomFileNameMode.mediaOnly,
+      );
+      expect(
+        prefs.getString('general_settings.v1'),
+        contains('"randomFileNameMode":"mediaOnly"'),
+      );
+
+      final container2 = ProviderContainer();
+      addTearDown(container2.dispose);
+      expect(
+        (await container2.read(generalSettingsProvider.future))
+            .randomFileNameMode,
+        RandomFileNameMode.mediaOnly,
+      );
+
+      final noneCard = find.byKey(
+        const Key('settings.randomFileNameMode.none'),
+      );
+      await tester.ensureVisible(noneCard);
+      await tester.tap(noneCard);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(generalSettingsProvider).value?.randomFileNameMode,
+        RandomFileNameMode.none,
+      );
+      expect(
+        prefs.getString('general_settings.v1'),
+        contains('"randomFileNameMode":"none"'),
       );
     });
 
