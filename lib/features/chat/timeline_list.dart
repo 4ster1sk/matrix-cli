@@ -195,6 +195,17 @@ class TimelineListState extends ConsumerState<TimelineList> {
                               ? item.value.relationshipEventId!
                               : item.value.eventId,
                         ),
+                    onOpenThreadReply: () {
+                      final rootId =
+                          item.value.relationshipType ==
+                                  RelationshipTypes.thread &&
+                              item.value.relationshipEventId != null
+                          ? item.value.relationshipEventId!
+                          : item.value.eventId;
+                      ref
+                          .read(navProvider.notifier)
+                          .openThread(rootId, focusEventId: item.value.eventId);
+                    },
                   )
                 : SystemEventTile(
                     event: item.value,

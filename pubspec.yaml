@@ -86,6 +86,7 @@ dependencies:
   freezed_annotation: ^3.1.0
   flutter_soloud: ^5.6.0
   wakelock_plus: ^1.8.2
+  scrollable_positioned_list: ^0.3.8
 
 dependency_overrides:
   flutter_webrtc:

@@ -349,6 +349,7 @@ void main() {
 
     final nav = container.read(navProvider);
     expect(nav.threadRootId, r'$root1');
+    expect(nav.threadFocusEventId, isNull);
     expect(nav.rightPanel, RightPanel.thread);
   });
 
@@ -1060,11 +1061,19 @@ void main() {
         palette.accentText,
       );
 
-      // スレッド元コンテキストをタップすると親スレッドが開く。
+      // スレッド元コンテキストをタップすると親スレッドが開き、その返信がフォーカスされる。
       await tester.tap(contextFinder);
       await tester.pump();
       expect(container.read(navProvider).threadRootId, r'$root1');
+      expect(container.read(navProvider).threadFocusEventId, r'$reply1');
       expect(container.read(navProvider).rightPanel, RightPanel.thread);
+
+      // フォーカスがクリアされたあとも同じ返信を押せば再びフォーカスされる。
+      container.read(navProvider.notifier).clearThreadFocus();
+      await tester.pump();
+      await tester.tap(contextFinder);
+      await tester.pump();
+      expect(container.read(navProvider).threadFocusEventId, r'$reply1');
 
       // OFF にするとスレッド内返信は非表示になる（親メッセージのサマリーは残る）。
       await container
@@ -1289,6 +1298,7 @@ void main() {
 
       actions.openThread();
       expect(container.read(navProvider).threadRootId, r'$root1');
+      expect(container.read(navProvider).threadFocusEventId, r'$replyMe');
       expect(container.read(navProvider).rightPanel, RightPanel.thread);
 
       final threadComposerKey = composerKey(_roomId, r'$root1');
@@ -1297,12 +1307,14 @@ void main() {
         container.read(composerTargetProvider(threadComposerKey)).replyTo,
         same(inlineReply),
       );
+      expect(container.read(navProvider).threadFocusEventId, r'$replyMe');
 
       actions.edit();
       expect(
         container.read(composerTargetProvider(threadComposerKey)).editing,
         same(inlineReply),
       );
+      expect(container.read(navProvider).threadFocusEventId, r'$replyMe');
 
       // edit() 後にマウントされたスレッド用 Composer が本文を初期反映する。
       await tester.pumpWidget(

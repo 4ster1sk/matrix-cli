@@ -38,6 +38,7 @@ class MessageTile extends ConsumerStatefulWidget {
     this.threadSummary,
     this.threadRootId,
     this.onOpenThread,
+    this.onOpenThreadReply,
   });
 
   final Event event;
@@ -53,6 +54,10 @@ class MessageTile extends ConsumerStatefulWidget {
   /// スレッドパネル内のメッセージなら root の ID。
   final String? threadRootId;
   final VoidCallback? onOpenThread;
+
+  /// インラインスレッド返信のコンテキストから、その返信をフォーカスして開く。
+  /// 未指定なら [onOpenThread] にフォールバックする。
+  final VoidCallback? onOpenThreadReply;
 
   @override
   ConsumerState<MessageTile> createState() => _MessageTileState();
@@ -185,7 +190,7 @@ class _MessageTileState extends ConsumerState<MessageTile> {
           _ThreadReplyContext(
             timeline: widget.timeline,
             rootEventId: inlineThreadRootId,
-            onTap: widget.onOpenThread,
+            onTap: widget.onOpenThreadReply ?? widget.onOpenThread,
           ),
         if (widget.threadRootId == null && inlineThreadRootId == null)
           _threadSummary(),

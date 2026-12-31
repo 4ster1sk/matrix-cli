@@ -220,20 +220,20 @@ $NavStateCopyWith<NavState> get copyWith => _$NavStateCopyWithImpl<NavState>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as NavState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is NavState&&(identical(other.spaceId, _this.spaceId) || other.spaceId == _this.spaceId)&&(identical(other.roomId, _this.roomId) || other.roomId == _this.roomId)&&(identical(other.mainView, _this.mainView) || other.mainView == _this.mainView)&&(identical(other.threadRootId, _this.threadRootId) || other.threadRootId == _this.threadRootId)&&(identical(other.rightPanel, _this.rightPanel) || other.rightPanel == _this.rightPanel)&&(identical(other.showRightPanel, _this.showRightPanel) || other.showRightPanel == _this.showRightPanel)&&(identical(other.showVoiceChatPane, _this.showVoiceChatPane) || other.showVoiceChatPane == _this.showVoiceChatPane)&&(identical(other.voiceChatPaneWidth, _this.voiceChatPaneWidth) || other.voiceChatPaneWidth == _this.voiceChatPaneWidth)&&(identical(other.threadPaneWidth, _this.threadPaneWidth) || other.threadPaneWidth == _this.threadPaneWidth)&&(identical(other.showThreadList, _this.showThreadList) || other.showThreadList == _this.showThreadList)&&const DeepCollectionEquality().equals(other.lastRoomBySpace, _this.lastRoomBySpace)&&const DeepCollectionEquality().equals(other.lastViewBySpace, _this.lastViewBySpace));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is NavState&&(identical(other.spaceId, _this.spaceId) || other.spaceId == _this.spaceId)&&(identical(other.roomId, _this.roomId) || other.roomId == _this.roomId)&&(identical(other.mainView, _this.mainView) || other.mainView == _this.mainView)&&(identical(other.threadRootId, _this.threadRootId) || other.threadRootId == _this.threadRootId)&&(identical(other.threadFocusEventId, _this.threadFocusEventId) || other.threadFocusEventId == _this.threadFocusEventId)&&(identical(other.rightPanel, _this.rightPanel) || other.rightPanel == _this.rightPanel)&&(identical(other.showRightPanel, _this.showRightPanel) || other.showRightPanel == _this.showRightPanel)&&(identical(other.showVoiceChatPane, _this.showVoiceChatPane) || other.showVoiceChatPane == _this.showVoiceChatPane)&&(identical(other.voiceChatPaneWidth, _this.voiceChatPaneWidth) || other.voiceChatPaneWidth == _this.voiceChatPaneWidth)&&(identical(other.threadPaneWidth, _this.threadPaneWidth) || other.threadPaneWidth == _this.threadPaneWidth)&&(identical(other.showThreadList, _this.showThreadList) || other.showThreadList == _this.showThreadList)&&const DeepCollectionEquality().equals(other.lastRoomBySpace, _this.lastRoomBySpace)&&const DeepCollectionEquality().equals(other.lastViewBySpace, _this.lastViewBySpace));
 }
 
 
 @override
 int get hashCode {
   final _this = this as NavState;
-  return Object.hash(runtimeType,_this.spaceId,_this.roomId,_this.mainView,_this.threadRootId,_this.rightPanel,_this.showRightPanel,_this.showVoiceChatPane,_this.voiceChatPaneWidth,_this.threadPaneWidth,_this.showThreadList,const DeepCollectionEquality().hash(_this.lastRoomBySpace),const DeepCollectionEquality().hash(_this.lastViewBySpace));
+  return Object.hash(runtimeType,_this.spaceId,_this.roomId,_this.mainView,_this.threadRootId,_this.threadFocusEventId,_this.rightPanel,_this.showRightPanel,_this.showVoiceChatPane,_this.voiceChatPaneWidth,_this.threadPaneWidth,_this.showThreadList,const DeepCollectionEquality().hash(_this.lastRoomBySpace),const DeepCollectionEquality().hash(_this.lastViewBySpace));
 }
 
 @override
 String toString() {
   final _this = this as NavState;
-  return 'NavState(spaceId: ${_this.spaceId}, roomId: ${_this.roomId}, mainView: ${_this.mainView}, threadRootId: ${_this.threadRootId}, rightPanel: ${_this.rightPanel}, showRightPanel: ${_this.showRightPanel}, showVoiceChatPane: ${_this.showVoiceChatPane}, voiceChatPaneWidth: ${_this.voiceChatPaneWidth}, threadPaneWidth: ${_this.threadPaneWidth}, showThreadList: ${_this.showThreadList}, lastRoomBySpace: ${_this.lastRoomBySpace}, lastViewBySpace: ${_this.lastViewBySpace})';
+  return 'NavState(spaceId: ${_this.spaceId}, roomId: ${_this.roomId}, mainView: ${_this.mainView}, threadRootId: ${_this.threadRootId}, threadFocusEventId: ${_this.threadFocusEventId}, rightPanel: ${_this.rightPanel}, showRightPanel: ${_this.showRightPanel}, showVoiceChatPane: ${_this.showVoiceChatPane}, voiceChatPaneWidth: ${_this.voiceChatPaneWidth}, threadPaneWidth: ${_this.threadPaneWidth}, showThreadList: ${_this.showThreadList}, lastRoomBySpace: ${_this.lastRoomBySpace}, lastViewBySpace: ${_this.lastViewBySpace})';
 }
 
 
@@ -244,7 +244,7 @@ abstract mixin class $NavStateCopyWith<$Res>  {
   factory $NavStateCopyWith(NavState value, $Res Function(NavState) _then) = _$NavStateCopyWithImpl;
 @useResult
 $Res call({
- String? spaceId, String? roomId, MainView mainView, String? threadRootId, RightPanel rightPanel, bool showRightPanel, bool showVoiceChatPane, double voiceChatPaneWidth, double threadPaneWidth, bool showThreadList, Map<String, String> lastRoomBySpace, Map<String, MainView> lastViewBySpace
+ String? spaceId, String? roomId, MainView mainView, String? threadRootId, String? threadFocusEventId, RightPanel rightPanel, bool showRightPanel, bool showVoiceChatPane, double voiceChatPaneWidth, double threadPaneWidth, bool showThreadList, Map<String, String> lastRoomBySpace, Map<String, MainView> lastViewBySpace
 });
 
 
@@ -261,12 +261,13 @@ class _$NavStateCopyWithImpl<$Res>
 
 /// Create a copy of NavState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? spaceId = freezed,Object? roomId = freezed,Object? mainView = null,Object? threadRootId = freezed,Object? rightPanel = null,Object? showRightPanel = null,Object? showVoiceChatPane = null,Object? voiceChatPaneWidth = null,Object? threadPaneWidth = null,Object? showThreadList = null,Object? lastRoomBySpace = null,Object? lastViewBySpace = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? spaceId = freezed,Object? roomId = freezed,Object? mainView = null,Object? threadRootId = freezed,Object? threadFocusEventId = freezed,Object? rightPanel = null,Object? showRightPanel = null,Object? showVoiceChatPane = null,Object? voiceChatPaneWidth = null,Object? threadPaneWidth = null,Object? showThreadList = null,Object? lastRoomBySpace = null,Object? lastViewBySpace = null,}) {
   return _then(NavState(
 spaceId: freezed == spaceId ? _self.spaceId : spaceId // ignore: cast_nullable_to_non_nullable
 as String?,roomId: freezed == roomId ? _self.roomId : roomId // ignore: cast_nullable_to_non_nullable
 as String?,mainView: null == mainView ? _self.mainView : mainView // ignore: cast_nullable_to_non_nullable
 as MainView,threadRootId: freezed == threadRootId ? _self.threadRootId : threadRootId // ignore: cast_nullable_to_non_nullable
+as String?,threadFocusEventId: freezed == threadFocusEventId ? _self.threadFocusEventId : threadFocusEventId // ignore: cast_nullable_to_non_nullable
 as String?,rightPanel: null == rightPanel ? _self.rightPanel : rightPanel // ignore: cast_nullable_to_non_nullable
 as RightPanel,showRightPanel: null == showRightPanel ? _self.showRightPanel : showRightPanel // ignore: cast_nullable_to_non_nullable
 as bool,showVoiceChatPane: null == showVoiceChatPane ? _self.showVoiceChatPane : showVoiceChatPane // ignore: cast_nullable_to_non_nullable

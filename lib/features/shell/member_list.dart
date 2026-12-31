@@ -119,6 +119,7 @@ class _RightColumnState extends ConsumerState<RightColumn> {
     );
     final nav = ref.watch(navProvider);
     final threadRootId = nav.threadRootId;
+    final threadFocusEventId = nav.threadFocusEventId;
     final threadOpen =
         nav.rightPanel == RightPanel.thread && threadRootId != null;
     final maxAvailableWidth = widget.maxAvailableWidth;
@@ -188,6 +189,7 @@ class _RightColumnState extends ConsumerState<RightColumn> {
                             key: ValueKey(threadRootId),
                             roomId: widget.roomId,
                             rootId: threadRootId,
+                            focusEventId: threadFocusEventId,
                             showHeader: false,
                           )
                         : MemberList(roomId: widget.roomId),
