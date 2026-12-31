@@ -1225,12 +1225,6 @@ abstract class AppLocalizations {
   /// **'{call}に参加中'**
   String shellInCall(String call);
 
-  /// メンバーが参加している通話名（ミュート中）
-  ///
-  /// In ja, this message translates to:
-  /// **'{call}に参加中（消音）'**
-  String shellInCallMuted(String call);
-
   /// メンバー一覧の管理者見出し
   ///
   /// In ja, this message translates to:

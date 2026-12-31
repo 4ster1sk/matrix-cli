@@ -403,8 +403,7 @@ void main() {
 
       expect(find.text(l10n.shellSelf('Alice')), findsOneWidget);
       expect(find.text('Bob'), findsOneWidget);
-      expect(find.text(l10n.shellInCall('雑談ボイス')), findsOneWidget);
-      expect(find.text(l10n.shellInCallMuted('雑談ボイス')), findsOneWidget);
+      expect(find.text(l10n.shellInCall('雑談ボイス')), findsNWidgets(2));
 
       final avatars = tester.widgetList<MvAvatar>(find.byType(MvAvatar));
       expect(avatars.length, 2);
@@ -562,7 +561,7 @@ void main() {
       );
 
       expect(find.text(l10n.shellInCall('直下ボイス')), findsOneWidget);
-      expect(find.text(l10n.shellInCallMuted('子スペースボイス')), findsOneWidget);
+      expect(find.text(l10n.shellInCall('子スペースボイス')), findsOneWidget);
     });
 
     testWidgets('別スペースの VC に参加しているメンバーには参加中を表示しない', (tester) async {

@@ -627,11 +627,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String shellInCallMuted(String call) {
-    return '$callに参加中（消音）';
-  }
-
-  @override
   String shellAdminsSection(int count) {
     return '管理者 — $count';
   }

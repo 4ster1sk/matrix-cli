@@ -372,7 +372,6 @@ class MemberList extends ConsumerWidget {
 
     // 誰がどの通話に参加しているか（選択中スペースまたは現在のルームの範囲）。
     final inCall = <String, String>{};
-    final muted = <String>{};
     for (final r in voicePresenceScopeRooms(
       client,
       roomId: roomId,
@@ -383,7 +382,6 @@ class MemberList extends ConsumerWidget {
           const <VoiceParticipant>[];
       for (final p in ps) {
         inCall[p.userId] = r.getLocalizedDisplayname();
-        if (p.isMuted || p.isDeafened) muted.add(p.userId);
       }
     }
 
@@ -444,9 +442,7 @@ class MemberList extends ConsumerWidget {
                         const SizedBox(width: 3),
                         Flexible(
                           child: Text(
-                            muted.contains(u.id)
-                                ? l10n.shellInCallMuted(call)
-                                : l10n.shellInCall(call),
+                            l10n.shellInCall(call),
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 10.5,
