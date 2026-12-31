@@ -662,6 +662,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get shellUserInfoRoleMember => 'メンバー';
 
   @override
+  String get shellUserInfoCopyUserId => 'ユーザー ID をコピー';
+
+  @override
+  String get shellUserInfoUserIdCopied => 'ユーザー ID をコピーしました';
+
+  @override
   String get shellRoomInfo => 'ルーム情報';
 
   @override

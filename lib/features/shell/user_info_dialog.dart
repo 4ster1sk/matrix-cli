@@ -1,5 +1,8 @@
 // メンバー一覧から開くユーザー情報ダイアログ。
 
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 
@@ -7,6 +10,7 @@ import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_avatar.dart';
 import '../../app/widgets/mv_card.dart';
+import '../../core/logging.dart';
 import 'member_role.dart';
 
 /// ユーザー情報ダイアログを表示する。
@@ -24,7 +28,7 @@ Future<void> showUserInfoDialog(
 }
 
 /// ユーザーの基本情報（アバター・表示名・ユーザー ID・ルーム内ロール）を表示する。
-class UserInfoDialog extends StatelessWidget {
+class UserInfoDialog extends StatefulWidget {
   const UserInfoDialog({
     super.key,
     required this.user,
@@ -37,12 +41,47 @@ class UserInfoDialog extends StatelessWidget {
   final bool isSelf;
 
   @override
+  State<UserInfoDialog> createState() => _UserInfoDialogState();
+}
+
+class _UserInfoDialogState extends State<UserInfoDialog> {
+  static const _copiedFeedbackDuration = Duration(seconds: 2);
+
+  Timer? _revertTimer;
+  bool _copied = false;
+
+  @override
+  void dispose() {
+    _revertTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _copyUserId() async {
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.user.id));
+    } catch (e, s) {
+      log('shell').warning('ユーザー ID をコピーできませんでした', e, s);
+      return;
+    }
+    if (!mounted) return;
+    _revertTimer?.cancel();
+    setState(() => _copied = true);
+    _revertTimer = Timer(_copiedFeedbackDuration, () {
+      if (!mounted) return;
+      setState(() => _copied = false);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final text = context.appText;
     final colors = context.appColors;
-    final name = user.calcDisplayname();
-    final displayName = isSelf ? l10n.shellSelf(name) : name;
+    final name = widget.user.calcDisplayname();
+    final displayName = widget.isSelf ? l10n.shellSelf(name) : name;
+    final copyTooltip = _copied
+        ? l10n.shellUserInfoUserIdCopied
+        : l10n.shellUserInfoCopyUserId;
 
     return AlertDialog(
       title: Text(l10n.shellUserInfoTitle),
@@ -57,8 +96,8 @@ class UserInfoDialog extends StatelessWidget {
                 children: [
                   MvAvatar(
                     name: name,
-                    seed: user.id,
-                    mxc: user.avatarUrl,
+                    seed: widget.user.id,
+                    mxc: widget.user.avatarUrl,
                     size: 64,
                   ),
                   const SizedBox(width: 14),
@@ -66,18 +105,29 @@ class UserInfoDialog extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          displayName,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.user,
-                        ),
+                        Text(displayName, style: text.user),
                         const SizedBox(height: 4),
-                        Text(
-                          user.id,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.code,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(widget.user.id, style: text.code),
+                            ),
+                            IconButton(
+                              key: const ValueKey('user-info-copy-id'),
+                              icon: Icon(_copied ? Icons.check : Icons.copy),
+                              iconSize: 16,
+                              color: _copied
+                                  ? colors.accentText
+                                  : colors.textMuted,
+                              tooltip: copyTooltip,
+                              constraints: const BoxConstraints(
+                                minWidth: 48,
+                                minHeight: 48,
+                              ),
+                              padding: EdgeInsets.zero,
+                              onPressed: _copyUserId,
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -95,8 +145,8 @@ class UserInfoDialog extends StatelessWidget {
                 children: [
                   Text(l10n.shellUserInfoRole, style: text.dim),
                   MvTag(
-                    memberRoleLabel(l10n, role),
-                    color: switch (role) {
+                    memberRoleLabel(l10n, widget.role),
+                    color: switch (widget.role) {
                       MemberRoleGroup.admin => colors.accentText,
                       MemberRoleGroup.moderator => colors.accentBright,
                       MemberRoleGroup.member => colors.textMuted,

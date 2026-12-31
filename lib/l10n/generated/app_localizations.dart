@@ -1279,6 +1279,18 @@ abstract class AppLocalizations {
   /// **'メンバー'**
   String get shellUserInfoRoleMember;
 
+  /// ユーザー情報ダイアログでユーザー ID をコピーするボタンのツールチップ
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザー ID をコピー'**
+  String get shellUserInfoCopyUserId;
+
+  /// ユーザー情報ダイアログでユーザー ID のコピー完了を示すツールチップ
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザー ID をコピーしました'**
+  String get shellUserInfoUserIdCopied;
+
   /// No description provided for @shellRoomInfo.
   ///
   /// In ja, this message translates to:

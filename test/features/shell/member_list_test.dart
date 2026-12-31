@@ -1,5 +1,7 @@
 // 右カラムとルーム情報の表示に関する回帰テスト。
 
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -191,6 +193,264 @@ void main() {
           of: find.byType(UserInfoDialog),
           matching: find.text(l10n.commonClose),
         ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UserInfoDialog), findsNothing);
+    });
+
+    testWidgets('ユーザー ID をコピーすると完了表示を経て元に戻る', (tester) async {
+      final clipboardCalls = <MethodCall>[];
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              clipboardCalls.add(call);
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      final users = <User>[mockUser('@bob:example.org', 'Bob')];
+      await pumpMemberList(tester, room: mockRoom(), users: users);
+
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(UserInfoDialog);
+      final copyButton = find.descendant(
+        of: dialog,
+        matching: find.byTooltip(l10n.shellUserInfoCopyUserId),
+      );
+      expect(copyButton, findsOneWidget);
+      expect(
+        find.descendant(of: dialog, matching: find.byIcon(Icons.copy)),
+        findsOneWidget,
+      );
+
+      await tester.tap(copyButton);
+      await tester.pump();
+
+      expect(clipboardCalls, hasLength(1));
+      expect(clipboardCalls.single.method, 'Clipboard.setData');
+      expect(clipboardCalls.single.arguments, {'text': '@bob:example.org'});
+      expect(
+        find.descendant(of: dialog, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.byIcon(Icons.copy)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.byTooltip(l10n.shellUserInfoUserIdCopied),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.pump(const Duration(seconds: 2));
+
+      expect(
+        find.descendant(of: dialog, matching: find.byIcon(Icons.copy)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.byIcon(Icons.check)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.byTooltip(l10n.shellUserInfoCopyUserId),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.commonClose)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UserInfoDialog), findsNothing);
+    });
+
+    testWidgets('長い表示名とユーザー ID を省略せずに折り返して表示する', (tester) async {
+      final longName = 'VeryLongDisplayNameWithoutAnySpaces${'x' * 40}';
+      final longId = '@${'a' * 80}:example.org';
+      final users = <User>[mockUser(longId, longName)];
+      await pumpMemberList(tester, room: mockRoom(), users: users);
+
+      await tester.tap(find.text(longName));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final dialog = find.byType(UserInfoDialog);
+      final nameText = find.descendant(
+        of: dialog,
+        matching: find.text(longName),
+      );
+      final idText = find.descendant(of: dialog, matching: find.text(longId));
+      expect(nameText, findsOneWidget);
+      expect(idText, findsOneWidget);
+
+      final nameWidget = tester.widget<Text>(nameText);
+      expect(nameWidget.maxLines, isNull);
+      expect(nameWidget.overflow, isNull);
+      final idWidget = tester.widget<Text>(idText);
+      expect(idWidget.maxLines, isNull);
+      expect(idWidget.overflow, isNull);
+
+      int lineCount(RenderParagraph paragraph, int length) => paragraph
+          .getBoxesForSelection(
+            TextSelection(baseOffset: 0, extentOffset: length),
+          )
+          .map((box) => box.top.round())
+          .toSet()
+          .length;
+      final nameParagraph = tester.renderObject<RenderParagraph>(nameText);
+      final idParagraph = tester.renderObject<RenderParagraph>(idText);
+      expect(lineCount(nameParagraph, longName.length), greaterThan(1));
+      expect(lineCount(idParagraph, longId.length), greaterThan(1));
+
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.commonClose)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UserInfoDialog), findsNothing);
+    });
+
+    testWidgets('コピー直後にダイアログを閉じても保留タイマーで例外にならない', (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      final users = <User>[mockUser('@bob:example.org', 'Bob')];
+      await pumpMemberList(tester, room: mockRoom(), users: users);
+
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(UserInfoDialog);
+      await tester.tap(
+        find.descendant(
+          of: dialog,
+          matching: find.byKey(const ValueKey('user-info-copy-id')),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.descendant(of: dialog, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.commonClose)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(UserInfoDialog), findsNothing);
+
+      await tester.pump(const Duration(seconds: 3));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('コピーを再タップすると完了表示の時間が延長される', (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      final users = <User>[mockUser('@bob:example.org', 'Bob')];
+      await pumpMemberList(tester, room: mockRoom(), users: users);
+
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(UserInfoDialog);
+      final copyButton = find.descendant(
+        of: dialog,
+        matching: find.byKey(const ValueKey('user-info-copy-id')),
+      );
+      await tester.tap(copyButton);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        find.descendant(of: dialog, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+
+      await tester.tap(copyButton);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(
+        find.descendant(of: dialog, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(
+        find.descendant(of: dialog, matching: find.byIcon(Icons.copy)),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.commonClose)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UserInfoDialog), findsNothing);
+    });
+
+    testWidgets('クリップボードへのコピーに失敗してもクラッシュしない', (tester) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              throw PlatformException(code: 'clipboard-unavailable');
+            }
+            return null;
+          });
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null);
+      });
+
+      final users = <User>[mockUser('@bob:example.org', 'Bob')];
+      await pumpMemberList(tester, room: mockRoom(), users: users);
+
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(UserInfoDialog);
+      await tester.tap(
+        find.descendant(
+          of: dialog,
+          matching: find.byTooltip(l10n.shellUserInfoCopyUserId),
+        ),
+      );
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(of: dialog, matching: find.byIcon(Icons.copy)),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.commonClose)),
       );
       await tester.pumpAndSettle();
 
