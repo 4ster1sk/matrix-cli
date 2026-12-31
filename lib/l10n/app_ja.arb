@@ -457,6 +457,34 @@
       }
     }
   },
+  "shellUserInfoTitle": "ユーザー情報",
+  "@shellUserInfoTitle": {
+    "description": "ユーザー情報ダイアログのタイトル"
+  },
+  "shellUserInfoRole": "ロール",
+  "@shellUserInfoRole": {
+    "description": "ユーザー情報ダイアログのロール見出し"
+  },
+  "shellUserInfoRoleAdmin": "管理者",
+  "@shellUserInfoRoleAdmin": {
+    "description": "ユーザー情報ダイアログで管理者ロールを示すラベル"
+  },
+  "shellUserInfoRoleModerator": "モデレーター",
+  "@shellUserInfoRoleModerator": {
+    "description": "ユーザー情報ダイアログでモデレーターロールを示すラベル"
+  },
+  "shellUserInfoRoleMember": "メンバー",
+  "@shellUserInfoRoleMember": {
+    "description": "ユーザー情報ダイアログで一般メンバーロールを示すラベル"
+  },
+  "shellUserInfoCopyUserId": "ユーザー ID をコピー",
+  "@shellUserInfoCopyUserId": {
+    "description": "ユーザー情報ダイアログでユーザー ID をコピーするボタンのツールチップ"
+  },
+  "shellUserInfoUserIdCopied": "ユーザー ID をコピーしました",
+  "@shellUserInfoUserIdCopied": {
+    "description": "ユーザー情報ダイアログでユーザー ID のコピー完了を示すツールチップ"
+  },
   "shellRoomInfo": "ルーム情報",
   "shellEncryption": "暗号化",
   "shellEncryptionMegolm": "Megolm",
