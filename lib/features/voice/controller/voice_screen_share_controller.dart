@@ -235,11 +235,35 @@ class VoiceScreenShareController {
     String sourceId = '0',
     bool? captureScreenAudio,
   }) async {
-    final options = buildScreenShareCaptureOptions(
-      _broadcastSettings(),
-      sourceId: sourceId,
-      captureScreenAudio: captureScreenAudio,
-    );
+    final settings = _broadcastSettings();
+    try {
+      return await _prepareWithOptions(
+        buildScreenShareCaptureOptions(
+          settings,
+          sourceId: sourceId,
+          captureScreenAudio: captureScreenAudio,
+        ),
+      );
+    } on VoiceScreenShareException {
+      // 音声 OFF の設定で音声付きの事前取得に失敗した場合は、音声キャプチャが
+      // 使えない環境でも画面共有できるよう映像のみで再試行する。
+      if (captureScreenAudio == true &&
+          !_broadcastSettings().screenShareAudioEnabled) {
+        return _prepareWithOptions(
+          buildScreenShareCaptureOptions(
+            settings,
+            sourceId: sourceId,
+            captureScreenAudio: false,
+          ),
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<PreparedScreenShare> _prepareWithOptions(
+    MvScreenShareCaptureOptions options,
+  ) async {
     List<lk.LocalTrack> tracks;
     try {
       tracks = await _tracksFactory(options);

@@ -1291,6 +1291,52 @@ void main() {
       },
     );
 
+    test('音声 OFF の設定で音声付き事前取得に失敗したら映像のみで再試行する', () async {
+      final video = screenShareVideoTrack();
+      final capturedOptions = <MvScreenShareCaptureOptions>[];
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings(
+          screenShareAudioEnabled: false,
+        ),
+        tracksFactory: (options) async {
+          capturedOptions.add(options);
+          if (capturedOptions.length == 1) {
+            throw StateError('audio unavailable');
+          }
+          return [video];
+        },
+      );
+      addTearDown(vc.dispose);
+
+      final prepared = await vc.prepareScreenShare(captureScreenAudio: true);
+
+      expect(capturedOptions, hasLength(2));
+      expect(capturedOptions[0].captureScreenAudio, isTrue);
+      expect(capturedOptions[1].captureScreenAudio, isFalse);
+      expect(prepared.videoTrack, same(video));
+      expect(prepared.audioTrack, isNull);
+    });
+
+    test('音声 ON の設定で音声付き事前取得に失敗したら映像のみへフォールバックせず例外にする', () async {
+      var calls = 0;
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings(
+          screenShareAudioEnabled: true,
+        ),
+        tracksFactory: (_) async {
+          calls++;
+          throw StateError('audio unavailable');
+        },
+      );
+      addTearDown(vc.dispose);
+
+      await expectLater(
+        vc.prepareScreenShare(captureScreenAudio: true),
+        throwsA(isA<VoiceScreenShareException>()),
+      );
+      expect(calls, 1);
+    });
+
     test('未接続で startPreparedScreenShare を呼んだらトラックを破棄する', () async {
       final video = screenShareVideoTrack();
       final vc = createController(tracksFactory: (_) async => [video]);

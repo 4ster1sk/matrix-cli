@@ -35,6 +35,8 @@ class _MockVoiceController extends Mock implements VoiceController {}
 
 class _MockLocalVideoTrack extends Mock implements lk.LocalVideoTrack {}
 
+class _MockLocalAudioTrack extends Mock implements lk.LocalAudioTrack {}
+
 class _FixedAudioSettingsNotifier extends AudioSettingsNotifier {
   @override
   Future<AudioSettings> build() async => const AudioSettings();
@@ -1102,14 +1104,90 @@ void main() {
       verify(() => controller.discardPreparedScreenShare(prepared)).called(1);
     });
 
+    testWidgets('ネイティブポータル待機中にダイアログを閉じても取得完了後にトラックを破棄する', (tester) async {
+      final completer = Completer<PreparedScreenShare>();
+      final prepared = PreparedScreenShare(videoTrack: _MockLocalVideoTrack());
+      when(() => controller.prepareScreenShare(captureScreenAudio: true))
+          .thenAnswer((_) => completer.future);
+      when(() => controller.discardPreparedScreenShare(prepared))
+          .thenAnswer((_) async {});
+
+      await pumpPicker(
+        tester,
+        nativePicker: true,
+        nativePreviewBuilder: (_) => const SizedBox.shrink(),
+      );
+
+      await tester.tap(
+        find.byKey(const Key('screenSharePicker.selectNativeButton')),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('screenSharePicker.cancelButton')));
+      await tester.pumpAndSettle();
+
+      // ダイアログ（autoDispose のコントローラー）が破棄されたあとに
+      // ポータルからの取得が完了しても例外にならず、トラックを破棄する。
+      completer.complete(prepared);
+      await tester.pumpAndSettle();
+
+      verify(() => controller.discardPreparedScreenShare(prepared)).called(1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('音声トラック無しの事前取得でシステム音声を ON にすると選び直しになる', (tester) async {
+      final prepared = PreparedScreenShare(videoTrack: _MockLocalVideoTrack());
+      when(() => controller.prepareScreenShare(captureScreenAudio: true))
+          .thenAnswer((_) async => prepared);
+      when(() => controller.discardPreparedScreenShare(prepared))
+          .thenAnswer((_) async {});
+
+      await pumpPicker(
+        tester,
+        nativePicker: true,
+        nativePreviewBuilder: (_) => const SizedBox.shrink(),
+      );
+      await tester.tap(
+        find.byKey(const Key('screenSharePicker.selectNativeButton')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('screenSharePicker.startButton')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+
+      final audioSwitch = find.descendant(
+        of: find.byKey(const Key('screenSharePicker.audioToggle')),
+        matching: find.byType(Switch),
+      );
+      await reveal(tester, audioSwitch);
+      await tester.tap(audioSwitch);
+      await tester.pumpAndSettle();
+
+      verify(() => controller.discardPreparedScreenShare(prepared)).called(1);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('screenSharePicker.startButton')),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
     testWidgets(
       'ネイティブポータルで選択後に解像度を変更すると旧トラックを破棄し、FPS・ビットレート・コーデック・音声変更では維持する',
       (tester) async {
         final firstPrepared = PreparedScreenShare(
           videoTrack: _MockLocalVideoTrack(),
+          audioTrack: _MockLocalAudioTrack(),
         );
         final secondPrepared = PreparedScreenShare(
           videoTrack: _MockLocalVideoTrack(),
+          audioTrack: _MockLocalAudioTrack(),
         );
         var prepareCount = 0;
         when(() => controller.prepareScreenShare(captureScreenAudio: true))
@@ -1240,9 +1318,11 @@ void main() {
       final secondCompleter = Completer<PreparedScreenShare>();
       final firstPrepared = PreparedScreenShare(
         videoTrack: _MockLocalVideoTrack(),
+        audioTrack: _MockLocalAudioTrack(),
       );
       final secondPrepared = PreparedScreenShare(
         videoTrack: _MockLocalVideoTrack(),
+        audioTrack: _MockLocalAudioTrack(),
       );
       var callCount = 0;
       when(
