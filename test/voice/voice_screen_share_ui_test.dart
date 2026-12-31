@@ -35,6 +35,8 @@ class _MockVoiceController extends Mock implements VoiceController {}
 
 class _MockLocalVideoTrack extends Mock implements lk.LocalVideoTrack {}
 
+class _MockLocalAudioTrack extends Mock implements lk.LocalAudioTrack {}
+
 class _FixedAudioSettingsNotifier extends AudioSettingsNotifier {
   @override
   Future<AudioSettings> build() async => const AudioSettings();
@@ -446,10 +448,11 @@ void main() {
         videoTrack: _MockLocalVideoTrack(),
       );
       var count = 0;
-      when(() => controller.prepareScreenShare()).thenAnswer((_) async {
-        count++;
-        return count == 1 ? firstPrepared : secondPrepared;
-      });
+      when(() => controller.prepareScreenShare(captureScreenAudio: true))
+          .thenAnswer((_) async {
+            count++;
+            return count == 1 ? firstPrepared : secondPrepared;
+          });
       when(() => controller.startPreparedScreenShare(firstPrepared))
           .thenAnswer((_) async {});
       when(() => controller.discardPreparedScreenShare(secondPrepared))
@@ -1000,10 +1003,11 @@ void main() {
           videoTrack: _MockLocalVideoTrack(),
         );
         var prepareCount = 0;
-        when(() => controller.prepareScreenShare()).thenAnswer((_) async {
-          prepareCount++;
-          return prepareCount == 1 ? firstPrepared : secondPrepared;
-        });
+        when(() => controller.prepareScreenShare(captureScreenAudio: true))
+            .thenAnswer((_) async {
+              prepareCount++;
+              return prepareCount == 1 ? firstPrepared : secondPrepared;
+            });
         when(() => controller.discardPreparedScreenShare(firstPrepared))
             .thenAnswer((_) async {});
         when(() => controller.discardPreparedScreenShare(secondPrepared))
@@ -1078,7 +1082,7 @@ void main() {
 
     testWidgets('ネイティブポータルで選択後にキャンセルすると事前取得済みトラックを破棄する', (tester) async {
       final prepared = PreparedScreenShare(videoTrack: _MockLocalVideoTrack());
-      when(() => controller.prepareScreenShare())
+      when(() => controller.prepareScreenShare(captureScreenAudio: true))
           .thenAnswer((_) async => prepared);
       when(() => controller.discardPreparedScreenShare(prepared))
           .thenAnswer((_) async {});
@@ -1100,20 +1104,97 @@ void main() {
       verify(() => controller.discardPreparedScreenShare(prepared)).called(1);
     });
 
+    testWidgets('ネイティブポータル待機中にダイアログを閉じても取得完了後にトラックを破棄する', (tester) async {
+      final completer = Completer<PreparedScreenShare>();
+      final prepared = PreparedScreenShare(videoTrack: _MockLocalVideoTrack());
+      when(() => controller.prepareScreenShare(captureScreenAudio: true))
+          .thenAnswer((_) => completer.future);
+      when(() => controller.discardPreparedScreenShare(prepared))
+          .thenAnswer((_) async {});
+
+      await pumpPicker(
+        tester,
+        nativePicker: true,
+        nativePreviewBuilder: (_) => const SizedBox.shrink(),
+      );
+
+      await tester.tap(
+        find.byKey(const Key('screenSharePicker.selectNativeButton')),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('screenSharePicker.cancelButton')));
+      await tester.pumpAndSettle();
+
+      // ダイアログ（autoDispose のコントローラー）が破棄されたあとに
+      // ポータルからの取得が完了しても例外にならず、トラックを破棄する。
+      completer.complete(prepared);
+      await tester.pumpAndSettle();
+
+      verify(() => controller.discardPreparedScreenShare(prepared)).called(1);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('音声トラック無しの事前取得でシステム音声を ON にすると選び直しになる', (tester) async {
+      final prepared = PreparedScreenShare(videoTrack: _MockLocalVideoTrack());
+      when(() => controller.prepareScreenShare(captureScreenAudio: true))
+          .thenAnswer((_) async => prepared);
+      when(() => controller.discardPreparedScreenShare(prepared))
+          .thenAnswer((_) async {});
+
+      await pumpPicker(
+        tester,
+        nativePicker: true,
+        nativePreviewBuilder: (_) => const SizedBox.shrink(),
+      );
+      await tester.tap(
+        find.byKey(const Key('screenSharePicker.selectNativeButton')),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('screenSharePicker.startButton')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+
+      final audioSwitch = find.descendant(
+        of: find.byKey(const Key('screenSharePicker.audioToggle')),
+        matching: find.byType(Switch),
+      );
+      await reveal(tester, audioSwitch);
+      await tester.tap(audioSwitch);
+      await tester.pumpAndSettle();
+
+      verify(() => controller.discardPreparedScreenShare(prepared)).called(1);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const Key('screenSharePicker.startButton')),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
     testWidgets(
-      'ネイティブポータルで選択後に解像度や音声を変更すると旧トラックを破棄し、FPS・ビットレート・コーデック変更では維持する',
+      'ネイティブポータルで選択後に解像度を変更すると旧トラックを破棄し、FPS・ビットレート・コーデック・音声変更では維持する',
       (tester) async {
         final firstPrepared = PreparedScreenShare(
           videoTrack: _MockLocalVideoTrack(),
+          audioTrack: _MockLocalAudioTrack(),
         );
         final secondPrepared = PreparedScreenShare(
           videoTrack: _MockLocalVideoTrack(),
+          audioTrack: _MockLocalAudioTrack(),
         );
         var prepareCount = 0;
-        when(() => controller.prepareScreenShare()).thenAnswer((_) async {
-          prepareCount++;
-          return prepareCount == 1 ? firstPrepared : secondPrepared;
-        });
+        when(() => controller.prepareScreenShare(captureScreenAudio: true))
+            .thenAnswer((_) async {
+              prepareCount++;
+              return prepareCount == 1 ? firstPrepared : secondPrepared;
+            });
         when(() => controller.discardPreparedScreenShare(firstPrepared))
             .thenAnswer((_) async {});
         when(() => controller.discardPreparedScreenShare(secondPrepared))
@@ -1160,6 +1241,36 @@ void main() {
           isNotNull,
         );
 
+        // システム音声トグルは ON・OFF どちらに切り替えても prepared を維持し、
+        // 「共有を開始」も有効のまま（開始時に設定へ従って音声トラックを扱う）。
+        final audioSwitch = find.descendant(
+          of: find.byKey(const Key('screenSharePicker.audioToggle')),
+          matching: find.byType(Switch),
+        );
+        await reveal(tester, audioSwitch);
+        await tester.tap(audioSwitch);
+        await tester.pumpAndSettle();
+        verifyNever(() => controller.discardPreparedScreenShare(firstPrepared));
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.byKey(const Key('screenSharePicker.startButton')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+        await tester.tap(audioSwitch);
+        await tester.pumpAndSettle();
+        verifyNever(() => controller.discardPreparedScreenShare(firstPrepared));
+        expect(
+          tester
+              .widget<FilledButton>(
+                find.byKey(const Key('screenSharePicker.startButton')),
+              )
+              .onPressed,
+          isNotNull,
+        );
+
         // 解像度変更で firstPrepared が破棄され未選択に戻る。
         final p720 = find.byKey(const Key('screenSharePicker.resolution.p720'));
         await reveal(tester, p720);
@@ -1176,44 +1287,47 @@ void main() {
           isNull,
         );
 
-        // 再選択後にシステム音声トグルを変更すると secondPrepared も破棄される。
+        // 再選択後にシステム音声トグルを変更しても secondPrepared は破棄されない。
         final selectNative = find.byKey(
           const Key('screenSharePicker.selectNativeButton'),
         );
         await reveal(tester, selectNative);
         await tester.tap(selectNative);
         await tester.pumpAndSettle();
-        final audioSwitch = find.descendant(
-          of: find.byKey(const Key('screenSharePicker.audioToggle')),
-          matching: find.byType(Switch),
-        );
         await reveal(tester, audioSwitch);
         await tester.tap(audioSwitch);
         await tester.pumpAndSettle();
-        verify(() => controller.discardPreparedScreenShare(secondPrepared))
-            .called(1);
+        verifyNever(
+          () => controller.discardPreparedScreenShare(secondPrepared),
+        );
         expect(
           tester
               .widget<FilledButton>(
                 find.byKey(const Key('screenSharePicker.startButton')),
               )
               .onPressed,
-          isNull,
+          isNotNull,
         );
       },
     );
 
-    testWidgets('ネイティブポータル選択中に解像度や音声を変更すると完了した旧設定トラックを破棄する', (tester) async {
+    testWidgets('ネイティブポータル選択中に音声を変更しても完了したトラックを維持し、解像度変更では破棄する', (
+      tester,
+    ) async {
       final firstCompleter = Completer<PreparedScreenShare>();
       final secondCompleter = Completer<PreparedScreenShare>();
       final firstPrepared = PreparedScreenShare(
         videoTrack: _MockLocalVideoTrack(),
+        audioTrack: _MockLocalAudioTrack(),
       );
       final secondPrepared = PreparedScreenShare(
         videoTrack: _MockLocalVideoTrack(),
+        audioTrack: _MockLocalAudioTrack(),
       );
       var callCount = 0;
-      when(() => controller.prepareScreenShare()).thenAnswer((_) {
+      when(
+        () => controller.prepareScreenShare(captureScreenAudio: true),
+      ).thenAnswer((_) {
         callCount++;
         return callCount == 1 ? firstCompleter.future : secondCompleter.future;
       });
@@ -1228,7 +1342,8 @@ void main() {
         nativePreviewBuilder: (_) => const SizedBox.shrink(),
       );
 
-      // 1 回目: ポータル選択中にシステム音声を ON に変更 → 完了したトラックは破棄される。
+      // 1 回目: ポータル選択中にシステム音声を ON に変更しても、完了したトラックは
+      // 音声付きで事前取得済みのため破棄されずにプレビューへ進む。
       await tester.tap(
         find.byKey(const Key('screenSharePicker.selectNativeButton')),
       );
@@ -1243,21 +1358,21 @@ void main() {
       firstCompleter.complete(firstPrepared);
       await tester.pumpAndSettle();
 
-      verify(() => controller.discardPreparedScreenShare(firstPrepared))
-          .called(1);
+      verifyNever(() => controller.discardPreparedScreenShare(firstPrepared));
       expect(
         tester
             .widget<FilledButton>(
               find.byKey(const Key('screenSharePicker.startButton')),
             )
             .onPressed,
-        isNull,
+        isNotNull,
       );
 
       // 2 回目: ポータル選択中に解像度を 720p に変更 → 完了したトラックは破棄される。
       await tester.tap(
         find.byKey(const Key('screenSharePicker.selectNativeButton')),
       );
+      await tester.pump();
       await tester.pump();
       final p720 = find.byKey(const Key('screenSharePicker.resolution.p720'));
       await reveal(tester, p720, settle: false);

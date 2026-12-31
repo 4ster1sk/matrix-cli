@@ -1354,8 +1354,17 @@ class VoiceController {
   /// まだ LiveKit へ publish せず、呼び出し側（ダイアログ）がプレビュー確認や
   /// ビットレート調整を終えてから [startPreparedScreenShare] で公開する。
   /// キャンセル時は必ず [discardPreparedScreenShare] を呼ぶこと。
-  Future<PreparedScreenShare> prepareScreenShare({String sourceId = '0'}) =>
-      _screenShare.prepare(sourceId: sourceId);
+  ///
+  /// [captureScreenAudio] が非 null のときは設定値より優先して音声キャプチャの
+  /// 有無を指定する。null のときは設定の [BroadcastSettings.screenShareAudioEnabled]
+  /// に従う。
+  Future<PreparedScreenShare> prepareScreenShare({
+    String sourceId = '0',
+    bool? captureScreenAudio,
+  }) => _screenShare.prepare(
+    sourceId: sourceId,
+    captureScreenAudio: captureScreenAudio,
+  );
 
   /// [prepareScreenShare] で取得した未公開の画面共有トラックを破棄する。
   Future<void> discardPreparedScreenShare(PreparedScreenShare prepared) =>

@@ -1291,6 +1291,52 @@ void main() {
       },
     );
 
+    test('音声 OFF の設定で音声付き事前取得に失敗したら映像のみで再試行する', () async {
+      final video = screenShareVideoTrack();
+      final capturedOptions = <MvScreenShareCaptureOptions>[];
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings(
+          screenShareAudioEnabled: false,
+        ),
+        tracksFactory: (options) async {
+          capturedOptions.add(options);
+          if (capturedOptions.length == 1) {
+            throw StateError('audio unavailable');
+          }
+          return [video];
+        },
+      );
+      addTearDown(vc.dispose);
+
+      final prepared = await vc.prepareScreenShare(captureScreenAudio: true);
+
+      expect(capturedOptions, hasLength(2));
+      expect(capturedOptions[0].captureScreenAudio, isTrue);
+      expect(capturedOptions[1].captureScreenAudio, isFalse);
+      expect(prepared.videoTrack, same(video));
+      expect(prepared.audioTrack, isNull);
+    });
+
+    test('音声 ON の設定で音声付き事前取得に失敗したら映像のみへフォールバックせず例外にする', () async {
+      var calls = 0;
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings(
+          screenShareAudioEnabled: true,
+        ),
+        tracksFactory: (_) async {
+          calls++;
+          throw StateError('audio unavailable');
+        },
+      );
+      addTearDown(vc.dispose);
+
+      await expectLater(
+        vc.prepareScreenShare(captureScreenAudio: true),
+        throwsA(isA<VoiceScreenShareException>()),
+      );
+      expect(calls, 1);
+    });
+
     test('未接続で startPreparedScreenShare を呼んだらトラックを破棄する', () async {
       final video = screenShareVideoTrack();
       final vc = createController(tracksFactory: (_) async => [video]);
@@ -1337,6 +1383,111 @@ void main() {
         await vc.updateBroadcastSettings(
           const BroadcastSettings(screenShareAudioEnabled: false),
         );
+        await vc.startPreparedScreenShare(prepared);
+
+        expect(vc.state.screenShareEnabled, isTrue);
+        verify(
+          () => participant.publishVideoTrack(
+            video,
+            publishOptions: any(named: 'publishOptions'),
+          ),
+        ).called(1);
+        verifyNever(
+          () => participant.publishAudioTrack(
+            any(),
+            publishOptions: any(named: 'publishOptions'),
+          ),
+        );
+        expect(audioMediaTrack.stopCount, 1);
+        verifyNever(() => audio.stop());
+        verifyNever(() => audio.dispose());
+        verifyNever(() => video.stop());
+        verifyNever(() => video.dispose());
+        expect(videoMediaTrack.stopCount, 0);
+      },
+    );
+
+    test('音声 OFF の設定で音声付き事前取得したあと音声 ON に切り替えて開始すると、映像と音声を公開する', () async {
+      final video = screenShareVideoTrack();
+      final audio = screenShareAudioTrack();
+      final videoPub = videoPublication('TR_PREPARED', track: video);
+      final audioPub = audioPublication('TR_AUDIO', track: audio);
+      final vc = createController(
+        broadcastSettings: const BroadcastSettings(
+          screenShareAudioEnabled: false,
+        ),
+        tracksFactory: (_) async => [video, audio],
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+      stubPublishAudio(audioPub);
+      when(() => participant.videoTrackPublications).thenReturn([videoPub]);
+      when(() => participant.audioTrackPublications).thenReturn([audioPub]);
+
+      final prepared = await vc.prepareScreenShare(captureScreenAudio: true);
+      expect(prepared.audioTrack, same(audio));
+
+      // 公開前に「システム音声を共有」を ON へ切り替える。
+      await vc.updateBroadcastSettings(
+        const BroadcastSettings(screenShareAudioEnabled: true),
+      );
+      await vc.startPreparedScreenShare(prepared);
+
+      expect(vc.state.screenShareEnabled, isTrue);
+      verify(
+        () => participant.publishVideoTrack(
+          video,
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).called(1);
+      verify(
+        () => participant.publishAudioTrack(
+          audio,
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).called(1);
+      verifyNever(() => video.stop());
+      verifyNever(() => audio.stop());
+    });
+
+    test(
+      '音声 OFF の設定でも captureScreenAudio: true で事前取得し、音声 OFF のまま開始すると映像のみ公開する',
+      () async {
+        final sharedStream = _FakeMediaStream('shared-wayland-stream');
+        final videoMediaTrack = _FakeMediaStreamTrack();
+        final audioMediaTrack = _FakeMediaStreamTrack();
+        final video = screenShareVideoTrack(
+          mediaTrack: videoMediaTrack,
+          mediaStream: sharedStream,
+        );
+        final audio = screenShareAudioTrack(
+          mediaTrack: audioMediaTrack,
+          mediaStream: sharedStream,
+        );
+        final videoPub = videoPublication('TR_PREPARED', track: video);
+        MvScreenShareCaptureOptions? capturedOptions;
+        final vc = createController(
+          broadcastSettings: const BroadcastSettings(
+            screenShareAudioEnabled: false,
+          ),
+          tracksFactory: (options) async {
+            capturedOptions = options;
+            return [video, audio];
+          },
+        );
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+        stubPublishVideo(videoPub);
+        when(() => participant.videoTrackPublications).thenReturn([videoPub]);
+
+        // 設定が音声 OFF でもネイティブポータル経路は音声付きで事前取得する。
+        final prepared = await vc.prepareScreenShare(captureScreenAudio: true);
+        expect(capturedOptions!.captureScreenAudio, isTrue);
+        expect(prepared.audioTrack, same(audio));
+
+        // 設定が音声 OFF のまま開始すると、共有ストリームを壊さず音声だけ止めて
+        // 映像のみ公開する。
         await vc.startPreparedScreenShare(prepared);
 
         expect(vc.state.screenShareEnabled, isTrue);

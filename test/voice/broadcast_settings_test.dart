@@ -569,6 +569,29 @@ void main() {
       expect(options.maxHeight, 720);
     });
 
+    test('captureScreenAudio の指定は設定より優先される', () {
+      final forcedOn = buildScreenShareCaptureOptions(
+        const BroadcastSettings(screenShareAudioEnabled: false),
+        sourceId: 'screen:1',
+        captureScreenAudio: true,
+      );
+      expect(forcedOn.captureScreenAudio, isTrue);
+
+      final forcedOff = buildScreenShareCaptureOptions(
+        const BroadcastSettings(screenShareAudioEnabled: true),
+        sourceId: 'screen:1',
+        captureScreenAudio: false,
+      );
+      expect(forcedOff.captureScreenAudio, isFalse);
+
+      // 未指定なら設定に従う。
+      final fromSettings = buildScreenShareCaptureOptions(
+        const BroadcastSettings(screenShareAudioEnabled: true),
+        sourceId: 'screen:1',
+      );
+      expect(fromSettings.captureScreenAudio, isTrue);
+    });
+
     test('fps は 5 / 30 / 60 に正規化してから渡す', () {
       final low = buildScreenShareCaptureOptions(
         const BroadcastSettings(screenShareFps: 1),

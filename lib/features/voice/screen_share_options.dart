@@ -130,16 +130,21 @@ lk.VideoParameters _screenShareVideoParameters(
 };
 
 /// [BroadcastSettings] から画面共有のキャプチャオプションを組み立てる。
+///
+/// [captureScreenAudio] が非 null のときは設定値より優先して音声キャプチャの
+/// 有無を指定する（Wayland ネイティブポータルでは、選択後の音声トグルで
+/// 事前取得をやり直さずに済むよう常に音声付きで取得する）。
 MvScreenShareCaptureOptions buildScreenShareCaptureOptions(
   BroadcastSettings settings, {
   required String sourceId,
+  bool? captureScreenAudio,
 }) {
   final resolution = settings.screenShareResolution;
   return MvScreenShareCaptureOptions(
     sourceId: sourceId,
     maxFrameRate: clampScreenShareFps(settings.screenShareFps).toDouble(),
     params: _screenShareVideoParameters(resolution),
-    captureScreenAudio: settings.screenShareAudioEnabled,
+    captureScreenAudio: captureScreenAudio ?? settings.screenShareAudioEnabled,
     maxWidth: resolution.maxWidth,
     maxHeight: resolution.maxHeight,
     showCursor: settings.screenShareShowCursor,

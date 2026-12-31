@@ -193,10 +193,18 @@ class ScreenSharePickerDialog extends ConsumerWidget {
                         controller.updateBroadcastSettings(
                           (s) => s.copyWith(screenShareCodec: codec),
                         ),
+                    // システム音声は事前取得をやり直さず公開時に反映できるため、
+                    // 切り替えても事前取得済みトラックを破棄しない。ただし音声
+                    // トラックが無い状態（音声付き取得に失敗して映像のみへ
+                    // フォールバックした場合）で ON にされたときは選び直す。
                     onAudioChanged: (v) => controller.updateBroadcastSettings(
                       (s) => s.copyWith(screenShareAudioEnabled: v),
                       invalidatesPrepared:
-                          v != settings.screenShareAudioEnabled,
+                          nativePicker &&
+                          prepared != null &&
+                          prepared.audioTrack == null &&
+                          v &&
+                          !settings.screenShareAudioEnabled,
                     ),
                   ),
                 ],

@@ -16,8 +16,10 @@ class ScreenSharePickerController extends Notifier<ScreenSharePickerState> {
   /// 古い取得結果が新しい結果を上書きしないための世代番号。
   int _loadToken = 0;
 
-  /// 事前取得（OS ポータル）中に解像度・音声設定が変更された場合に旧設定トラックを
+  /// 事前取得（OS ポータル）中に解像度設定が変更された場合に旧設定トラックを
   /// 破棄するための世代番号。
+  ///
+  /// システム音声の有無は事前取得をやり直さず公開時に反映できるため対象外。
   int _prepareToken = 0;
 
   /// dispose 時に破棄すべき事前取得済みトラック。
@@ -124,17 +126,25 @@ class ScreenSharePickerController extends Notifier<ScreenSharePickerState> {
     final initialSettings =
         ref.read(broadcastSettingsProvider).value ?? const BroadcastSettings();
     try {
-      final prepared = await _controller.prepareScreenShare();
+      // 音声は選択後のトグルで事前取得をやり直さずに済むよう常に付けて取得する。
+      // 開始時に設定が OFF なら公開側で音声トラックだけ止める。
+      final prepared = await _controller.prepareScreenShare(
+        captureScreenAudio: true,
+      );
+      // ポータル表示中にダイアログが閉じられた場合、dispose 済みの ref を読む前に
+      // 取得したトラックを破棄する。
+      if (!ref.mounted) {
+        await _controller.discardPreparedScreenShare(prepared);
+        return;
+      }
       final currentSettings =
           ref.read(broadcastSettingsProvider).value ??
           const BroadcastSettings();
       final stale =
           token != _prepareToken ||
           currentSettings.screenShareResolution !=
-              initialSettings.screenShareResolution ||
-          currentSettings.screenShareAudioEnabled !=
-              initialSettings.screenShareAudioEnabled;
-      if (!ref.mounted || stale) {
+              initialSettings.screenShareResolution;
+      if (stale) {
         await _controller.discardPreparedScreenShare(prepared);
         if (ref.mounted) {
           _setNativeState(const NativeScreenShareState.idle());
@@ -172,15 +182,16 @@ class ScreenSharePickerController extends Notifier<ScreenSharePickerState> {
 
   /// 配信設定を更新する。
   ///
-  /// [invalidatesPrepared] が true のとき（解像度・システム音声の変更）は
+  /// [invalidatesPrepared] が true のとき（解像度の変更）は
   /// 事前取得済みトラックを破棄する。
   void updateBroadcastSettings(
     BroadcastSettings Function(BroadcastSettings) change, {
     bool invalidatesPrepared = false,
   }) {
     unawaited(ref.read(broadcastSettingsProvider.notifier).change(change));
-    // 解像度・システム音声はキャプチャ開始時の制約のため、事前取得中または
-    // 事前取得後に変更された場合は旧設定のキャプチャを無効化・破棄する。
+    // 解像度はキャプチャ開始時の制約のため、事前取得中または事前取得後に
+    // 変更された場合は旧設定のキャプチャを無効化・破棄する。システム音声は
+    // 事前取得をやり直さず公開時に反映できるため対象外。
     if (invalidatesPrepared) {
       ++_prepareToken;
       final native = state.nativeState;

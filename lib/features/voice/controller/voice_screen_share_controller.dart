@@ -227,11 +227,43 @@ class VoiceScreenShareController {
   /// まだ LiveKit へ publish せず、呼び出し側（ダイアログ）がプレビュー確認や
   /// ビットレート調整を終えてから [startPrepared] で公開する。
   /// キャンセル時は必ず [discardPrepared] を呼ぶこと。
-  Future<PreparedScreenShare> prepare({String sourceId = '0'}) async {
-    final options = buildScreenShareCaptureOptions(
-      _broadcastSettings(),
-      sourceId: sourceId,
-    );
+  ///
+  /// [captureScreenAudio] が非 null のときは設定値より優先して音声キャプチャの
+  /// 有無を指定する。null のときは設定の [BroadcastSettings.screenShareAudioEnabled]
+  /// に従う。
+  Future<PreparedScreenShare> prepare({
+    String sourceId = '0',
+    bool? captureScreenAudio,
+  }) async {
+    final settings = _broadcastSettings();
+    try {
+      return await _prepareWithOptions(
+        buildScreenShareCaptureOptions(
+          settings,
+          sourceId: sourceId,
+          captureScreenAudio: captureScreenAudio,
+        ),
+      );
+    } on VoiceScreenShareException {
+      // 音声 OFF の設定で音声付きの事前取得に失敗した場合は、音声キャプチャが
+      // 使えない環境でも画面共有できるよう映像のみで再試行する。
+      if (captureScreenAudio == true &&
+          !_broadcastSettings().screenShareAudioEnabled) {
+        return _prepareWithOptions(
+          buildScreenShareCaptureOptions(
+            settings,
+            sourceId: sourceId,
+            captureScreenAudio: false,
+          ),
+        );
+      }
+      rethrow;
+    }
+  }
+
+  Future<PreparedScreenShare> _prepareWithOptions(
+    MvScreenShareCaptureOptions options,
+  ) async {
     List<lk.LocalTrack> tracks;
     try {
       tracks = await _tracksFactory(options);
