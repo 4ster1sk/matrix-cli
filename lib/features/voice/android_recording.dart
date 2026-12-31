@@ -28,3 +28,15 @@ Future<bool> setAndroidKeepRecording(bool keep) async {
     return false;
   }
 }
+
+/// SardryAudioDiag: 一時的な診断ログ（クラッシュ調査後に削除する）。
+/// Android の WebRTC 音声録音の状態を logcat の SardryAudioDiag タグへ出す。
+/// Android 以外では何もしない。失敗しても黙って無視する。
+Future<void> logAndroidAudioDiag(String message) async {
+  if (!Platform.isAndroid) return;
+  try {
+    await _channel.invokeMethod<void>('logAudioDiag', {'message': message});
+  } on Object catch (e) {
+    log('voice').fine('audio diag log failed: $e');
+  }
+}

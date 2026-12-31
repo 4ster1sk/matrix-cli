@@ -138,9 +138,13 @@ class VoiceMicMeterController {
     _meterStalled = false;
     await _setKeepRecording(true);
     if (!identical(_meter, meter)) return;
+    // SardryAudioDiag: 一時的な診断ログ。
+    unawaited(logAndroidAudioDiag('meter start begin'));
     try {
       await meter.start();
+      unawaited(logAndroidAudioDiag('meter start end'));
     } on Object {
+      unawaited(logAndroidAudioDiag('meter start failed'));
       if (identical(_meter, meter)) {
         _meter = null;
         if (_keepingRecording) await _setKeepRecording(false);
@@ -190,21 +194,55 @@ class VoiceMicMeterController {
       // false のままにする。false 要求で世代が進んだ場合は古い結果を無視する。
       if (_keepingRecording) return;
       final generation = _keepRecordingGeneration;
+      // SardryAudioDiag: 一時的な診断ログ。
+      unawaited(
+        logAndroidAudioDiag(
+          'keepRecording request enabled=true gen=$generation',
+        ),
+      );
       try {
         final ok = await _keepRecordingRequester(true);
+        // SardryAudioDiag: 一時的な診断ログ。
+        unawaited(
+          logAndroidAudioDiag(
+            'keepRecording result enabled=true ok=$ok gen=$generation '
+            'currentGen=$_keepRecordingGeneration',
+          ),
+        );
         if (ok && generation == _keepRecordingGeneration) {
           _keepingRecording = true;
         }
       } on Object catch (e, s) {
+        // SardryAudioDiag: 一時的な診断ログ。
+        unawaited(
+          logAndroidAudioDiag('keepRecording result enabled=true exception=$e'),
+        );
         log('voice').warning('録音の継続を要求できません（keep=$keep）', e, s);
       }
       return;
     }
     _keepRecordingGeneration++;
     _keepingRecording = false;
+    // SardryAudioDiag: 一時的な診断ログ。
+    unawaited(
+      logAndroidAudioDiag(
+        'keepRecording request enabled=false gen=$_keepRecordingGeneration',
+      ),
+    );
     try {
-      await _keepRecordingRequester(false);
+      final ok = await _keepRecordingRequester(false);
+      // SardryAudioDiag: 一時的な診断ログ。
+      unawaited(
+        logAndroidAudioDiag(
+          'keepRecording result enabled=false ok=$ok '
+          'gen=$_keepRecordingGeneration',
+        ),
+      );
     } on Object catch (e, s) {
+      // SardryAudioDiag: 一時的な診断ログ。
+      unawaited(
+        logAndroidAudioDiag('keepRecording result enabled=false exception=$e'),
+      );
       log('voice').warning('録音の継続を要求できません（keep=$keep）', e, s);
     }
   }
@@ -216,7 +254,15 @@ class VoiceMicMeterController {
     _meter = null;
     _lastLevelDb = kSilenceDb;
     _meterStalled = false;
+    if (m != null) {
+      // SardryAudioDiag: 一時的な診断ログ。
+      unawaited(logAndroidAudioDiag('meter stop begin'));
+    }
     await m?.stop();
+    if (m != null) {
+      // SardryAudioDiag: 一時的な診断ログ。
+      unawaited(logAndroidAudioDiag('meter stop end'));
+    }
     // 新しいメーターがすぐ作られていれば、録音の要求はそのまま続ける。
     if (_meter == null) await _setKeepRecording(false);
   }

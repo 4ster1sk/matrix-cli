@@ -6,6 +6,7 @@ import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart' as lk;
 
 import '../../../core/logging.dart';
+import '../android_recording.dart';
 import '../audio_settings.dart';
 import '../rtc/call_membership.dart';
 import '../voice_models.dart';
@@ -448,8 +449,15 @@ class VoiceAudioControlController {
     final effectiveMuted = _selfMuted || _deafened;
     final gateOpen = this.gateOpen();
     final track = _micTrack();
+    bool? trackEnabledBefore;
+    bool? trackEnabledAfter;
+    bool? trackMutedBefore;
+    bool? trackMutedAfter;
     if (track != null) {
       try {
+        // SardryAudioDiag: 一時的な診断ログ用の状態取得。
+        trackEnabledBefore = track.mediaStreamTrack.enabled;
+        trackMutedBefore = track.muted;
         if (effectiveMuted) {
           if (!track.muted) await track.mute();
         } else {
@@ -459,6 +467,9 @@ class VoiceAudioControlController {
           }
           track.mediaStreamTrack.enabled = gateOpen;
         }
+        // SardryAudioDiag: 一時的な診断ログ用の状態取得。
+        trackEnabledAfter = track.mediaStreamTrack.enabled;
+        trackMutedAfter = track.muted;
       } on Object catch (e) {
         // トラックが破棄された直後など。
         log('voice').fine('送信トラックの更新をスキップ: $e');
@@ -469,6 +480,20 @@ class VoiceAudioControlController {
         _state().status != VoiceConnectionStatus.disconnected &&
         !effectiveMuted &&
         gateOpen;
+    // SardryAudioDiag: 一時的な診断ログ。enabled / muted の変化時だけ出す。
+    if (track != null &&
+        (trackEnabledBefore != trackEnabledAfter ||
+            trackMutedBefore != trackMutedAfter)) {
+      unawaited(
+        logAndroidAudioDiag(
+          'applyTransmit gateOpen=$gateOpen muted=$effectiveMuted '
+          'trackEnabledBefore=$trackEnabledBefore '
+          'trackEnabledAfter=$trackEnabledAfter '
+          'trackMutedBefore=$trackMutedBefore '
+          'trackMutedAfter=$trackMutedAfter transmitting=$transmitting',
+        ),
+      );
+    }
     if (transmitting != _state().transmitting) {
       log('voice').fine(
         '送信状態変更: transmitting=$transmitting mode=${_settings().inputMode.name} '

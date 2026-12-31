@@ -68,6 +68,7 @@ import 'package:meta/meta.dart';
 import '../../core/logging.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../platform/android_bluetooth_permission.dart';
+import 'android_recording.dart';
 import 'audio_backend.dart';
 import 'audio_settings.dart';
 import 'broadcast_settings.dart';
@@ -758,6 +759,8 @@ class VoiceController {
       'agc=${captureOpts.autoGainControl} mode=${_settings.inputMode.name}',
     );
     final track = await lk.LocalAudioTrack.create(captureOpts);
+    // SardryAudioDiag: 一時的な診断ログ。
+    unawaited(logAndroidAudioDiag('join: created mic track'));
     _micTrack = track;
     if (gen != _generation) {
       await track.stop();
@@ -772,10 +775,16 @@ class VoiceController {
       track,
       publishOptions: const lk.AudioPublishOptions(red: false),
     );
+    // SardryAudioDiag: 一時的な診断ログ。
+    unawaited(logAndroidAudioDiag('join: published mic track'));
     _checkGen(gen);
     if (e2ee) await _applyOwnKeyIndex();
     await _audioControl.applyTransmit();
+    // SardryAudioDiag: 一時的な診断ログ。
+    unawaited(logAndroidAudioDiag('join: applied transmit'));
     await _micMeter.update();
+    // SardryAudioDiag: 一時的な診断ログ。
+    unawaited(logAndroidAudioDiag('join: updated mic meter'));
 
     // 6. メンバーシップ
     final membership = RtcMembershipManager(
