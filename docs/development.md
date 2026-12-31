@@ -181,13 +181,14 @@ flutter run -d linux -t integration_test/demo_main.dart
 
 ## CI ワークフロー
 
-GitHub Actions のワークフローは用途別に 3 つあります。
+GitHub Actions のワークフローは用途別に 4 つあります。
 
 | ワークフロー | トリガー | 内容 |
 | --- | --- | --- |
 | [`build-pr.yaml`](../.github/workflows/build-pr.yaml) | Pull Request・手動 | チェックと PR ビルド（成果物は `sardry-pr-*`）。GitHub Release は作りません。 |
 | [`build-nightly.yaml`](../.github/workflows/build-nightly.yaml) | `main` への push・手動 | チェックと Nightly ビルド（成果物は `sardry-nightly-*`）。`main` への push で `nightly` リリースを差し替えます。 |
-| [`build-release.yaml`](../.github/workflows/build-release.yaml) | 手動 | プレースホルダー（リリースビルドは未実装）。 |
+| [`bump-release.yaml`](../.github/workflows/bump-release.yaml) | 手動（バージョン名指定） | `pubspec.yaml` を更新する bump PR を作成し、`build-pr.yaml` を `workflow_dispatch` で起動します。 |
+| [`build-release.yaml`](../.github/workflows/build-release.yaml) | PR マージ後自動・`main` に対する手動実行 | チェックとリリースビルド（成果物は `sardry-release-*`）。`v<フルバージョン>` タグを作成し、GitHub Release を作成します。 |
 
 ### PR ビルド（build-pr.yaml）
 
@@ -208,6 +209,18 @@ GitHub Actions のワークフローは用途別に 3 つあります。
 - Artifact 名は Linux が `sardry-nightly-linux-x64` と `sardry-nightly-linux-arm64`、Android が `sardry-nightly-android`、Windows が `sardry-nightly-windows-x64` です。Linux の各 Artifact には `sardry-v<version>-linux-<arch>.tar.gz` と `sardry-nightly_<version>-1_<debarch>.deb` が入ります。`publish-nightly` は全 Artifact を `dist/` にまとめて `dist/*` をリリースに添付するため、`.deb` もそのまま公開されます。Android は `--flavor nightly --split-per-abi --target-platform android-arm64,android-x64` のリリースビルドで、ビルドする ABI は `arm64-v8a` と `x86_64` です。既存のリリース鍵で署名・検証します。APK は `sardry-v<version>-<abi>.apk`、Windows は `sardry-v<version>-windows-x64.zip` です。
 - `.deb` のインストール検証は PR ビルドの `verify-deb` で行います。
 
+### リリースビルド（bump-release.yaml / build-release.yaml）
+
+- 手動実行（`workflow_dispatch`）で `bump-release.yaml` に `MAJOR.MINOR.PATCH`（例: `1.0.0`、各数値は先頭 0 なし、`+N` は含めない）を指定すると、`main` の `pubspec.yaml` の `version: X.Y.Z+N` を読み、指定した `X.Y.Z` と build 番号 `N+1` からなるフルバージョン `X.Y.Z+(N+1)` を計算します。指定した `X.Y.Z` が現在より古ければ失敗しますが、同じ `X.Y.Z` は許可し build 番号だけ進めます。`main` 以外では実行できません。既存の `v<フルバージョン>` タグや `release/v<フルバージョン>` ブランチ、同じ head の open PR がある場合も失敗します。
+- `bump-release.yaml` は `release/v<フルバージョン>` ブランチを作成して `pubspec.yaml` の `version:` を更新コミットし、`main` 向けの PR を作成します。GitHub Actions の `GITHUB_TOKEN` が作成した PR では `pull_request` イベントが発火しないため、`gh workflow run build-pr.yaml --ref <branch>` で PR チェックを明示的に起動します。ブランチ保護の必須チェックを満たすかどうかはリポジトリの設定次第です。
+- `bump-release.yaml` が `GITHUB_TOKEN` で PR を作成するには、リポジトリの **Settings > Actions > General** で **Allow GitHub Actions to create and approve pull requests** を有効にしておく必要があります。PR 作成に失敗した場合は作成したブランチを削除します。同じブランチの open な PR が既にある場合は、PR 作成をスキップして PR チェックの起動だけを再試行します。
+- `build-release.yaml` は `main` 向けの PR がマージされたとき（merged かつ head ブランチが `release/v<フルバージョン>` と一致し、同一リポジトリの PR のみ）と、`main` に対する手動実行（`workflow_dispatch`、`main` の現在バージョンをリリースする用）で動きます。手動実行は `main` 以外では失敗します。
+- `validate` で対象コミット（PR の場合はマージコミット、手動実行の場合は `main` のコミット）の `pubspec.yaml` のバージョン形式とタグ未存在を確認し、`analyze-test` の後に Linux（x64 / arm64、`debian:bookworm`、tar.gz と `.deb`）・Android（`prod` フレーバー、リリース鍵で署名）・Windows（zip）をビルドします。各ビルドジョブは対象コミットを checkout し、`pubspec.yaml` の書き換えは行いません（PR で bump 済みの値をそのまま使います）。
+- `verify-deb` が PR ビルドと同様に Debian `bookworm` / `trixie` × `x64` / `arm64` で `.deb` をインストール検証します。
+- Artifact 名は Linux が `sardry-release-linux-x64` と `sardry-release-linux-arm64`（`sardry-v<version>-linux-<arch>.tar.gz` と `sardry_<version>-1_<debarch>.deb`）、Android が `sardry-release-android`（`sardry-v<version>-<abi>.apk`）、Windows が `sardry-release-windows-x64`（`sardry-v<version>-windows-x64.zip`）です。
+- すべて成功すると `publish-release` が成果物を `dist/` に集め、前回の `v*` タグからの変更（無ければ全コミット）を最大 50 件載せたリリースノートを作成し、タグがまだ無いことを再確認したうえで annotated tag `v<フルバージョン>` を作成・push し、`gh release create` で GitHub Release を作成します（プレリリースにはしません）。`gh release create` に失敗した場合は作成したタグを削除してロールバックします。
+- ビルドや検証が失敗した場合、`publish-release` は実行されないため、タグや GitHub Release は作られません。ワークフロー全体は `concurrency`（`group: release`）で直列化され、実行中のリリース処理はキャンセルされません。
+
 ### バージョンとビルド番号
 
 - コミット数をビルド番号として使うのは Nightly だけです。
@@ -215,7 +228,7 @@ GitHub Actions のワークフローは用途別に 3 つあります。
   - `build-number` は `git rev-list --count HEAD`
   - バージョン文字列は `YYYY.MM.DD+<コミット数>`
 - `prepare` ジョブが履歴をすべて取得して（`fetch-depth: 0`）日付とコミット数を 1 回だけ計算し、各ビルドジョブと `publish-nightly` で共有します。
-- PR ビルド（と将来のリリースビルド）はコミット数を数えず、`pubspec.yaml` のバージョンをそのまま使います。
+- PR ビルドはコミット数を数えず、`pubspec.yaml` のバージョンをそのまま使います。リリースビルドは `bump-release.yaml` が `pubspec.yaml` の `+N` を自動でインクリメントし、`build-release.yaml` はマージ済みの `pubspec.yaml` のバージョンをそのまま使います。コミット数を使うのは Nightly だけです。
 
 ### nightly リリースの差し替え
 
@@ -232,8 +245,8 @@ CI はビルド情報を `--dart-define` で埋め込みます。Nightly は `--
 | --- | --- |
 | `MV_BUILD_CHANNEL` | ビルドチャンネル（`nightly` / `debug` / `release`。未指定は開発ビルド） |
 | `MV_APP_NAME` | 表示名（`Sardry` / `Sardry Nightly` / `Sardry Debug`） |
-| `MV_BUILD_VERSION_NAME` | バージョン名（Nightly は `YYYY.MM.DD+<コミット数>`、PR ビルド／デバッグは `pubspec.yaml` の値） |
-| `MV_BUILD_NUMBER` | ビルド番号（Nightly のみ。main のコミット数） |
+| `MV_BUILD_VERSION_NAME` | バージョン名（Nightly は `YYYY.MM.DD+<コミット数>`、リリースビルドは `pubspec.yaml` のバージョン（bump 済み）、PR ビルド／デバッグは `pubspec.yaml` の値） |
+| `MV_BUILD_NUMBER` | ビルド番号（Nightly のみ。main のコミット数。リリースビルドは渡さない） |
 | `MV_BUILD_SHA` | ビルドしたコミットの SHA |
 | `MV_BUILD_REPO` | リポジトリ（`owner/name`） |
 

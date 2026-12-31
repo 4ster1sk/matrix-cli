@@ -1,15 +1,545 @@
 name: build-release
 
 on:
+  pull_request:
+    types: [closed]
+    branches: [main]
   workflow_dispatch:
+
+# リリースの公開処理が同時に走らないよう、ワークフロー全体を直列化する。
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  notice:
+  validate:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.pull_request.merged == true &&
+       startsWith(github.event.pull_request.head.ref, 'release/') &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      tag: ${{ steps.check.outputs.tag }}
+      sha: ${{ steps.check.outputs.sha }}
     steps:
-      - name: リリースビルドは未実装
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.sha || github.event.pull_request.merge_commit_sha }}
+      - name: バージョンと対象を検証
+        id: check
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GIT_REF: ${{ github.ref }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPOSITORY: ${{ github.repository }}
         run: |
-          echo "::notice::リリースビルドはまだ実装されていません。"
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$GIT_REF" != "refs/heads/main" ]; then
+              echo "::error::build-release の手動実行は main ブランチでのみ行えます（現在: $GIT_REF）。"
+              exit 1
+            fi
+          else
+            if [ "$PR_MERGED" != "true" ]; then
+              echo "::error::マージされていない PR ではリリースできません。"
+              exit 1
+            fi
+            if [ "$PR_HEAD_REPO" != "$REPOSITORY" ]; then
+              echo "::error::同一リポジトリ内の PR のみリリースできます（head repo: $PR_HEAD_REPO）。"
+              exit 1
+            fi
+          fi
+          version="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          if ! printf '%s' "$version" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\+([1-9][0-9]*)$'; then
+            echo "::error::pubspec.yaml のバージョンが MAJOR.MINOR.PATCH+BUILD 形式ではありません: $version"
+            exit 1
+          fi
+          if [ "$EVENT_NAME" != "workflow_dispatch" ] && [ "$PR_HEAD_REF" != "release/v${version}" ]; then
+            echo "::error::head ブランチ（${PR_HEAD_REF}）が release/v${version} と一致しません。"
+            exit 1
+          fi
+          tag="v${version}"
+          if git ls-remote --tags origin "refs/tags/$tag" | grep -q .; then
+            echo "::error::タグ $tag は既にリモートに存在します。"
+            exit 1
+          fi
+          if ! python3 - "$version" <<'PY'
+          import re
+          import subprocess
+          import sys
+
+          pattern = re.compile(
+              r'^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\+([1-9][0-9]*)$'
+          )
+          match = pattern.fullmatch(f'v{sys.argv[1]}')
+          if match is None:
+              sys.exit(1)
+          current = tuple(int(part) for part in match.groups())
+          tags = subprocess.check_output(
+              ['git', 'tag', '--list', 'v*'], text=True
+          ).splitlines()
+          latest = None
+          for tag in tags:
+              tag_match = pattern.fullmatch(tag)
+              if tag_match is None:
+                  continue
+              value = tuple(int(part) for part in tag_match.groups())
+              if latest is None or value > latest[0]:
+                  latest = (value, tag)
+          if latest is not None and current < latest[0]:
+              print(
+                  f'::error::pubspec.yaml のバージョン {sys.argv[1]} は既存の最新タグ {latest[1]} より古いためリリースできません。',
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+          PY
+          then
+            exit 1
+          fi
+          sha="$(git rev-parse HEAD)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "リリース対象: $version（タグ: $tag、コミット: $sha）"
+
+  analyze-test:
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Linux の依存パッケージを導入
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev \
+            libsecret-1-dev libjsoncpp-dev libayatana-appindicator3-dev libnotify-dev \
+            libpulse-dev libkeybinder-3.0-dev libsqlite3-dev liblzma-dev xvfb
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter pub get
+      - name: Native Assets のフック実行結果をキャッシュ
+        uses: actions/cache@v4
+        with:
+          path: .dart_tool/hooks_runner
+          key: hooks-runner-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pubspec.lock', '.fvmrc') }}
+      - name: 整形を確認
+        run: git ls-files -z -- '*.dart' | xargs -0 -r dart format --output=none --set-exit-if-changed
+      - run: flutter analyze
+      - run: flutter test -j "$(nproc)"
+      - name: 統合テスト（xvfb）
+        run: xvfb-run -a flutter test integration_test -d linux
+
+  build-linux:
+    needs: [validate, analyze-test]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            bundle: build/linux/x64/release/bundle
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            bundle: build/linux/arm64/release/bundle
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm
+    env:
+      SARDRY_CHANNEL: release
+      VERSION: ${{ needs.validate.outputs.version }}
+      MV_BUILD_VERSION_NAME: ${{ needs.validate.outputs.version }}
+    steps:
+      - name: ビルドに必要なパッケージを導入
+        shell: bash
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y git curl ca-certificates jq xz-utils unzip build-essential dpkg-dev \
+            clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev \
+            libjsoncpp-dev libayatana-appindicator3-dev libnotify-dev libpulse-dev \
+            libkeybinder-3.0-dev libsqlite3-dev liblzma-dev
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: subosito/flutter-action@v2
+        if: matrix.arch == 'x64'
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - name: Flutter のバージョンを読む
+        id: flutter-version
+        if: matrix.arch == 'arm64'
+        shell: bash
+        run: |
+          version="$(sed -n 's/.*"flutter"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' .fvmrc)"
+          if [ -z "$version" ]; then
+            echo "::error::.fvmrc から Flutter のバージョンを読めませんでした。"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: arm64 向け Flutter SDK をキャッシュ
+        if: matrix.arch == 'arm64'
+        uses: actions/cache@v4
+        with:
+          path: /opt/flutter-sdk
+          key: flutter-sdk-${{ runner.arch }}-${{ steps.flutter-version.outputs.version }}
+      - name: arm64 向け Flutter SDK を準備
+        if: matrix.arch == 'arm64'
+        shell: bash
+        env:
+          FLUTTER_VERSION: ${{ steps.flutter-version.outputs.version }}
+        run: |
+          mkdir -p "$HOME"
+          if [ ! -x /opt/flutter-sdk/bin/flutter ]; then
+            rm -rf /opt/flutter-sdk
+            git clone --depth 1 --branch "$FLUTTER_VERSION" \
+              https://github.com/flutter/flutter.git /opt/flutter-sdk
+          fi
+          git config --global --add safe.directory /opt/flutter-sdk
+          export PATH="/opt/flutter-sdk/bin:$PATH"
+          export FLUTTER_SUPPRESS_ANALYTICS=true
+          /opt/flutter-sdk/bin/flutter --version
+          /opt/flutter-sdk/bin/flutter precache --linux
+          echo "/opt/flutter-sdk/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=/opt/flutter-sdk" >> "$GITHUB_ENV"
+      - name: Flutter SDK を git の safe.directory に登録
+        shell: bash
+        run: |
+          mkdir -p "$HOME"
+          if [ -z "${FLUTTER_ROOT:-}" ]; then
+            echo "::error::FLUTTER_ROOT が設定されていません。"
+            exit 1
+          fi
+          git config --global --add safe.directory "$FLUTTER_ROOT"
+      - name: Linux のアプリをビルド
+        shell: bash
+        run: |
+          flutter build linux --release \
+            --dart-define=MV_BUILD_CHANNEL=release \
+            --dart-define=MV_APP_NAME=Sardry \
+            "--dart-define=MV_BUILD_VERSION_NAME=${MV_BUILD_VERSION_NAME}" \
+            "--dart-define=MV_BUILD_SHA=${{ needs.validate.outputs.sha }}" \
+            "--dart-define=MV_BUILD_REPO=${{ github.repository }}"
+      - name: ライセンス文書を同梱して tar.gz を作成
+        shell: bash
+        run: |
+          cp LICENSE NOTICE "${{ matrix.bundle }}/"
+          mkdir -p "${{ matrix.bundle }}/LICENSES"
+          cp LICENSES/Apache-2.0.txt "${{ matrix.bundle }}/LICENSES/Apache-2.0.txt"
+          tar -C "${{ matrix.bundle }}" -czf \
+            "sardry-v${VERSION}-linux-${{ matrix.arch }}.tar.gz" .
+      - name: .deb を作成
+        shell: bash
+        run: |
+          linux/packaging/build-deb.sh \
+            --channel release \
+            --version "$VERSION" \
+            --bundle "${{ matrix.bundle }}" \
+            --output .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sardry-release-linux-${{ matrix.arch }}
+          path: |
+            sardry-v${{ env.VERSION }}-linux-${{ matrix.arch }}.tar.gz
+            sardry_*.deb
+
+  verify-deb:
+    needs: [validate, build-linux]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - debian: bookworm
+            arch: x64
+            runner: ubuntu-24.04
+          - debian: bookworm
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - debian: trixie
+            arch: x64
+            runner: ubuntu-24.04
+          - debian: trixie
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    container: debian:${{ matrix.debian }}
+    steps:
+      - name: 検証用パッケージを導入
+        shell: bash
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates desktop-file-utils
+      - uses: actions/download-artifact@v4
+        with:
+          name: sardry-release-linux-${{ matrix.arch }}
+          path: pkg
+      - name: .deb をインストール
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ./pkg/sardry_*.deb
+      - name: インストール結果を検証
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -L /usr/bin/sardry
+          test "$(readlink /usr/bin/sardry)" = "../lib/sardry/sardry"
+          test -x /usr/lib/sardry/sardry
+          test -f /usr/share/icons/hicolor/256x256/apps/com.tomadoi.app.sardry.png
+          test -f /usr/share/applications/com.tomadoi.app.sardry.desktop
+          test -f /usr/share/doc/sardry/copyright
+          grep -q '/usr/share/common-licenses/AGPL-3' /usr/share/doc/sardry/copyright
+          test -f /usr/share/doc/sardry/NOTICE
+          test -f /usr/share/doc/sardry/Apache-2.0.txt
+          grep -q 'matrix-js-sdk' /usr/share/doc/sardry/NOTICE
+          grep -q 'Apache License' /usr/share/doc/sardry/Apache-2.0.txt
+          grep -qx 'Name=Sardry' /usr/share/applications/com.tomadoi.app.sardry.desktop
+          grep -qx 'Exec=/usr/bin/sardry' /usr/share/applications/com.tomadoi.app.sardry.desktop
+          grep -qx 'Icon=com.tomadoi.app.sardry' /usr/share/applications/com.tomadoi.app.sardry.desktop
+          grep -qx 'StartupWMClass=com.tomadoi.app.sardry' /usr/share/applications/com.tomadoi.app.sardry.desktop
+          desktop-file-validate /usr/share/applications/com.tomadoi.app.sardry.desktop
+
+          check_ldd() {
+            local file="$1"
+            local output
+            if ! output="$(LD_LIBRARY_PATH=/usr/lib/sardry/lib ldd "$file" 2>&1)"; then
+              echo "::error::ldd に失敗しました: $file"
+              echo "$output"
+              exit 1
+            fi
+            if grep -q 'not found' <<<"$output"; then
+              echo "::error::未解決のライブラリがあります: $file"
+              echo "$output"
+              exit 1
+            fi
+          }
+
+          check_ldd /usr/lib/sardry/sardry
+          shopt -s nullglob
+          libs=(/usr/lib/sardry/lib/*.so*)
+          if [ "${#libs[@]}" -eq 0 ]; then
+            echo "::error::/usr/lib/sardry/lib に共有ライブラリがありません。"
+            exit 1
+          fi
+          for lib in "${libs[@]}"; do
+            check_ldd "$lib"
+          done
+
+  build-android:
+    needs: [validate, analyze-test]
+    runs-on: ubuntu-24.04
+    env:
+      SARDRY_CHANNEL: release
+      VERSION: ${{ needs.validate.outputs.version }}
+      MV_BUILD_VERSION_NAME: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          # Maven Central のレート制限（429）を避けるため、Gradle の依存をキャッシュする
+          cache: gradle
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - name: Android SDK の API 37 を導入
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" > /dev/null
+      - name: Android リリース鍵を復号
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::$GITHUB_EVENT_NAME のビルドには ANDROID_KEYSTORE_BASE64 が必要です。"
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" \
+            | tr -d ' \t\r\n' \
+            | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          chmod 600 "$RUNNER_TEMP/release.keystore"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+      - name: APK をビルド
+        run: flutter build apk --release --flavor prod --split-per-abi --target-platform android-arm64,android-x64 --dart-define=MV_BUILD_CHANNEL=release --dart-define=MV_APP_NAME=Sardry --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_SHA=${{ needs.validate.outputs.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: APK ファイル名にバージョンを含める
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            base="$(basename "$apk")"
+            abi=""
+            case "$base" in
+              *-arm64-v8a-*) abi="-arm64-v8a" ;;
+              *-x86_64-*) abi="-x86_64" ;;
+            esac
+            mv "$apk" "build/app/outputs/flutter-apk/sardry-v${VERSION}${abi}.apk"
+          done
+          ls -l build/app/outputs/flutter-apk/*.apk
+      - name: APK の署名を検証
+        env:
+          ANDROID_CERT_SHA256: ${{ secrets.ANDROID_CERT_SHA256 }}
+        run: |
+          set -o pipefail
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner \
+            | grep -v -- '-rc' | sort -V | tail -n1 || true)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner が見つかりませんでした（ANDROID_HOME=$ANDROID_HOME）"
+            exit 1
+          fi
+          for apk in build/app/outputs/flutter-apk/*.apk; do
+            echo "=== $apk ==="
+            "$APKSIGNER" verify --print-certs "$apk"
+          done
+          if [ -n "$ANDROID_CERT_SHA256" ]; then
+            expected="$(printf '%s' "$ANDROID_CERT_SHA256" \
+              | tr -d '[:space:]:' \
+              | tr '[:upper:]' '[:lower:]' \
+              | sed 's/^sha256//')"
+            if ! printf '%s' "$expected" | grep -Eq '^[0-9a-f]{64}$'; then
+              echo "::error::ANDROID_CERT_SHA256 は 64 桁の SHA-256（16 進）で指定してください。"
+              exit 1
+            fi
+            for apk in build/app/outputs/flutter-apk/*.apk; do
+              actual="$("$APKSIGNER" verify --print-certs "$apk" \
+                | awk -F': ' '/Signer #1 certificate SHA-256 digest:/{print $2; exit}' \
+                | tr -d '[:space:]:' \
+                | tr '[:upper:]' '[:lower:]')"
+              if [ "$actual" != "$expected" ]; then
+                echo "::error::$(basename "$apk") の署名証明書 SHA-256 が想定と異なります（expected=$expected actual=$actual）"
+                exit 1
+              fi
+            done
+          fi
+      - name: リリース鍵を削除
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sardry-release-android
+          path: build/app/outputs/flutter-apk/*.apk
+
+  build-windows:
+    needs: [validate, analyze-test]
+    runs-on: windows-latest
+    env:
+      SARDRY_CHANNEL: release
+      VERSION: ${{ needs.validate.outputs.version }}
+      MV_BUILD_VERSION_NAME: ${{ needs.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter build windows --release --dart-define=MV_BUILD_CHANNEL=release --dart-define=MV_APP_NAME=Sardry --dart-define=MV_BUILD_VERSION_NAME=${{ env.MV_BUILD_VERSION_NAME }} --dart-define=MV_BUILD_SHA=${{ needs.validate.outputs.sha }} --dart-define=MV_BUILD_REPO=${{ github.repository }}
+      - name: ライセンス文書を同梱して zip を作成
+        shell: pwsh
+        run: |
+          $release = "build/windows/x64/runner/Release"
+          New-Item -ItemType Directory -Force -Path "$release/LICENSES" | Out-Null
+          Copy-Item -Path LICENSE, NOTICE -Destination $release
+          Copy-Item -Path LICENSES/Apache-2.0.txt -Destination "$release/LICENSES"
+          Compress-Archive -Path "$release/*" -DestinationPath "sardry-v${env:MV_BUILD_VERSION_NAME}-windows-x64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sardry-release-windows-x64
+          path: sardry-v${{ env.MV_BUILD_VERSION_NAME }}-windows-x64.zip
+
+  publish-release:
+    needs: [validate, build-linux, verify-deb, build-android, build-windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      TAG: ${{ needs.validate.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.validate.outputs.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: リリースノートを作成
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo "Sardry ${VERSION} のリリース版です。"
+            echo
+            prev="$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)"
+            if [ -n "$prev" ]; then
+              echo "## 前回のリリースからの変更"
+              echo
+              git log --no-merges -n 50 --format='- %s (%h)' "$prev..HEAD"
+            else
+              echo "## 変更"
+              echo
+              git log --no-merges -n 50 --format='- %s (%h)' HEAD
+            fi
+          } > notes.md
+          cat notes.md
+      - name: タグがまだ無いことを確認
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
+            echo "::error::タグ $TAG は既にリモートに存在します。"
+            exit 1
+          fi
+      - name: タグを作成して push
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$TAG" -m "Sardry ${VERSION}"
+          git push origin "$TAG"
+      - name: GitHub Release を作成
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ls -l dist
+          if ! gh release create "$TAG" dist/* \
+            --title "Sardry ${VERSION}" \
+            --notes-file notes.md; then
+            echo "::error::GitHub Release の作成に失敗したため、タグ $TAG を削除します。"
+            git push origin ":refs/tags/$TAG" || true
+            exit 1
+          fi

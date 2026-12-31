@@ -371,7 +371,7 @@ jobs:
             if [ -n "$PREVIOUS" ] && git merge-base --is-ancestor "$PREVIOUS" HEAD; then
               echo "## 前回の Nightly からの変更"
               echo
-              git log --no-merges --format='- %s (%h)' "$PREVIOUS..HEAD" | head -n 50
+              git log --no-merges -n 50 --format='- %s (%h)' "$PREVIOUS..HEAD"
             fi
           } > notes.md
           ls -l dist
