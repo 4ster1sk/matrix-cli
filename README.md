@@ -1,3 +1,5 @@
+[English](README_en.md) | 日本語
+
 # Sardry
 
 チャットと常設のボイスルームを備えた [Matrix](https://matrix.org) クライアントです。
@@ -7,8 +9,6 @@ Flutter で書かれ、Linux・Windows・Android で動きます。
 - **ボイスルーム**は MatrixRTC（MSC4143）と LiveKit で動き、Element Call / Element X / Element Web と同じ通話に入れます。
 - 通話に参加していなくても、各ボイスルームにいる人がサイドバーに表示されます。
 - 見た目は浮遊カードとライムグリーンを使ったダークテーマです。
-
-設計書: [docs/design/implementation_plan.md](docs/design/implementation_plan.md)
 
 ## 機能
 
