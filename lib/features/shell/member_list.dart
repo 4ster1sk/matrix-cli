@@ -1,4 +1,6 @@
-// 右カラム（メンバー一覧 / スレッド）と、ルーム情報ウィジェット。
+// 右カラム（メンバー一覧 / スレッド）。ルーム情報は room_info.dart に分離し再エクスポートする。
+
+import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,32 +16,12 @@ import '../chat/thread_panel.dart';
 import '../spaces/space_tree.dart';
 import '../voice/voice_models.dart';
 import '../voice/voice_providers.dart';
+import 'member_role.dart';
+import 'room_info.dart';
+import 'user_info_dialog.dart';
 
-/// ルーム ID からサーバー名を取り出す。
-///
-/// `split(':')` ではポート付きドメインや IPv6 リテラルが途中で切れてしまうため、
-/// SDK の [RoomId.domain] を使う（Issue #25）。
-/// Room v12 のドメインなしルーム ID（`!hash`）では空文字を返す。
-String roomServerName(String roomId) => RoomId(roomId).domain ?? '';
-
-/// ルーム情報に表示するサーバー名を解決する。
-///
-/// 1. Room v1〜v11 のルーム ID に含まれるドメイン
-/// 2. Room v12 等のドメインなしルーム ID では `m.room.create` の送信者ドメイン
-/// 3. それでも取れない場合は正規エイリアス（`m.room.canonical_alias`）のドメイン
-/// いずれも取得できない場合は空文字を返す。
-String resolveRoomServerName(Room room) {
-  final fromRoomId = roomServerName(room.id);
-  if (fromRoomId.isNotEmpty) return fromRoomId;
-
-  final fromCreator = room.getState(EventTypes.RoomCreate)?.senderId.domain;
-  if (fromCreator != null && fromCreator.isNotEmpty) return fromCreator;
-
-  final fromAlias = room.canonicalAlias.domain;
-  if (fromAlias != null && fromAlias.isNotEmpty) return fromAlias;
-
-  return '';
-}
+export 'member_role.dart';
+export 'room_info.dart';
 
 /// メンバーの一覧（サーバーから全員分を取得する）。
 final roomMembersProvider = FutureProvider.autoDispose
@@ -259,12 +241,6 @@ class _RightColumnState extends ConsumerState<RightColumn> {
   }
 }
 
-/// メンバー一覧でのロール区分。
-///
-/// チャット側の権限タグ（`powerTagOf`）と基準を揃え、
-/// Room v12+ の作成者（[PowerLevel.owner]）も [admin] にまとめる。
-enum MemberRoleGroup { admin, moderator, member }
-
 /// メンバー一覧で通話参加中表示を収集する対象ルームを返す。
 ///
 /// スペースを選択中なら、そのスペース直下と参加済み子スペース直下の
@@ -342,17 +318,6 @@ List<Room> voicePresenceScopeRooms(
   return result;
 }
 
-/// 権限レベルからメンバー一覧のロール区分を返す。
-MemberRoleGroup memberRoleGroupOf(PowerLevel powerLevel) {
-  if (powerLevel.level >= PowerLevel.defaultAdminLevel) {
-    return MemberRoleGroup.admin;
-  }
-  if (powerLevel.level >= PowerLevel.defaultModeratorLevel) {
-    return MemberRoleGroup.moderator;
-  }
-  return MemberRoleGroup.member;
-}
-
 class MemberList extends ConsumerWidget {
   const MemberList({super.key, required this.roomId});
   final String roomId;
@@ -418,48 +383,63 @@ class MemberList extends ConsumerWidget {
     Widget tile(User u) {
       final name = u.calcDisplayname();
       final call = inCall[u.id];
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Row(
-          children: [
-            MvAvatar(name: name, seed: u.id, mxc: u.avatarUrl, size: 32),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      final isSelf = u.id == client.userID;
+      final role = memberRoleGroupOf(powerLevelOf(u));
+      return Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: MvRadius.brMd,
+          hoverColor: colors.hover,
+          onTap: () => unawaited(
+            showUserInfoDialog(context, user: u, role: role, isSelf: isSelf),
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              child: Row(
                 children: [
-                  Text(
-                    u.id == client.userID ? l10n.shellSelf(name) : name,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.user,
-                  ),
-                  if (call != null)
-                    Row(
+                  MvAvatar(name: name, seed: u.id, mxc: u.avatarUrl, size: 32),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(
-                          Icons.volume_up,
-                          size: 11,
-                          color: colors.accentText,
+                        Text(
+                          isSelf ? l10n.shellSelf(name) : name,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.user,
                         ),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            muted.contains(u.id)
-                                ? l10n.shellInCallMuted(call)
-                                : l10n.shellInCall(call),
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              color: colors.accentText,
-                            ),
+                        if (call != null)
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.volume_up,
+                                size: 11,
+                                color: colors.accentText,
+                              ),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  muted.contains(u.id)
+                                      ? l10n.shellInCallMuted(call)
+                                      : l10n.shellInCall(call),
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    color: colors.accentText,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
                       ],
                     ),
+                  ),
                 ],
               ),
             ),
-          ],
+          ),
         ),
       );
     }
@@ -497,82 +477,4 @@ class MemberList extends ConsumerWidget {
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
     child: Text(t, style: context.appText.category),
   );
-}
-
-/// ルーム情報ウィジェット（暗号化・RTC SFU・サーバー）。
-class RoomInfoWidget extends ConsumerWidget {
-  const RoomInfoWidget({super.key, required this.roomId});
-  final String roomId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.appColors;
-    final text = context.appText;
-
-    final l10n = context.l10n;
-    final client = ref.watch(clientProvider);
-    ref.watch(syncTickProvider);
-    final room = client.getRoomById(RoomId(roomId));
-    if (room == null) return const SizedBox.shrink();
-    final resolvedServer = resolveRoomServerName(room);
-    final server = resolvedServer.isNotEmpty
-        ? resolvedServer
-        : l10n.shellServerUnknown;
-    final call = ref.watch(voiceCallStateProvider).value;
-    final inThis = call?.roomId == roomId && (call?.isActive ?? false);
-
-    Widget row(String k, String v) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        children: [
-          Text(k, style: text.dim),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              v,
-              maxLines: 1,
-              textAlign: TextAlign.right,
-              overflow: TextOverflow.ellipsis,
-              style: text.code,
-            ),
-          ),
-        ],
-      ),
-    );
-
-    return MvCard(
-      shadow: false,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            l10n.shellRoomInfo,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: colors.accentText,
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Divider(),
-          const SizedBox(height: 4),
-          row(
-            l10n.shellEncryption,
-            room.encrypted
-                ? l10n.shellEncryptionMegolm
-                : l10n.shellEncryptionNone,
-          ),
-          if (isVoiceRoom(room) || inThis)
-            row(
-              'RTC SFU',
-              inThis
-                  ? 'LiveKit${call!.e2ee ? '（E2EE）' : ''}'
-                  : 'LiveKit (MSC4143)',
-            ),
-          row(l10n.shellServer, server),
-        ],
-      ),
-    );
-  }
 }

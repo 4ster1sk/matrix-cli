@@ -1249,6 +1249,36 @@ abstract class AppLocalizations {
   /// **'メンバー — {count}'**
   String shellMembersSection(int count);
 
+  /// ユーザー情報ダイアログのタイトル
+  ///
+  /// In ja, this message translates to:
+  /// **'ユーザー情報'**
+  String get shellUserInfoTitle;
+
+  /// ユーザー情報ダイアログのロール見出し
+  ///
+  /// In ja, this message translates to:
+  /// **'ロール'**
+  String get shellUserInfoRole;
+
+  /// ユーザー情報ダイアログで管理者ロールを示すラベル
+  ///
+  /// In ja, this message translates to:
+  /// **'管理者'**
+  String get shellUserInfoRoleAdmin;
+
+  /// ユーザー情報ダイアログでモデレーターロールを示すラベル
+  ///
+  /// In ja, this message translates to:
+  /// **'モデレーター'**
+  String get shellUserInfoRoleModerator;
+
+  /// ユーザー情報ダイアログで一般メンバーロールを示すラベル
+  ///
+  /// In ja, this message translates to:
+  /// **'メンバー'**
+  String get shellUserInfoRoleMember;
+
   /// No description provided for @shellRoomInfo.
   ///
   /// In ja, this message translates to:

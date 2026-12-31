@@ -4,257 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
-// `SpaceChild` は SDK の公開 API から export されていないが、
-// `Room.spaceChildren` の要素型として組み立てる必要がある。
-// ignore: implementation_imports
-import 'package:matrix/src/utils/space_child.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/app/widgets/mv_avatar.dart';
-import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/shell/member_list.dart';
+import 'package:sardry/features/shell/user_info_dialog.dart';
 import 'package:sardry/features/voice/voice_models.dart';
-import 'package:sardry/features/voice/voice_providers.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _MockClient extends Mock implements Client {}
-
-class _MockRoom extends Mock implements Room {}
-
-class _MockUser extends Mock implements User {}
-
-class _MockStrippedStateEvent extends Mock implements StrippedStateEvent {}
-
-class _MockEvent extends Mock implements Event {}
-
-const _roomId = '!room:example.org';
-const _voiceRoomId = '!voice:example.org';
-
-SpaceChild _spaceChild(String roomId, {String? order}) {
-  final event = _MockStrippedStateEvent();
-  when(() => event.type).thenReturn(EventTypes.SpaceChild);
-  when(() => event.stateKey).thenReturn(roomId);
-  when(() => event.content).thenReturn({
-    'via': <String>['example.org'],
-    'order': ?order,
-  });
-  return SpaceChild.fromState(event);
-}
-
-_MockRoom _room({
-  String id = _roomId,
-  Map<String, PowerLevel> powerLevels = const {},
-  bool isSpace = false,
-  Membership membership = Membership.join,
-  String? displayName,
-  List<SpaceChild> spaceChildren = const [],
-  String canonicalAlias = '',
-  String? createSenderId,
-}) {
-  final room = _MockRoom();
-  when(() => room.id).thenReturn(RoomId(id));
-  when(() => room.isSpace).thenReturn(isSpace);
-  when(() => room.membership).thenReturn(membership);
-  when(() => room.spaceChildren).thenReturn(spaceChildren);
-  when(() => room.encrypted).thenReturn(true);
-  when(() => room.canonicalAlias).thenReturn(RoomAlias(canonicalAlias));
-  if (createSenderId != null) {
-    final createEvent = _MockEvent();
-    when(() => createEvent.senderId).thenReturn(UserId(createSenderId));
-    when(() => createEvent.content).thenReturn(const <String, Object?>{});
-    when(() => room.getState(EventTypes.RoomCreate)).thenReturn(createEvent);
-  } else {
-    when(() => room.getState(EventTypes.RoomCreate)).thenReturn(null);
-  }
-  when(() => room.getLocalizedDisplayname()).thenReturn(displayName ?? id);
-  when(() => room.getPowerLevelByUserId(any())).thenAnswer((invocation) {
-    final userId = invocation.positionalArguments.first as UserId;
-    return powerLevels[userId.toString()] ?? PowerLevel.user;
-  });
-  return room;
-}
-
-_MockUser _user(String id, String displayName) {
-  final user = _MockUser();
-  when(() => user.id).thenReturn(UserId(id));
-  when(() => user.calcDisplayname()).thenReturn(displayName);
-  when(() => user.avatarUrl).thenReturn(null);
-  return user;
-}
-
-_MockClient _mockClient({
-  String? userId,
-  List<Room> rooms = const <Room>[],
-  Map<String, Room> roomById = const {},
-}) {
-  final client = _MockClient();
-  when(() => client.userID).thenReturn(userId == null ? null : UserId(userId));
-  when(() => client.rooms).thenReturn(rooms);
-  when(() => client.getRoomById(any())).thenAnswer((invocation) {
-    final id = invocation.positionalArguments.first as RoomId;
-    return roomById[id];
-  });
-  return client;
-}
-
-_MockClient _client(
-  Room? room, {
-  String? userId,
-  List<Room> rooms = const <Room>[],
-}) {
-  return _mockClient(userId: userId, rooms: rooms, roomById: {_roomId: ?room});
-}
-
-Future<ProviderContainer> _pumpRoomInfo(
-  WidgetTester tester, {
-  required Room room,
-}) async {
-  final targetRoomId = room.id;
-  final container = ProviderContainer(
-    overrides: [
-      clientProvider.overrideWithValue(
-        _mockClient(roomById: {targetRoomId: room}),
-      ),
-      syncTickProvider.overrideWithValue(const AsyncData(0)),
-      voiceCallStateProvider.overrideWith(
-        (ref) => Stream.value(
-          VoiceCallState(
-            roomId: targetRoomId,
-            status: VoiceConnectionStatus.connected,
-            e2ee: true,
-          ),
-        ),
-      ),
-    ],
-  );
-  addTearDown(container.dispose);
-
-  tester.view.physicalSize = const Size(800, 600);
-  tester.view.devicePixelRatio = 1.0;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-
-  await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildAppTheme(AppBuiltinThemes.green.dark),
-        locale: const Locale('ja'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: 240,
-              child: RoomInfoWidget(roomId: targetRoomId),
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-  return container;
-}
-
-Future<void> _pumpRightColumn(
-  WidgetTester tester, {
-  required Room room,
-  required Size size,
-}) async {
-  final container = ProviderContainer(
-    overrides: [
-      clientProvider.overrideWithValue(_client(room)),
-      syncTickProvider.overrideWithValue(const AsyncData(0)),
-      roomMembersProvider(_roomId).overrideWith((ref) async => const <User>[]),
-      voiceCallStateProvider.overrideWith(
-        (ref) => Stream.value(const VoiceCallState()),
-      ),
-    ],
-  );
-  addTearDown(container.dispose);
-
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1.0;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-
-  await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildAppTheme(AppBuiltinThemes.green.dark),
-        locale: const Locale('ja'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(
-          body: Center(child: RightColumn(roomId: _roomId)),
-        ),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-}
-
-Future<ProviderContainer> _pumpMemberList(
-  WidgetTester tester, {
-  required Room? room,
-  required List<User> users,
-  String? selfUserId,
-  String? spaceId,
-  List<Room> rooms = const <Room>[],
-  Map<String, List<VoiceParticipant>> voiceParticipants = const {},
-  AppPalette? palette,
-}) async {
-  final roomById = <String, Room>{
-    for (final r in [?room, ...rooms]) r.id: r,
-  };
-  final participants = <String, List<VoiceParticipant>>{
-    _roomId: const <VoiceParticipant>[],
-    for (final r in rooms) r.id: const <VoiceParticipant>[],
-    ...voiceParticipants,
-  };
-  final container = ProviderContainer(
-    overrides: [
-      clientProvider.overrideWithValue(
-        _mockClient(userId: selfUserId, rooms: rooms, roomById: roomById),
-      ),
-      syncTickProvider.overrideWithValue(const AsyncData(0)),
-      roomMembersProvider(_roomId).overrideWith((ref) async => users),
-      for (final entry in participants.entries)
-        roomVoiceParticipantsProvider(entry.key)
-            .overrideWith((ref) => Stream.value(entry.value)),
-    ],
-  );
-  addTearDown(container.dispose);
-  if (spaceId != null) {
-    container.read(navProvider.notifier).selectSpace(spaceId);
-  }
-
-  tester.view.physicalSize = const Size(400, 800);
-  tester.view.devicePixelRatio = 1.0;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-
-  await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: MaterialApp(
-        theme: buildAppTheme(palette ?? AppBuiltinThemes.green.dark),
-        locale: const Locale('ja'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: const Scaffold(
-          body: SizedBox(width: 240, child: MemberList(roomId: _roomId)),
-        ),
-      ),
-    ),
-  );
-  await tester.pumpAndSettle();
-  return container;
-}
+import 'member_list_test_support.dart';
 
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
@@ -286,17 +46,194 @@ void main() {
     });
   });
 
+  group('memberRoleLabel', () {
+    test('ロール区分に対応するローカライズ済みラベルを返す', () {
+      expect(
+        memberRoleLabel(l10n, MemberRoleGroup.admin),
+        l10n.shellUserInfoRoleAdmin,
+      );
+      expect(
+        memberRoleLabel(l10n, MemberRoleGroup.moderator),
+        l10n.shellUserInfoRoleModerator,
+      );
+      expect(
+        memberRoleLabel(l10n, MemberRoleGroup.member),
+        l10n.shellUserInfoRoleMember,
+      );
+    });
+  });
+
+  group('UserInfoDialog', () {
+    testWidgets('メンバー行をタップすると基本情報とロールを表示し、閉じるボタンで閉じる', (tester) async {
+      final users = <User>[mockUser('@bob:example.org', 'Bob')];
+      final room = mockRoom(
+        powerLevels: {'@bob:example.org': PowerLevel.admin},
+      );
+
+      await pumpMemberList(tester, room: room, users: users);
+
+      expect(find.byType(UserInfoDialog), findsNothing);
+
+      final row = find.ancestor(
+        of: find.text('Bob'),
+        matching: find.byType(InkWell),
+      );
+      expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UserInfoDialog), findsOneWidget);
+      final dialog = find.byType(UserInfoDialog);
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.text(l10n.shellUserInfoTitle),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('Bob')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('@bob:example.org')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.text(l10n.shellUserInfoRole),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.text(l10n.shellUserInfoRoleAdmin),
+        ),
+        findsOneWidget,
+      );
+
+      final avatar = tester.widget<MvAvatar>(
+        find.descendant(of: dialog, matching: find.byType(MvAvatar)),
+      );
+      expect(avatar.size, 64);
+
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.commonClose)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UserInfoDialog), findsNothing);
+    });
+
+    testWidgets('自分の行をタップすると表示名に自分表記が付く', (tester) async {
+      final users = <User>[
+        mockUser('@me:example.org', 'Alice'),
+        mockUser('@mod:example.org', 'ModUser'),
+      ];
+      final room = mockRoom(
+        powerLevels: {
+          '@me:example.org': PowerLevel.user,
+          '@mod:example.org': PowerLevel.moderator,
+        },
+      );
+
+      await pumpMemberList(
+        tester,
+        room: room,
+        users: users,
+        selfUserId: '@me:example.org',
+      );
+
+      await tester.tap(find.text(l10n.shellSelf('Alice')));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(UserInfoDialog);
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.text(l10n.shellSelf('Alice')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.text(l10n.shellUserInfoRoleMember),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: dialog, matching: find.text('@me:example.org')),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.commonClose)),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('ModUser'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(UserInfoDialog),
+          matching: find.text(l10n.shellUserInfoRoleModerator),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(UserInfoDialog),
+          matching: find.text(l10n.commonClose),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UserInfoDialog), findsNothing);
+    });
+
+    testWidgets('ルームが見つからない場合はロールをメンバーとして表示する', (tester) async {
+      final users = <User>[mockUser('@bob:example.org', 'Bob')];
+
+      await pumpMemberList(tester, room: null, users: users);
+
+      await tester.tap(find.text('Bob'));
+      await tester.pumpAndSettle();
+
+      final dialog = find.byType(UserInfoDialog);
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.text(l10n.shellUserInfoRoleMember),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.commonClose)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UserInfoDialog), findsNothing);
+    });
+  });
+
   group('MemberList', () {
     testWidgets('ロールごとのセクションに分けて権限降順・表示名昇順で表示する', (tester) async {
       final users = <User>[
-        _user('@member_b:example.org', 'Beta'),
-        _user('@member_a:example.org', 'alpha'),
-        _user('@mod_low:example.org', 'ModLow'),
-        _user('@mod_high:example.org', 'ModHigh'),
-        _user('@admin:example.org', 'AdminUser'),
-        _user('@owner:example.org', 'OwnerUser'),
+        mockUser('@member_b:example.org', 'Beta'),
+        mockUser('@member_a:example.org', 'alpha'),
+        mockUser('@mod_low:example.org', 'ModLow'),
+        mockUser('@mod_high:example.org', 'ModHigh'),
+        mockUser('@admin:example.org', 'AdminUser'),
+        mockUser('@owner:example.org', 'OwnerUser'),
       ];
-      final room = _room(
+      final room = mockRoom(
         powerLevels: {
           '@owner:example.org': PowerLevel.owner,
           '@admin:example.org': PowerLevel.admin,
@@ -307,7 +244,7 @@ void main() {
         },
       );
 
-      await _pumpMemberList(tester, room: room, users: users);
+      await pumpMemberList(tester, room: room, users: users);
 
       expect(find.text(l10n.shellAdminsSection(2)), findsOneWidget);
       expect(find.text(l10n.shellModeratorsSection(2)), findsOneWidget);
@@ -339,17 +276,17 @@ void main() {
 
     testWidgets('該当者が 0 人のロールセクションは表示しない', (tester) async {
       final users = <User>[
-        _user('@admin:example.org', 'AdminUser'),
-        _user('@member:example.org', 'MemberUser'),
+        mockUser('@admin:example.org', 'AdminUser'),
+        mockUser('@member:example.org', 'MemberUser'),
       ];
-      final room = _room(
+      final room = mockRoom(
         powerLevels: {
           '@admin:example.org': PowerLevel.admin,
           '@member:example.org': PowerLevel.user,
         },
       );
 
-      await _pumpMemberList(tester, room: room, users: users);
+      await pumpMemberList(tester, room: room, users: users);
 
       expect(find.text(l10n.shellAdminsSection(1)), findsOneWidget);
       expect(find.text(l10n.shellModeratorsSection(0)), findsNothing);
@@ -358,25 +295,25 @@ void main() {
 
     testWidgets('オンラインドットやグレーアウトを付けず、自分表記と通話参加中表示を維持する', (tester) async {
       const spaceId = '!space:example.org';
-      final voiceRoom = _room(id: _voiceRoomId, displayName: '雑談ボイス');
-      final space = _room(
+      final voiceRoom = mockRoom(id: kVoiceRoomId, displayName: '雑談ボイス');
+      final space = mockRoom(
         id: spaceId,
         isSpace: true,
-        spaceChildren: [_spaceChild(_roomId), _spaceChild(_voiceRoomId)],
+        spaceChildren: [spaceChild(kRoomId), spaceChild(kVoiceRoomId)],
       );
 
       final users = <User>[
-        _user('@me:example.org', 'Alice'),
-        _user('@bob:example.org', 'Bob'),
+        mockUser('@me:example.org', 'Alice'),
+        mockUser('@bob:example.org', 'Bob'),
       ];
-      final room = _room(
+      final room = mockRoom(
         powerLevels: {
           '@me:example.org': PowerLevel.admin,
           '@bob:example.org': PowerLevel.user,
         },
       );
 
-      await _pumpMemberList(
+      await pumpMemberList(
         tester,
         room: room,
         users: users,
@@ -384,7 +321,7 @@ void main() {
         spaceId: spaceId,
         rooms: [space, voiceRoom],
         voiceParticipants: {
-          _voiceRoomId: const [
+          kVoiceRoomId: const [
             VoiceParticipant(
               userId: '@me:example.org',
               deviceId: 'DEV_ALICE',
@@ -416,11 +353,11 @@ void main() {
 
     testWidgets('ルームが見つからない場合でもクラッシュせず全員をメンバーとして表示する', (tester) async {
       final users = <User>[
-        _user('@member_b:example.org', 'Beta'),
-        _user('@member_a:example.org', 'alpha'),
+        mockUser('@member_b:example.org', 'Beta'),
+        mockUser('@member_a:example.org', 'alpha'),
       ];
 
-      await _pumpMemberList(tester, room: null, users: users);
+      await pumpMemberList(tester, room: null, users: users);
 
       expect(tester.takeException(), isNull);
       expect(find.text(l10n.shellAdminsSection(2)), findsNothing);
@@ -433,7 +370,7 @@ void main() {
     });
 
     testWidgets('メンバーが 0 人のときはセクション見出しを表示しない', (tester) async {
-      await _pumpMemberList(tester, room: _room(), users: const <User>[]);
+      await pumpMemberList(tester, room: mockRoom(), users: const <User>[]);
 
       expect(tester.takeException(), isNull);
       expect(find.text(l10n.shellAdminsSection(0)), findsNothing);
@@ -443,11 +380,11 @@ void main() {
 
     testWidgets('同一権限・同一表示名はユーザー ID 昇順で並べる', (tester) async {
       final users = <User>[
-        _user('@b:example.org', 'SameName'),
-        _user('@a:example.org', 'SameName'),
+        mockUser('@b:example.org', 'SameName'),
+        mockUser('@a:example.org', 'SameName'),
       ];
 
-      await _pumpMemberList(tester, room: _room(), users: users);
+      await pumpMemberList(tester, room: mockRoom(), users: users);
 
       final seeds = tester
           .widgetList<MvAvatar>(find.byType(MvAvatar))
@@ -458,11 +395,11 @@ void main() {
 
     testWidgets('大文字小文字だけが異なる同名もユーザー ID 昇順で並べる', (tester) async {
       final users = <User>[
-        _user('@b:example.org', 'alice'),
-        _user('@a:example.org', 'ALICE'),
+        mockUser('@b:example.org', 'alice'),
+        mockUser('@a:example.org', 'ALICE'),
       ];
 
-      await _pumpMemberList(tester, room: _room(), users: users);
+      await pumpMemberList(tester, room: mockRoom(), users: users);
 
       final seeds = tester
           .widgetList<MvAvatar>(find.byType(MvAvatar))
@@ -477,17 +414,17 @@ void main() {
     ]) {
       testWidgets('$labelで見出しとユーザー名にテーマの文字色トークンを使う', (tester) async {
         final users = <User>[
-          _user('@admin:example.org', 'AdminUser'),
-          _user('@member:example.org', 'Alice'),
+          mockUser('@admin:example.org', 'AdminUser'),
+          mockUser('@member:example.org', 'Alice'),
         ];
-        final room = _room(
+        final room = mockRoom(
           powerLevels: {
             '@admin:example.org': PowerLevel.admin,
             '@member:example.org': PowerLevel.user,
           },
         );
 
-        await _pumpMemberList(
+        await pumpMemberList(
           tester,
           room: room,
           users: users,
@@ -514,29 +451,29 @@ void main() {
       const directVoiceId = '!direct-voice:example.org';
       const childVoiceId = '!child-voice:example.org';
 
-      final space = _room(
+      final space = mockRoom(
         id: spaceId,
         isSpace: true,
         spaceChildren: [
-          _spaceChild(_roomId),
-          _spaceChild(categoryId),
-          _spaceChild(directVoiceId),
+          spaceChild(kRoomId),
+          spaceChild(categoryId),
+          spaceChild(directVoiceId),
         ],
       );
-      final category = _room(
+      final category = mockRoom(
         id: categoryId,
         isSpace: true,
-        spaceChildren: [_spaceChild(childVoiceId)],
+        spaceChildren: [spaceChild(childVoiceId)],
       );
-      final directVoice = _room(id: directVoiceId, displayName: '直下ボイス');
-      final childVoice = _room(id: childVoiceId, displayName: '子スペースボイス');
+      final directVoice = mockRoom(id: directVoiceId, displayName: '直下ボイス');
+      final childVoice = mockRoom(id: childVoiceId, displayName: '子スペースボイス');
       final users = <User>[
-        _user('@bob:example.org', 'Bob'),
-        _user('@carol:example.org', 'Carol'),
+        mockUser('@bob:example.org', 'Bob'),
+        mockUser('@carol:example.org', 'Carol'),
       ];
-      final room = _room();
+      final room = mockRoom();
 
-      await _pumpMemberList(
+      await pumpMemberList(
         tester,
         room: room,
         users: users,
@@ -570,21 +507,21 @@ void main() {
       const otherSpaceId = '!space-b:example.org';
       const otherVoiceId = '!other-voice:example.org';
 
-      final space = _room(
+      final space = mockRoom(
         id: spaceId,
         isSpace: true,
-        spaceChildren: [_spaceChild(_roomId)],
+        spaceChildren: [spaceChild(kRoomId)],
       );
-      final otherSpace = _room(
+      final otherSpace = mockRoom(
         id: otherSpaceId,
         isSpace: true,
-        spaceChildren: [_spaceChild(otherVoiceId)],
+        spaceChildren: [spaceChild(otherVoiceId)],
       );
-      final otherVoice = _room(id: otherVoiceId, displayName: '別スペースボイス');
-      final users = <User>[_user('@bob:example.org', 'Bob')];
-      final room = _room();
+      final otherVoice = mockRoom(id: otherVoiceId, displayName: '別スペースボイス');
+      final users = <User>[mockUser('@bob:example.org', 'Bob')];
+      final room = mockRoom();
 
-      await _pumpMemberList(
+      await pumpMemberList(
         tester,
         room: room,
         users: users,
@@ -609,25 +546,25 @@ void main() {
       const otherSpaceId = '!space-a:example.org';
       const otherVoiceId = '!other-voice:example.org';
 
-      final room = _room(displayName: '現在のルーム');
-      final otherSpace = _room(
+      final room = mockRoom(displayName: '現在のルーム');
+      final otherSpace = mockRoom(
         id: otherSpaceId,
         isSpace: true,
-        spaceChildren: [_spaceChild(otherVoiceId)],
+        spaceChildren: [spaceChild(otherVoiceId)],
       );
-      final otherVoice = _room(id: otherVoiceId, displayName: '他スペースボイス');
+      final otherVoice = mockRoom(id: otherVoiceId, displayName: '他スペースボイス');
       final users = <User>[
-        _user('@alice:example.org', 'Alice'),
-        _user('@bob:example.org', 'Bob'),
+        mockUser('@alice:example.org', 'Alice'),
+        mockUser('@bob:example.org', 'Bob'),
       ];
 
-      await _pumpMemberList(
+      await pumpMemberList(
         tester,
         room: room,
         users: users,
         rooms: [otherSpace, otherVoice],
         voiceParticipants: {
-          _roomId: const [
+          kRoomId: const [
             VoiceParticipant(
               userId: '@alice:example.org',
               deviceId: 'DEV_ALICE',
@@ -653,35 +590,35 @@ void main() {
       const unjoinedCategoryId = '!unjoined-category:example.org';
       const spaceVoiceId = '!space-voice:example.org';
 
-      final room = _room(displayName: '現在のルーム');
-      final space = _room(
+      final room = mockRoom(displayName: '現在のルーム');
+      final space = mockRoom(
         id: spaceId,
         isSpace: true,
         spaceChildren: [
-          _spaceChild(unjoinedCategoryId),
-          _spaceChild(spaceVoiceId),
+          spaceChild(unjoinedCategoryId),
+          spaceChild(spaceVoiceId),
         ],
       );
-      final unjoinedCategory = _room(
+      final unjoinedCategory = mockRoom(
         id: unjoinedCategoryId,
         isSpace: true,
         membership: Membership.leave,
-        spaceChildren: [_spaceChild(_roomId)],
+        spaceChildren: [spaceChild(kRoomId)],
       );
-      final spaceVoice = _room(id: spaceVoiceId, displayName: '選択スペースボイス');
+      final spaceVoice = mockRoom(id: spaceVoiceId, displayName: '選択スペースボイス');
       final users = <User>[
-        _user('@alice:example.org', 'Alice'),
-        _user('@bob:example.org', 'Bob'),
+        mockUser('@alice:example.org', 'Alice'),
+        mockUser('@bob:example.org', 'Bob'),
       ];
 
-      await _pumpMemberList(
+      await pumpMemberList(
         tester,
         room: room,
         users: users,
         spaceId: spaceId,
         rooms: [space, unjoinedCategory, spaceVoice],
         voiceParticipants: {
-          _roomId: const [
+          kRoomId: const [
             VoiceParticipant(
               userId: '@alice:example.org',
               deviceId: 'DEV_ALICE',
@@ -708,25 +645,25 @@ void main() {
       const voiceAId = '!voice-a:example.org';
       const voiceBId = '!voice-b:example.org';
 
-      final room = _room(displayName: '現在のルーム');
-      final spaceA = _room(
+      final room = mockRoom(displayName: '現在のルーム');
+      final spaceA = mockRoom(
         id: spaceAId,
         isSpace: true,
-        spaceChildren: [_spaceChild(_roomId), _spaceChild(voiceAId)],
+        spaceChildren: [spaceChild(kRoomId), spaceChild(voiceAId)],
       );
-      final spaceB = _room(
+      final spaceB = mockRoom(
         id: spaceBId,
         isSpace: true,
-        spaceChildren: [_spaceChild(_roomId), _spaceChild(voiceBId)],
+        spaceChildren: [spaceChild(kRoomId), spaceChild(voiceBId)],
       );
-      final voiceA = _room(id: voiceAId, displayName: 'スペースAボイス');
-      final voiceB = _room(id: voiceBId, displayName: 'スペースBボイス');
+      final voiceA = mockRoom(id: voiceAId, displayName: 'スペースAボイス');
+      final voiceB = mockRoom(id: voiceBId, displayName: 'スペースBボイス');
       final users = <User>[
-        _user('@alice:example.org', 'Alice'),
-        _user('@bob:example.org', 'Bob'),
+        mockUser('@alice:example.org', 'Alice'),
+        mockUser('@bob:example.org', 'Bob'),
       ];
 
-      final container = await _pumpMemberList(
+      final container = await pumpMemberList(
         tester,
         room: room,
         users: users,
@@ -785,7 +722,7 @@ void main() {
 
   group('resolveRoomServerName', () {
     test('Room v1〜v11 ではルーム ID のドメインを最優先する', () {
-      final room = _room(
+      final room = mockRoom(
         id: '!room:origin.example',
         createSenderId: '@alice:creator.example',
         canonicalAlias: '#general:alias.example',
@@ -794,7 +731,7 @@ void main() {
     });
 
     test('Room v12 では m.room.create の送信者ドメインへフォールバックする', () {
-      final room = _room(
+      final room = mockRoom(
         id: '!v12hashroomid',
         createSenderId: '@alice:creator.example:8448',
         canonicalAlias: '#general:alias.example',
@@ -803,7 +740,7 @@ void main() {
     });
 
     test('Room v12 で作成者イベントが未取得なら正規エイリアスのドメインを使う', () {
-      final room = _room(
+      final room = mockRoom(
         id: '!v12hashroomid',
         canonicalAlias: '#general:[2001:db8::1]:8448',
       );
@@ -811,16 +748,16 @@ void main() {
     });
 
     test('いずれからもドメインを取得できない場合は空文字を返す', () {
-      final room = _room(id: '!v12hashroomid');
+      final room = mockRoom(id: '!v12hashroomid');
       expect(resolveRoomServerName(room), '');
     });
   });
 
   group('RightColumn', () {
     testWidgets('ヘッダーにメンバータイトルを表示する', (tester) async {
-      await _pumpRightColumn(
+      await pumpRightColumn(
         tester,
-        room: _room(),
+        room: mockRoom(),
         size: const Size(1200, 700),
       );
 
@@ -828,7 +765,11 @@ void main() {
     });
 
     testWidgets('コンパクトレイアウトでもヘッダーにメンバータイトルを表示する', (tester) async {
-      await _pumpRightColumn(tester, room: _room(), size: const Size(800, 700));
+      await pumpRightColumn(
+        tester,
+        room: mockRoom(),
+        size: const Size(800, 700),
+      );
 
       expect(find.text(l10n.shellMembersTab), findsOneWidget);
     });
@@ -840,7 +781,7 @@ void main() {
       addTearDown(container.dispose);
       final nav = container.read(navProvider.notifier);
 
-      nav.openRoom(_roomId);
+      nav.openRoom(kRoomId);
       nav.openThread(r'$root');
       expect(container.read(navProvider).rightPanel, RightPanel.thread);
 
@@ -856,7 +797,7 @@ void main() {
       addTearDown(container.dispose);
       final nav = container.read(navProvider.notifier);
 
-      nav.openRoom(_roomId);
+      nav.openRoom(kRoomId);
       nav.setRightPanel(RightPanel.thread);
       final state = container.read(navProvider);
       expect(state.rightPanel, RightPanel.members);
@@ -873,7 +814,7 @@ void main() {
       nav.setThreadPaneWidth(500);
       expect(container.read(navProvider).threadPaneWidth, 500.0);
 
-      nav.openRoom(_roomId);
+      nav.openRoom(kRoomId);
       expect(container.read(navProvider).threadPaneWidth, 500.0);
 
       nav.setThreadPaneWidth(100);
@@ -910,7 +851,7 @@ void main() {
 
   group('RoomInfoWidget', () {
     testWidgets('ラベルの長さが違っても値は右揃えで一致する', (tester) async {
-      await _pumpRoomInfo(tester, room: _room());
+      await pumpRoomInfo(tester, room: mockRoom());
 
       final labels = [
         find.text(l10n.shellEncryption),
@@ -951,19 +892,19 @@ void main() {
     });
 
     testWidgets('Room v12 ルームでは作成者のサーバー名を表示する', (tester) async {
-      final room = _room(
+      final room = mockRoom(
         id: '!v12hashroomid',
         createSenderId: '@alice:b.example',
       );
-      await _pumpRoomInfo(tester, room: room);
+      await pumpRoomInfo(tester, room: room);
 
       expect(find.text(l10n.shellServer), findsOneWidget);
       expect(find.text('b.example'), findsOneWidget);
     });
 
     testWidgets('どの情報からもサーバー名を取得できない場合は不明と表示する', (tester) async {
-      final room = _room(id: '!v12hashroomid');
-      await _pumpRoomInfo(tester, room: room);
+      final room = mockRoom(id: '!v12hashroomid');
+      await pumpRoomInfo(tester, room: room);
 
       expect(find.text(l10n.shellServer), findsOneWidget);
       expect(find.text(l10n.shellServerUnknown), findsOneWidget);
