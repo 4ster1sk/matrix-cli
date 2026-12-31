@@ -210,14 +210,13 @@ class SettingsUpdateCard extends ConsumerWidget {
     final latest = status.latest;
     final newer = latest != null && isNewerBuild(info, latest) ? latest : null;
 
-    String statusText() {
-      if (!info.isCiBuild) return l10n.settingsUpdateStatusDevBuild;
-      if (!settings.enabled) return l10n.settingsUpdateStatusDisabled;
+    String? statusText() {
+      if (!info.isCiBuild) return null;
       if (status.checking) return l10n.settingsUpdateStatusChecking;
       if (status.error case final err?) {
         return l10n.settingsUpdateStatusFailed(formatUpdateError(err, l10n));
       }
-      if (status.checkedAt == null) return l10n.settingsUpdateStatusUnchecked;
+      if (status.checkedAt == null) return null;
       if (newer != null) {
         return l10n.settingsUpdateStatusAvailable(
           newer.buildNumber,
@@ -226,6 +225,8 @@ class SettingsUpdateCard extends ConsumerWidget {
       }
       return l10n.settingsUpdateStatusUpToDate;
     }
+
+    final statusMessage = statusText();
 
     return MvCard(
       shadow: false,
@@ -259,9 +260,11 @@ class SettingsUpdateCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(statusText(), style: text.dim),
-          if (info.isCiBuild && settings.enabled) ...[
+          if (statusMessage != null) ...[
+            const SizedBox(height: 8),
+            Text(statusMessage, style: text.dim),
+          ],
+          if (info.isCiBuild) ...[
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,

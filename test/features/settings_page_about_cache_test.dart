@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/responsive.dart';
@@ -152,14 +154,16 @@ void main() {
     AppCache cache, {
     CrashLogStore? crashStore,
     CrashLogger? crashLogger,
+    BuildInfo buildInfo = const BuildInfo(),
+    UpdateSettings updateSettings = const UpdateSettings(),
     List<Override> overrides = const [],
   }) async {
     final container = ProviderContainer(
       overrides: [
         appCacheProvider.overrideWithValue(cache),
-        buildInfoProvider.overrideWithValue(const BuildInfo()),
+        buildInfoProvider.overrideWithValue(buildInfo),
         updateSettingsProvider.overrideWithBuild(
-          (ref, notifier) async => const UpdateSettings(),
+          (ref, notifier) async => updateSettings,
         ),
         crashLogStoreProvider.overrideWithValue(
           crashStore ?? _EmptyCrashLogStore(),
@@ -915,6 +919,132 @@ void main() {
 
       expect(find.text(l10n.settingsCrashLogsDetailTitle), findsNothing);
       expect(find.text(l10n.settingsCrashLogsEmpty), findsOneWidget);
+    });
+  });
+
+  group('アップデート確認', () {
+    const nightlyBuildInfo = BuildInfo(
+      channel: BuildChannel.nightly,
+      versionName: '2026.12.13+100',
+      buildNumber: 100,
+      commitSha: 'aaaaaaa1111',
+      repository: 'o/r',
+    );
+
+    testWidgets('Nightly ビルドで確認が無効でも、無効メッセージを出さず「今すぐ確認」を表示する', (tester) async {
+      final cache = _MockAppCache();
+      await pumpAbout(
+        tester,
+        cache,
+        buildInfo: nightlyBuildInfo,
+        updateSettings: const UpdateSettings(enabled: false),
+      );
+
+      expect(find.text('新しいビルドを確かめない設定になっています。'), findsNothing);
+      expect(find.textContaining('確認しています'), findsNothing);
+      expect(find.textContaining('最新のビルド'), findsNothing);
+      expect(find.textContaining('確認できませんでした'), findsNothing);
+      expect(find.text(l10n.settingsUpdateCheckNow), findsOneWidget);
+      final autoCheckSwitch = tester.widget<Switch>(
+        find.byKey(const Key('settings.update.autoCheck')),
+      );
+      expect(autoCheckSwitch.value, isFalse);
+      expect(autoCheckSwitch.onChanged, isNotNull);
+    });
+
+    testWidgets('確認が無効のまま「今すぐ確認」を押すと実際に確認し、確認中と結果を表示する', (tester) async {
+      final cache = _MockAppCache();
+      var calls = 0;
+      final response = Completer<http.Response>();
+      await pumpAbout(
+        tester,
+        cache,
+        buildInfo: nightlyBuildInfo,
+        updateSettings: const UpdateSettings(enabled: false),
+        overrides: [
+          updateHttpClientProvider.overrideWithValue(
+            MockClient((_) {
+              calls++;
+              return response.future;
+            }),
+          ),
+        ],
+      );
+
+      await tester.tap(find.text(l10n.settingsUpdateCheckNow));
+      await tester.pump();
+
+      expect(calls, 1);
+      expect(find.text(l10n.settingsUpdateStatusChecking), findsOneWidget);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, l10n.settingsUpdateCheckNow),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      response.complete(
+        http.Response(
+          jsonEncode({
+            'version': '2026.12.13+120',
+            'build': 120,
+            'commit': 'bbbbbbbcccc',
+          }),
+          200,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(l10n.settingsUpdateStatusAvailable(120, 'bbbbbbb')),
+        findsOneWidget,
+      );
+      expect(find.text(l10n.updateOpenDownloadPage), findsOneWidget);
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, l10n.settingsUpdateCheckNow),
+            )
+            .onPressed,
+        isNotNull,
+      );
+    });
+
+    testWidgets('Nightly ビルドで確認が有効でも「今すぐ確認」を表示する', (tester) async {
+      final cache = _MockAppCache();
+      await pumpAbout(
+        tester,
+        cache,
+        buildInfo: nightlyBuildInfo,
+        updateSettings: const UpdateSettings(enabled: true),
+      );
+
+      expect(find.textContaining('確認しています'), findsNothing);
+      expect(find.textContaining('最新のビルド'), findsNothing);
+      expect(find.textContaining('確認できませんでした'), findsNothing);
+      expect(find.text(l10n.settingsUpdateCheckNow), findsOneWidget);
+      final autoCheckSwitch = tester.widget<Switch>(
+        find.byKey(const Key('settings.update.autoCheck')),
+      );
+      expect(autoCheckSwitch.value, isTrue);
+      expect(autoCheckSwitch.onChanged, isNotNull);
+    });
+
+    testWidgets('開発ビルドでは状態メッセージを表示せず、確認ボタンを出さない', (tester) async {
+      final cache = _MockAppCache();
+      await pumpAbout(tester, cache);
+
+      expect(find.textContaining('Nightly ビルドではない'), findsNothing);
+      expect(find.textContaining('確認しています'), findsNothing);
+      expect(find.textContaining('最新のビルド'), findsNothing);
+      expect(find.textContaining('確認できませんでした'), findsNothing);
+      expect(find.text(l10n.settingsUpdateCheckNow), findsNothing);
+      final autoCheckSwitch = tester.widget<Switch>(
+        find.byKey(const Key('settings.update.autoCheck')),
+      );
+      expect(autoCheckSwitch.onChanged, isNull);
     });
   });
 }
