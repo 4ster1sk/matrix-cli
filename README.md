@@ -1,3 +1,5 @@
+[English](README_en.md) | 日本語
+
 # Sardry
 
 チャットと常設のボイスルームを備えた [Matrix](https://matrix.org) クライアントです。

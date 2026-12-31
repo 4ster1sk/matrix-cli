@@ -1,3 +1,5 @@
+[English](android-release-signing_en.md) | 日本語
+
 # Android リリース署名の設定
 
 このドキュメントは、配布用 APK をリリース鍵で署名するための初回セットアップ手順をまとめたものです。鍵は GitHub Actions の Repository secrets に保管し、リポジトリにはコミットしません。

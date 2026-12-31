@@ -1,3 +1,5 @@
+[English](development_en.md) | 日本語
+
 # 開発者向けガイド
 
 このドキュメントは開発者向けです。利用者向けの概要や機能は [README](../README.md) を参照してください。

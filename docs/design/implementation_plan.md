@@ -1,3 +1,5 @@
+[English](implementation_plan_en.md) | 日本語
+
 # Discord風 Matrix クライアント 実装計画（音声・チャット / Linux・Android・Windows）
 
 ## 目的
