@@ -107,7 +107,7 @@ class VoiceStatusBar extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         call.error ??
-                            '${room?.getLocalizedDisplayname() ?? ''} ・ LiveKit$latency',
+                            '${room?.getLocalizedDisplayname() ?? ''} · LiveKit$latency',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: text.dim,

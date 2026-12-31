@@ -83,7 +83,7 @@ Linux のビルドが CMake のキャッシュ（`Permission denied: /usr/local/
 
 UI に表示する文言はハードコードせず、`flutter_localizations` + `gen-l10n`（ARB）で管理する。
 
-- テンプレートは `lib/l10n/app_ja.arb`。生成コードは `lib/l10n/generated/` に出力し、**コミットする**。生成物は手編集しない。
+- テンプレートは `lib/l10n/app_ja.arb`。ローカライズは日本語をベースとし、文言の追加・変更はまず日本語で行い、他言語は日本語の文言を翻訳して作る。生成コードは `lib/l10n/generated/` に出力し、**コミットする**。生成物は手編集しない。
   - 設定は `l10n.yaml`（`output-dir: lib/l10n/generated`、non-synthetic）。Flutter 3.50 では `synthetic-package` は使わない。
 - Widget では `context.l10n.<key>`（`lib/app/l10n.dart` の拡張）を使う。
 - 純粋関数・モデルは `AppLocalizations` を引数に取る。状態ホルダや OS 連携層（トレイ・通知・Android FGS）は `AppLocalizations Function()` を受け取り、MaterialApp の外からは `appLocalizationsProvider` を使う。

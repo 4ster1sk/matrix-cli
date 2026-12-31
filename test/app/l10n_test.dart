@@ -34,6 +34,47 @@ void main() {
         const Locale('ja'),
       );
     });
+
+    test('明示的に英語を選ぶと英語になる', () {
+      expect(
+        resolveEffectiveLocale(const Locale('en'), const [Locale('ja', 'JP')]),
+        const Locale('en'),
+      );
+      expect(
+        resolveEffectiveLocale(const Locale('en', 'US'), const [Locale('ja')]),
+        const Locale('en'),
+      );
+    });
+
+    test('システムロケールが英語なら英語になる', () {
+      expect(
+        resolveEffectiveLocale(null, const [Locale('en', 'US')]),
+        const Locale('en'),
+      );
+      expect(
+        resolveEffectiveLocale(null, const [Locale('en')]),
+        const Locale('en'),
+      );
+    });
+
+    test('システムロケール一覧から対応する最初の言語を選ぶ', () {
+      expect(
+        resolveEffectiveLocale(null, const [
+          Locale('fr', 'FR'),
+          Locale('en', 'US'),
+          Locale('ja', 'JP'),
+        ]),
+        const Locale('en'),
+      );
+      expect(
+        resolveEffectiveLocale(null, const [
+          Locale('de', 'DE'),
+          Locale('ja', 'JP'),
+          Locale('en', 'US'),
+        ]),
+        const Locale('ja'),
+      );
+    });
   });
 
   group('localeFromTag', () {
@@ -103,6 +144,31 @@ void main() {
       expect(l10n.appSyncing, '同期しています…');
       expect(l10n.commonCancel, 'キャンセル');
       expect(l10n.commonSave, '保存');
+    });
+
+    test('英語の文言を読み込める', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(l10n.appSyncing, 'Syncing…');
+      expect(l10n.commonCancel, 'Cancel');
+      expect(l10n.commonSave, 'Save');
+      expect(l10n.commonClose, 'Close');
+      expect(l10n.chatEditedSuffix, '· edited');
+    });
+
+    test('英語の単数・複数形を出し分ける', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(l10n.shellParticipantCount(1), '1 person');
+      expect(l10n.shellParticipantCount(3), '3 people');
+      expect(l10n.chatThreadReplyCount(1), '1 reply');
+      expect(l10n.chatThreadReplyCount(4), '4 replies');
+      expect(l10n.voiceParticipantCount(1), '1 person');
+      expect(l10n.voiceParticipantCount(2), '2 people');
+      expect(l10n.voiceStreamCount(1), '1 stream');
+      expect(l10n.voiceStreamCount(2), '2 streams');
+      expect(l10n.voiceParticipantsActive(1), '1 person in call');
+      expect(l10n.voiceParticipantsActive(3), '3 people in call');
+      expect(l10n.chatPendingAttachmentsCount(1), '1 attachment');
+      expect(l10n.chatPendingAttachmentsCount(2), '2 attachments');
     });
   });
 }

@@ -93,14 +93,14 @@ class VoiceRoomView extends ConsumerWidget {
             if (call.e2ee) 'E2EE',
             l10n.voiceParticipantCount(participants.length),
             if (streams.isNotEmpty) l10n.voiceStreamCount(streams.length),
-          ].join(' ・ ')
+          ].join(' · ')
         : participants.isEmpty
         ? l10n.voiceNoParticipants
         : [
             l10n.voiceParticipantsActive(participants.length),
             if (unjoinedStreamingCount > 0)
               l10n.voiceStreamCount(unjoinedStreamingCount),
-          ].join(' ・ ');
+          ].join(' · ');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

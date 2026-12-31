@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sardry/app/app.dart';
+import 'package:sardry/app/l10n.dart';
 import 'package:sardry/app/navigation.dart';
 import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/e2ee/bootstrap_wizard.dart';
@@ -14,6 +15,11 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart' as ffi;
 
 import 'support/demo_server.dart';
+
+class _JaSystemLocalesNotifier extends SystemLocalesNotifier {
+  @override
+  List<Locale> build() => const [Locale('ja')];
+}
 
 Future<void> pumpUntil(
   WidgetTester t,
@@ -50,7 +56,10 @@ void main() {
     final (client, _) = await createDemoClient();
 
     final container = ProviderContainer(
-      overrides: [clientProvider.overrideWithValue(client)],
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        systemLocalesProvider.overrideWith(_JaSystemLocalesNotifier.new),
+      ],
     );
     addTearDown(container.dispose);
     container.read(e2eeSetupSkippedProvider.notifier).skip();
