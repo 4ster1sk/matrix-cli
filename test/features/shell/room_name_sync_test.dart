@@ -140,13 +140,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('旧通話ルーム ・ LiveKit'), findsOneWidget);
+    expect(find.text('旧通話ルーム · LiveKit'), findsOneWidget);
 
     currentName = '新通話ルーム';
     syncTicks.add(1);
     await tester.pumpAndSettle();
 
-    expect(find.text('新通話ルーム ・ LiveKit'), findsOneWidget);
-    expect(find.text('旧通話ルーム ・ LiveKit'), findsNothing);
+    expect(find.text('新通話ルーム · LiveKit'), findsOneWidget);
+    expect(find.text('旧通話ルーム · LiveKit'), findsNothing);
   });
 }

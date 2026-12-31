@@ -499,7 +499,7 @@ void main() {
       expect(find.text('LIVE'), findsOneWidget);
       expect(find.byIcon(Icons.mic_off), findsOneWidget);
       expect(find.byIcon(Icons.headset_off), findsOneWidget);
-      expect(find.text('3人が参加中 ・ 配信 1件'), findsOneWidget);
+      expect(find.text('3人が参加中 · 配信 1件'), findsOneWidget);
     });
 
     testWidgets('未参加・参加者なし: 空状態メッセージを表示し「通話に参加」ボタンは下部に 1 つだけ表示する', (
