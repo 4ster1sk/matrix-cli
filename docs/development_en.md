@@ -241,5 +241,4 @@ Update checks are performed only by builds with `MV_BUILD_CHANNEL=nightly`. Buil
 
 ## Related documents
 
-- [Design document (implementation_plan_en.md)](design/implementation_plan_en.md)
 - [Android release signing configuration](android-release-signing_en.md)

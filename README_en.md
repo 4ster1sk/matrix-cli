@@ -10,8 +10,6 @@ Written in Flutter, it runs on Linux, Windows, and Android.
 - Even when you are not in a call, the people in each Voice room are shown in the sidebar.
 - The look is a dark theme with floating cards and lime green accents.
 
-Design document: [docs/design/implementation_plan_en.md](docs/design/implementation_plan_en.md)
-
 ## Features
 
 | Category | Details |

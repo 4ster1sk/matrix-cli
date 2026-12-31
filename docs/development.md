@@ -241,5 +241,4 @@ CI はビルド情報を `--dart-define` で埋め込みます。Nightly は `--
 
 ## 関連ドキュメント
 
-- [設計書（implementation_plan.md）](design/implementation_plan.md)
 - [Android リリース署名の設定](android-release-signing.md)

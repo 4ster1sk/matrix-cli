@@ -1,6 +1,4 @@
 // Misskey 風ダークテーマ（Discord の 4 カラム構造に載せる）。
-//
-// デザイン案: docs/design/implementation_plan.svg
 // 色・角丸・余白はここで一元管理し、ウィジェット側でハードコードしない。
 
 import 'package:material_ui/material_ui.dart';

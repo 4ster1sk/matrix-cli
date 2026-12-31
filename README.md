@@ -10,8 +10,6 @@ Flutter で書かれ、Linux・Windows・Android で動きます。
 - 通話に参加していなくても、各ボイスルームにいる人がサイドバーに表示されます。
 - 見た目は浮遊カードとライムグリーンを使ったダークテーマです。
 
-設計書: [docs/design/implementation_plan.md](docs/design/implementation_plan.md)
-
 ## 機能
 
 | 分類 | 内容 |

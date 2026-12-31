@@ -1,7 +1,7 @@
 // 統合テストと画面確認用の、メモリ上の簡易ホームサーバー。
 //
 // http の MockClient で SDK が使うエンドポイントに最小限の応答を返し、
-// /sync ではデザイン案（docs/design/implementation_plan.svg）と同じデモデータを返す。
+// /sync ではデザイン案と同じデモデータを返す。
 
 import 'dart:async';
 import 'dart:convert';
