@@ -165,10 +165,12 @@ class BroadcastSettingsNotifier extends AsyncNotifier<BroadcastSettings> {
   }) async {
     final next = change(state.value ?? const BroadcastSettings());
     state = AsyncData(next);
+    // 画面共有の開始時に最新設定を参照できるよう、永続化の完了を待たずに
+    // VoiceController へ反映する。
+    await ref.read(voiceControllerProvider).updateBroadcastSettings(next);
     if (persist) {
       await _store.save(next);
     }
-    await ref.read(voiceControllerProvider).updateBroadcastSettings(next);
   }
 }
 
