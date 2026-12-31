@@ -12,7 +12,10 @@ import 'package:matrix/matrix.dart';
 import 'package:matrix/src/utils/space_child.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
+import 'package:sardry/app/theme.dart';
+import 'package:sardry/app/widgets/mv_card.dart';
 import 'package:sardry/features/shell/room_sidebar.dart';
+import 'package:sardry/features/shell/sidebar_tile.dart';
 import 'package:sardry/features/shell/voice_participant_row.dart';
 import 'package:sardry/features/spaces/space_actions.dart';
 import 'package:sardry/features/spaces/space_hierarchy_cache.dart';
@@ -937,6 +940,231 @@ void main() {
       await tester.longPress(find.text('参加済みルーム'));
       await tester.pumpAndSettle();
       expect(find.text(l10n.roomLeave), findsOneWidget);
+    });
+
+    testWidgets('未読のあるボイスルームはドット・太字・メンションバッジを表示する', (tester) async {
+      final room = joinedRoom(roomIdA, '未読ボイス', voice: true);
+      when(() => room.isUnread).thenReturn(true);
+      when(() => room.highlightCount).thenReturn(2);
+      final space = spaceRoom(spaceIdA, 'スペース A', [spaceChild(roomIdA, 'a')]);
+      final client = clientWith({spaceIdA: space, roomIdA: room});
+
+      await pumpSidebar(
+        tester,
+        client: client,
+        hierarchies: const {},
+        spaceId: spaceIdA,
+        overrides: [
+          roomVoiceParticipantsProvider(roomIdA)
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+      );
+
+      final tile = tester.widget<SidebarTile>(
+        find.ancestor(
+          of: find.text('未読ボイス'),
+          matching: find.byType(SidebarTile),
+        ),
+      );
+      expect(tile.unreadDot, isTrue);
+      final title = tile.title as Text;
+      expect(title.style!.fontWeight, FontWeight.w700);
+      expect(
+        title.style!.color,
+        tester.element(find.byType(RoomSidebar)).appColors.textStrong,
+      );
+      expect(find.byType(MvCountBadge), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+    });
+
+    testWidgets('未読のないボイスルームはドットもメンションバッジも表示しない', (tester) async {
+      final room = joinedRoom(roomIdA, '既読ボイス', voice: true);
+      final space = spaceRoom(spaceIdA, 'スペース A', [spaceChild(roomIdA, 'a')]);
+      final client = clientWith({spaceIdA: space, roomIdA: room});
+
+      await pumpSidebar(
+        tester,
+        client: client,
+        hierarchies: const {},
+        spaceId: spaceIdA,
+        overrides: [
+          roomVoiceParticipantsProvider(roomIdA)
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+      );
+
+      final tile = tester.widget<SidebarTile>(
+        find.ancestor(
+          of: find.text('既読ボイス'),
+          matching: find.byType(SidebarTile),
+        ),
+      );
+      expect(tile.unreadDot, isFalse);
+      final title = tile.title as Text;
+      expect(title.style!.fontWeight, isNot(FontWeight.w700));
+      expect(
+        title.style!.color,
+        isNot(tester.element(find.byType(RoomSidebar)).appColors.textStrong),
+      );
+      expect(find.byType(MvCountBadge), findsNothing);
+    });
+
+    testWidgets('通知数 0 の hasNewMessages はボイスルームの未読として扱わない', (tester) async {
+      final room = joinedRoom(roomIdA, 'ミュートボイス', voice: true);
+      when(() => room.isUnread).thenReturn(false);
+      when(() => room.hasNewMessages).thenReturn(true);
+      when(() => room.notificationCount).thenReturn(0);
+      final space = spaceRoom(spaceIdA, 'スペース A', [spaceChild(roomIdA, 'a')]);
+      final client = clientWith({spaceIdA: space, roomIdA: room});
+
+      await pumpSidebar(
+        tester,
+        client: client,
+        hierarchies: const {},
+        spaceId: spaceIdA,
+        overrides: [
+          roomVoiceParticipantsProvider(roomIdA)
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+      );
+
+      final tile = tester.widget<SidebarTile>(
+        find.ancestor(
+          of: find.text('ミュートボイス'),
+          matching: find.byType(SidebarTile),
+        ),
+      );
+      expect(tile.unreadDot, isFalse);
+      final title = tile.title as Text;
+      expect(title.style!.fontWeight, isNot(FontWeight.w700));
+      expect(find.byType(MvCountBadge), findsNothing);
+    });
+
+    testWidgets('未読のボイスルームを選択しても未読ドットは表示されたままになる', (tester) async {
+      final room = joinedRoom(roomIdA, '選択中ボイス', voice: true);
+      when(() => room.isUnread).thenReturn(true);
+      final space = spaceRoom(spaceIdA, 'スペース A', [spaceChild(roomIdA, 'a')]);
+      final client = clientWith({spaceIdA: space, roomIdA: room});
+
+      await pumpSidebar(
+        tester,
+        client: client,
+        hierarchies: const {},
+        spaceId: spaceIdA,
+        prepare: (container) => container
+            .read(navProvider.notifier)
+            .openRoom(roomIdA, view: MainView.voice),
+        overrides: [
+          roomVoiceParticipantsProvider(roomIdA)
+              .overrideWith((ref) => Stream.value(const [])),
+        ],
+      );
+
+      final tile = tester.widget<SidebarTile>(
+        find.ancestor(
+          of: find.text('選択中ボイス'),
+          matching: find.byType(SidebarTile),
+        ),
+      );
+      expect(tile.selected, isTrue);
+      expect(tile.unreadDot, isTrue);
+      final title = tile.title as Text;
+      expect(title.style!.fontWeight, FontWeight.w700);
+      expect(
+        title.style!.color,
+        tester.element(find.byType(RoomSidebar)).appColors.accentText,
+      );
+    });
+
+    testWidgets('通知数 0 でも isUnread のテキストルームは未読として扱う', (tester) async {
+      final room = joinedRoom(roomIdA, '未読テキスト');
+      when(() => room.isUnread).thenReturn(true);
+      when(() => room.highlightCount).thenReturn(1);
+      final space = spaceRoom(spaceIdA, 'スペース A', [spaceChild(roomIdA, 'a')]);
+      final client = clientWith({spaceIdA: space, roomIdA: room});
+
+      await pumpSidebar(
+        tester,
+        client: client,
+        hierarchies: const {},
+        spaceId: spaceIdA,
+      );
+
+      final tile = tester.widget<SidebarTile>(
+        find.ancestor(
+          of: find.text('未読テキスト'),
+          matching: find.byType(SidebarTile),
+        ),
+      );
+      expect(tile.unreadDot, isTrue);
+      final title = tile.title as Text;
+      expect(title.style!.fontWeight, FontWeight.w700);
+      expect(
+        title.style!.color,
+        tester.element(find.byType(RoomSidebar)).appColors.textStrong,
+      );
+      expect(find.byType(MvCountBadge), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+    });
+
+    testWidgets('未参加ルームは RoomEntry の未読・メンション値で表示する', (tester) async {
+      final space = spaceRoom(spaceIdA, 'スペース A', [
+        spaceChild(roomIdA, 'a'),
+        spaceChild(roomIdB, 'b'),
+      ]);
+      final client = clientWith({spaceIdA: space});
+      final hierarchies = <String, Map<String, SpaceRoomInfo>>{
+        spaceIdA: {
+          roomIdA: const SpaceRoomInfo(
+            id: roomIdA,
+            name: '未参加テキスト',
+            joined: false,
+            unread: 3,
+            highlight: 1,
+          ),
+          roomIdB: const SpaceRoomInfo(
+            id: roomIdB,
+            name: '未参加ボイス',
+            isVoice: true,
+            joined: false,
+            unread: 4,
+            highlight: 2,
+          ),
+        },
+      };
+
+      await pumpSidebar(
+        tester,
+        client: client,
+        hierarchies: hierarchies,
+        spaceId: spaceIdA,
+      );
+
+      final colors = tester.element(find.byType(RoomSidebar)).appColors;
+      final textTile = tester.widget<SidebarTile>(
+        find.ancestor(
+          of: find.text('未参加テキスト'),
+          matching: find.byType(SidebarTile),
+        ),
+      );
+      expect(textTile.unreadDot, isTrue);
+      final textTitle = textTile.title as Text;
+      expect(textTitle.style!.fontWeight, FontWeight.w700);
+      expect(textTitle.style!.color, colors.textStrong);
+      expect(find.byType(MvCountBadge), findsNWidgets(2));
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+
+      final voiceTile = tester.widget<SidebarTile>(
+        find.ancestor(
+          of: find.text('未参加ボイス'),
+          matching: find.byType(SidebarTile),
+        ),
+      );
+      expect(voiceTile.unreadDot, isTrue);
+      final voiceTitle = voiceTile.title as Text;
+      expect(voiceTitle.style!.fontWeight, FontWeight.w700);
+      expect(voiceTitle.style!.color, colors.textStrong);
     });
 
     testWidgets('ボイス参加者の音量メニューとルーム退出メニューは干渉しない', (tester) async {
