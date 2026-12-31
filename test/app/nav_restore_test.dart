@@ -435,6 +435,111 @@ void main() {
     });
   });
 
+  group('NavController のスレッドフォーカス', () {
+    late ProviderContainer container;
+    late NavController nav;
+
+    setUp(() {
+      container = ProviderContainer();
+      addTearDown(container.dispose);
+      nav = container.read(navProvider.notifier);
+    });
+
+    void openFocused() => nav.openThread(r'$root', focusEventId: r'$reply');
+
+    test('openThread でフォーカスを設定し、clearThreadFocus でフォーカスだけを消す', () {
+      openFocused();
+
+      var state = container.read(navProvider);
+      expect(state.threadRootId, r'$root');
+      expect(state.threadFocusEventId, r'$reply');
+
+      nav.clearThreadFocus();
+
+      state = container.read(navProvider);
+      expect(state.threadRootId, r'$root');
+      expect(state.threadFocusEventId, isNull);
+    });
+
+    test('フォーカスなしで openThread すると既存のフォーカスも消える', () {
+      openFocused();
+
+      nav.openThread(r'$root');
+
+      final state = container.read(navProvider);
+      expect(state.threadRootId, r'$root');
+      expect(state.threadFocusEventId, isNull);
+    });
+
+    test('別のルートを開くと古いフォーカスが残らない', () {
+      openFocused();
+
+      nav.openThread(r'$otherRoot');
+
+      final state = container.read(navProvider);
+      expect(state.threadRootId, r'$otherRoot');
+      expect(state.threadFocusEventId, isNull);
+    });
+
+    test('スレッドを閉じる・右パネル切替・ルーム切替でフォーカスが残らない', () {
+      openFocused();
+      nav.closeThread();
+      expect(container.read(navProvider).threadFocusEventId, isNull);
+
+      openFocused();
+      nav.setRightPanel(RightPanel.members);
+      expect(container.read(navProvider).threadRootId, isNull);
+      expect(container.read(navProvider).threadFocusEventId, isNull);
+
+      openFocused();
+      nav.openRoom('!other:example.org');
+      expect(container.read(navProvider).threadRootId, isNull);
+      expect(container.read(navProvider).threadFocusEventId, isNull);
+
+      openFocused();
+      nav.selectSpace('!space:example.org');
+      expect(container.read(navProvider).threadRootId, isNull);
+      expect(container.read(navProvider).threadFocusEventId, isNull);
+
+      openFocused();
+      nav.clearRoom();
+      expect(container.read(navProvider).threadRootId, isNull);
+      expect(container.read(navProvider).threadFocusEventId, isNull);
+    });
+
+    test('ボイスチャットペインを閉じる・ボイス画面へ移るとフォーカスが残らない', () {
+      nav.openRoom('!room:example.org', view: MainView.voice);
+      openFocused();
+      nav.toggleVoiceChatPane();
+      expect(container.read(navProvider).threadRootId, isNull);
+      expect(container.read(navProvider).threadFocusEventId, isNull);
+
+      nav.openRoom('!room:example.org', view: MainView.voice);
+      openFocused();
+      nav.setVoiceChatPane(false);
+      expect(container.read(navProvider).threadRootId, isNull);
+      expect(container.read(navProvider).threadFocusEventId, isNull);
+
+      nav.openRoom('!room:example.org', view: MainView.chat);
+      openFocused();
+      nav.setMainView(MainView.voice);
+      expect(container.read(navProvider).threadRootId, isNull);
+      expect(container.read(navProvider).threadFocusEventId, isNull);
+    });
+
+    test('現在表示中のルームを退出するとフォーカスも消える', () {
+      const roomId = '!room:example.org';
+      nav.openRoom(roomId);
+      openFocused();
+
+      nav.onRoomLeft(roomId);
+
+      final state = container.read(navProvider);
+      expect(state.threadRootId, isNull);
+      expect(state.threadFocusEventId, isNull);
+    });
+  });
+
   group('resolveStartupNavLocation', () {
     test('参加中のスペースとルームはそのまま復元する', () {
       final space = _room('!space:example.org', isSpace: true);

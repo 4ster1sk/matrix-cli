@@ -54,14 +54,18 @@ class MessageActionsHandler {
 
   void reply() {
     if (isInlineThreadReply) {
-      ref.read(navProvider.notifier).openThread(event.relationshipEventId!);
+      ref
+          .read(navProvider.notifier)
+          .openThread(event.relationshipEventId!, focusEventId: event.eventId);
     }
     ref.read(composerTargetProvider(_key).notifier).reply(event);
   }
 
   void edit() {
     if (isInlineThreadReply) {
-      ref.read(navProvider.notifier).openThread(event.relationshipEventId!);
+      ref
+          .read(navProvider.notifier)
+          .openThread(event.relationshipEventId!, focusEventId: event.eventId);
     }
     ref.read(composerTargetProvider(_key).notifier).edit(event);
   }
@@ -70,6 +74,7 @@ class MessageActionsHandler {
       .read(navProvider.notifier)
       .openThread(
         isInlineThreadReply ? event.relationshipEventId! : event.eventId,
+        focusEventId: isInlineThreadReply ? event.eventId : null,
       );
 
   Future<void> react(BuildContext context) => runUiAction(context, () async {
