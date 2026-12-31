@@ -212,7 +212,6 @@ class SettingsUpdateCard extends ConsumerWidget {
 
     String statusText() {
       if (!info.isCiBuild) return l10n.settingsUpdateStatusDevBuild;
-      if (!settings.enabled) return l10n.settingsUpdateStatusDisabled;
       if (status.checking) return l10n.settingsUpdateStatusChecking;
       if (status.error case final err?) {
         return l10n.settingsUpdateStatusFailed(formatUpdateError(err, l10n));
@@ -259,9 +258,15 @@ class SettingsUpdateCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(statusText(), style: text.dim),
-          if (info.isCiBuild && settings.enabled) ...[
+          if (!info.isCiBuild ||
+              settings.enabled ||
+              status.checking ||
+              status.error != null ||
+              status.checkedAt != null) ...[
+            const SizedBox(height: 8),
+            Text(statusText(), style: text.dim),
+          ],
+          if (info.isCiBuild) ...[
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,

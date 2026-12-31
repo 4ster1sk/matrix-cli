@@ -3877,12 +3877,6 @@ abstract class AppLocalizations {
   /// **'Nightly ビルドではないため、新しいビルドは確かめません。'**
   String get settingsUpdateStatusDevBuild;
 
-  /// No description provided for @settingsUpdateStatusDisabled.
-  ///
-  /// In ja, this message translates to:
-  /// **'新しいビルドを確かめない設定になっています。'**
-  String get settingsUpdateStatusDisabled;
-
   /// No description provided for @settingsUpdateStatusChecking.
   ///
   /// In ja, this message translates to:

@@ -1654,7 +1654,6 @@
   "updateBannerDismissTooltip": "このビルドの通知を閉じる",
   "settingsUpdateAutoCheck": "バージョンを自動で確認する",
   "settingsUpdateStatusDevBuild": "Nightly ビルドではないため、新しいビルドは確かめません。",
-  "settingsUpdateStatusDisabled": "新しいビルドを確かめない設定になっています。",
   "settingsUpdateStatusChecking": "確かめています…",
   "settingsUpdateStatusFailed": "確かめられませんでした: {error}",
   "@settingsUpdateStatusFailed": {

@@ -2131,9 +2131,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsUpdateStatusDevBuild => 'Nightly ビルドではないため、新しいビルドは確かめません。';
 
   @override
-  String get settingsUpdateStatusDisabled => '新しいビルドを確かめない設定になっています。';
-
-  @override
   String get settingsUpdateStatusChecking => '確かめています…';
 
   @override
