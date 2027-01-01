@@ -622,8 +622,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "7bd7af5805163b204d52211c21cc32c467511ed3"
-      resolved-ref: "7bd7af5805163b204d52211c21cc32c467511ed3"
+      ref: db581d572bb718a3264fe20cea4450b0e76b403c
+      resolved-ref: db581d572bb718a3264fe20cea4450b0e76b403c
       url: "https://github.com/sardry-dev/flutter-webrtc.git"
     source: git
     version: "1.7.0"
