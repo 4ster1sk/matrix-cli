@@ -958,7 +958,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatThreadReplyContext => 'Thread reply';
 
   @override
-  String get roomSettings => 'Room settings';
+  String get roomSettings => 'Other';
 
   @override
   String get roomLeave => 'Leave room';
