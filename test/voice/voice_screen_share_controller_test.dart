@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
@@ -11,12 +12,12 @@ import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/controller/voice_screen_share_controller.dart';
 import 'package:sardry/features/voice/screen_share_options.dart';
 import 'package:sardry/features/voice/voice_controller.dart';
 import 'package:sardry/features/voice/voice_error_format.dart';
 import 'package:sardry/features/voice/voice_models.dart';
 import 'package:sardry/features/voice/whip/whip_models.dart';
-import 'package:sardry/features/voice/whip/whip_send_stats.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _FakeDb extends Fake implements DatabaseApi {}
@@ -64,6 +65,24 @@ class _FakeMediaStreamTrack extends Fake implements rtc.MediaStreamTrack {
 }
 
 /// 共有ストリーム判定（id 比較）に使うフェイク。
+class _FakeDesktopCapturerSource extends Fake
+    implements rtc.DesktopCapturerSource {
+  _FakeDesktopCapturerSource({
+    required this.id,
+    required this.name,
+    required this.type,
+  });
+
+  @override
+  final String id;
+
+  @override
+  final String name;
+
+  @override
+  final rtc.SourceType type;
+}
+
 class _FakeMediaStream extends Fake implements rtc.MediaStream {
   _FakeMediaStream(this._id);
 
@@ -1048,6 +1067,62 @@ void main() {
       addTearDown(vc.dispose);
 
       expect(await vc.listScreenShareSources(), sources);
+    });
+
+    test('サムネイルは 1 件ずつ順次取得し、失敗したソースは null にする', () async {
+      final desktopSources = [
+        _FakeDesktopCapturerSource(
+          id: 'screen:1',
+          name: 'モニター 1',
+          type: rtc.SourceType.Screen,
+        ),
+        _FakeDesktopCapturerSource(
+          id: 'window:1',
+          name: 'ターミナル',
+          type: rtc.SourceType.Window,
+        ),
+        _FakeDesktopCapturerSource(
+          id: 'window:2',
+          name: '失敗するウィンドウ',
+          type: rtc.SourceType.Window,
+        ),
+      ];
+      final screenThumbnail = Uint8List.fromList([1, 2, 3]);
+      final windowThumbnail = Uint8List.fromList([4, 5]);
+      final thumbnails = {
+        'screen:1': screenThumbnail,
+        'window:1': windowThumbnail,
+      };
+      var active = 0;
+      var maxActive = 0;
+      final started = <String>[];
+
+      final result = await fetchDesktopShareSources(
+        desktopSources,
+        getThumbnail: (source) async {
+          active++;
+          if (active > maxActive) maxActive = active;
+          started.add(source.id);
+          try {
+            await Future<void>.delayed(Duration.zero);
+            final thumbnail = thumbnails[source.id];
+            if (thumbnail == null) throw StateError('thumbnail failed');
+            return thumbnail;
+          } finally {
+            active--;
+          }
+        },
+      );
+
+      expect(maxActive, 1);
+      expect(started, ['screen:1', 'window:1', 'window:2']);
+      expect(result.map((s) => s.id), ['screen:1', 'window:1', 'window:2']);
+      expect(result[0].isWindow, isFalse);
+      expect(result[0].thumbnail, same(screenThumbnail));
+      expect(result[1].isWindow, isTrue);
+      expect(result[1].thumbnail, same(windowThumbnail));
+      expect(result[2].isWindow, isTrue);
+      expect(result[2].thumbnail, isNull);
     });
 
     test('取得に失敗したら unavailable の例外にする', () async {

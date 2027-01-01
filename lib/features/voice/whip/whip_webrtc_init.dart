@@ -43,6 +43,16 @@ Future<void> initializeWebRtcForWhip() async {
   enableWhipNativeLogs();
 }
 
+/// 環境変数 `SARDRY_WEBRTC_LOG` でネイティブログが明示設定されているか。
+///
+/// WHIP のデバッグ用フォールバック (`WhipRuntime._enableNativeLogs`) が
+/// 明示設定を上書きしないよう判定に使う。
+bool isWhipNativeLogConfigured({Map<String, String>? environment}) {
+  final env = environment ?? Platform.environment;
+  final severity = env['SARDRY_WEBRTC_LOG'];
+  return severity != null && severity.isNotEmpty;
+}
+
 /// libwebrtc のネイティブログをアプリのログへ送る。
 ///
 /// flutter_webrtc は、`Helper.setLogger` でシンクが付けられている場合のみ
@@ -59,10 +69,8 @@ Future<void> initializeWebRtcForWhip() async {
 /// リレー自身の std::cerr 出力はここでは拾えない。確認するなら
 /// アプリをターミナルから起動する。
 void enableWhipNativeLogs() {
-  final severity = Platform.environment['SARDRY_WEBRTC_LOG'];
-  if (severity == null || severity.isEmpty) {
-    return;
-  }
+  if (!isWhipNativeLogConfigured()) return;
+  final severity = Platform.environment['SARDRY_WEBRTC_LOG']!;
   rtc.Helper.setLogger(pkg_logger.Logger(output: _WebrtcLogOutput()), severity);
 }
 

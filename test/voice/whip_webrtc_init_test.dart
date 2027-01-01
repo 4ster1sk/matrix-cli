@@ -51,6 +51,20 @@ void main() {
     expect(options['fieldTrials'], whipFieldTrials);
   });
 
+  test('SARDRY_WEBRTC_LOG の明示設定を判定できる', () {
+    expect(
+      isWhipNativeLogConfigured(
+        environment: const {'SARDRY_WEBRTC_LOG': 'info'},
+      ),
+      isTrue,
+    );
+    expect(
+      isWhipNativeLogConfigured(environment: const {'SARDRY_WEBRTC_LOG': ''}),
+      isFalse,
+    );
+    expect(isWhipNativeLogConfigured(environment: const {}), isFalse);
+  });
+
   test('LiveKit 側の後続の initialize は既定値で上書きされない', () async {
     // flutter_webrtc の invokeMethod は最初のメソッド呼び出しで
     // initialize() を呼ぼうとする。アプリが先に初期化していれば

@@ -86,6 +86,7 @@ class _Client {
     String method,
     String path, {
     String? token,
+    String scheme = 'Bearer',
     String contentType = 'application/sdp',
     String body = 'v=0\r\noffer\r\n',
   }) async {
@@ -94,7 +95,7 @@ class _Client {
       Uri.parse('http://127.0.0.1:$_port$path'),
     );
     if (token != null) {
-      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+      request.headers.set(HttpHeaders.authorizationHeader, '$scheme $token');
     }
     if (body.isNotEmpty) {
       request.headers.contentType = ContentType.parse(contentType);
@@ -178,6 +179,23 @@ void main() {
       final scheme = await client!.request('POST', '/whip', token: null);
       expect(scheme.statusCode, HttpStatus.unauthorized);
       expect(factory!.offers, isEmpty);
+    });
+
+    test('Bearer scheme は大文字小文字を区別しない', () async {
+      await startServer();
+      for (final scheme in ['bearer', 'BEARER', 'BeArEr']) {
+        final response = await client!.request(
+          'POST',
+          '/whip',
+          token: _token,
+          scheme: scheme,
+        );
+        expect(response.statusCode, HttpStatus.created, reason: scheme);
+        final location = response.headers.value(HttpHeaders.locationHeader)!;
+        await _bodyOf(response);
+        await client!.request('DELETE', location, token: _token);
+      }
+      expect(factory!.offers, hasLength(3));
     });
 
     test('Content-Type が application/sdp でなければ 415', () async {
@@ -305,27 +323,35 @@ void main() {
   });
 
   group('その他のメソッドとパス', () {
-    test('PATCH は 405', () async {
+    test('PATCH は 405 と Allow を返す', () async {
       await startServer();
       final created = await client!.request('POST', '/whip', token: _token);
       final location = created.headers.value(HttpHeaders.locationHeader)!;
       await _bodyOf(created);
       final patched = await client!.request('PATCH', location, token: _token);
       expect(patched.statusCode, HttpStatus.methodNotAllowed);
+      expect(
+        patched.headers.value(HttpHeaders.allowHeader),
+        'DELETE, GET, OPTIONS',
+      );
     });
 
-    test('OPTIONS は 204 とスコープに応じた Allow を返す', () async {
+    test('OPTIONS は 200 とスコープに応じた Allow と Accept-Post を返す', () async {
       await startServer();
       final response = await client!.request('OPTIONS', '/whip', body: '');
-      expect(response.statusCode, HttpStatus.noContent);
+      expect(response.statusCode, HttpStatus.ok);
       final allow = response.headers.value(HttpHeaders.allowHeader)!;
       expect(allow, contains('POST'));
+      expect(allow, contains('GET'));
       expect(allow, isNot(contains('PATCH')));
+      expect(response.headers.value('Accept-Post'), 'application/sdp');
+      expect(response.headers.value('Access-Control-Allow-Origin'), '*');
 
       final session = await client!.request('OPTIONS', '/whip/abc', body: '');
-      expect(session.statusCode, HttpStatus.noContent);
+      expect(session.statusCode, HttpStatus.ok);
       final sessionAllow = session.headers.value(HttpHeaders.allowHeader)!;
       expect(sessionAllow, contains('DELETE'));
+      expect(sessionAllow, contains('GET'));
       expect(sessionAllow, isNot(contains('POST')));
       expect(sessionAllow, isNot(contains('PATCH')));
     });
@@ -341,11 +367,22 @@ void main() {
       await _bodyOf(response);
     });
 
-    test('GET は 405', () async {
+    test('GET は endpoint と既存セッションで 204 空ボディを返す', () async {
       await startServer();
-      final response = await client!.request('GET', '/whip', body: '');
-      expect(response.statusCode, HttpStatus.methodNotAllowed);
-      await _bodyOf(response);
+      final endpoint = await client!.request('GET', '/whip', body: '');
+      expect(endpoint.statusCode, HttpStatus.noContent);
+      expect(await _bodyOf(endpoint), isEmpty);
+
+      final created = await client!.request('POST', '/whip', token: _token);
+      final location = created.headers.value(HttpHeaders.locationHeader)!;
+      await _bodyOf(created);
+      final session = await client!.request('GET', location, body: '');
+      expect(session.statusCode, HttpStatus.noContent);
+      expect(await _bodyOf(session), isEmpty);
+
+      final unknown = await client!.request('GET', '/whip/unknown', body: '');
+      expect(unknown.statusCode, HttpStatus.notFound);
+      await _bodyOf(unknown);
     });
   });
 

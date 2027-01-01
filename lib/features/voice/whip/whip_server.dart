@@ -150,18 +150,37 @@ class WhipServer {
         status = HttpStatus.notFound;
         return;
       }
+      if (method == 'GET') {
+        // RFC 9725 4.1: GET on an endpoint or session returns 2xx with no
+        // content. Unknown session URLs are still 404.
+        if (isRoot || sessionPath == _sessionId) {
+          status = HttpStatus.noContent;
+        } else {
+          status = HttpStatus.notFound;
+        }
+        return;
+      }
       if (method == 'OPTIONS') {
-        status = HttpStatus.noContent;
-        response.headers.set(
-          HttpHeaders.allowHeader,
-          isRoot ? 'OPTIONS, POST' : 'OPTIONS, DELETE',
-        );
+        // RFC 9725 4.2: OPTIONS is supported for CORS and the 200 OK response
+        // should advertise application/sdp via Accept-Post.
+        status = HttpStatus.ok;
+        response.headers
+          ..set(HttpHeaders.allowHeader, _allowedMethods(isRoot))
+          ..set('Accept-Post', 'application/sdp')
+          ..set('Access-Control-Allow-Origin', '*')
+          ..set('Access-Control-Allow-Methods', _allowedMethods(isRoot))
+          ..set('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+          ..set('Access-Control-Expose-Headers', 'Location, Link, ETag');
         return;
       }
       switch (method) {
         case 'POST':
           if (!isRoot) {
             status = HttpStatus.methodNotAllowed;
+            response.headers.set(
+              HttpHeaders.allowHeader,
+              _allowedMethods(isRoot),
+            );
             return;
           }
           final created = await _handlePost(request);
@@ -177,8 +196,16 @@ class WhipServer {
         case 'PATCH':
           // トリクル ICE には対応しない。
           status = HttpStatus.methodNotAllowed;
+          response.headers.set(
+            HttpHeaders.allowHeader,
+            _allowedMethods(isRoot),
+          );
         default:
           status = HttpStatus.methodNotAllowed;
+          response.headers.set(
+            HttpHeaders.allowHeader,
+            _allowedMethods(isRoot),
+          );
       }
     } catch (e, s) {
       log('voice').warning('WHIP リクエストの処理に失敗しました', e, s);
@@ -291,13 +318,20 @@ class WhipServer {
   bool _authorized(HttpRequest request) {
     final header = request.headers.value(HttpHeaders.authorizationHeader);
     if (header == null) return false;
-    const scheme = 'Bearer ';
-    if (!header.startsWith(scheme)) return false;
-    return _constantTimeEquals(
-      utf8.encode(header.substring(scheme.length)),
-      utf8.encode(config.token),
-    );
+    final space = header.indexOf(' ');
+    if (space <= 0) return false;
+    // HTTP authentication schemes are case-insensitive (RFC 9110).
+    if (header.substring(0, space).toLowerCase() != 'bearer') return false;
+    final token = header.substring(space + 1).trim();
+    if (token.isEmpty) return false;
+    return _constantTimeEquals(utf8.encode(token), utf8.encode(config.token));
   }
+
+  /// 405 と OPTIONS で返す Allow ヘッダの値。
+  ///
+  /// PATCH (Trickle ICE / ICE restart) は意図的に非対応なので含めない。
+  String _allowedMethods(bool isRoot) =>
+      isRoot ? 'GET, OPTIONS, POST' : 'DELETE, GET, OPTIONS';
 
   /// ベアラートークンを定数時間で比較する。長さが違っても早期に戻らない。
   bool _constantTimeEquals(List<int> a, List<int> b) {
