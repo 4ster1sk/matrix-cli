@@ -45,7 +45,6 @@ class PendingAttachmentList extends StatelessWidget {
     required this.onReorder,
     this.onTapImage,
     this.onCrop,
-    this.onAddAttachment,
     this.enabled = true,
     this.randomFileNameMode = RandomFileNameMode.none,
     this.onToggleRandomFileName,
@@ -63,9 +62,8 @@ class PendingAttachmentList extends StatelessWidget {
   /// [ReorderableListView.onReorderItem] と同じ仕様。
   /// [oldIndex] の要素を削除した後の最終挿入インデックスが [newIndex] として渡される。
   final ReorderCallback onReorder;
-  final VoidCallback? onAddAttachment;
 
-  /// 追加・削除・並び替えを許可するか。送信中は無効化する。
+  /// 削除・並び替え・メニュー操作を許可するか。送信中は無効化する。
   final bool enabled;
 
   /// ファイル名をランダム化するグローバル設定。
@@ -77,42 +75,11 @@ class PendingAttachmentList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
-    final text = context.appText;
-    final l10n = context.l10n;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 6, 8, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  l10n.chatPendingAttachmentsCount(files.length),
-                  style: text.dim,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (onAddAttachment != null)
-                TextButton.icon(
-                  key: const Key('detailedComposer.addAttachment'),
-                  onPressed: enabled ? onAddAttachment : null,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                  ),
-                  icon: const Icon(Icons.add, size: 16),
-                  label: Text(l10n.chatPendingAttachmentAdd),
-                ),
-            ],
-          ),
-        ),
         Flexible(
           child: ReorderableListView.builder(
             buildDefaultDragHandles: false,

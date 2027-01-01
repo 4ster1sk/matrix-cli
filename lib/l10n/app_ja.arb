@@ -1031,16 +1031,6 @@
     "description": "詳細入力画面のツールバー右端にあるその他の操作メニューのツールチップ"
   },
   "chatInsertMention": "メンションを入力",
-  "chatPendingAttachmentsCount": "添付ファイル {count} 件",
-  "@chatPendingAttachmentsCount": {
-    "description": "添付ファイルの件数表示",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "chatPendingAttachmentAdd": "追加",
   "chatPendingAttachmentMoreActions": "その他の操作",
   "chatPendingAttachmentRandomFileName": "ランダムなファイル名で送信",
   "chatPendingAttachmentRandomNameIndicator": "ランダム名",

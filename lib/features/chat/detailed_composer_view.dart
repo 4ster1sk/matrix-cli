@@ -570,9 +570,6 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                         );
                       },
                       onCrop: (file) => unawaited(_cropPending(file)),
-                      onAddAttachment: widget.canSend
-                          ? widget.onPickFiles
-                          : null,
                     ),
                   ),
               ],

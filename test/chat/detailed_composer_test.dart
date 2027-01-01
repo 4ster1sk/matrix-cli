@@ -188,10 +188,6 @@ void main() {
     expect(normalTf.focusNode!.hasFocus, isFalse);
     expect(inDetailed(find.byType(TargetBar)), findsOneWidget);
     expect(find.byType(PendingAttachmentList), findsOneWidget);
-    expect(
-      inDetailed(find.text(l10n.chatPendingAttachmentsCount(1))),
-      findsOneWidget,
-    );
     expect(find.byKey(const Key('detailedComposer.close')), findsOneWidget);
     expect(find.byKey(const Key('detailedComposer.send')), findsOneWidget);
 

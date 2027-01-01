@@ -1229,20 +1229,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatInsertMention => 'Insert mention';
 
   @override
-  String chatPendingAttachmentsCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count attachments',
-      one: '$count attachment',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get chatPendingAttachmentAdd => 'Add';
-
-  @override
   String get chatPendingAttachmentMoreActions => 'More actions';
 
   @override
