@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
@@ -28,6 +29,7 @@ import 'package:sardry/features/voice/broadcast_settings.dart';
 import 'package:sardry/features/voice/voice_models.dart';
 import 'package:sardry/features/voice/voice_providers.dart';
 import 'package:sardry/features/voice/whip/whip_providers.dart';
+import 'package:sardry/features/voice/whip/whip_settings.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/attachment_cache_test_helpers.dart';
@@ -161,6 +163,18 @@ void main() {
     expect(identical(firstVoice, secondVoice), isFalse);
     expect(voiceCreated, 2);
     verify(() => firstVoice.dispose()).called(1);
+  });
+
+  test('resetSessionProviders が WHIP トークンを作り直す', () async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final before = await container.read(whipConfigProvider.future);
+    await resetSessionProviders(container);
+    final after = await container.read(whipConfigProvider.future);
+    expect(after.token, isNot(before.token));
+    expect((await WhipSettingsStore().load()).token, after.token);
   });
 
   test('resetSessionProviders が WHIP ランタイムを破棄して作り直す', () async {

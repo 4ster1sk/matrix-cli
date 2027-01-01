@@ -149,10 +149,12 @@ bool isWhipRelaySourceId(String sourceId) =>
 ///
 /// 一方、livekit_client 2.15.0 は画面共有だけ 1 Mbps のスタートビットレート
 /// 上限を免除し、初回オファーの SDP に `x-google-start-bitrate` として
-/// maxBitrate の 90% を書き込む。100 Mbps では 90,000 kbps になり初期の
-/// 帯域推定を過大にするため、一般的な OBS の出力をカバーしつつ
-/// `kMaxScreenShareBitrateKbps` (20 Mbps) を上回る 30 Mbps に抑える。
-const int kWhipPassthroughMaxBitrate = 30 * 1000 * 1000;
+/// `round(maxBitrate * 0.9)` kbps を書き込む。30 Mbps では 27,000 kbps になり
+/// 初期の帯域推定を過大にするため、スライダーの上限
+/// (`kMaxScreenShareBitrateKbps` = 20 Mbps) に合わせてヒントがちょうど
+/// 20,000 kbps になる 22,222,000 bps にする
+/// (`round(22222 * 0.9) = 20000`)。一般的な OBS の出力は 20 Mbps 以下。
+const int kWhipPassthroughMaxBitrate = 22222000;
 
 /// WHIP パススルー配信に使うフレームレートの上限。
 ///

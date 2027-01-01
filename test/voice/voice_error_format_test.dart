@@ -145,6 +145,10 @@ void main() {
       l10n.voiceWhipEndedAudioFailed,
     );
     expect(
+      formatVoiceError(WhipEndReason.inactive, l10n),
+      l10n.voiceWhipEndedInactive,
+    );
+    expect(
       formatVoiceError(WhipEndReason.setupFailed, l10n),
       l10n.voiceWhipEndedSetupFailed,
     );

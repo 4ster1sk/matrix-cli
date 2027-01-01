@@ -56,6 +56,10 @@ enum WhipEndReason {
   /// 音声リレーを作れなかった (映像は継続する場合がある)。
   audioRelayFailed,
 
+  /// OBS からの入力が一定時間途絶えた (切断のまま復旧しない、または
+  /// 映像・音声のフレームが一定時間増えない)。
+  inactive,
+
   /// セッションの作成に失敗した。
   setupFailed,
 }

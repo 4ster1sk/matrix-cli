@@ -76,6 +76,14 @@ Future<void> _resetSessionProviders(ProviderContainer container) async {
   }
   await container.read(spaceHierarchyCacheProvider.notifier).resetForLogout();
   unawaited(container.read(navLocationStoreProvider).clear());
+  // WHIP のベアラートークンはログアウトで作り直す (前のアカウントの
+  // トークンを使い回さない)。
+  try {
+    await container.read(whipConfigProvider.future);
+    await container.read(whipConfigProvider.notifier).regenerateToken();
+  } catch (e, s) {
+    log('voice').warning('ログアウト時の WHIP トークン更新に失敗しました', e, s);
+  }
   container
     ..invalidate(e2eeSetupSkippedProvider)
     ..invalidate(cryptoSetupInfoProvider)

@@ -227,11 +227,13 @@ void main() {
     BroadcastSettings broadcastSettings = const BroadcastSettings(),
     required ScreenShareTracksFactory tracksFactory,
     DesktopSourcesFetcher? sourcesFetcher,
+    WhipPassthroughToggler? whipPassthroughToggler,
   }) => VoiceController(
     client,
     broadcastSettings: broadcastSettings,
     screenShareTracksFactory: tracksFactory,
     desktopSourcesFetcher: sourcesFetcher,
+    whipPassthroughToggler: whipPassthroughToggler ?? (_) async => true,
   );
 
   final localStreamId = '@me:example.org|DEV0|screenShare';
@@ -1762,6 +1764,144 @@ void main() {
           publishOptions: any(named: 'publishOptions'),
         ),
       ).called(2);
+    });
+
+    test('WHIP 共有中だけパススルーを有効にし、停止・失敗・退出で無効にする', () async {
+      final video = screenShareVideoTrack();
+      final videoPub = videoPublication('TR_W', track: video);
+      final events = <String>[];
+      final vc = createController(
+        tracksFactory: (_) async => [video],
+        whipPassthroughToggler: (enabled) async {
+          events.add('passthrough:$enabled');
+          return true;
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenAnswer((_) async {
+        events.add('publish');
+        return videoPub;
+      });
+
+      await vc.startWhipScreenShare(_FakeWhipSource());
+      expect(events, ['passthrough:true', 'publish']);
+      await vc.stopScreenShare();
+      expect(events, ['passthrough:true', 'publish', 'passthrough:false']);
+
+      // 通常の画面共有ではパススルーを切り替えない。
+      events.clear();
+      final video2 = screenShareVideoTrack();
+      final videoPub2 = videoPublication('TR_N', track: video2);
+      final normal = createController(
+        tracksFactory: (_) async => [video2],
+        whipPassthroughToggler: (enabled) async {
+          events.add('passthrough:$enabled');
+          return true;
+        },
+      );
+      addTearDown(normal.dispose);
+      normal.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenAnswer((_) async => videoPub2);
+      await normal.startScreenShare(sourceId: 'screen:1');
+      expect(events, isEmpty);
+      await normal.stopScreenShare();
+      expect(events, isEmpty);
+    });
+
+    test('パススルー有効化に失敗しても状態を戻し、次の共有で再試行する', () async {
+      final video = screenShareVideoTrack();
+      final videoPub = videoPublication('TR_W', track: video);
+      final events = <String>[];
+      var attempts = 0;
+      final vc = createController(
+        tracksFactory: (_) async => [video],
+        whipPassthroughToggler: (enabled) async {
+          events.add('passthrough:$enabled');
+          if (!enabled) return true;
+          attempts++;
+          return attempts > 1;
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      stubPublishVideo(videoPub);
+
+      await vc.startWhipScreenShare(_FakeWhipSource());
+      expect(events, ['passthrough:true']);
+      await vc.stopScreenShare();
+      // 有効化に失敗しているので無効化は呼ばない。
+      expect(events, ['passthrough:true']);
+
+      await vc.startWhipScreenShare(_FakeWhipSource());
+      expect(events, ['passthrough:true', 'passthrough:true']);
+      await vc.stopScreenShare();
+      expect(events, [
+        'passthrough:true',
+        'passthrough:true',
+        'passthrough:false',
+      ]);
+    });
+
+    test('WHIP の publish 失敗と退出でもパススルーを無効にする', () async {
+      final events = <String>[];
+      final video = screenShareVideoTrack();
+      final vc = createController(
+        tracksFactory: (_) async => [video],
+        whipPassthroughToggler: (enabled) async {
+          events.add('passthrough:$enabled');
+          return true;
+        },
+      );
+      addTearDown(vc.dispose);
+      vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenThrow(StateError('publish failed'));
+
+      await expectLater(
+        vc.startWhipScreenShare(_FakeWhipSource()),
+        throwsA(isA<VoiceScreenShareException>()),
+      );
+      expect(events, ['passthrough:true', 'passthrough:false']);
+
+      // 退出 (beginTeardown) でも無効化する。
+      events.clear();
+      final video2 = screenShareVideoTrack();
+      final videoPub2 = videoPublication('TR_W2', track: video2);
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenAnswer((_) async => videoPub2);
+      final vc2 = createController(
+        tracksFactory: (_) async => [video2],
+        whipPassthroughToggler: (enabled) async {
+          events.add('passthrough:$enabled');
+          return true;
+        },
+      );
+      addTearDown(vc2.dispose);
+      vc2.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
+      await vc2.startWhipScreenShare(_FakeWhipSource());
+      expect(events, ['passthrough:true']);
+      await vc2.leave();
+      await pumpEventQueue();
+      expect(events, ['passthrough:true', 'passthrough:false']);
     });
   });
 

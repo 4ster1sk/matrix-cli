@@ -88,6 +88,7 @@ class _FakeSession implements WhipObservableSession {
   bool closed = false;
   bool previewEnabled = false;
   int previewSetCalls = 0;
+  Completer<void>? closeGate;
 
   @override
   String get answerSdp => 'answer-sdp';
@@ -154,6 +155,8 @@ class _FakeSession implements WhipObservableSession {
   Future<void> close() async {
     closed = true;
     end(WhipEndReason.stopped);
+    final gate = closeGate;
+    if (gate != null) await gate.future;
     if (!_previewSources.isClosed) await _previewSources.close();
   }
 }
@@ -490,6 +493,31 @@ void main() {
       expect(state.server, isA<WhipServerStopped>());
     });
 
+    test('終了処理中に新しいセッションを採用しても新しいセッションの状態を消さない', () async {
+      await runtime().openTab();
+      await postOffer();
+      final first = sessionFactory.created.single;
+      final stopStarted = Completer<void>();
+      final stopGate = Completer<void>();
+      when(() => voiceController.stopScreenShare()).thenAnswer((_) async {
+        if (!stopStarted.isCompleted) stopStarted.complete();
+        await stopGate.future;
+      });
+      await runtime().startShare(voiceController);
+      first.end(WhipEndReason.clientClosed);
+      await stopStarted.future;
+
+      await postOffer();
+      final second = sessionFactory.created.last;
+      expect(second, isNot(same(first)));
+      expect(first.closed, isTrue);
+
+      stopGate.complete();
+      await pumpEventQueue();
+      expect(container.read(whipRuntimeProvider).session, isA<WhipStateIdle>());
+      expect(second.closed, isFalse);
+    });
+
     test('キーフレーム要求をセッションへ転送する', () async {
       await runtime().openTab();
       await postOffer();
@@ -565,6 +593,27 @@ void main() {
         container.read(whipRuntimeProvider).server,
         isA<WhipServerStopped>(),
       );
+    });
+  });
+
+  group('WhipRuntime のセッション採用と破棄の競合', () {
+    test('破棄処理中に採用されたセッションは破棄後に閉じられインストールされない', () async {
+      await runtime().openTab();
+      await postOffer();
+      final first = sessionFactory.created.single;
+      final gate = Completer<void>();
+      first.closeGate = gate;
+      final second = _FakeSession();
+      final adopting = runtime().debugAdoptSessionForTest(second);
+      await settle();
+
+      container.dispose();
+      gate.complete();
+      final adopted = await adopting;
+      await settle();
+      expect(adopted, isFalse);
+      expect(first.closed, isTrue);
+      expect(second.closed, isTrue);
     });
   });
 

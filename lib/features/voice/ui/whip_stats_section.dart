@@ -32,20 +32,50 @@ class WhipStatsSection extends ConsumerStatefulWidget {
   ConsumerState<WhipStatsSection> createState() => _WhipStatsSectionState();
 }
 
-class _WhipStatsSectionState extends ConsumerState<WhipStatsSection> {
+class _WhipStatsSectionState extends ConsumerState<WhipStatsSection>
+    with WidgetsBindingObserver {
   WhipRelayStats? _relayStats;
   WhipSendStats? _sendStats;
   Timer? _statsTimer;
   bool _statsBusy = false;
+  bool _appResumed = true;
+  bool _tickerEnabled = true;
+  bool _streaming = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _appResumed = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final resumed = state == AppLifecycleState.resumed;
+    if (_appResumed == resumed) return;
+    _appResumed = resumed;
+    // バックグラウンド中はフレームが来ないことがあるため、build を待たずに
+    // タイマーを止める / 再開する。
+    _syncStatsTimer(_streaming, visible: _tickerEnabled && _appResumed);
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _statsTimer?.cancel();
     super.dispose();
   }
 
-  void _syncStatsTimer(bool streaming) {
+  void _syncStatsTimer(bool streaming, {required bool visible}) {
     if (streaming) {
+      if (!visible) {
+        // 画面外・バックグラウンドではポーリングだけ止め、表示中の値は残す。
+        _statsTimer?.cancel();
+        _statsTimer = null;
+        return;
+      }
       if (_statsTimer != null) return;
       _statsTimer = Timer.periodic(kWhipStatsInterval, (_) => _refreshStats());
       unawaited(_refreshStats());
@@ -87,7 +117,9 @@ class _WhipStatsSectionState extends ConsumerState<WhipStatsSection> {
     final session = runtime.session;
     final keyPrefix = widget.keyPrefix;
 
-    _syncStatsTimer(session is WhipStateStreaming);
+    _streaming = session is WhipStateStreaming;
+    _tickerEnabled = TickerMode.of(context);
+    _syncStatsTimer(_streaming, visible: _tickerEnabled && _appResumed);
 
     return Column(
       key: Key('$keyPrefix.whipStatsSection'),

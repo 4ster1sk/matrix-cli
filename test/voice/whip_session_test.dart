@@ -191,6 +191,8 @@ class _FakeRelay implements WhipRelayHandle {
   bool previewEnabled = false;
   int keyFrameRequests = 0;
   int previewSetCalls = 0;
+  int frames = 120;
+  int audioPackets = 900;
   final StreamController<WhipRelayEvent> _events =
       StreamController<WhipRelayEvent>.broadcast();
 
@@ -200,14 +202,14 @@ class _FakeRelay implements WhipRelayHandle {
   Stream<WhipRelayEvent> get events => _events.stream;
 
   @override
-  Future<WhipRelayStats> stats() async => const WhipRelayStats(
-    frames: 120,
+  Future<WhipRelayStats> stats() async => WhipRelayStats(
+    frames: frames,
     keyFrames: 4,
     dropped: 2,
     width: 1920,
     height: 1080,
     codec: WhipVideoCodec.h264,
-    audioPackets: 900,
+    audioPackets: audioPackets,
     audioDropped: 0,
   );
 
@@ -330,7 +332,13 @@ class _FakePeer implements WhipPeer {
 
 /// セッションを作る補助。音声待ちを 0 にして待つ時間を減らす。
 class _Harness {
-  _Harness({WhipRelayFactory? factory, this.extraRelays}) {
+  _Harness({
+    WhipRelayFactory? factory,
+    this.extraRelays,
+    this.disconnectTimeout = kWhipDisconnectedTimeout,
+    this.inactivityTimeout = kWhipInactivityTimeout,
+    this.inactivityPollInterval = kWhipInactivityPollInterval,
+  }) {
     peer = _FakePeer();
     calls = <_RelayCall>[];
     relays = <_FakeRelay>[];
@@ -351,6 +359,9 @@ class _Harness {
 
   /// カスタム factory からリレーを足し込むための共有リスト。
   final List<_FakeRelay>? extraRelays;
+  final Duration disconnectTimeout;
+  final Duration inactivityTimeout;
+  final Duration inactivityPollInterval;
 
   /// 最後に作られたリレー (既定の factory では [relays] の 1 本目)。
   _FakeRelay get latestRelay => (extraRelays != null && extraRelays!.isNotEmpty)
@@ -365,6 +376,9 @@ class _Harness {
       relayFactory: relayFactory,
       offerSdp: offerSdp,
       audioGrace: Duration.zero,
+      disconnectTimeout: disconnectTimeout,
+      inactivityTimeout: inactivityTimeout,
+      inactivityPollInterval: inactivityPollInterval,
     );
     session = created;
     return created;
@@ -391,6 +405,19 @@ class _Harness {
     latestRelay.emit(WhipRelayFirstKeyFrame(codec: codec));
     latestRelay.emit(const WhipRelayResolutionChanged(1920, 1080));
     await Future<void>.delayed(Duration.zero);
+  }
+}
+
+Future<void> _waitUntil(
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 3),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (!condition()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail('条件がタイムアウト内に満たされませんでした');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 5));
   }
 }
 
@@ -928,6 +955,85 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       await session.close();
       expect(session.endReason, WhipEndReason.connectionFailed);
+    });
+
+    test('終了で状態ストリームを閉じ、close は単一実行で冪等', () async {
+      final h = _Harness();
+      final session = await h.create(_offerH264AndAv1);
+      var done = false;
+      session.states.listen((_) {}, onDone: () => done = true);
+      h.peer.fireConnection(WhipConnectionState.failed);
+      await _waitUntil(() => done);
+      expect(session.endReason, WhipEndReason.connectionFailed);
+      await Future.wait([session.close(), session.close()]);
+      expect(h.peer.disposeCalls, 1);
+    });
+
+    test('disconnected が一定時間続くと inactive で終了する', () async {
+      expect(kWhipDisconnectedTimeout, const Duration(seconds: 60));
+      expect(kWhipInactivityTimeout, const Duration(seconds: 60));
+      expect(kWhipInactivityPollInterval, const Duration(seconds: 10));
+      final h = _Harness(disconnectTimeout: const Duration(milliseconds: 40));
+      final session = await h.create(_offerH264AndAv1);
+      h.peer.fireConnection(WhipConnectionState.disconnected);
+      await _waitUntil(() => session.endReason != null);
+      expect(session.endReason, WhipEndReason.inactive);
+      expect(session.currentState, isA<WhipStateEnded>());
+      await expectLater(session.done, completes);
+    });
+
+    test('disconnected 後に connected/completed へ戻るとタイマーを解除する', () async {
+      final h = _Harness(disconnectTimeout: const Duration(milliseconds: 40));
+      final session = await h.create(_offerH264AndAv1);
+      h.peer.fireConnection(WhipConnectionState.disconnected);
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      h.peer.fireConnection(WhipConnectionState.connected);
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      expect(session.endReason, isNull);
+      await session.close();
+
+      final h2 = _Harness(disconnectTimeout: const Duration(milliseconds: 40));
+      final session2 = await h2.create(_offerH264AndAv1);
+      h2.peer.fireConnection(WhipConnectionState.disconnected);
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+      h2.peer.fireConnection(WhipConnectionState.completed);
+      await Future<void>.delayed(const Duration(milliseconds: 90));
+      expect(session2.endReason, isNull);
+      await session2.close();
+    });
+
+    test('配信中のフレームと音声が一定時間増えないと inactive で終了する', () async {
+      final h = _Harness(
+        inactivityPollInterval: const Duration(milliseconds: 20),
+        inactivityTimeout: const Duration(milliseconds: 70),
+      );
+      final session = await h.create(_offerH264AndAv1);
+      await h.connectAndStream();
+      expect(session.currentState, isA<WhipStateStreaming>());
+      await _waitUntil(() => session.endReason != null);
+      expect(session.endReason, WhipEndReason.inactive);
+      expect(h.relays.single.disposed, isTrue);
+    });
+
+    test('配信中のフレームまたは音声が増え続ければ終了しない', () async {
+      final h = _Harness(
+        inactivityPollInterval: const Duration(milliseconds: 20),
+        inactivityTimeout: const Duration(milliseconds: 80),
+      );
+      final session = await h.create(_offerH264AndAv1);
+      await h.connectAndStream();
+      final relay = h.relays.single;
+      // 音声パケットだけでも増えていれば活動中とみなす。
+      for (var i = 0; i < 8; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 15));
+        relay.audioPackets += 1;
+      }
+      expect(session.endReason, isNull);
+      await session.close();
+      // 終了後はタイマーが動かない。
+      final audioBefore = relay.audioPackets;
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(relay.audioPackets, audioBefore);
     });
   });
 }

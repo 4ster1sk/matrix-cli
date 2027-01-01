@@ -156,6 +156,7 @@ String formatVoiceError(Object error, AppLocalizations l10n) {
         l10n.voiceErrorScreenShareCodecUnsupported,
       WhipEndReason.unsupportedAudioCodec ||
       WhipEndReason.audioRelayFailed => l10n.voiceWhipEndedAudioFailed,
+      WhipEndReason.inactive => l10n.voiceWhipEndedInactive,
       WhipEndReason.setupFailed => l10n.voiceWhipEndedSetupFailed,
     };
   }

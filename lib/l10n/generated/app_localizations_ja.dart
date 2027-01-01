@@ -2130,6 +2130,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceWhipEndedSetupFailed => 'OBS とのセッション確立に失敗しました';
 
   @override
+  String get voiceWhipEndedInactive => 'OBS からの入力が一定時間途絶えたため終了しました';
+
+  @override
   String voiceWhipErrorPortInUse(int port) {
     return 'ポート $port はすでに使われています';
   }
@@ -2161,6 +2164,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get voiceWhipTokenCopied => 'トークンをコピーしました';
+
+  @override
+  String get voiceWhipTokenShow => 'トークンを表示';
+
+  @override
+  String get voiceWhipTokenHide => 'トークンを隠す';
 
   @override
   String get voiceWhipPortTitle => 'ポート';

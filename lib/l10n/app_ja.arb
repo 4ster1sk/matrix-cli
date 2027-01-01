@@ -1596,6 +1596,7 @@
   "voiceWhipEndedConnectionFailed": "OBS との接続が切れました",
   "voiceWhipEndedAudioFailed": "OBS の音声を中継できませんでした。音声なしで共有します",
   "voiceWhipEndedSetupFailed": "OBS とのセッション確立に失敗しました",
+  "voiceWhipEndedInactive": "OBS からの入力が一定時間途絶えたため終了しました",
   "voiceWhipErrorPortInUse": "ポート {port} はすでに使われています",
   "@voiceWhipErrorPortInUse": {
     "description": "WHIP サーバーのポート競合エラー",
@@ -1614,6 +1615,8 @@
   "voiceWhipTokenRegenerate": "トークンを作り直す",
   "voiceWhipTokenRegenerateNote": "作り直したあとは OBS 側にも貼り直しが必要です",
   "voiceWhipTokenCopied": "トークンをコピーしました",
+  "voiceWhipTokenShow": "トークンを表示",
+  "voiceWhipTokenHide": "トークンを隠す",
   "voiceWhipPortTitle": "ポート",
   "voiceWhipPortSave": "ポートを保存",
   "voiceWhipListening": "127.0.0.1:{port} で待ち受けています",

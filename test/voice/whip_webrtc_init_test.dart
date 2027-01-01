@@ -4,13 +4,6 @@ import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 
 import 'package:sardry/features/voice/whip/whip_webrtc_init.dart';
 
-// WHIP パススルー配信の field trial を固定するテスト。
-// 文字列は libwebrtc の m150 で確認した Group/params/ 形式。
-// DropFrame をオフにしたうえで、MinBitrate を publish 上限と同じ
-// 30 Mbps に引き上げる (下限が帯域推定より上になるため、
-// 輻輳ウィンドウ・プッシュバックの係数が実質無効になる)。
-// プラグイン側はこれらの文字列を InitializeWithFieldTrials() へ
-// そのまま渡すだけなので、形式が変われば黙って間引きが復活する。
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -33,24 +26,6 @@ void main() {
     rtc.WebRTC.initialized = false;
   });
 
-  test('間引きとビットレート押し戻しをオフにする trial 文字列', () {
-    expect(whipFieldTrials, <String>[
-      'WebRTC-CongestionWindow/QueueSize:350,MinBitrate:30000000,'
-          'DropFrame:false/',
-    ]);
-  });
-
-  test('initializeWebRtcForWhip は fieldTrials を options で渡す', () async {
-    await initializeWebRtcForWhip();
-
-    expect(calls, hasLength(1));
-    expect(calls.single.method, 'initialize');
-    final options =
-        (calls.single.arguments as Map<dynamic, dynamic>)['options']
-            as Map<dynamic, dynamic>;
-    expect(options['fieldTrials'], whipFieldTrials);
-  });
-
   test('SARDRY_WEBRTC_LOG の明示設定を判定できる', () {
     expect(
       isWhipNativeLogConfigured(
@@ -65,16 +40,65 @@ void main() {
     expect(isWhipNativeLogConfigured(environment: const {}), isFalse);
   });
 
-  test('LiveKit 側の後続の initialize は既定値で上書きされない', () async {
-    // flutter_webrtc の invokeMethod は最初のメソッド呼び出しで
-    // initialize() を呼ぼうとする。アプリが先に初期化していれば
-    // これは no-op で、プロセスグローバルな field trial が
-    // 既定オプションで決まり直すことはない。
-    await initializeWebRtcForWhip();
-    await rtc.WebRTC.initialize();
-    await rtc.WebRTC.invokeMethod<void, void>('getSources');
+  test('未設定ならネイティブログを有効化せず WebRTC も初期化しない', () {
+    enableWhipNativeLogs(environment: const {});
+    expect(calls, isEmpty);
+    expect(rtc.WebRTC.initialized, isFalse);
+  });
 
-    expect(calls.where((call) => call.method == 'initialize'), hasLength(1));
-    expect(rtc.WebRTC.initialized, isTrue);
+  test('WebRTC 未初期化なら明示設定でも初期化しない', () async {
+    enableWhipNativeLogs(environment: const {'SARDRY_WEBRTC_LOG': 'warning'});
+    await pumpEventQueue();
+    expect(calls, isEmpty);
+    expect(rtc.WebRTC.initialized, isFalse);
+  });
+
+  test('初期化済みで明示設定時は重大度を設定する', () async {
+    rtc.WebRTC.initialized = true;
+    enableWhipNativeLogs(environment: const {'SARDRY_WEBRTC_LOG': 'warning'});
+    await pumpEventQueue();
+    expect(
+      calls.where((call) => call.method == 'setLogSeverity'),
+      hasLength(1),
+    );
+    expect(
+      (calls.last.arguments as Map<dynamic, dynamic>)['severity'],
+      'warning',
+    );
+    expect(calls.where((call) => call.method == 'initialize'), isEmpty);
+  });
+
+  test('パススルー切り替えは対応環境でメソッドチャネルを呼ぶ', () async {
+    messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
+      calls.add(call);
+      if (call.method == 'encodedRelayIsSupported') return true;
+      return null;
+    });
+    rtc.WebRTC.initialized = true;
+    expect(await setWhipPassthroughEnabled(true), isTrue);
+    expect(
+      calls.where((call) => call.method == 'encodedRelaySetPassthroughEnabled'),
+      hasLength(1),
+    );
+    final args = calls.last.arguments as Map<dynamic, dynamic>;
+    expect(args['enabled'], isTrue);
+  });
+
+  test('パススルー切り替えは未対応・失敗時に false を返す', () async {
+    rtc.WebRTC.initialized = true;
+    // isSupported が false を返す (古いピンなど)。
+    expect(await setWhipPassthroughEnabled(true), isFalse);
+
+    calls.clear();
+    messenger.setMockMethodCallHandler(channel, (MethodCall call) async {
+      calls.add(call);
+      if (call.method == 'encodedRelayIsSupported') return true;
+      throw PlatformException(code: 'missing', message: 'not implemented');
+    });
+    expect(await setWhipPassthroughEnabled(true), isFalse);
+    expect(
+      calls.where((call) => call.method == 'encodedRelaySetPassthroughEnabled'),
+      hasLength(1),
+    );
   });
 }

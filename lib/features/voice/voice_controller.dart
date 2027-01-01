@@ -109,6 +109,7 @@ export 'controller/voice_screen_share_controller.dart'
         ScreenShareTracksFactory,
         DesktopSourcesFetcher,
         PreparedScreenShare,
+        WhipPassthroughToggler,
         WhipScreenShareSource,
         WhipSendStats,
         isLinuxWaylandSession,
@@ -152,6 +153,7 @@ class VoiceController {
     CameraNetworkMonitor? cameraNetworkMonitor,
     ScreenShareTracksFactory? screenShareTracksFactory,
     DesktopSourcesFetcher? desktopSourcesFetcher,
+    WhipPassthroughToggler? whipPassthroughToggler,
     VoiceSoundEffectPlayer? soundEffects,
     AppLocalizations Function()? l10n,
     VoiceAudioOutputController? audioOutput,
@@ -255,6 +257,7 @@ class VoiceController {
       onLocalStreamStarted: _subscriptions.addLocalWatch,
       onLocalStreamStopped: _subscriptions.removeLocalWatch,
       onRebuildParticipants: _rebuildParticipants,
+      whipPassthroughToggler: whipPassthroughToggler,
     );
     _subscriberSfuManager = VoiceSubscriberSfuManager(
       generation: () => _generation,

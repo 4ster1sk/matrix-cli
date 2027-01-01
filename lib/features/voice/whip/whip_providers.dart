@@ -10,10 +10,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kDebugMode, kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
-import 'package:logger/logger.dart' as pkglg;
 import 'package:meta/meta.dart';
 
 import '../../../core/logging.dart';
@@ -24,7 +22,7 @@ import 'whip_models.dart';
 import 'whip_server.dart';
 import 'whip_session.dart';
 import 'whip_settings.dart';
-import 'whip_webrtc_init.dart' show isWhipNativeLogConfigured;
+import 'whip_webrtc_init.dart' show enableWhipNativeLogs;
 
 /// WHIP 入力が使えるか (Linux x64 かつエンコード済みリレー対応のビルド)。
 ///
@@ -40,9 +38,14 @@ final whipInputSupportedProvider = FutureProvider<bool>((ref) async {
   }
 });
 
+/// WHIP 設定の保存先 (テストでは override できる)。
+final whipSettingsStoreProvider = Provider<WhipSettingsStore>(
+  (_) => WhipSettingsStore(),
+);
+
 /// WHIP の設定 (ポートとトークン)。
 class WhipConfigNotifier extends AsyncNotifier<WhipConfig> {
-  final _store = const WhipSettingsStore();
+  WhipSettingsStore get _store => ref.read(whipSettingsStoreProvider);
 
   @override
   Future<WhipConfig> build() => _store.load();
@@ -67,7 +70,7 @@ final whipConfigProvider =
 
 /// OBS 入力のプレビューを表示するか (設定画面で切り替え、保存する)。
 class WhipPreviewSettingsNotifier extends AsyncNotifier<bool> {
-  final _store = const WhipSettingsStore();
+  WhipSettingsStore get _store => ref.read(whipSettingsStoreProvider);
 
   @override
   Future<bool> build() => _store.loadPreviewEnabled();
@@ -436,9 +439,14 @@ class WhipRuntime extends Notifier<WhipRuntimeState> {
     final server = WhipServer(
       config: config,
       sessionFactory: _RuntimeSessionFactory(
-        this,
         ref.read(whipSessionFactoryProvider),
       ),
+      onSessionAccepted: (session) async {
+        if (session is WhipObservableSession) {
+          return _adoptSession(session);
+        }
+        return true;
+      },
     );
     try {
       await server.start();
@@ -478,45 +486,48 @@ class WhipRuntime extends Notifier<WhipRuntimeState> {
     state = state.copyWith(server: const WhipServerStopped());
   }
 
-  /// libwebrtc ネイティブログの中継をプロセスで 1 回だけ有効にしたか。
-  static bool _nativeLogsEnabled = false;
-
-  /// WHIP 診断のため、libwebrtc のネイティブ警告をアプリログへ流す。
+  /// セッションが受理されたときの受け口 (サーバーの受理通知から呼ぶ)。
   ///
-  /// 「Can't encode frame」「dependency descriptor 失敗」など、パススルーの
-  /// 故障原因はネイティブログにしか出ない。debug ビルドの WHIP セッションで
-  /// だけ有効にする (一般共有のノイズを避ける)。
-  /// flutter_webrtc は `package:logger` の Logger を要求するので、受け口は
-  /// そちらの Output にし、実体はアプリ共通ログ (`log('webrtc')`) へ流す。
-  static void _enableNativeLogs() {
-    if (_nativeLogsEnabled || isWhipNativeLogConfigured()) return;
-    // flutter_test は binding を初期化しないテストもあるため、テスト実行時は
-    // 中継しない (EventChannel の購読が zone 例外になる)。
-    if (Platform.environment.containsKey('FLUTTER_TEST')) return;
-    _nativeLogsEnabled = true;
-    try {
-      rtc.Helper.setLogger(
-        pkglg.Logger(
-          filter: _NativeLogPassFilter(),
-          printer: pkglg.SimplePrinter(colors: false),
-          output: _NativeLogOutput(),
-        ),
-        'warning',
-      );
-    } on Object catch (e) {
-      // テスト環境など、flutter_webrtc のイベントチャネルが使えない場合は
-      // 中継なしで続行する。
-      log('voice').fine('WHIP のネイティブログ中継を有効にできませんでした', e);
-    }
-  }
+  /// ライフサイクルキューで直列化し、破棄・破棄処理と競合しても
+  /// 新しいセッションの購読や状態を古い処理が壊さないようにする。
+  Future<bool> _adoptSession(WhipObservableSession session) =>
+      _enqueue(() => _adoptSessionNow(session));
 
-  /// セッションが作られたときの受け口 (`_RuntimeSessionFactory` から呼ぶ)。
-  void _adoptSession(WhipObservableSession session) {
-    if (_disposed) {
-      unawaited(session.close());
-      return;
+  Future<bool> _adoptSessionNow(WhipObservableSession session) async {
+    if (!_alive) {
+      await _closeSessionQuietly(session);
+      return false;
     }
-    if (kDebugMode) _enableNativeLogs();
+    final previous = _session;
+    final oldStateSub = _sessionStateSub;
+    final oldPreviewSub = _previewSourceSub;
+    _sessionStateSub = null;
+    _previewSourceSub = null;
+    await oldStateSub?.cancel();
+    if (!_alive) {
+      await _closeSessionQuietly(session);
+      return false;
+    }
+    await oldPreviewSub?.cancel();
+    if (!_alive) {
+      await _closeSessionQuietly(session);
+      return false;
+    }
+    if (previous != null && !identical(previous, session)) {
+      _session = null;
+      await _closeSessionQuietly(previous);
+      if (!_alive) {
+        await _closeSessionQuietly(session);
+        return false;
+      }
+    }
+    if (!_alive) {
+      await _closeSessionQuietly(session);
+      return false;
+    }
+    // 明示設定時のみネイティブログを有効にする。LiveKit が WebRTC を
+    // 初期化した後のセッション採用時に呼ぶので、初期化オプションを壊さない。
+    enableWhipNativeLogs();
     _session = session;
     // セッションのリレーはプレビュー無効で始まるため、既定の false は
     // 適用済みとして扱い、要求が変わるまでネイティブへ触らない。
@@ -550,25 +561,30 @@ class WhipRuntime extends Notifier<WhipRuntimeState> {
     );
     _applyPreview();
     unawaited(_sync());
+    return true;
   }
 
-  Future<void> _handleSessionDone(WhipObservableSession session) =>
-      _enqueue(() => _handleSessionDoneNow(session));
+  /// テスト用: セッション採用をライフサイクルキュー経由で実行する。
+  @visibleForTesting
+  Future<bool> debugAdoptSessionForTest(WhipObservableSession session) =>
+      _adoptSession(session);
 
-  Future<void> _handleSessionDoneNow(WhipObservableSession session) async {
-    if (!_alive || !identical(_session, session)) return;
-    await _tearDownSession();
-    if (!_alive) return;
-    final reason = session.endReason ?? WhipEndReason.clientClosed;
-    _endedSeq++;
-    state = state.copyWith(
-      clearSession: true,
-      clearPreviewSource: true,
-      endedSeq: _endedSeq,
-      endedReason: reason,
+  Future<void> _closeSessionQuietly(WhipObservableSession session) async {
+    try {
+      await session.close();
+    } on Object catch (e) {
+      log('voice').fine('WHIP セッションの停止に失敗しました', e);
+    }
+  }
+
+  Future<void> _handleSessionDone(WhipObservableSession session) async {
+    // 破棄と状態更新はライフサイクルキュー内で行う。共有停止の await は
+    // キューを塞がないように外へ出し、その間の新しいセッション採用を
+    // 妨げないようにする。
+    final shouldStopShare = await _enqueue(
+      () => _handleSessionDoneNow(session),
     );
-    if (_shareActive) {
-      _shareActive = false;
+    if (shouldStopShare && _alive) {
       // OBS の配信終了で共有も止める (理由は通話画面がスナックバーで出す)。
       try {
         await ref.read(voiceControllerProvider).stopScreenShare();
@@ -577,7 +593,36 @@ class WhipRuntime extends Notifier<WhipRuntimeState> {
       }
     }
     if (!_alive) return;
-    await _syncNow();
+    await _enqueue(() async {
+      if (!_alive) return;
+      // 共有停止待ちの間に新しいセッションが採用された場合は、
+      // 新しいセッション側の同期に任せる。
+      if (_session != null && !identical(_session, session)) return;
+      await _syncNow();
+    });
+  }
+
+  Future<bool> _handleSessionDoneNow(WhipObservableSession session) async {
+    if (!_alive || !identical(_session, session)) return false;
+    final reason = session.endReason ?? WhipEndReason.clientClosed;
+    await _tearDownSession();
+    // 破棄処理が別セッションへ切り替わっていても、終了した旧セッションは
+    // 確実に閉じる (WhipSession.close は単一実行で冪等)。
+    await _closeSessionQuietly(session);
+    if (!_alive) return false;
+    // 旧セッションの破棄中に新しいセッションが採用された場合は、
+    // 新しいセッションの状態を消さない。
+    if (_session != null && !identical(_session, session)) return false;
+    _endedSeq++;
+    state = state.copyWith(
+      clearSession: true,
+      clearPreviewSource: true,
+      endedSeq: _endedSeq,
+      endedReason: reason,
+    );
+    if (!_shareActive) return false;
+    _shareActive = false;
+    return true;
   }
 
   Future<void> _tearDownSession() {
@@ -592,39 +637,32 @@ class WhipRuntime extends Notifier<WhipRuntimeState> {
   }
 
   Future<void> _tearDownSessionNow() async {
+    // 購読とセッションは同期的に外してから await する。await 中に新しい
+    // セッションが採用されても、古い破棄処理が新しい購読を消さないようにする。
     final session = _session;
+    final stateSub = _sessionStateSub;
+    final previewSub = _previewSourceSub;
     _session = null;
+    _sessionStateSub = null;
+    _previewSourceSub = null;
     _shareStarted = false;
     _appliedPreview = null;
-    await _sessionStateSub?.cancel();
-    _sessionStateSub = null;
-    await _previewSourceSub?.cancel();
-    _previewSourceSub = null;
+    await stateSub?.cancel();
+    await previewSub?.cancel();
     if (session != null) {
-      try {
-        await session.close();
-      } on Object catch (e) {
-        log('voice').fine('WHIP セッションの停止に失敗しました', e);
-      }
+      await _closeSessionQuietly(session);
     }
   }
 }
 
 /// 作られたセッションをランタイムへ引き渡すセッションファクトリ。
 class _RuntimeSessionFactory implements WhipSessionFactory {
-  _RuntimeSessionFactory(this._runtime, this._impl);
+  _RuntimeSessionFactory(this._impl);
 
-  final WhipRuntime _runtime;
   final WhipSessionFactory _impl;
 
   @override
-  Future<WhipServerSession> create(String offerSdp) async {
-    final session = await _impl.create(offerSdp);
-    if (session is WhipObservableSession) {
-      _runtime._adoptSession(session);
-    }
-    return session;
-  }
+  Future<WhipServerSession> create(String offerSdp) => _impl.create(offerSdp);
 }
 
 /// セッションを共有ソースとして公開する薄いアダプタ。
@@ -646,18 +684,3 @@ class _WhipShareHandle implements WhipScreenShareSource {
 final whipRuntimeProvider = NotifierProvider<WhipRuntime, WhipRuntimeState>(
   WhipRuntime.new,
 );
-
-/// ネイティブログのフィルタ (深刻度は libwebrtc 側で `warning` 以上に絞済み)。
-class _NativeLogPassFilter extends pkglg.LogFilter {
-  @override
-  bool shouldLog(pkglg.LogEvent event) => true;
-}
-
-/// flutter_webrtc が要求する `package:logger` の受け口。実体はアプリ共通ログ
-/// (`log('webrtc')`) へ流す。
-class _NativeLogOutput extends pkglg.LogOutput {
-  @override
-  void output(pkglg.OutputEvent event) {
-    log('webrtc').warning(event.lines.join('\n'));
-  }
-}

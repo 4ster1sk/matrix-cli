@@ -3935,6 +3935,12 @@ abstract class AppLocalizations {
   /// **'OBS とのセッション確立に失敗しました'**
   String get voiceWhipEndedSetupFailed;
 
+  /// No description provided for @voiceWhipEndedInactive.
+  ///
+  /// In ja, this message translates to:
+  /// **'OBS からの入力が一定時間途絶えたため終了しました'**
+  String get voiceWhipEndedInactive;
+
   /// WHIP サーバーのポート競合エラー
   ///
   /// In ja, this message translates to:
@@ -3994,6 +4000,18 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'トークンをコピーしました'**
   String get voiceWhipTokenCopied;
+
+  /// No description provided for @voiceWhipTokenShow.
+  ///
+  /// In ja, this message translates to:
+  /// **'トークンを表示'**
+  String get voiceWhipTokenShow;
+
+  /// No description provided for @voiceWhipTokenHide.
+  ///
+  /// In ja, this message translates to:
+  /// **'トークンを隠す'**
+  String get voiceWhipTokenHide;
 
   /// No description provided for @voiceWhipPortTitle.
   ///

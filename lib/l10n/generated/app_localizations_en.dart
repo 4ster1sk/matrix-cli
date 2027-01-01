@@ -2236,6 +2236,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Failed to establish a session with OBS';
 
   @override
+  String get voiceWhipEndedInactive => 'OBS input stopped sending for a while';
+
+  @override
   String voiceWhipErrorPortInUse(int port) {
     return 'Port $port is already in use';
   }
@@ -2268,6 +2271,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceWhipTokenCopied => 'Token copied';
+
+  @override
+  String get voiceWhipTokenShow => 'Show token';
+
+  @override
+  String get voiceWhipTokenHide => 'Hide token';
 
   @override
   String get voiceWhipPortTitle => 'Port';

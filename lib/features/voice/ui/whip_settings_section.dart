@@ -14,6 +14,9 @@ import '../whip/whip_models.dart';
 import '../whip/whip_providers.dart';
 import 'voice_settings_widgets.dart';
 
+/// コピーした WHIP トークンをクリップボードから自動で消すまでの時間。
+const Duration kWhipTokenClipboardClearDelay = Duration(seconds: 30);
+
 /// OBS (WHIP) 入力の設定節。
 ///
 /// WHIP 入力に対応する環境（Linux でエンコード済みリレーが使えるビルド）でだけ
@@ -32,6 +35,15 @@ class _WhipSettingsSectionState extends ConsumerState<WhipSettingsSection> {
 
   /// 直近で入力欄へ反映した保存済みポート。
   int? _syncedPort;
+
+  /// トークンを表示しているか (既定は伏せる)。
+  bool _tokenRevealed = false;
+
+  /// コピーしたトークンを自動で消すためのタイマー。
+  Timer? _clipboardClearTimer;
+
+  /// クリップボードへコピーしたトークン (自動消去時に照合する)。
+  String? _copiedToken;
 
   /// 保存済み設定の到着・変更に合わせてポート欄を同期する。
   ///
@@ -53,15 +65,55 @@ class _WhipSettingsSectionState extends ConsumerState<WhipSettingsSection> {
 
   @override
   void dispose() {
+    _clipboardClearTimer?.cancel();
+    _clipboardClearTimer = null;
+    if (_copiedToken != null) unawaited(_clearCopiedToken());
     _portController?.dispose();
     super.dispose();
   }
 
   Future<void> _copyText(String text, String copiedMessage) async {
-    await Clipboard.setData(ClipboardData(text: text));
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+    } on Object {
+      // クリップボードが使えない環境では何もしない。
+      return;
+    }
     if (!mounted) return;
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(copiedMessage)));
+  }
+
+  Future<void> _copyToken(String token) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: token));
+    } on Object {
+      // クリップボードが使えない環境では何もしない。
+      return;
+    }
+    _clipboardClearTimer?.cancel();
+    _copiedToken = token;
+    _clipboardClearTimer = Timer(kWhipTokenClipboardClearDelay, () {
+      _clipboardClearTimer = null;
+      unawaited(_clearCopiedToken());
+    });
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(context.l10n.voiceWhipTokenCopied)));
+  }
+
+  Future<void> _clearCopiedToken() async {
+    final token = _copiedToken;
+    if (token == null) return;
+    _copiedToken = null;
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      if (data?.text != token) return;
+      await Clipboard.setData(const ClipboardData(text: ''));
+    } on Object {
+      // クリップボードが使えない環境では何もしない。
+    }
   }
 
   Future<void> _savePort() async {
@@ -139,7 +191,9 @@ class _WhipSettingsSectionState extends ConsumerState<WhipSettingsSection> {
                 children: [
                   Expanded(
                     child: SelectableText(
-                      config?.token ?? '',
+                      config == null
+                          ? ''
+                          : (_tokenRevealed ? config.token : '••••••••••••'),
                       key: const Key('screenShareSettings.whipToken'),
                       style: TextStyle(
                         fontSize: 12.5,
@@ -148,22 +202,41 @@ class _WhipSettingsSectionState extends ConsumerState<WhipSettingsSection> {
                     ),
                   ),
                   IconButton(
+                    key: const Key(
+                      'screenShareSettings.whipToggleTokenVisibility',
+                    ),
+                    icon: Icon(
+                      _tokenRevealed
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 16,
+                    ),
+                    tooltip: _tokenRevealed
+                        ? l10n.voiceWhipTokenHide
+                        : l10n.voiceWhipTokenShow,
+                    onPressed: config == null
+                        ? null
+                        : () =>
+                              setState(() => _tokenRevealed = !_tokenRevealed),
+                  ),
+                  IconButton(
                     key: const Key('screenShareSettings.whipCopyToken'),
                     icon: const Icon(Icons.copy, size: 16),
                     tooltip: l10n.e2eeRecoveryKeyCopy,
                     onPressed: config == null
                         ? null
-                        : () => unawaited(
-                            _copyText(config.token, l10n.voiceWhipTokenCopied),
-                          ),
+                        : () => unawaited(_copyToken(config.token)),
                   ),
                   IconButton(
                     key: const Key('screenShareSettings.whipRegenerateToken'),
                     icon: const Icon(Icons.refresh, size: 16),
                     tooltip: l10n.voiceWhipTokenRegenerate,
-                    onPressed: () => unawaited(
-                      ref.read(whipConfigProvider.notifier).regenerateToken(),
-                    ),
+                    onPressed: () {
+                      setState(() => _tokenRevealed = false);
+                      unawaited(
+                        ref.read(whipConfigProvider.notifier).regenerateToken(),
+                      );
+                    },
                   ),
                 ],
               ),

@@ -22,6 +22,15 @@ const Duration kWhipIceGatheringTimeout = Duration(seconds: 2);
 /// 待つ時間 (音声リレーは作成時に受信側を固定する)。
 const Duration kWhipAudioGrace = Duration(milliseconds: 300);
 
+/// ICE が disconnected のまま復旧しないときセッションを終了するまでの時間。
+const Duration kWhipDisconnectedTimeout = Duration(seconds: 60);
+
+/// 配信中のフレーム・音声パケットが増えないままセッションを終了するまでの時間。
+const Duration kWhipInactivityTimeout = Duration(seconds: 60);
+
+/// 配信中の非活動を確認するリレー統計のポーリング間隔。
+const Duration kWhipInactivityPollInterval = Duration(seconds: 10);
+
 /// flutter_webrtc のピア接続とエンコード済みリレーを使う構成。
 /// テストでは同じインターフェースの偽物に差し替える。
 
@@ -454,11 +463,14 @@ class WhipWebRtcRelay implements WhipRelayHandle {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
-    await _subscription?.cancel();
-    _subscription = null;
-    log('voice').fine('WHIP: エンコード済みリレーを dispose します');
-    await _relay.dispose();
-    if (!_controller.isClosed) await _controller.close();
+    try {
+      await _subscription?.cancel();
+      _subscription = null;
+      log('voice').fine('WHIP: エンコード済みリレーを dispose します');
+      await _relay.dispose();
+    } finally {
+      if (!_controller.isClosed) await _controller.close();
+    }
   }
 }
 
@@ -475,6 +487,9 @@ class WhipSession implements WhipObservableSession {
     required this.videoCodec,
     required this.audioOpus,
     this.audioGrace = kWhipAudioGrace,
+    this.disconnectTimeout = kWhipDisconnectedTimeout,
+    this.inactivityTimeout = kWhipInactivityTimeout,
+    this.inactivityPollInterval = kWhipInactivityPollInterval,
   });
 
   /// オファーからセッションを作る。
@@ -486,6 +501,9 @@ class WhipSession implements WhipObservableSession {
     required WhipRelayFactory relayFactory,
     required String offerSdp,
     Duration audioGrace = kWhipAudioGrace,
+    Duration disconnectTimeout = kWhipDisconnectedTimeout,
+    Duration inactivityTimeout = kWhipInactivityTimeout,
+    Duration inactivityPollInterval = kWhipInactivityPollInterval,
   }) async {
     final session = WhipSession._(
       peer: peer,
@@ -494,6 +512,9 @@ class WhipSession implements WhipObservableSession {
       videoCodec: WhipVideoCodec.h264,
       audioOpus: false,
       audioGrace: audioGrace,
+      disconnectTimeout: disconnectTimeout,
+      inactivityTimeout: inactivityTimeout,
+      inactivityPollInterval: inactivityPollInterval,
     );
     try {
       await session._negotiate(offerSdp);
@@ -529,6 +550,9 @@ class WhipSession implements WhipObservableSession {
   bool audioOpus;
 
   final Duration audioGrace;
+  final Duration disconnectTimeout;
+  final Duration inactivityTimeout;
+  final Duration inactivityPollInterval;
 
   String _answerSdp = '';
   WhipState _state = const WhipStateIdle();
@@ -554,6 +578,12 @@ class WhipSession implements WhipObservableSession {
   StreamSubscription<WhipRelayEvent>? _relaySubscription;
   Future<void>? _closeTask;
   Future<void>? _tearDownTask;
+  Timer? _disconnectedTimer;
+  Timer? _inactivityTimer;
+  bool _inactivityPollInFlight = false;
+  int? _lastInactivityFrames;
+  int? _lastInactivityAudioPackets;
+  Duration _inactivityUnchanged = Duration.zero;
 
   @override
   String get answerSdp => _answerSdp;
@@ -678,6 +708,7 @@ class WhipSession implements WhipObservableSession {
     switch (state) {
       case WhipConnectionState.connected:
       case WhipConnectionState.completed:
+        _cancelDisconnectedTimer();
         if (_firstKeyFrame) {
           // 接続完了。キーフレームが先に来ていればそのまま配信中へ進む。
           _applyStreaming(connectedNow: true);
@@ -689,9 +720,80 @@ class WhipSession implements WhipObservableSession {
       case WhipConnectionState.closed:
         _end(WhipEndReason.clientClosed);
       case WhipConnectionState.connecting:
-      case WhipConnectionState.disconnected:
-        // 再接続はしない (PoC)。disconnected は復旧することがあるため待機。
         break;
+      case WhipConnectionState.disconnected:
+        // 再接続はしない (PoC)。復旧を待ち、一定時間戻らなければ終了する。
+        _startDisconnectedTimer();
+    }
+  }
+
+  void _startDisconnectedTimer() {
+    if (_disconnectedTimer != null || _closed || _endedReason != null) return;
+    _disconnectedTimer = Timer(disconnectTimeout, () {
+      _disconnectedTimer = null;
+      if (_closed || _endedReason != null) return;
+      _end(WhipEndReason.inactive);
+    });
+  }
+
+  void _cancelDisconnectedTimer() {
+    _disconnectedTimer?.cancel();
+    _disconnectedTimer = null;
+  }
+
+  void _cancelTimers() {
+    _cancelDisconnectedTimer();
+    _inactivityTimer?.cancel();
+    _inactivityTimer = null;
+  }
+
+  void _startInactivityWatch() {
+    if (_inactivityTimer != null) return;
+    _inactivityUnchanged = Duration.zero;
+    _lastInactivityFrames = null;
+    _lastInactivityAudioPackets = null;
+    _inactivityTimer = Timer.periodic(inactivityPollInterval, (_) {
+      unawaited(_pollInactivity());
+    });
+  }
+
+  Future<void> _pollInactivity() async {
+    if (_inactivityPollInFlight ||
+        _closed ||
+        _endedReason != null ||
+        _state is! WhipStateStreaming) {
+      return;
+    }
+    _inactivityPollInFlight = true;
+    try {
+      final relayStats = await stats();
+      if (_closed || _endedReason != null || _state is! WhipStateStreaming) {
+        return;
+      }
+      if (relayStats == null) return;
+      final frames = relayStats.frames;
+      final audioPackets = relayStats.audioPackets;
+      if (_lastInactivityFrames == null &&
+          _lastInactivityAudioPackets == null) {
+        _lastInactivityFrames = frames;
+        _lastInactivityAudioPackets = audioPackets;
+        _inactivityUnchanged = inactivityPollInterval;
+      } else if (frames != _lastInactivityFrames ||
+          audioPackets != _lastInactivityAudioPackets) {
+        _lastInactivityFrames = frames;
+        _lastInactivityAudioPackets = audioPackets;
+        _inactivityUnchanged = Duration.zero;
+        return;
+      } else {
+        _inactivityUnchanged += inactivityPollInterval;
+      }
+      if (_inactivityUnchanged >= inactivityTimeout) {
+        _end(WhipEndReason.inactive);
+      }
+    } on Object catch (e) {
+      log('voice').fine('WHIP の非活動チェックに失敗しました (${e.runtimeType})');
+    } finally {
+      _inactivityPollInFlight = false;
     }
   }
 
@@ -827,7 +929,11 @@ class WhipSession implements WhipObservableSession {
       return;
     }
     if (next == _state) return;
+    final wasStreaming = _state is WhipStateStreaming;
     _state = next;
+    if (next is WhipStateStreaming && !wasStreaming) {
+      _startInactivityWatch();
+    }
     _emitState(next);
   }
 
@@ -838,12 +944,24 @@ class WhipSession implements WhipObservableSession {
 
   void _end(WhipEndReason reason, {Object? error}) {
     if (_endedReason != null) return;
+    _cancelTimers();
     _endedReason = reason;
     _state = WhipStateEnded(reason, error: error);
     _emitState(_state);
+    // 状態ストリームは終了時に閉じる (tearDown でも冪等に閉じる)。
+    unawaited(_closeStateController());
     log('voice').info('WHIP セッションを終了しました: ${reason.name}');
     unawaited(_tearDown());
     if (!_done.isCompleted) _done.complete();
+  }
+
+  Future<void> _closeStateController() async {
+    if (_stateController.isClosed) return;
+    try {
+      await _stateController.close();
+    } on Object catch (_) {
+      // すでに閉じている。
+    }
   }
 
   @override
@@ -856,6 +974,7 @@ class WhipSession implements WhipObservableSession {
   }
 
   Future<void> _close() async {
+    _cancelTimers();
     if (_endedReason == null) {
       _endedReason = WhipEndReason.stopped;
       _state = const WhipStateEnded(WhipEndReason.stopped);
@@ -866,7 +985,7 @@ class WhipSession implements WhipObservableSession {
       await _tearDown();
     } finally {
       if (!_done.isCompleted) _done.complete();
-      if (!_stateController.isClosed) await _stateController.close();
+      await _closeStateController();
     }
   }
 
@@ -874,31 +993,40 @@ class WhipSession implements WhipObservableSession {
   Future<void> _tearDown() => _tearDownTask ??= _tearDownNow();
 
   Future<void> _tearDownNow() async {
-    await _relaySubscription?.cancel();
-    _relaySubscription = null;
-    await _connectionSubscription?.cancel();
-    _connectionSubscription = null;
-    final relay = _relay;
-    _relay = null;
-    if (_previewSource != null && !_previewSourceController.isClosed) {
-      _previewSource = null;
-      _previewSourceController.add(null);
-    }
-    if (relay != null) {
-      try {
-        await relay.dispose();
-      } on Object catch (e) {
-        log('voice').fine('WHIP リレーの破棄に失敗しました', e);
-      }
-    }
-    peer.onTrack = null;
+    _cancelTimers();
     try {
-      await peer.dispose();
-    } on Object catch (e) {
-      log('voice').fine('WHIP ピア接続の破棄に失敗しました', e);
-    }
-    if (!_previewSourceController.isClosed) {
-      await _previewSourceController.close();
+      await _relaySubscription?.cancel();
+      _relaySubscription = null;
+      await _connectionSubscription?.cancel();
+      _connectionSubscription = null;
+      final relay = _relay;
+      _relay = null;
+      if (_previewSource != null && !_previewSourceController.isClosed) {
+        _previewSource = null;
+        _previewSourceController.add(null);
+      }
+      if (relay != null) {
+        try {
+          await relay.dispose();
+        } on Object catch (e) {
+          log('voice').fine('WHIP リレーの破棄に失敗しました', e);
+        }
+      }
+      peer.onTrack = null;
+      try {
+        await peer.dispose();
+      } on Object catch (e) {
+        log('voice').fine('WHIP ピア接続の破棄に失敗しました', e);
+      }
+    } finally {
+      if (!_previewSourceController.isClosed) {
+        try {
+          await _previewSourceController.close();
+        } on Object catch (_) {
+          // すでに閉じている。
+        }
+      }
+      await _closeStateController();
     }
   }
 
