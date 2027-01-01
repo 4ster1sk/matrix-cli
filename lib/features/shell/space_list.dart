@@ -13,7 +13,6 @@ import '../spaces/invite_actions.dart';
 import '../spaces/invite_dialog.dart';
 import '../spaces/space_actions.dart';
 import '../spaces/space_hierarchy_cache.dart';
-import '../spaces/space_order.dart';
 import '../spaces/space_tree.dart';
 import 'category_section.dart';
 
@@ -115,30 +114,12 @@ class SpaceHeader extends ConsumerWidget {
     final text = context.appText;
 
     final l10n = context.l10n;
-    final client = ref.watch(clientProvider);
-    final orderOverrides = ref.watch(spaceOrderProvider);
-    final spaces = topLevelSpaces(client, orderOverrides: orderOverrides);
-    final index = spaces.indexWhere((s) => s.id == space.id);
-    final canReorder = index >= 0 && spaces.length > 1;
     return PopupMenuButton<String>(
       tooltip: l10n.shellSpaceMenu,
       offset: const Offset(0, 52),
       onSelected: (v) async {
         if (!context.mounted) return;
-        Future<void> move(int delta) => runUiAction(context, () {
-          final latest = topLevelSpaces(
-            ref.read(clientProvider),
-            orderOverrides: ref.read(spaceOrderProvider),
-          );
-          return ref
-              .read(spaceOrderProvider.notifier)
-              .moveBy(latest, space.id, delta);
-        }, errorMessage: l10n.shellReorderSpaceFailed);
         switch (v) {
-          case 'moveUp':
-            await move(-1);
-          case 'moveDown':
-            await move(1);
           case 'text':
             await showCreateRoomDialog(context, ref, parent: space);
           case 'voice':
@@ -180,19 +161,6 @@ class SpaceHeader extends ConsumerWidget {
         }
       },
       itemBuilder: (_) => [
-        if (canReorder) ...[
-          PopupMenuItem(
-            value: 'moveUp',
-            enabled: index > 0,
-            child: Text(l10n.shellMoveSpaceUp),
-          ),
-          PopupMenuItem(
-            value: 'moveDown',
-            enabled: index < spaces.length - 1,
-            child: Text(l10n.shellMoveSpaceDown),
-          ),
-          const PopupMenuDivider(),
-        ],
         if (space.canChangeStateEvent(EventTypes.SpaceChild)) ...[
           PopupMenuItem(value: 'text', child: Text(l10n.shellCreateTextRoom)),
           PopupMenuItem(value: 'voice', child: Text(l10n.shellCreateVoiceRoom)),
