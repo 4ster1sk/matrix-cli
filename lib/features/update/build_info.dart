@@ -1,11 +1,11 @@
 // このアプリがどのビルドか（CI が --dart-define で埋め込む）。
 //
-// GitHub Actions のビルドでは .github/workflows/build-pr.yaml / build-nightly.yaml が次を渡す。
+// GitHub Actions のビルドでは .github/workflows/build-pr.yaml / build-nightly.yaml / build-release.yaml が次を渡す。
 // - MV_BUILD_CHANNEL: ビルドチャンネル（nightly / debug / release。未指定は開発ビルド）
 // - MV_APP_NAME: チャンネルごとの表示名（Sardry / Sardry Nightly / Sardry Debug）
-// - MV_BUILD_VERSION_NAME: バージョン名（Nightly は YYYY.MM.DD+<コミット数>）
-// - MV_BUILD_NUMBER: ビルド番号（Nightly のみ。main のコミット数）
-// - MV_BUILD_SHA: ビルドしたコミット（github.sha）
+// - MV_BUILD_VERSION_NAME: バージョン名（Nightly は YYYY.MM.DD+<コミット数>、リリースビルドは pubspec のバージョン（bump 済み））
+// - MV_BUILD_NUMBER: ビルド番号（Nightly のみ。main のコミット数。リリースビルドは渡さない）
+// - MV_BUILD_SHA: ビルドしたコミット（github.sha または対象コミットの SHA）
 // - MV_BUILD_REPO: リポジトリ（github.repository。フォークは自分のリポジトリを見る）
 //
 // 手元の `flutter build` / `flutter run` では何も渡らないので、開発ビルドとして扱う。

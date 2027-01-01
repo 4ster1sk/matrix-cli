@@ -1,0 +1,191 @@
+name: bump-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'リリースするバージョン（MAJOR.MINOR.PATCH、例: 1.0.0）'
+        required: true
+        type: string
+
+# bump PR の作成が同時に走らないよう直列化する。
+concurrency:
+  group: bump-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bump:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: バージョンを検証して次のバージョンを計算
+        id: version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          GIT_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$GIT_REF" != "refs/heads/main" ]; then
+            echo "::error::bump-release は main ブランチでのみ実行できます（現在: $GIT_REF）。"
+            exit 1
+          fi
+          requested="$(printf '%s' "$INPUT_VERSION" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+          if ! printf '%s' "$requested" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'; then
+            echo "::error::バージョンは MAJOR.MINOR.PATCH 形式（例: 1.0.0、各数値は先頭 0 なし、+N は含めない）で指定してください: $requested"
+            exit 1
+          fi
+          current="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          if ! printf '%s' "$current" | grep -Eq '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\+([1-9][0-9]*)$'; then
+            echo "::error::pubspec.yaml の現在のバージョンが X.Y.Z+N 形式ではありません: $current"
+            exit 1
+          fi
+          full_version="$(REQUESTED="$requested" CURRENT="$current" python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          import sys
+
+          requested_match = re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', os.environ['REQUESTED'])
+          current_match = re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\+([1-9][0-9]*)', os.environ['CURRENT'])
+          if requested_match is None or current_match is None:
+              sys.exit(1)
+          requested = tuple(int(part) for part in requested_match.groups())
+          current = tuple(int(part) for part in current_match.groups()[:3])
+          build = int(current_match.group(4))
+          if requested < current:
+              print(
+                  f'::error::指定バージョン {os.environ["REQUESTED"]} は現在のバージョン {os.environ["CURRENT"]} より古いためリリースできません。',
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+          tags = subprocess.check_output(['git', 'tag', '--list', 'v*'], text=True).splitlines()
+          tag_pattern = re.compile(r'^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\+([1-9][0-9]*)$')
+          max_build = build
+          for tag in tags:
+              tag_match = tag_pattern.fullmatch(tag)
+              if tag_match is not None:
+                  max_build = max(max_build, int(tag_match.group(4)))
+          print(f'{requested[0]}.{requested[1]}.{requested[2]}+{max_build + 1}')
+          PY
+          )"
+          branch="release/v${full_version}"
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "version=$full_version" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "現在: $current → 新バージョン: $full_version（ブランチ: $branch）"
+      - name: タグ・ブランチ・PR の重複を確認
+        id: duplicate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          set -euo pipefail
+          echo "reuse=false" >> "$GITHUB_OUTPUT"
+          tag_refs="$(git ls-remote --tags origin "refs/tags/v${VERSION}")"
+          if [ -n "$tag_refs" ]; then
+            echo "::error::タグ v${VERSION} は既にリモートに存在します。"
+            exit 1
+          fi
+          other_release_prs="$(gh pr list --state open --limit 100 --json headRefName,number \
+            | jq --arg branch "$BRANCH" '[.[] | select(.headRefName | startswith("release/")) | select(.headRefName != $branch)] | length')"
+          if [ "$other_release_prs" != "0" ]; then
+            echo "::error::他の release/* ブランチの open な PR が ${other_release_prs} 件あります。先にそちらをマージするかクローズしてから再実行してください。"
+            exit 1
+          fi
+          branch_exists=false
+          branch_refs="$(git ls-remote --heads origin "refs/heads/${BRANCH}")"
+          if [ -n "$branch_refs" ]; then
+            branch_exists=true
+          fi
+          open_prs="$(gh pr list --head "$BRANCH" --state open --json number --jq 'length')"
+          if [ "$branch_exists" = "false" ]; then
+            if [ "$open_prs" != "0" ]; then
+              echo "::error::ブランチ ${BRANCH} はリモートに無いのに open な PR が ${open_prs} 件あります。"
+              exit 1
+            fi
+            exit 0
+          fi
+          if [ "$open_prs" = "0" ]; then
+            echo "::error::ブランチ ${BRANCH} は既にリモートに存在し、対応する open な PR がありません。前回の実行の残骸なら削除してから再実行してください。"
+            exit 1
+          fi
+          if [ "$open_prs" != "1" ]; then
+            echo "::error::ブランチ ${BRANCH} に対する open な PR が ${open_prs} 件あります。"
+            exit 1
+          fi
+          git fetch --depth=1 origin "refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}"
+          remote_version="$(git show "refs/remotes/origin/${BRANCH}:pubspec.yaml" | awk '/^version:/{print $2; exit}')"
+          if [ "$remote_version" != "$VERSION" ]; then
+            echo "::error::既存のブランチ ${BRANCH} のバージョン（${remote_version}）が目的のバージョン（${VERSION}）と一致しません。"
+            exit 1
+          fi
+          echo "ブランチ ${BRANCH} と open な PR が既にあるため、PR 作成をスキップして PR チェックの起動だけ行います。"
+          echo "reuse=true" >> "$GITHUB_OUTPUT"
+      - name: ブランチを作成して pubspec のバージョンを更新
+        if: steps.duplicate.outputs.reuse != 'true'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$BRANCH"
+          sed -i "s/^version: .*/version: ${VERSION}/" pubspec.yaml
+          actual="$(awk '/^version:/{print $2; exit}' pubspec.yaml)"
+          if [ "$actual" != "$VERSION" ]; then
+            echo "::error::pubspec.yaml のバージョン更新に失敗しました（expected=$VERSION actual=$actual）"
+            exit 1
+          fi
+          git add pubspec.yaml
+          git commit -m "chore(release): バージョンを ${VERSION} に更新する"
+          git push origin "$BRANCH"
+      - name: bump PR を作成
+        if: steps.duplicate.outputs.reuse != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          CURRENT: ${{ steps.version.outputs.current }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          set -euo pipefail
+          title="chore(release): バージョンを ${VERSION} に更新する"
+          body="$(cat <<EOF
+          pubspec.yaml のバージョンを ${CURRENT} から ${VERSION} に更新します。
+
+          この PR を main にマージすると、build-release.yaml が v${VERSION} タグと GitHub Release を自動作成します。
+          EOF
+          )"
+          if ! gh pr create \
+            --base main \
+            --head "$BRANCH" \
+            --title "$title" \
+            --body "$body"; then
+            echo "::error::PR の作成に失敗しました。作成したブランチ ${BRANCH} を削除します。"
+            git push origin --delete "$BRANCH" || true
+            exit 1
+          fi
+      - name: PR チェック（build-pr.yaml）を起動
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.version.outputs.branch }}
+        run: |
+          set -euo pipefail
+          # GITHUB_TOKEN が作成した PR では pull_request イベントが発火しないため、
+          # build-pr.yaml を workflow_dispatch で明示的に起動する。
+          gh workflow run build-pr.yaml --ref "$BRANCH"

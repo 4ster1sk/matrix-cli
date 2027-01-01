@@ -69,8 +69,8 @@ Notes:
 
 - The app ID differs by channel. Release is `com.tomadoi.app.sardry`, Nightly is `com.tomadoi.app.sardry.nightly`, and debug is `com.tomadoi.app.sardry.debug`. Nightly release builds are also signed with the same release key.
 - PR builds (`build-pr.yaml`) sign the `pr` flavor release build with the debug key. They do not use the release key.
-- In `build-nightly.yaml`, the release key is required for pushes to `main` and manual runs (`workflow_dispatch`). The workflow fails without `ANDROID_KEYSTORE_BASE64`. `build-nightly.yaml` has no fallback to the debug key.
-- Repository secrets are used only in `build-nightly.yaml`. `build-pr.yaml` always uses the debug key with `SARDRY_CHANNEL=debug` and does not reference Secrets. If you want key usage to require approval, move it to Environment secrets with protection rules instead of Repository secrets.
+- In `build-nightly.yaml` (pushes to `main` and manual `workflow_dispatch` runs) and in `build-release.yaml` (both automatic runs after merging a `release/` branch PR and manual runs on `main`), the release key is required. These workflows fail without `ANDROID_KEYSTORE_BASE64` and have no fallback to the debug key.
+- Android signing Repository secrets are used in `build-nightly.yaml` and `build-release.yaml`. `build-pr.yaml` always uses the debug key with `SARDRY_CHANNEL=debug` and does not reference Secrets. `bump-release.yaml` does not build Android and does not use the release key. Separately from Android signing, `publish-fdroid.yaml` receives the `FDROID_*` Repository secrets explicitly from `build-nightly.yaml` / `build-release.yaml`. If you want key usage to require approval, move it to Environment secrets with protection rules instead of Repository secrets.
 - `ANDROID_CERT_SHA256` can detect mistakes such as registering a different keystore or rotating the key. It is strongly recommended to set it before publishing Nightly or release builds.
 
 ## Getting the SHA-256 Fingerprint

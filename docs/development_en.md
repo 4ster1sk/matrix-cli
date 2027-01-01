@@ -181,13 +181,15 @@ flutter run -d linux -t integration_test/demo_main.dart
 
 ## CI workflows
 
-There are three GitHub Actions workflows by purpose.
+There are four GitHub Actions workflows with triggers by purpose, plus one shared reusable workflow.
 
 | Workflow | Trigger | Contents |
 | --- | --- | --- |
 | [`build-pr.yaml`](../.github/workflows/build-pr.yaml) | Pull request, manual | Checks and PR builds (artifacts are `sardry-pr-*`). Does not create a GitHub Release. |
 | [`build-nightly.yaml`](../.github/workflows/build-nightly.yaml) | Push to `main`, manual | Checks and Nightly builds (artifacts are `sardry-nightly-*`). Replaces the `nightly` release on pushes to `main`. |
-| [`build-release.yaml`](../.github/workflows/build-release.yaml) | Manual | Placeholder (release builds are not implemented yet). |
+| [`bump-release.yaml`](../.github/workflows/bump-release.yaml) | Manual (with version name input) | Creates a bump PR that updates `pubspec.yaml` and triggers `build-pr.yaml` via `workflow_dispatch`. |
+| [`build-release.yaml`](../.github/workflows/build-release.yaml) | Automatic after PR merge, manual on `main` | Checks and release builds (artifacts are `sardry-release-*`). Creates the `v<full version>` tag and a GitHub Release. |
+| [`publish-fdroid.yaml`](../.github/workflows/publish-fdroid.yaml) | Reusable workflow (called from `build-nightly.yaml` / `build-release.yaml`) | Combines the latest arm64-v8a APKs of the release and Nightly channels into the F-Droid Repository and publishes it to GitHub Pages. |
 
 ### PR builds (build-pr.yaml)
 
@@ -204,9 +206,22 @@ There are three GitHub Actions workflows by purpose.
 
 - On every push to `main`, it builds Nightly for Linux, Android, and Windows and replaces the [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly) prerelease on GitHub Releases. No GitHub login is required to download. Linux builds x64 / arm64 inside a `debian:bookworm` container like PR builds, and creates tar.gz and `.deb`.
 - The contents of `analyze-test` are the same as for PR builds. When it passes, each build job runs in parallel, and finally `publish-nightly` collects the artifacts and replaces the `nightly` release.
-- After `publish-nightly` publishes `nightly`, `publish-fdroid` updates the F-Droid Repository using only the arm64-v8a APK and publishes it to GitHub Pages. See [F-Droid Repository setup](fdroid-repo_en.md) for the detailed mechanism and initial setup.
+- After `publish-nightly` publishes `nightly`, `publish-fdroid` calls the reusable workflow `publish-fdroid.yaml`, which combines the current Nightly arm64-v8a APK with the latest arm64-v8a APK of the other channel (release) in the same F-Droid Repository and publishes it to GitHub Pages. If no release exists yet, only Nightly is published. See [F-Droid Repository setup](fdroid-repo_en.md) for the detailed mechanism and initial setup.
 - Artifact names are `sardry-nightly-linux-x64` and `sardry-nightly-linux-arm64` for Linux, `sardry-nightly-android` for Android, and `sardry-nightly-windows-x64` for Windows. Each Linux Artifact contains `sardry-v<version>-linux-<arch>.tar.gz` and `sardry-nightly_<version>-1_<debarch>.deb`. Since `publish-nightly` gathers all Artifacts into `dist/` and attaches `dist/*` to the release, `.deb` files are also published as-is. Android is a release build with `--flavor nightly --split-per-abi --target-platform android-arm64,android-x64`, and the ABIs built are `arm64-v8a` and `x86_64`. It is signed and verified with the existing release key. APKs are `sardry-v<version>-<abi>.apk`, and Windows is `sardry-v<version>-windows-x64.zip`.
 - Installation verification of `.deb` is performed by `verify-deb` in PR builds.
+
+### Release builds (bump-release.yaml / build-release.yaml)
+
+- When run manually (`workflow_dispatch`) with a `MAJOR.MINOR.PATCH` version name (e.g. `1.0.0`, no leading zeros, without `+N`), `bump-release.yaml` reads `version: X.Y.Z+N` from `pubspec.yaml` on `main` and the largest build number among existing `v*` tags, then computes the full version `X.Y.Z+<build>` using the larger build number plus one. A requested `X.Y.Z` older than the current one fails, while the same `X.Y.Z` is allowed and only increments the build number. It cannot run outside `main`. It fails if the `v<full version>` tag already exists or if another open PR has a `release/*` head branch. If the `release/v<full version>` branch already exists, it is reused only when there is exactly one open PR with that head branch and the branch's version matches the requested version; otherwise the run fails.
+- `bump-release.yaml` creates the `release/v<full version>` branch, commits the update to the `version:` line in `pubspec.yaml`, and opens a PR to `main`. Because a PR created with the GitHub Actions `GITHUB_TOKEN` does not trigger `pull_request` events, it explicitly starts PR checks with `gh workflow run build-pr.yaml --ref <branch>`. Whether this satisfies required branch protection checks depends on the repository settings.
+- For `bump-release.yaml` to create a PR with `GITHUB_TOKEN`, enable **Allow GitHub Actions to create and approve pull requests** under **Settings > Actions > General** in the repository. If PR creation fails, the created branch is deleted. If an open PR for the same branch already exists, PR creation is skipped and only the PR check dispatch is retried.
+- `build-release.yaml` runs when a PR to `main` is merged (only merged PRs whose head branch matches `release/v<full version>` and whose head repository is the same repository), and on manual `workflow_dispatch` runs on `main` (to release the current version on `main`). Manual runs fail outside `main`. For a merged PR, the `closed` event has `GITHUB_REF` set to `refs/heads/main`, so deployment succeeds even with the default `github-pages` environment rule that allows only `main`.
+- `validate` checks the version format in `pubspec.yaml`, that the tag does not exist, and that the build number is larger than the largest build number among existing `v*` tags for the target commit (the merge commit for PRs, or the `main` commit for manual runs). After `analyze-test`, it builds Linux (x64 / arm64 in `debian:bookworm`, tar.gz and `.deb`), Android (`prod` flavor, signed with the release key), and Windows (zip). Each build job checks out the target commit and does not rewrite `pubspec.yaml` (it uses the already bumped value from the PR).
+- `verify-deb` installs and verifies the `.deb` on Debian `bookworm` / `trixie` × `x64` / `arm64`, just like PR builds.
+- Artifact names are `sardry-release-linux-x64` and `sardry-release-linux-arm64` for Linux (`sardry-v<version>-linux-<arch>.tar.gz` and `sardry_<version>-1_<debarch>.deb`), `sardry-release-android` for Android (`sardry-v<version>-<abi>.apk`), and `sardry-release-windows-x64` for Windows (`sardry-v<version>-windows-x64.zip`).
+- When everything succeeds, `publish-release` gathers the artifacts into `dist/`, generates release notes with up to 50 changes since the previous `v*` tag (or all commits if there is no previous tag), rechecks that the tag does not exist, creates and pushes an annotated tag `v<full version>`, and creates a GitHub Release with `gh release create` (not a prerelease). If `gh release create` fails, the created tag is deleted as a rollback.
+- After `publish-release` succeeds, `publish-fdroid` calls the reusable workflow `publish-fdroid.yaml`, which combines the current release arm64-v8a APK with the latest arm64-v8a APK of the other channel (Nightly) in the same F-Droid Repository and publishes it to GitHub Pages. If Nightly does not exist yet, only the release is published.
+- If any build or verification fails, `publish-release` does not run, so no tag or GitHub Release is created. Only release-targeted runs are serialized with `concurrency` (`group: release`); ordinary PR closes use a separate group and do not cancel a waiting release. A running release is never cancelled.
 
 ### Version and build number
 
@@ -215,7 +230,7 @@ There are three GitHub Actions workflows by purpose.
   - `build-number` is `git rev-list --count HEAD`
   - The version string is `YYYY.MM.DD+<commit count>`
 - The `prepare` job fetches the full history (`fetch-depth: 0`) and computes the date and commit count once, sharing them with each build job and `publish-nightly`.
-- PR builds (and future release builds) do not count commits and use the `pubspec.yaml` version as-is.
+- PR builds do not count commits and use the `pubspec.yaml` version as-is. For release builds, `bump-release.yaml` automatically increments `+N` in `pubspec.yaml`, and `build-release.yaml` uses the merged `pubspec.yaml` version as-is. Only Nightly uses the commit count.
 
 ### Replacing the nightly release
 
@@ -232,8 +247,8 @@ CI embeds build information via `--dart-define`. Nightly also passes the same va
 | --- | --- |
 | `MV_BUILD_CHANNEL` | Build channel (`nightly` / `debug` / `release`; unspecified means a development build) |
 | `MV_APP_NAME` | Display name (`Sardry` / `Sardry Nightly` / `Sardry Debug`) |
-| `MV_BUILD_VERSION_NAME` | Version name (Nightly is `YYYY.MM.DD+<commit count>`; PR builds / debug use the `pubspec.yaml` value) |
-| `MV_BUILD_NUMBER` | Build number (Nightly only; commit count on main) |
+| `MV_BUILD_VERSION_NAME` | Version name (Nightly is `YYYY.MM.DD+<commit count>`; release builds use the bumped `pubspec.yaml` version; PR builds / debug use the `pubspec.yaml` value) |
+| `MV_BUILD_NUMBER` | Build number (Nightly only; commit count on main. Not passed for release builds) |
 | `MV_BUILD_SHA` | SHA of the built commit |
 | `MV_BUILD_REPO` | Repository (`owner/name`) |
 
