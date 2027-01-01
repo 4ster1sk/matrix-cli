@@ -6,9 +6,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# リリースの公開処理が同時に走らないよう、ワークフロー全体を直列化する。
+# リリース対象の実行だけを直列化する。通常の PR close は別グループにして、
+# 待機中のリリース実行が巻き込まれてキャンセルされないようにする。
 concurrency:
-  group: release
+  group: ${{ (github.event_name == 'workflow_dispatch' || (github.event.pull_request.merged == true && startsWith(github.event.pull_request.head.ref || '', 'release/') && github.event.pull_request.head.repo.full_name == github.repository)) && 'release' || format('release-noop-{0}', github.run_id) }}
   cancel-in-progress: false
 
 permissions:
@@ -70,7 +71,8 @@ jobs:
             exit 1
           fi
           tag="v${version}"
-          if git ls-remote --tags origin "refs/tags/$tag" | grep -q .; then
+          tag_refs="$(git ls-remote --tags origin "refs/tags/$tag")"
+          if [ -n "$tag_refs" ]; then
             echo "::error::タグ $tag は既にリモートに存在します。"
             exit 1
           fi
@@ -90,6 +92,7 @@ jobs:
               ['git', 'tag', '--list', 'v*'], text=True
           ).splitlines()
           latest = None
+          max_build = None
           for tag in tags:
               tag_match = pattern.fullmatch(tag)
               if tag_match is None:
@@ -97,9 +100,17 @@ jobs:
               value = tuple(int(part) for part in tag_match.groups())
               if latest is None or value > latest[0]:
                   latest = (value, tag)
+              if max_build is None or value[3] > max_build[0][3]:
+                  max_build = (value, tag)
           if latest is not None and current < latest[0]:
               print(
                   f'::error::pubspec.yaml のバージョン {sys.argv[1]} は既存の最新タグ {latest[1]} より古いためリリースできません。',
+                  file=sys.stderr,
+              )
+              sys.exit(1)
+          if max_build is not None and current[3] <= max_build[0][3]:
+              print(
+                  f'::error::pubspec.yaml の build 番号 {current[3]} は既存タグの最大 build 番号 {max_build[0][3]}（{max_build[1]}）以下です。Android の versionCode を単調増加させるため、より大きい build 番号が必要です。',
                   file=sys.stderr,
               )
               sys.exit(1)
@@ -517,7 +528,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
+          tag_refs="$(git ls-remote --tags origin "refs/tags/$TAG")"
+          if [ -n "$tag_refs" ]; then
             echo "::error::タグ $TAG は既にリモートに存在します。"
             exit 1
           fi

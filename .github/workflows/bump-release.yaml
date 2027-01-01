@@ -52,6 +52,7 @@ jobs:
           full_version="$(REQUESTED="$requested" CURRENT="$current" python3 - <<'PY'
           import os
           import re
+          import subprocess
           import sys
 
           requested_match = re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', os.environ['REQUESTED'])
@@ -67,7 +68,14 @@ jobs:
                   file=sys.stderr,
               )
               sys.exit(1)
-          print(f'{requested[0]}.{requested[1]}.{requested[2]}+{build + 1}')
+          tags = subprocess.check_output(['git', 'tag', '--list', 'v*'], text=True).splitlines()
+          tag_pattern = re.compile(r'^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\+([1-9][0-9]*)$')
+          max_build = build
+          for tag in tags:
+              tag_match = tag_pattern.fullmatch(tag)
+              if tag_match is not None:
+                  max_build = max(max_build, int(tag_match.group(4)))
+          print(f'{requested[0]}.{requested[1]}.{requested[2]}+{max_build + 1}')
           PY
           )"
           branch="release/v${full_version}"
@@ -85,12 +93,20 @@ jobs:
         run: |
           set -euo pipefail
           echo "reuse=false" >> "$GITHUB_OUTPUT"
-          if git ls-remote --tags origin "refs/tags/v${VERSION}" | grep -q .; then
+          tag_refs="$(git ls-remote --tags origin "refs/tags/v${VERSION}")"
+          if [ -n "$tag_refs" ]; then
             echo "::error::タグ v${VERSION} は既にリモートに存在します。"
             exit 1
           fi
+          other_release_prs="$(gh pr list --state open --limit 100 --json headRefName,number \
+            | jq --arg branch "$BRANCH" '[.[] | select(.headRefName | startswith("release/")) | select(.headRefName != $branch)] | length')"
+          if [ "$other_release_prs" != "0" ]; then
+            echo "::error::他の release/* ブランチの open な PR が ${other_release_prs} 件あります。先にそちらをマージするかクローズしてから再実行してください。"
+            exit 1
+          fi
           branch_exists=false
-          if git ls-remote --heads origin "refs/heads/${BRANCH}" | grep -q .; then
+          branch_refs="$(git ls-remote --heads origin "refs/heads/${BRANCH}")"
+          if [ -n "$branch_refs" ]; then
             branch_exists=true
           fi
           open_prs="$(gh pr list --head "$BRANCH" --state open --json number --jq 'length')"
