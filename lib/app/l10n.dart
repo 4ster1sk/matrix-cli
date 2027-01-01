@@ -152,11 +152,11 @@ Locale resolveEffectiveLocale(Locale? selected, List<Locale> systemLocales) {
   if (selected != null) {
     return _matchSupported(selected) ?? const Locale('ja');
   }
-  final resolved = basicLocaleListResolution(
-    systemLocales,
-    AppLocalizations.supportedLocales,
-  );
-  return _matchSupported(resolved) ?? const Locale('ja');
+  for (final locale in systemLocales) {
+    final match = _matchSupported(locale);
+    if (match != null) return match;
+  }
+  return const Locale('ja');
 }
 
 /// 実際に使うロケール。設定の読み込み中・失敗時はシステム既定として扱う。

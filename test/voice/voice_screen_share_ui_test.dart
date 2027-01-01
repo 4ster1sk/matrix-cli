@@ -932,12 +932,32 @@ void main() {
       );
       expect(kMaxScreenShareBitrateKbps, 20000);
 
+      expect(ScreenShareCodec.values, [
+        ScreenShareCodec.vp9,
+        ScreenShareCodec.h264,
+      ]);
       for (final codec in ScreenShareCodec.values) {
         expect(
           find.byKey(Key('screenSharePicker.codec.${codec.name}')),
           findsOneWidget,
         );
       }
+      expect(
+        find.byKey(const Key('screenSharePicker.codec.vp8')),
+        findsNothing,
+      );
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareCodec,
+        ScreenShareCodec.vp9,
+      );
+      final h264 = find.byKey(const Key('screenSharePicker.codec.h264'));
+      await reveal(tester, h264);
+      await tester.tap(h264);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareCodec,
+        ScreenShareCodec.h264,
+      );
       final vp9 = find.byKey(const Key('screenSharePicker.codec.vp9'));
       await reveal(tester, vp9);
       await tester.tap(vp9);
@@ -1422,7 +1442,6 @@ void main() {
         'screenShareSettings.fps.30',
         'screenShareSettings.fps.60',
         'screenShareSettings.bitrateSlider',
-        'screenShareSettings.codec.vp8',
         'screenShareSettings.codec.vp9',
         'screenShareSettings.codec.h264',
         'screenShareSettings.audioToggle',
@@ -1435,6 +1454,11 @@ void main() {
         );
         expect(find.byKey(Key(key)), findsOneWidget);
       }
+      // VP8 は選択肢から外れている。
+      expect(
+        find.byKey(const Key('screenShareSettings.codec.vp8')),
+        findsNothing,
+      );
       // カスタム解像度・FPS スライダー・ビットレートの数値入力は無い。
       for (final key in [
         'screenShareSettings.resolution.custom',
@@ -1445,6 +1469,16 @@ void main() {
       ]) {
         expect(find.byKey(Key(key)), findsNothing);
       }
+      final codecNote = find.text(l10n.voiceScreenShareCodecNote);
+      await tester.scrollUntilVisible(
+        codecNote,
+        200,
+        scrollable: screenShareSettingsScrollable(),
+      );
+      expect(codecNote, findsOneWidget);
+      expect(l10n.voiceScreenShareCodecNote, contains('VP9'));
+      expect(l10n.voiceScreenShareCodecNote, contains('H.264'));
+      expect(l10n.voiceScreenShareCodecNote, isNot(contains('VP8')));
       final note = find.text(l10n.voiceScreenShareApplyNote);
       await tester.scrollUntilVisible(
         note,
@@ -1579,14 +1613,7 @@ void main() {
       );
       expect(kMaxScreenShareBitrateKbps, 20000);
 
-      final vp9 = find.byKey(const Key('screenShareSettings.codec.vp9'));
-      await tester.scrollUntilVisible(
-        vp9,
-        200,
-        scrollable: screenShareSettingsScrollable(),
-      );
-      await tester.tap(vp9);
-      await tester.pumpAndSettle();
+      // 既定のコーデックは VP9。
       expect(
         container.read(broadcastSettingsProvider).value?.screenShareCodec,
         ScreenShareCodec.vp9,
@@ -1603,6 +1630,18 @@ void main() {
         container.read(broadcastSettingsProvider).value?.screenShareCodec,
         ScreenShareCodec.h264,
       );
+      final vp9 = find.byKey(const Key('screenShareSettings.codec.vp9'));
+      await tester.scrollUntilVisible(
+        vp9,
+        200,
+        scrollable: screenShareSettingsScrollable(),
+      );
+      await tester.tap(vp9);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(broadcastSettingsProvider).value?.screenShareCodec,
+        ScreenShareCodec.vp9,
+      );
     });
 
     testWidgets('おまかせボタンで解像度・FPS・コーデックに応じた推奨ビットレートが設定される', (tester) async {
@@ -1612,7 +1651,7 @@ void main() {
         directScreenSharePage: true,
       );
 
-      // 既定は 1080p / 30fps / VP8。まず H.264 を選んでおまかせ -> 5000 kbps。
+      // 既定は 1080p / 30fps / VP9。まず H.264 を選んでおまかせ -> 5000 kbps。
       final h264 = find.byKey(const Key('screenShareSettings.codec.h264'));
       await tester.scrollUntilVisible(
         h264,

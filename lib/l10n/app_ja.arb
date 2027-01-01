@@ -1507,7 +1507,7 @@
   "voiceScreenShareCursorSub": "共有映像にマウスカーソルを含めます",
   "voiceScreenShareApplyNote": "一部の設定は次回の共有開始時から反映されます",
   "voiceScreenShareCodecTitle": "コーデック",
-  "voiceScreenShareCodecNote": "互換性重視なら VP8 / H.264、画質重視なら VP9 がおすすめです",
+  "voiceScreenShareCodecNote": "画質重視なら VP9、互換性重視なら H.264 がおすすめです",
   "voicePttShortcut": "PTT ショートカット",
   "voicePttPressKey": "キーを押してください…",
   "voicePttAndroidNote": "※ Android では通話画面の PTT ボタンを使います",

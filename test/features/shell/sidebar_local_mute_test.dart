@@ -27,6 +27,11 @@ _MockClient _client() {
   final client = _MockClient();
   final room = _MockRoom();
   when(() => room.membership).thenReturn(Membership.join);
+  when(() => room.isUnread).thenReturn(false);
+  when(() => room.hasNewMessages).thenReturn(false);
+  when(() => room.notificationCount).thenReturn(0);
+  when(() => room.highlightCount).thenReturn(0);
+  when(() => room.isDirectChat).thenReturn(false);
   when(() => client.getRoomById(const RoomId(_roomId))).thenReturn(room);
   return client;
 }

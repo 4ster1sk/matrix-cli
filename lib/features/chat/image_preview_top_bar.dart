@@ -123,7 +123,7 @@ class ImagePreviewTopBar extends StatelessWidget {
   static String? _compactSubtitle(String? page, String size) {
     final hasPage = page != null && page.isNotEmpty;
     final hasSize = size.isNotEmpty;
-    if (hasPage && hasSize) return '$page ・ $size';
+    if (hasPage && hasSize) return '$page · $size';
     if (hasPage) return page;
     if (hasSize) return size;
     return null;

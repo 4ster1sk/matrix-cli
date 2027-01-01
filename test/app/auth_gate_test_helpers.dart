@@ -2,9 +2,11 @@
 
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:sardry/app/l10n.dart';
 import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/e2ee/key_backup.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
@@ -27,6 +29,11 @@ class FakeDb extends Fake implements DatabaseApi {}
 class FakeAudioSettings extends Fake implements AudioSettings {}
 
 class FakeBroadcastSettings extends Fake implements BroadcastSettings {}
+
+class _JaSystemLocalesNotifier extends SystemLocalesNotifier {
+  @override
+  List<Locale> build() => const [Locale('ja')];
+}
 
 const readyCrypto = CryptoSetupInfo(
   status: CryptoSetupStatus.ready,
@@ -100,6 +107,7 @@ ProviderContainer createAuthGateContainer({
   return ProviderContainer(
     overrides: [
       clientProvider.overrideWithValue(client),
+      systemLocalesProvider.overrideWith(_JaSystemLocalesNotifier.new),
       loginStateProvider.overrideWith((ref) async* {
         yield initialLoginState;
         final stream = loginController?.stream;

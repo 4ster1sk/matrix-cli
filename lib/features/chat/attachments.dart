@@ -449,7 +449,7 @@ class FileAttachmentCard extends StatelessWidget {
       ?dims,
       if (size.isNotEmpty) size,
       if (event.isAttachmentEncrypted) l10n.chatEncrypted,
-    ].join(' ・ ');
+    ].join(' · ');
     final icon = switch (event.messageType) {
       MessageTypes.Image => Icons.image_outlined,
       MessageTypes.Audio => Icons.audiotrack,

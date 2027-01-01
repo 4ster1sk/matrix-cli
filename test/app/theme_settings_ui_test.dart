@@ -16,6 +16,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'theme/theme_test_support.dart';
 
+class _JaSystemLocalesNotifier extends SystemLocalesNotifier {
+  @override
+  List<Locale> build() => const [Locale('ja')];
+}
+
 void main() {
   final l10n = lookupAppLocalizations(const Locale('ja'));
   late ThemeTestMockClient client;
@@ -45,6 +50,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         clientProvider.overrideWithValue(client),
+        systemLocalesProvider.overrideWith(_JaSystemLocalesNotifier.new),
         loginStateProvider.overrideWith(
           (ref) => Stream.value(LoginState.loggedOut),
         ),

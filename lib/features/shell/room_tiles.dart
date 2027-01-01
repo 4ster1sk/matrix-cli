@@ -12,6 +12,7 @@ import '../../app/theme.dart';
 import '../../app/ui_action.dart';
 import '../../app/widgets/mv_card.dart';
 import '../../core/client_manager.dart';
+import '../chat/unread_badges.dart';
 import '../spaces/join_error_format.dart';
 import '../spaces/room_leave_action.dart';
 import '../spaces/space_actions.dart';
@@ -62,6 +63,18 @@ Future<bool> _openOrJoin(
   return ok;
 }
 
+/// ルームの未読情報。参加済みルームは SDK の Room から集計し、
+/// 未参加・招待中など参加済みでない場合（Room を取得できない場合を含む）は
+/// RoomEntry の値で補う。
+UnreadInfo _unreadOfEntry(RoomEntry entry, Room? room) =>
+    room != null && room.membership == Membership.join
+    ? unreadOf(room)
+    : UnreadInfo(
+        unread: entry.unread > 0 || entry.highlight > 0,
+        notifications: entry.unread,
+        mentions: entry.highlight,
+      );
+
 class TextRoomTile extends ConsumerWidget {
   const TextRoomTile({
     super.key,
@@ -81,7 +94,8 @@ class TextRoomTile extends ConsumerWidget {
     final room = entry.joined
         ? ref.read(clientProvider).getRoomById(RoomId(entry.roomId))
         : null;
-    final unread = entry.unread > 0 || entry.highlight > 0;
+    final unreadInfo = _unreadOfEntry(entry, room);
+    final unread = unreadInfo.unread;
     final style = selected
         ? text.room.copyWith(
             color: colors.accentText,
@@ -118,7 +132,7 @@ class TextRoomTile extends ConsumerWidget {
       unreadDot: unread && !selected,
       title: Text(entry.name, overflow: TextOverflow.ellipsis, style: style),
       trailing: [
-        if (entry.highlight > 0) MvCountBadge(entry.highlight),
+        if (unreadInfo.mentions > 0) MvCountBadge(unreadInfo.mentions),
         if (selected && entry.encrypted)
           Icon(Icons.lock_outline, size: 14, color: colors.accentBright),
         if (!entry.joined)
@@ -161,6 +175,8 @@ class VoiceRoomTile extends ConsumerWidget {
     final room = entry.joined
         ? ref.read(clientProvider).getRoomById(RoomId(entry.roomId))
         : null;
+    final unreadInfo = _unreadOfEntry(entry, room);
+    final unread = unreadInfo.unread;
 
     final header = SidebarTile(
       selected: selected && !active,
@@ -176,6 +192,10 @@ class VoiceRoomTile extends ConsumerWidget {
           : (position) => unawaited(
               showRoomContextMenu(context, ref, room: room, position: position),
             ),
+      // ボイスルームを選択していてもチャットが表示されているとは限らないため、
+      // 選択中でも未読ドットを表示する。チャットを開いて既読になると
+      // syncTickProvider の更新で消える。
+      unreadDot: unread,
       leading: Icon(
         Icons.volume_up_outlined,
         size: 17,
@@ -189,11 +209,17 @@ class VoiceRoomTile extends ConsumerWidget {
                 color: colors.accentText,
                 fontWeight: FontWeight.w700,
               )
+            : unread
+            ? text.room.copyWith(
+                color: colors.textStrong,
+                fontWeight: FontWeight.w700,
+              )
             : entry.joined
             ? text.room
             : text.room.copyWith(color: colors.textDim),
       ),
       trailing: [
+        if (unreadInfo.mentions > 0) MvCountBadge(unreadInfo.mentions),
         if (!entry.joined && !inThis)
           Text(
             context.l10n.shellJoin,
