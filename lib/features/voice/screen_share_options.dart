@@ -156,8 +156,9 @@ MvScreenShareCaptureOptions buildScreenShareCaptureOptions(
 /// 画面共有は解像度を優先し、帯域が詰まっても解像度を落としすぎないよう
 /// `maintainResolution` を指定する。シムキャストは使わない（1 本の高画質配信）。
 ///
-/// LiveKit の backup codec は無効にする。VP8 以外では既定で有効になり、再生できない
-/// 視聴者がいると VP8 も並行してエンコードする（エンコーダーが 2 つ動く）ため。
+/// LiveKit の backup codec は無効にする。LiveKit の既定の backup codec は VP8 で、
+/// VP9 や H.264 を選ぶと再生できない視聴者向けに VP8 も並行してエンコードされる
+/// （エンコーダーが 2 つ動く）ため無効にする。
 /// サーバーが受け付けないコーデックは livekit_client が自動で受け付けるものに切り替える。
 lk.VideoPublishOptions buildScreenSharePublishOptions(
   BroadcastSettings settings,

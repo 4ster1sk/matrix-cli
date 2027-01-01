@@ -605,7 +605,7 @@
   "voiceScreenShareCursorSub": "Include the mouse cursor in the shared video",
   "voiceScreenShareApplyNote": "Some settings take effect the next time sharing starts",
   "voiceScreenShareCodecTitle": "Codec",
-  "voiceScreenShareCodecNote": "VP8 / H.264 for compatibility, or VP9 for better image quality",
+  "voiceScreenShareCodecNote": "VP9 for better image quality, or H.264 for compatibility",
   "voicePttShortcut": "PTT shortcut",
   "voicePttPressKey": "Press a key…",
   "voicePttAndroidNote": "Note: on Android, use the PTT button on the call screen",

@@ -3728,7 +3728,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceScreenShareCodecNote.
   ///
   /// In ja, this message translates to:
-  /// **'互換性重視なら VP8 / H.264、画質重視なら VP9 がおすすめです'**
+  /// **'画質重視なら VP9、互換性重視なら H.264 がおすすめです'**
   String get voiceScreenShareCodecNote;
 
   /// No description provided for @voicePttShortcut.

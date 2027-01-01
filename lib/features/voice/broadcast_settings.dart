@@ -66,18 +66,16 @@ enum ScreenShareResolution {
 /// 画面共有の映像コーデック。
 ///
 /// [name] は LiveKit の `VideoPublishOptions.videoCodec` にそのまま渡せる。
-/// 同梱の libwebrtc ではどれもソフトウェア（CPU）でエンコードする（VP8・VP9 は libvpx、
+/// 同梱の libwebrtc ではどれもソフトウェア（CPU）でエンコードする（VP9 は libvpx、
 /// H.264 は OpenH264）。視聴側の全プラットフォームで再生できるものに限り、
 /// ハードウェアデコーダーの普及していない AV1 と、エンコーダーが Windows にしか無い
-/// H.265 は扱わない。
+/// H.265 は扱わない。既定は画質の良い VP9、互換性重視なら H.264 を選べる。
 enum ScreenShareCodec {
-  vp8,
   vp9,
   h264;
 
   /// 表示用のコーデック名（固有名詞なので翻訳しない）。
   String get label => switch (this) {
-    ScreenShareCodec.vp8 => 'VP8',
     ScreenShareCodec.vp9 => 'VP9',
     ScreenShareCodec.h264 => 'H.264',
   };
@@ -160,7 +158,6 @@ int recommendedScreenShareBitrateKbps({
   };
   final codecFactor = switch (codec) {
     ScreenShareCodec.h264 => 1.00,
-    ScreenShareCodec.vp8 => 0.90,
     ScreenShareCodec.vp9 => 0.70,
   };
   final raw =
@@ -186,7 +183,7 @@ class BroadcastSettings with _$BroadcastSettings {
     this.screenShareBitrateKbps = kDefaultScreenShareBitrateKbps,
     this.screenShareAudioEnabled = false,
     this.screenShareShowCursor = true,
-    this.screenShareCodec = ScreenShareCodec.vp8,
+    this.screenShareCodec = ScreenShareCodec.vp9,
   });
 
   /// リアカメラ（背面カメラ）での配信を許可するか。

@@ -168,14 +168,23 @@ void main() {
   });
 
   group('BroadcastSettings 画面共有の既定値', () {
-    test('既定は 1080p / 30fps / 3000kbps / 音声なし / カーソルあり / VP8', () {
+    test('既定は 1080p / 30fps / 3000kbps / 音声なし / カーソルあり / VP9', () {
       const s = BroadcastSettings();
       expect(s.screenShareResolution, ScreenShareResolution.p1080);
       expect(s.screenShareFps, 30);
       expect(s.screenShareBitrateKbps, 3000);
       expect(s.screenShareAudioEnabled, isFalse);
       expect(s.screenShareShowCursor, isTrue);
-      expect(s.screenShareCodec, ScreenShareCodec.vp8);
+      expect(s.screenShareCodec, ScreenShareCodec.vp9);
+    });
+
+    test('画面共有コーデックは VP9 と H.264 のみで、VP9 が先頭', () {
+      expect(ScreenShareCodec.values, [
+        ScreenShareCodec.vp9,
+        ScreenShareCodec.h264,
+      ]);
+      expect(ScreenShareCodec.vp9.label, 'VP9');
+      expect(ScreenShareCodec.h264.label, 'H.264');
     });
 
     test('範囲定数とクランプ関数の範囲が一致する', () {
@@ -240,7 +249,7 @@ void main() {
       expect(s.screenShareBitrateKbps, 3000);
       expect(s.screenShareAudioEnabled, isFalse);
       expect(s.screenShareShowCursor, isTrue);
-      expect(s.screenShareCodec, ScreenShareCodec.vp8);
+      expect(s.screenShareCodec, ScreenShareCodec.vp9);
     });
 
     test('未知の名前・型不正は既定値になる', () {
@@ -249,15 +258,26 @@ void main() {
         'screenShareCodec': 'mpeg2',
       });
       expect(unknown.screenShareResolution, ScreenShareResolution.p1080);
-      expect(unknown.screenShareCodec, ScreenShareCodec.vp8);
-      // 扱わないコーデック（AV1・H.265）も既定の VP8 になる。
+      expect(unknown.screenShareCodec, ScreenShareCodec.vp9);
+      // 扱わないコーデック（AV1・H.265）も既定の VP9 になる。
       for (final name in ['av1', 'h265']) {
         expect(
           BroadcastSettings.fromJson({'screenShareCodec': name})
               .screenShareCodec,
-          ScreenShareCodec.vp8,
+          ScreenShareCodec.vp9,
         );
       }
+      // 廃止した VP8 の保存値も既定の VP9 へフォールバックする。
+      expect(
+        BroadcastSettings.fromJson(const {'screenShareCodec': 'vp8'})
+            .screenShareCodec,
+        ScreenShareCodec.vp9,
+      );
+      expect(
+        BroadcastSettings.fromJson(const {'screenShareCodec': 'h264'})
+            .screenShareCodec,
+        ScreenShareCodec.h264,
+      );
 
       final wrongTypes = BroadcastSettings.fromJson(const {
         'screenShareFps': '60',
@@ -370,7 +390,6 @@ void main() {
         2500,
       );
       // 1080p / 30fps のコーデック差。
-      expect(recommended(p1080, 30, ScreenShareCodec.vp8), 4500);
       expect(recommended(p1080, 30, ScreenShareCodec.vp9), 3500);
       expect(recommended(p1080, 60, ScreenShareCodec.h264), 7500);
       // 100 kbps 刻み丸め境界（5250 -> 5300, 2625 -> 2600）。
@@ -418,10 +437,8 @@ void main() {
             expect(v % kScreenShareBitrateStepKbps, 0);
           }
           final vp9 = recommended(r, fps, ScreenShareCodec.vp9);
-          final vp8 = recommended(r, fps, ScreenShareCodec.vp8);
           final h264 = recommended(r, fps, ScreenShareCodec.h264);
-          expect(vp9, lessThanOrEqualTo(vp8));
-          expect(vp8, lessThanOrEqualTo(h264));
+          expect(vp9, lessThanOrEqualTo(h264));
         }
       }
       for (final codec in ScreenShareCodec.values) {
@@ -696,6 +713,12 @@ void main() {
       );
     });
 
+    test('既定は VP9 で配信し、backup codec は無効にする', () {
+      final options = buildScreenSharePublishOptions(const BroadcastSettings());
+      expect(options.videoCodec, 'vp9');
+      expect(options.backupVideoCodec.enabled, isFalse);
+    });
+
     test('選んだコーデックで配信し、どのコーデックでも backup codec は使わない', () {
       for (final codec in ScreenShareCodec.values) {
         final options = buildScreenSharePublishOptions(
@@ -888,6 +911,19 @@ void main() {
       );
       expect(wifiPublish.videoEncoding?.maxBitrate, 6000000);
       expect(wifiPublish.videoEncoding?.maxFramerate, kCameraFps);
+      // カメラ配信は LiveKit の既定（VP8・backup codec 有効）のまま変更しない。
+      const defaultPublish = lk.VideoPublishOptions();
+      expect(wifiPublish.videoCodec, defaultPublish.videoCodec);
+      expect(wifiPublish.videoCodec, 'vp8');
+      expect(
+        wifiPublish.backupVideoCodec.enabled,
+        defaultPublish.backupVideoCodec.enabled,
+      );
+      expect(wifiPublish.backupVideoCodec.enabled, isTrue);
+      expect(
+        wifiPublish.backupVideoCodec.codec,
+        defaultPublish.backupVideoCodec.codec,
+      );
 
       final mobileCapture = buildCameraCaptureOptions(
         settings,
@@ -908,6 +944,8 @@ void main() {
       expect(mobilePublish.simulcast, isFalse);
       expect(mobilePublish.videoEncoding?.maxBitrate, 900000);
       expect(mobilePublish.videoEncoding?.maxFramerate, kCameraFps);
+      expect(mobilePublish.videoCodec, 'vp8');
+      expect(mobilePublish.backupVideoCodec.enabled, isTrue);
     });
   });
 }
