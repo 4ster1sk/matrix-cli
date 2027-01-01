@@ -167,8 +167,6 @@ void main() {
       expect(l10n.voiceStreamCount(2), '2 streams');
       expect(l10n.voiceParticipantsActive(1), '1 person in call');
       expect(l10n.voiceParticipantsActive(3), '3 people in call');
-      expect(l10n.chatPendingAttachmentsCount(1), '1 attachment');
-      expect(l10n.chatPendingAttachmentsCount(2), '2 attachments');
     });
   });
 }

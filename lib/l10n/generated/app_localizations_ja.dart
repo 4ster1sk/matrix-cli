@@ -1177,14 +1177,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatInsertMention => 'メンションを入力';
 
   @override
-  String chatPendingAttachmentsCount(int count) {
-    return '添付ファイル $count 件';
-  }
-
-  @override
-  String get chatPendingAttachmentAdd => '追加';
-
-  @override
   String get chatPendingAttachmentMoreActions => 'その他の操作';
 
   @override

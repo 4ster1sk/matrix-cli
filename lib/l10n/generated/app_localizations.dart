@@ -2159,18 +2159,6 @@ abstract class AppLocalizations {
   /// **'メンションを入力'**
   String get chatInsertMention;
 
-  /// 添付ファイルの件数表示
-  ///
-  /// In ja, this message translates to:
-  /// **'添付ファイル {count} 件'**
-  String chatPendingAttachmentsCount(int count);
-
-  /// No description provided for @chatPendingAttachmentAdd.
-  ///
-  /// In ja, this message translates to:
-  /// **'追加'**
-  String get chatPendingAttachmentAdd;
-
   /// No description provided for @chatPendingAttachmentMoreActions.
   ///
   /// In ja, this message translates to:

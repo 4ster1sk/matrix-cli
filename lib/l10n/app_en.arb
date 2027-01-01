@@ -344,8 +344,6 @@
   "chatDetailedComposerPreviewToggle": "Show preview",
   "chatDetailedComposerMoreActions": "More actions",
   "chatInsertMention": "Insert mention",
-  "chatPendingAttachmentsCount": "{count, plural, one{{count} attachment} other{{count} attachments}}",
-  "chatPendingAttachmentAdd": "Add",
   "chatPendingAttachmentMoreActions": "More actions",
   "chatPendingAttachmentRandomFileName": "Send with a random file name",
   "chatPendingAttachmentRandomNameIndicator": "Random name",
