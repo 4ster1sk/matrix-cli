@@ -3,12 +3,32 @@ English | [日本語](README.md)
 # Sardry
 
 A [Matrix](https://matrix.org) client with chat and persistent voice rooms.
-Written in Flutter, it runs on Linux, Windows, and Android.
 
 - **Spaces / Subspaces / Rooms** are displayed using Matrix terminology as-is. Subspaces of a Space become categories, regular rooms are shown as Text rooms, and rooms for calls are shown as Voice rooms.
 - **Voice rooms** run on MatrixRTC (MSC4143) and LiveKit, and let you join the same calls as Element Call / Element X / Element Web.
 - Even when you are not in a call, the people in each Voice room are shown in the sidebar.
 - The look is a dark theme with floating cards and lime green accents.
+
+## Supported platforms
+
+| Platform | Supported version | Architecture | Distribution format |
+|---|---|---|---|
+| Linux | Debian 12 (bookworm) or later (glibc 2.36 or later) | x86_64 / arm64 | tar.gz / .deb |
+| Windows | Windows 10 / 11 | x86_64 | zip |
+| Android | Android 11 (API 30) or later | arm64-v8a / x86_64 | APK (F-Droid: arm64-v8a only) |
+
+- Linux builds are produced in a Debian 12 environment and require glibc 2.36 or later. `.deb` packages can be used on Debian 12 or later.
+- macOS and iOS are not supported.
+- Builds use Flutter 3.50.3 (see [docs/development_en.md](docs/development_en.md) for developer instructions).
+- See [Nightly builds and update notifications](#nightly-builds-and-update-notifications) for where to get builds and how update notifications work.
+
+### Platform-specific limitations
+
+- **Linux / Wayland:** Push-to-Talk global hotkeys only work on X11 (including XWayland). In native Wayland windows, they only work while the app has focus.
+- **Linux / GNOME:** Displaying the Tray icon requires the AppIndicator extension (included by default on Ubuntu). If you close the window in an environment without a Tray, the app also exits.
+- **Linux / keystore:** In environments without Secret Service (GNOME Keyring / KWallet), tokens are not stored in the OS Keystore.
+- **Linux / audio:** PulseAudio or PipeWire is required. In environments without audio devices, you cannot join calls and an error is displayed.
+- **Android:** To keep calls running in the background, a notification is always shown during a call (Foreground service). Message notifications arrive only while the app is running. Push notifications (UnifiedPush / FCM) are not supported.
 
 ## Features
 
@@ -26,21 +46,13 @@ Written in Flutter, it runs on Linux, Windows, and Android.
 
 See [docs/development_en.md](docs/development_en.md) for setting up the development environment, building for each platform, and running tests.
 
-## Platform-specific limitations
-
-- **Linux / Wayland:** Push-to-Talk global hotkeys only work on X11 (including XWayland). In native Wayland windows, they only work while the app has focus.
-- **Linux / GNOME:** Displaying the Tray icon requires the AppIndicator extension (included by default on Ubuntu). If you close the window in an environment without a Tray, the app also exits.
-- **Linux / keystore:** In environments without Secret Service (GNOME Keyring / KWallet), tokens are not stored in the OS Keystore.
-- **Linux / audio:** PulseAudio or PipeWire is required. In environments without audio devices, you cannot join calls and an error is displayed.
-- **Android:** To keep calls running in the background, a notification is always shown during a call (Foreground service). Message notifications arrive only while the app is running. Push notifications (UnifiedPush / FCM) are not supported.
-
 ## Nightly builds and update notifications
 
 Test builds built from the latest commit on main are distributed as a prerelease under [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly) on GitHub Releases. No GitHub login is required to download. Nightly has the display name `Sardry Nightly` and app ID `com.tomadoi.app.sardry.nightly`, and its version is `YYYY.MM.DD+<commit count>`.
 
-Android arm64-v8a Nightly builds can also be installed and updated from our own F-Droid Repository at `https://sardry-dev.github.io/sardry/repo`. Only arm64-v8a is distributed via F-Droid; other ABIs (x86_64) are available in `nightly` on GitHub Releases. See [docs/fdroid-repo_en.md](docs/fdroid-repo_en.md) for configuration and caveats.
+Android arm64-v8a Nightly builds can also be installed and updated from our own F-Droid Repository at `https://sardry-dev.github.io/sardry/repo`. Only arm64-v8a is distributed via F-Droid. See [docs/fdroid-repo_en.md](docs/fdroid-repo_en.md) for configuration and caveats.
 
-Linux Nightly builds are distributed not only as tar.gz but also as `.deb` packages (amd64 / arm64) usable on Debian 12 (bookworm) and later. The package name is `sardry-nightly`, and it can be installed alongside other channels such as `sardry`.
+Linux Nightly builds are distributed not only as tar.gz but also as `.deb` packages (amd64 / arm64). The package name is `sardry-nightly`, and it can be installed alongside other channels such as `sardry`.
 
 It does not update automatically from the previous app (app ID `dev.ast.matrixvoice`); it is installed as a separate app. Login state and E2EE keys are not carried over, so back them up beforehand if needed and uninstall the old app.
 
