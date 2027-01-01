@@ -54,8 +54,6 @@ Android arm64-v8a release and Nightly builds can also be installed and updated f
 
 Linux Nightly builds are distributed not only as tar.gz but also as `.deb` packages (amd64 / arm64). The package name is `sardry-nightly`, and it can be installed alongside other channels such as `sardry`.
 
-It does not update automatically from the previous app (app ID `dev.ast.matrixvoice`); it is installed as a separate app. Login state and E2EE keys are not carried over, so back them up beforehand if needed and uninstall the old app.
-
 The app checks for new Nightly builds only when running a Nightly build: 20 seconds after startup and every 6 hours thereafter. PR builds (`Sardry Debug`) and development builds neither check for updates nor show notifications.
 
 - If a newer build than the running one is available, a banner appears at the top of the screen. "Open download page" opens the `nightly` release.
