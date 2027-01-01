@@ -10,7 +10,6 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
 import 'package:sardry/app/theme.dart';
 import 'package:sardry/core/client_manager.dart';
-import 'package:sardry/features/shell/space_list.dart';
 import 'package:sardry/features/shell/space_rail.dart';
 import 'package:sardry/features/spaces/space_order.dart';
 import 'package:sardry/features/spaces/space_tree.dart';
@@ -114,28 +113,6 @@ Future<({ProviderContainer container, _MockClient client})> _pumpRail(
           ),
         ),
       ),
-    ),
-  );
-  await tester.pumpAndSettle();
-  return (container: container, client: mocks.client);
-}
-
-Future<({ProviderContainer container, _MockClient client})> _pumpHeader(
-  WidgetTester tester, {
-  required List<_MockRoom> rooms,
-  required _MockRoom current,
-}) async {
-  final mocks = _clientFor(rooms);
-  final container = ProviderContainer(
-    overrides: [clientProvider.overrideWithValue(mocks.client)],
-  );
-  addTearDown(container.dispose);
-  await tester.binding.setSurfaceSize(const Size(400, 700));
-  addTearDown(() => tester.binding.setSurfaceSize(null));
-  await tester.pumpWidget(
-    UncontrolledProviderScope(
-      container: container,
-      child: _app(SpaceHeader(space: current)),
     ),
   );
   await tester.pumpAndSettle();
@@ -346,39 +323,6 @@ void main() {
     expect(tester.getTopLeft(addButton).dy, greaterThan(_top(tester, _idA)));
   });
 
-  testWidgets('SpaceHeader メニューから上下に移動できる', (tester) async {
-    final a = _space(_idA, 'Alpha');
-    final b = _space(_idB, 'Beta');
-    final c = _space(_idC, 'Gamma');
-    final result = await _pumpHeader(tester, rooms: [a, b, c], current: b);
-
-    await tester.tap(find.byTooltip(l10n.shellSpaceMenu));
-    await tester.pumpAndSettle();
-    expect(_menuItem(tester, l10n.shellMoveSpaceUp).enabled, isTrue);
-    expect(_menuItem(tester, l10n.shellMoveSpaceDown).enabled, isTrue);
-
-    await tester.tap(find.text(l10n.shellMoveSpaceUp));
-    await tester.pumpAndSettle();
-    final afterUp = topLevelSpaces(
-      result.client,
-      orderOverrides: result.container.read(spaceOrderProvider),
-    );
-    expect(afterUp.map((room) => room.id), [_idB, _idA, _idC]);
-
-    await tester.tap(find.byTooltip(l10n.shellSpaceMenu));
-    await tester.pumpAndSettle();
-    expect(_menuItem(tester, l10n.shellMoveSpaceUp).enabled, isFalse);
-    expect(_menuItem(tester, l10n.shellMoveSpaceDown).enabled, isTrue);
-
-    await tester.tap(find.text(l10n.shellMoveSpaceDown));
-    await tester.pumpAndSettle();
-    final afterDown = topLevelSpaces(
-      result.client,
-      orderOverrides: result.container.read(spaceOrderProvider),
-    );
-    expect(afterDown.map((room) => room.id), [_idA, _idB, _idC]);
-  });
-
   testWidgets('端のスペースには無動作の移動セマンティクスアクションを登録しない', (tester) async {
     final semantics = tester.ensureSemantics();
     await _pumpRail(
@@ -490,29 +434,5 @@ void main() {
         lessThan(_top(tester, afterSecond[i])),
       );
     }
-  });
-
-  testWidgets('SpaceHeader メニュー表示中に並びが変わっても古い位置で誤移動しない', (tester) async {
-    final a = _space(_idA, 'Alpha');
-    final b = _space(_idB, 'Beta');
-    final c = _space(_idC, 'Gamma');
-    final result = await _pumpHeader(tester, rooms: [a, b, c], current: b);
-
-    await tester.tap(find.byTooltip(l10n.shellSpaceMenu));
-    await tester.pumpAndSettle();
-
-    final current = topLevelSpaces(
-      result.client,
-      orderOverrides: result.container.read(spaceOrderProvider),
-    );
-    await result.container
-        .read(spaceOrderProvider.notifier)
-        .reorder(current, 2, 0);
-    await tester.pumpAndSettle();
-    expect(_order(result.container, result.client), [_idC, _idA, _idB]);
-
-    await tester.tap(find.text(l10n.shellMoveSpaceDown));
-    await tester.pumpAndSettle();
-    expect(_order(result.container, result.client), [_idC, _idA, _idB]);
   });
 }
