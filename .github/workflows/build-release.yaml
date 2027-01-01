@@ -543,3 +543,23 @@ jobs:
             git push origin ":refs/tags/$TAG" || true
             exit 1
           fi
+
+  # リリース公開後、F-Droid の自前リポジトリを更新する。
+  # リリース版と Nightly 版の両方を同じリポジトリにまとめる処理は publish-fdroid.yaml が行う。
+  publish-fdroid:
+    needs: [validate, publish-release]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/publish-fdroid.yaml
+    with:
+      channel: release
+      artifact: sardry-release-android
+      version: ${{ needs.validate.outputs.version }}
+      tag: ${{ needs.validate.outputs.tag }}
+    secrets:
+      FDROID_KEYSTORE_BASE64: ${{ secrets.FDROID_KEYSTORE_BASE64 }}
+      FDROID_KEYSTORE_PASSWORD: ${{ secrets.FDROID_KEYSTORE_PASSWORD }}
+      FDROID_KEY_ALIAS: ${{ secrets.FDROID_KEY_ALIAS }}
+      FDROID_KEY_PASSWORD: ${{ secrets.FDROID_KEY_PASSWORD }}

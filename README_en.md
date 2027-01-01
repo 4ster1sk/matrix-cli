@@ -38,7 +38,7 @@ See [docs/development_en.md](docs/development_en.md) for setting up the developm
 
 Test builds built from the latest commit on main are distributed as a prerelease under [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly) on GitHub Releases. No GitHub login is required to download. Nightly has the display name `Sardry Nightly` and app ID `com.tomadoi.app.sardry.nightly`, and its version is `YYYY.MM.DD+<commit count>`.
 
-Android arm64-v8a Nightly builds can also be installed and updated from our own F-Droid Repository at `https://sardry-dev.github.io/sardry/repo`. Only arm64-v8a is distributed via F-Droid; other ABIs (x86_64) are available in `nightly` on GitHub Releases. See [docs/fdroid-repo_en.md](docs/fdroid-repo_en.md) for configuration and caveats.
+Android arm64-v8a release and Nightly builds can also be installed and updated from our own F-Droid Repository at `https://sardry-dev.github.io/sardry/repo`. Because their app IDs differ, they appear as two apps in F-Droid: `Sardry` and `Sardry Nightly`. Only the latest arm64-v8a builds are distributed via F-Droid; for other ABIs (x86_64) and past release versions, obtain them from GitHub Releases. See [docs/fdroid-repo_en.md](docs/fdroid-repo_en.md) for configuration and caveats.
 
 Linux Nightly builds are distributed not only as tar.gz but also as `.deb` packages (amd64 / arm64) usable on Debian 12 (bookworm) and later. The package name is `sardry-nightly`, and it can be installed alongside other channels such as `sardry`.
 

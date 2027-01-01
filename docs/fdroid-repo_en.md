@@ -2,22 +2,37 @@ English | [日本語](fdroid-repo.md)
 
 # F-Droid Repository Setup
 
-This document summarizes the initial setup for publishing Sardry Nightly APKs as a self-hosted F-Droid Repository on GitHub Pages. The Repository signing key is stored in GitHub Actions Repository secrets and is not committed to the repository.
+This document summarizes the initial setup for publishing Sardry release and Nightly APKs as a self-hosted F-Droid Repository on GitHub Pages. The Repository signing key is stored in GitHub Actions Repository secrets and is not committed to the repository.
 
 ## Overview
 
-After a push to `main` succeeds in building Nightly and publishing the `nightly` release on GitHub Releases, the `publish-fdroid` job in `build-nightly.yaml` automatically updates the F-Droid Repository. `publish-fdroid` runs only when `publish-nightly` actually published `nightly` (`publish == true`).
+Sardry release builds and Nightly builds are distributed from the same F-Droid Repository (same URL). Because their app IDs differ, they appear as two separate apps in F-Droid: `Sardry` (`com.tomadoi.app.sardry`) and `Sardry Nightly` (`com.tomadoi.app.sardry.nightly`). They can be installed side by side on the same device.
 
 - Publication destination (GitHub Pages project site): <https://sardry-dev.github.io/sardry/>
 - Repository `repo_url`: `https://sardry-dev.github.io/sardry/repo`
-- APKs distributed via F-Droid: `arm64-v8a` only
-- APKs for other ABIs (`x86_64`) remain in `nightly` on GitHub Releases as before
+- APKs distributed via F-Droid: `arm64-v8a` only (both release and Nightly)
+- APKs for other ABIs (`x86_64`) are available on GitHub Releases
+- Past release versions are not retained in the F-Droid Repository; obtain them from GitHub Releases
 
 Because `fdroidserver` requires `repo_url` to end with `/repo`, the generated `repo/` directory is deployed under `/sardry/repo/` on the Pages site.
 
-The `publish-fdroid` job extracts only the arm64-v8a APK from the `sardry-nightly-android` artifact uploaded by `build-android`, generates a signed index with `fdroidserver`'s `fdroid update`, and deploys it to GitHub Pages. It does not re-download the APK from Releases.
+## How publishing works
 
-Immediately before deploying to Pages, it fetches the `nightly` tag from `origin`; if that tag points to a descendant commit newer than the built commit (`$GITHUB_SHA`), it skips deployment so that an old build does not overwrite Pages.
+The F-Droid Repository update process is implemented as a reusable workflow, `.github/workflows/publish-fdroid.yaml`.
+
+- `build-nightly.yaml` calls `publish-fdroid.yaml` when `publish-nightly` actually published `nightly` (`publish == true`).
+- `build-release.yaml` calls `publish-fdroid.yaml` after `publish-release` creates the GitHub Release.
+- `publish-fdroid.yaml` extracts one arm64-v8a APK from the current channel's artifact, downloads the latest arm64-v8a APK of the other channel from GitHub Releases, places both in the same `repo/`, and generates a signed index with `fdroid update`.
+  - When publishing Nightly, it finds the latest non-prerelease release tag and downloads the release APK.
+  - When publishing a release, it downloads the Nightly APK from the `nightly` release.
+  - If the other channel does not exist yet, it generates `repo/` with only the current channel.
+  - While Nightly is being replaced, the `nightly` tag is kept and the new release is uploaded. When publishing a release, the workflow retries while the `nightly` release or its APK is temporarily unavailable, and fails rather than dropping Nightly if it still cannot be obtained.
+- The generated `repo/` is deployed to GitHub Pages.
+
+Immediately before deploying to Pages, a freshness check skips deployment when a newer build is already published so that an old build does not overwrite Pages.
+
+- Nightly: it fetches the `nightly` tag from `origin`; if the tag points to a descendant commit newer than the built commit (`$GITHUB_SHA`), it does not deploy.
+- Release: it fetches the latest non-prerelease tag; if it differs from this build's tag (`inputs.tag`), it does not deploy.
 
 This repository is a **self-hosted F-Droid Repository** operated on GitHub Pages by the Sardry developers, and is not registered in the official f-droid.org. Users install it by adding the Repository URL to the F-Droid app.
 
@@ -79,6 +94,7 @@ Notes:
 
 - These are Secrets for signing the F-Droid Repository index and are **separate** from `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, and `ANDROID_CERT_SHA256` used to sign the APK itself ([Android release signing configuration](android-release-signing_en.md)). Because the APK signing key and the F-Droid Repository signing key have different purposes, do not reuse the same key; prepare each separately.
 - If any of the four `FDROID_*` Secrets is unset, the `publish-fdroid` job fails with an error.
+- `publish-fdroid.yaml` is called from `build-nightly.yaml` and `build-release.yaml` with the four `FDROID_*` Secrets passed explicitly.
 - Replacing `FDROID_KEYSTORE_BASE64` with a different key by mistake will prevent updates in users' F-Droid clients. Check it against your backup before registering.
 
 ## Configure GitHub Pages once
@@ -95,12 +111,12 @@ In the F-Droid app, go to **Settings > Repositories > Add Repository** (Japanese
 https://sardry-dev.github.io/sardry/repo
 ```
 
-After adding it and fetching the update index, `Sardry Nightly` (app ID `com.tomadoi.app.sardry.nightly`) appears. This URL is the same as `repo_url` in `config.yml`.
+After adding it and fetching the update index, two apps appear: `Sardry` (app ID `com.tomadoi.app.sardry`) and `Sardry Nightly` (app ID `com.tomadoi.app.sardry.nightly`). This URL is the same as `repo_url` in `config.yml`.
 
 ## Operational notes
 
-- GitHub Pages has soft limits such as a published site size of 1 GB or less and roughly 100 GB of monthly bandwidth (check GitHub's documentation for exact conditions). Only one Nightly arm64-v8a APK is published at a time and old APKs are not retained, but each build causes a Pages deployment and downloads. If you expect to exceed the limits, review the publication method.
-- `publish-fdroid` runs only when `publish-nightly` published `nightly`. Furthermore, immediately before deploying to Pages, it fetches the `nightly` tag from `origin`; if the tag points to a descendant commit newer than `$GITHUB_SHA`, it skips deployment so that an old build does not overwrite Pages.
-- GitHub Pages deployments are serialized with `concurrency.group: pages` (`cancel-in-progress: false`). However, this alone does not guarantee that an older build started later will not overwrite a newer build, so the tag freshness check above prevents deploying builds older than the latest `nightly`.
-- Because this Repository is self-operated, there is no review or listing as with the official f-droid.org. APKs are built from the Sardry repository on GitHub, and Nightly APKs are signed with the Android release key.
-- Distribution is arm64-v8a only. For APKs for x86_64 (such as emulators), obtain them from `nightly` on GitHub Releases.
+- GitHub Pages has soft limits such as a published site size of 1 GB or less and roughly 100 GB of monthly bandwidth (check GitHub's documentation for exact conditions). Only the latest version of each package is published in the F-Droid Repository (`archive_older: 0`) and old APKs are not retained, but each build causes a Pages deployment and downloads. If you expect to exceed the limits, review the publication method.
+- `publish-fdroid.yaml` is called from `build-nightly.yaml` only when `publish-nightly` published `nightly`, and from `build-release.yaml` only when `publish-release` succeeds. Furthermore, the freshness check immediately before Pages deployment skips deployment when a newer build is already published (ancestor check against the `nightly` tag for Nightly, comparison with the latest non-prerelease tag for releases).
+- GitHub Pages deployments are serialized with `concurrency.group: pages` (`cancel-in-progress: false`). Even if release and Nightly updates run at the same time, Pages deployments run in order.
+- Because this Repository is self-operated, there is no review or listing as with the official f-droid.org. APKs are built from the Sardry repository on GitHub and signed with the Android release key.
+- Distribution is arm64-v8a only. For APKs for x86_64 (such as emulators), obtain them from GitHub Releases. Past release versions are also not retained in the F-Droid Repository; obtain them from GitHub Releases.

@@ -181,7 +181,7 @@ flutter run -d linux -t integration_test/demo_main.dart
 
 ## CI workflows
 
-There are four GitHub Actions workflows by purpose.
+There are four GitHub Actions workflows with triggers by purpose, plus one shared reusable workflow.
 
 | Workflow | Trigger | Contents |
 | --- | --- | --- |
@@ -189,6 +189,7 @@ There are four GitHub Actions workflows by purpose.
 | [`build-nightly.yaml`](../.github/workflows/build-nightly.yaml) | Push to `main`, manual | Checks and Nightly builds (artifacts are `sardry-nightly-*`). Replaces the `nightly` release on pushes to `main`. |
 | [`bump-release.yaml`](../.github/workflows/bump-release.yaml) | Manual (with version name input) | Creates a bump PR that updates `pubspec.yaml` and triggers `build-pr.yaml` via `workflow_dispatch`. |
 | [`build-release.yaml`](../.github/workflows/build-release.yaml) | Automatic after PR merge, manual on `main` | Checks and release builds (artifacts are `sardry-release-*`). Creates the `v<full version>` tag and a GitHub Release. |
+| [`publish-fdroid.yaml`](../.github/workflows/publish-fdroid.yaml) | Reusable workflow (called from `build-nightly.yaml` / `build-release.yaml`) | Combines the latest arm64-v8a APKs of the release and Nightly channels into the F-Droid Repository and publishes it to GitHub Pages. |
 
 ### PR builds (build-pr.yaml)
 
@@ -205,7 +206,7 @@ There are four GitHub Actions workflows by purpose.
 
 - On every push to `main`, it builds Nightly for Linux, Android, and Windows and replaces the [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly) prerelease on GitHub Releases. No GitHub login is required to download. Linux builds x64 / arm64 inside a `debian:bookworm` container like PR builds, and creates tar.gz and `.deb`.
 - The contents of `analyze-test` are the same as for PR builds. When it passes, each build job runs in parallel, and finally `publish-nightly` collects the artifacts and replaces the `nightly` release.
-- After `publish-nightly` publishes `nightly`, `publish-fdroid` updates the F-Droid Repository using only the arm64-v8a APK and publishes it to GitHub Pages. See [F-Droid Repository setup](fdroid-repo_en.md) for the detailed mechanism and initial setup.
+- After `publish-nightly` publishes `nightly`, `publish-fdroid` calls the reusable workflow `publish-fdroid.yaml`, which combines the current Nightly arm64-v8a APK with the latest arm64-v8a APK of the other channel (release) in the same F-Droid Repository and publishes it to GitHub Pages. If no release exists yet, only Nightly is published. See [F-Droid Repository setup](fdroid-repo_en.md) for the detailed mechanism and initial setup.
 - Artifact names are `sardry-nightly-linux-x64` and `sardry-nightly-linux-arm64` for Linux, `sardry-nightly-android` for Android, and `sardry-nightly-windows-x64` for Windows. Each Linux Artifact contains `sardry-v<version>-linux-<arch>.tar.gz` and `sardry-nightly_<version>-1_<debarch>.deb`. Since `publish-nightly` gathers all Artifacts into `dist/` and attaches `dist/*` to the release, `.deb` files are also published as-is. Android is a release build with `--flavor nightly --split-per-abi --target-platform android-arm64,android-x64`, and the ABIs built are `arm64-v8a` and `x86_64`. It is signed and verified with the existing release key. APKs are `sardry-v<version>-<abi>.apk`, and Windows is `sardry-v<version>-windows-x64.zip`.
 - Installation verification of `.deb` is performed by `verify-deb` in PR builds.
 
@@ -219,6 +220,7 @@ There are four GitHub Actions workflows by purpose.
 - `verify-deb` installs and verifies the `.deb` on Debian `bookworm` / `trixie` × `x64` / `arm64`, just like PR builds.
 - Artifact names are `sardry-release-linux-x64` and `sardry-release-linux-arm64` for Linux (`sardry-v<version>-linux-<arch>.tar.gz` and `sardry_<version>-1_<debarch>.deb`), `sardry-release-android` for Android (`sardry-v<version>-<abi>.apk`), and `sardry-release-windows-x64` for Windows (`sardry-v<version>-windows-x64.zip`).
 - When everything succeeds, `publish-release` gathers the artifacts into `dist/`, generates release notes with up to 50 changes since the previous `v*` tag (or all commits if there is no previous tag), rechecks that the tag does not exist, creates and pushes an annotated tag `v<full version>`, and creates a GitHub Release with `gh release create` (not a prerelease). If `gh release create` fails, the created tag is deleted as a rollback.
+- After `publish-release` succeeds, `publish-fdroid` calls the reusable workflow `publish-fdroid.yaml`, which combines the current release arm64-v8a APK with the latest arm64-v8a APK of the other channel (Nightly) in the same F-Droid Repository and publishes it to GitHub Pages. If Nightly does not exist yet, only the release is published.
 - If any build or verification fails, `publish-release` does not run, so no tag or GitHub Release is created. The entire workflow is serialized with `concurrency` (`group: release`), and a running release is never cancelled.
 
 ### Version and build number

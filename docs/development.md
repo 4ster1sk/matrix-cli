@@ -181,7 +181,7 @@ flutter run -d linux -t integration_test/demo_main.dart
 
 ## CI ワークフロー
 
-GitHub Actions のワークフローは用途別に 4 つあります。
+GitHub Actions のワークフローは、トリガーを持つものが用途別に 4 つと、共通の再利用可能ワークフローが 1 つあります。
 
 | ワークフロー | トリガー | 内容 |
 | --- | --- | --- |
@@ -189,6 +189,7 @@ GitHub Actions のワークフローは用途別に 4 つあります。
 | [`build-nightly.yaml`](../.github/workflows/build-nightly.yaml) | `main` への push・手動 | チェックと Nightly ビルド（成果物は `sardry-nightly-*`）。`main` への push で `nightly` リリースを差し替えます。 |
 | [`bump-release.yaml`](../.github/workflows/bump-release.yaml) | 手動（バージョン名指定） | `pubspec.yaml` を更新する bump PR を作成し、`build-pr.yaml` を `workflow_dispatch` で起動します。 |
 | [`build-release.yaml`](../.github/workflows/build-release.yaml) | PR マージ後自動・`main` に対する手動実行 | チェックとリリースビルド（成果物は `sardry-release-*`）。`v<フルバージョン>` タグを作成し、GitHub Release を作成します。 |
+| [`publish-fdroid.yaml`](../.github/workflows/publish-fdroid.yaml) | 再利用可能ワークフロー（`build-nightly.yaml` / `build-release.yaml` から呼び出し） | F-Droid リポジトリにリリース版と Nightly 版の最新 arm64-v8a APK をまとめ、GitHub Pages に公開します。 |
 
 ### PR ビルド（build-pr.yaml）
 
@@ -205,7 +206,7 @@ GitHub Actions のワークフローは用途別に 4 つあります。
 
 - `main` に push されるたびに、Linux・Android・Windows 向けに Nightly をビルドし、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）を差し替えます。ダウンロードに GitHub のログインは要りません。Linux は PR ビルドと同じく `debian:bookworm` コンテナ内で x64 / arm64 をビルドし、tar.gz と `.deb` を作ります。
 - `analyze-test` の内容は PR ビルドと同じです。それが通ると各ビルドジョブが並行して動き、最後に `publish-nightly` が成果物を集めて `nightly` リリースを差し替えます。
-- `publish-nightly` が `nightly` を公開したあと、`publish-fdroid` が arm64-v8a の APK だけを使って F-Droid リポジトリを更新し、GitHub Pages に公開します。詳しい仕組みと初回設定は [F-Droid リポジトリの設定](fdroid-repo.md) を参照してください。
+- `publish-nightly` が `nightly` を公開したあと、`publish-fdroid` が再利用可能ワークフロー `publish-fdroid.yaml` を呼び出し、現在の Nightly の arm64-v8a APK ともう一方のチャンネル（リリース版）の最新 arm64-v8a APK を同じ F-Droid リポジトリにまとめて GitHub Pages に公開します。リリース版がまだ無い場合は Nightly のみを公開します。詳しい仕組みと初回設定は [F-Droid リポジトリの設定](fdroid-repo.md) を参照してください。
 - Artifact 名は Linux が `sardry-nightly-linux-x64` と `sardry-nightly-linux-arm64`、Android が `sardry-nightly-android`、Windows が `sardry-nightly-windows-x64` です。Linux の各 Artifact には `sardry-v<version>-linux-<arch>.tar.gz` と `sardry-nightly_<version>-1_<debarch>.deb` が入ります。`publish-nightly` は全 Artifact を `dist/` にまとめて `dist/*` をリリースに添付するため、`.deb` もそのまま公開されます。Android は `--flavor nightly --split-per-abi --target-platform android-arm64,android-x64` のリリースビルドで、ビルドする ABI は `arm64-v8a` と `x86_64` です。既存のリリース鍵で署名・検証します。APK は `sardry-v<version>-<abi>.apk`、Windows は `sardry-v<version>-windows-x64.zip` です。
 - `.deb` のインストール検証は PR ビルドの `verify-deb` で行います。
 
@@ -219,6 +220,7 @@ GitHub Actions のワークフローは用途別に 4 つあります。
 - `verify-deb` が PR ビルドと同様に Debian `bookworm` / `trixie` × `x64` / `arm64` で `.deb` をインストール検証します。
 - Artifact 名は Linux が `sardry-release-linux-x64` と `sardry-release-linux-arm64`（`sardry-v<version>-linux-<arch>.tar.gz` と `sardry_<version>-1_<debarch>.deb`）、Android が `sardry-release-android`（`sardry-v<version>-<abi>.apk`）、Windows が `sardry-release-windows-x64`（`sardry-v<version>-windows-x64.zip`）です。
 - すべて成功すると `publish-release` が成果物を `dist/` に集め、前回の `v*` タグからの変更（無ければ全コミット）を最大 50 件載せたリリースノートを作成し、タグがまだ無いことを再確認したうえで annotated tag `v<フルバージョン>` を作成・push し、`gh release create` で GitHub Release を作成します（プレリリースにはしません）。`gh release create` に失敗した場合は作成したタグを削除してロールバックします。
+- `publish-release` の成功後、`publish-fdroid` が再利用可能ワークフロー `publish-fdroid.yaml` を呼び出し、現在のリリース版の arm64-v8a APK ともう一方のチャンネル（Nightly）の最新 arm64-v8a APK を同じ F-Droid リポジトリにまとめて GitHub Pages に公開します。Nightly がまだ無い場合はリリース版のみを公開します。
 - ビルドや検証が失敗した場合、`publish-release` は実行されないため、タグや GitHub Release は作られません。ワークフロー全体は `concurrency`（`group: release`）で直列化され、実行中のリリース処理はキャンセルされません。
 
 ### バージョンとビルド番号

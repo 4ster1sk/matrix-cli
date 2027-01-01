@@ -1,0 +1,15 @@
+Categories:
+  - Internet
+License: AGPL-3.0-or-later
+AutoName: Sardry
+SourceCode: https://github.com/sardry-dev/sardry
+IssueTracker: https://github.com/sardry-dev/sardry/issues
+RepoType: git
+Repo: https://github.com/sardry-dev/sardry
+
+Summary: Matrix クライアント Sardry のリリース版
+Description: |
+  Sardry は Matrix プロトコルに対応したチャットクライアントです。
+  このリポジトリでは、Sardry のリリース版のうち arm64-v8a 向け APK を配布しています。
+
+  リリース版は Nightly 版とはアプリ ID が異なるため、同じ端末に並行してインストールできます。過去のリリース版は GitHub Releases から入手できます。
