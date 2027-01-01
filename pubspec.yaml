@@ -92,8 +92,8 @@ dependencies:
 dependency_overrides:
   flutter_webrtc:
     git:
-      url: https://github.com/kozakura913/flutter-webrtc.git
-      ref: deba8e06f8805c1009b0d852d81a822256fcc35f
+      url: https://github.com/4ster1sk/flutter-webrtc.git
+      ref: feat/obs-whip-input
 
 dev_dependencies:
   flutter_test:
