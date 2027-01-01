@@ -1,24 +1,33 @@
 // 詳細入力画面モードの Widget テスト。
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/theme.dart';
+import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
 import 'package:sardry/features/chat/composer.dart';
 import 'package:sardry/features/chat/composer_state.dart';
 import 'package:sardry/features/chat/composer_ui_state.dart';
+import 'package:sardry/features/chat/custom_emoji_view.dart';
 import 'package:sardry/features/chat/detailed_composer_toolbar.dart';
 import 'package:sardry/features/chat/detailed_composer_view.dart';
+import 'package:sardry/features/chat/emoji_packs.dart';
+import 'package:sardry/features/chat/emoji_packs_provider.dart';
 import 'package:sardry/features/chat/mention_list.dart';
+import 'package:sardry/features/chat/mention_view.dart';
 import 'package:sardry/features/chat/pending_attachment_list.dart';
 import 'package:sardry/features/chat/pending_attachment_preview.dart';
 import 'package:sardry/features/chat/pending_attachment_strip.dart';
+import 'package:sardry/features/chat/room_link_view.dart';
 import 'package:sardry/features/chat/target_bar.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,6 +113,36 @@ void main() {
     }
   }
 
+  ProviderContainer createContainer({EmojiCatalog? emojiCatalog}) {
+    final container = ProviderContainer(
+      overrides: [
+        emojiCatalogProvider(roomKey)
+            .overrideWithValue(emojiCatalog ?? EmojiCatalog.empty),
+      ],
+    );
+    addTearDown(container.dispose);
+    return container;
+  }
+
+  EmojiCatalog customEmojiCatalog() => EmojiCatalog([
+    EmojiPack(
+      id: 'pack',
+      slug: 'my-pack',
+      displayName: 'My Pack',
+      images: [
+        EmojiImage(
+          shortcode: 'wave',
+          mxc: Uri.parse('mxc://example.org/wave'),
+          packId: 'pack',
+          packDisplayName: 'My Pack',
+          body: 'waving hand',
+          width: 64,
+          height: 32,
+        ),
+      ],
+    ),
+  ]);
+
   IconButton detailedIconButton(WidgetTester tester, String tooltip) {
     return tester.widget<IconButton>(
       inDetailed(
@@ -119,8 +158,7 @@ void main() {
       FakePlatformFile(name: 'note.txt', bytes: Uint8List.fromList([1, 2])),
     ];
     final replyEvent = mockEvent(r'$reply1', '元のメッセージ');
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
 
     await tester.pumpWidget(buildApp(container));
     container.read(composerTargetProvider(roomKey).notifier).reply(replyEvent);
@@ -198,8 +236,7 @@ void main() {
   });
 
   testWidgets('入力が空なら確認ダイアログを出さず即座に詳細入力を閉じる', (tester) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     await openDetailed(tester);
     expect(find.byType(DetailedComposerView), findsOneWidget);
@@ -216,8 +253,7 @@ void main() {
       Future<void> Function(ProviderContainer container) prepare,
       void Function() expectDraftRetained,
     ) async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
+      final container = createContainer();
       await tester.pumpWidget(buildApp(container));
       await prepare(container);
       await tester.pump();
@@ -271,8 +307,7 @@ void main() {
 
   testWidgets('投稿不可ルームでは展開ボタンが無効で詳細入力画面を開けない', (tester) async {
     when(() => room.canSendDefaultMessages).thenReturn(false);
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
 
     await tester.pumpWidget(buildApp(container));
     final expand = find.byKey(const Key('composer.expand'));
@@ -284,8 +319,7 @@ void main() {
   });
 
   testWidgets('詳細入力画面を開いたまま背面 Composer が破棄されると詳細画面が安全に閉じる', (tester) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(
       buildComposerApp(
         container,
@@ -390,8 +424,7 @@ void main() {
       ),
     ).thenAnswer((_) => completer.future);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     await openDetailed(tester);
 
@@ -471,8 +504,7 @@ void main() {
       ),
     ).thenThrow(Exception('upload failed'));
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     container.read(composerTargetProvider(roomKey).notifier).edit(editEvent);
     await tester.pump();
@@ -530,8 +562,7 @@ void main() {
       return EventId('$file${sentNames.length}');
     });
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     await tester.tap(find.byTooltip(l10n.chatAttachFile));
     await waitForPump(
@@ -573,8 +604,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     await openDetailed(tester);
 
@@ -603,8 +633,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     await openDetailed(tester);
 
@@ -624,8 +653,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     await openDetailed(tester);
 
@@ -633,20 +661,677 @@ void main() {
     final tf = tester.widget<TextField>(input);
     expect(tf.focusNode!.hasFocus, isTrue);
 
-    // ツールバー右側のボタンがない余白をタップする。
+    // 左側のボタンと右端の「…」ボタンの間の余白をタップする。
     final toolbarFinder = inDetailed(find.byType(DetailedComposerToolbar));
     final toolbarRect = tester.getRect(toolbarFinder);
     final buttons = find.descendant(
       of: toolbarFinder,
       matching: find.byType(IconButton),
     );
-    final lastButtonRect = tester.getRect(buttons.last);
-    final paddingPoint = Offset(toolbarRect.right - 12, toolbarRect.center.dy);
-    expect(paddingPoint.dx, greaterThan(lastButtonRect.right));
+    final lastLeftButtonRect = tester.getRect(buttons.at(2));
+    final moreActionsRect = tester.getRect(buttons.last);
+    final paddingPoint = toolbarRect.center;
+    expect(paddingPoint.dx, greaterThan(lastLeftButtonRect.right));
+    expect(paddingPoint.dx, lessThan(moreActionsRect.left));
 
     await tester.tapAt(paddingPoint);
     await tester.pump();
     expect(tf.focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('詳細入力にのみ Markdown プレビューが既定で表示され、通常入力には表示されない', (tester) async {
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+
+    expect(find.byKey(const Key('detailedComposer.preview')), findsNothing);
+
+    await openDetailed(tester);
+
+    expect(
+      inDetailed(find.byKey(const Key('detailedComposer.preview'))),
+      findsOneWidget,
+    );
+    expect(
+      inDetailed(find.text(l10n.chatDetailedComposerPreviewEmpty)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('詳細入力のプレビューは空・空白のみで案内を表示し、入力に合わせて Markdown をライブ更新する', (
+    tester,
+  ) async {
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    final input = find.byKey(const Key('detailedComposer.input'));
+
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.text(l10n.chatDetailedComposerPreviewEmpty),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.enterText(input, '  \n  ');
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.text(l10n.chatDetailedComposerPreviewEmpty),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.enterText(input, '# 見出し');
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.text('見出し', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.text('# 見出し', findRichText: true),
+      ),
+      findsNothing,
+    );
+
+    await tester.enterText(input, '**太字**');
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.text('太字', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.text('見出し', findRichText: true),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.text(l10n.chatDetailedComposerPreviewEmpty),
+      ),
+      findsNothing,
+    );
+  });
+
+  testWidgets('詳細入力のプレビューは前後の空白を除いた本文を描画する', (tester) async {
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    final input = find.byKey(const Key('detailedComposer.input'));
+
+    // 先頭 4 スペースは Markdown のコードブロックになるが、送信時と同じく
+    // trim してから描画するためコードブロックにならない。
+    await tester.enterText(input, '    indented\n\n');
+    await tester.pump();
+
+    final body = tester.widget<MarkdownBody>(
+      find.descendant(of: preview, matching: find.byType(MarkdownBody)),
+    );
+    expect(body.data, 'indented');
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.text('indented', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.enterText(input, '  trailing  \n');
+    await tester.pump();
+    final bodyAfter = tester.widget<MarkdownBody>(
+      find.descendant(of: preview, matching: find.byType(MarkdownBody)),
+    );
+    expect(bodyAfter.data, 'trailing');
+  });
+
+  testWidgets('詳細入力のプレビューはメンションとラベル付きルームリンクをピルで描画する', (tester) async {
+    final alice = MockUser();
+    when(() => alice.id).thenReturn(const UserId('@alice:example.org'));
+    when(() => alice.displayName).thenReturn('Alice');
+    when(() => alice.calcDisplayname()).thenReturn('Alice');
+    when(() => alice.avatarUrl).thenReturn(null);
+    when(
+      () => room.unsafeGetUserFromMemoryOrFallback(
+        const UserId('@alice:example.org'),
+      ),
+    ).thenReturn(alice);
+
+    final container = ProviderContainer(
+      overrides: [
+        clientProvider.overrideWithValue(harness.client),
+        syncTickProvider.overrideWithValue(const AsyncData(0)),
+        emojiCatalogProvider(roomKey).overrideWithValue(EmojiCatalog.empty),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('detailedComposer.input')),
+      '@alice:example.org @room [開発](https://matrix.to/#/!other:example.org)',
+    );
+    await tester.pump();
+
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    final mentionPills = tester
+        .widgetList<MentionPill>(
+          find.descendant(of: preview, matching: find.byType(MentionPill)),
+        )
+        .toList();
+    expect(mentionPills, hasLength(2));
+    expect(mentionPills[0].label, '@Alice');
+    expect(mentionPills[0].highlight, isFalse);
+    expect(mentionPills[1].label, '@room');
+    expect(mentionPills[1].highlight, isTrue);
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.textContaining('@alice:example.org', findRichText: true),
+      ),
+      findsNothing,
+    );
+
+    final roomPills = tester
+        .widgetList<RoomLinkPill>(
+          find.descendant(of: preview, matching: find.byType(RoomLinkPill)),
+        )
+        .toList();
+    expect(roomPills, hasLength(1));
+    expect(roomPills.single.target, '!other:example.org');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('詳細入力のプレビューは句読点付きメンションとパーセントエンコードリンクもピルで描画する', (tester) async {
+    final alice = MockUser();
+    when(() => alice.id).thenReturn(const UserId('@alice:example.org'));
+    when(() => alice.displayName).thenReturn('Alice');
+    when(() => alice.calcDisplayname()).thenReturn('Alice');
+    when(() => alice.avatarUrl).thenReturn(null);
+    when(
+      () => room.unsafeGetUserFromMemoryOrFallback(
+        const UserId('@alice:example.org'),
+      ),
+    ).thenReturn(alice);
+
+    final container = ProviderContainer(
+      overrides: [
+        clientProvider.overrideWithValue(harness.client),
+        syncTickProvider.overrideWithValue(const AsyncData(0)),
+        emojiCatalogProvider(roomKey).overrideWithValue(EmojiCatalog.empty),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final input = find.byKey(const Key('detailedComposer.input'));
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+
+    await tester.enterText(input, '@alice:example.org, 確認');
+    await tester.pump();
+    var mentionPills = tester
+        .widgetList<MentionPill>(
+          find.descendant(of: preview, matching: find.byType(MentionPill)),
+        )
+        .toList();
+    expect(mentionPills, hasLength(1));
+    expect(mentionPills.single.label, '@Alice');
+
+    await tester.enterText(input, '@alice:example.orgさん、確認');
+    await tester.pump();
+    mentionPills = tester
+        .widgetList<MentionPill>(
+          find.descendant(of: preview, matching: find.byType(MentionPill)),
+        )
+        .toList();
+    expect(mentionPills, hasLength(1));
+    expect(mentionPills.single.label, '@Alice');
+
+    await tester.enterText(
+      input,
+      '[Alice](https://matrix.to/#/%40alice%3Aexample.org)',
+    );
+    await tester.pump();
+    mentionPills = tester
+        .widgetList<MentionPill>(
+          find.descendant(of: preview, matching: find.byType(MentionPill)),
+        )
+        .toList();
+    expect(mentionPills, hasLength(1));
+    expect(mentionPills.single.label, '@Alice');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('詳細入力の右下の「…」からプレビューを切り替えられ、入力とプレビューが更新される', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final moreActions = find.byKey(const Key('detailedComposer.moreActions'));
+    expect(inDetailed(moreActions), findsOneWidget);
+    final toolbarRect = tester.getRect(
+      inDetailed(find.byType(DetailedComposerToolbar)),
+    );
+    final boxRect = tester.getRect(
+      find.byKey(const Key('detailedComposer.box')),
+    );
+    final moreRect = tester.getRect(moreActions);
+    expect(moreRect.center.dx, greaterThan(toolbarRect.center.dx));
+    expect(moreRect.right, closeTo(toolbarRect.right, 1));
+    expect(moreRect.center.dy, greaterThan(boxRect.bottom));
+
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    final box = find.byKey(const Key('detailedComposer.box'));
+    expect(preview, findsOneWidget);
+    expect(find.descendant(of: box, matching: preview), findsNothing);
+    final onBoxRect = tester.getRect(box);
+    final onPreviewRect = tester.getRect(preview);
+    expect(onPreviewRect.top, greaterThanOrEqualTo(onBoxRect.bottom));
+    // プレビュー表示中は入力枠とプレビューがほぼ 1:1 で分割される。
+    expect(onBoxRect.height, closeTo(onPreviewRect.height, 1));
+
+    await tester.tap(moreActions);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CheckedPopupMenuItem<Object?>>(
+            find.byKey(const Key('detailedComposer.previewToggle')),
+          )
+          .checked,
+      isTrue,
+    );
+
+    await tester.tap(find.byKey(const Key('detailedComposer.previewToggle')));
+    await tester.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(
+      (container.read(chatSettingsProvider).value ?? const ChatSettings())
+          .showDetailedComposerPreview,
+      isFalse,
+    );
+
+    // プレビューを隠すと入力枠がプレビューの領域まで広がる。
+    final offBoxRect = tester.getRect(box);
+    expect(offBoxRect.top, closeTo(onBoxRect.top, 1));
+    expect(offBoxRect.bottom, greaterThan(onBoxRect.bottom));
+    expect(offBoxRect.bottom, closeTo(onPreviewRect.bottom, 1));
+
+    final input = find.byKey(const Key('detailedComposer.input'));
+    await tester.enterText(input, '# プレビューなしでも入力できる');
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(input).controller!.text,
+      '# プレビューなしでも入力できる',
+    );
+
+    await tester.tap(moreActions);
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<CheckedPopupMenuItem<Object?>>(
+            find.byKey(const Key('detailedComposer.previewToggle')),
+          )
+          .checked,
+      isFalse,
+    );
+    await tester.tap(find.byKey(const Key('detailedComposer.previewToggle')));
+    await tester.pumpAndSettle();
+    expect(preview, findsOneWidget);
+    expect(find.descendant(of: box, matching: preview), findsNothing);
+    final restoredBoxRect = tester.getRect(box);
+    final restoredPreviewRect = tester.getRect(preview);
+    expect(restoredBoxRect.bottom, closeTo(onBoxRect.bottom, 1));
+    expect(
+      restoredPreviewRect.top,
+      greaterThanOrEqualTo(restoredBoxRect.bottom),
+    );
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.text('プレビューなしでも入力できる', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+
+    await tester.enterText(input, '**ライブ更新**');
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: preview,
+        matching: find.text('ライブ更新', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('「…」からプレビューを切り替えても入力欄のフォーカスが外れない', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final input = find.byKey(const Key('detailedComposer.input'));
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    final moreActions = find.byKey(const Key('detailedComposer.moreActions'));
+    final toggle = find.byKey(const Key('detailedComposer.previewToggle'));
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+    expect(preview, findsOneWidget);
+
+    await tester.tap(moreActions);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+
+    await tester.tap(moreActions);
+    await tester.pumpAndSettle();
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(preview, findsOneWidget);
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('詳細入力のプレビュー設定は閉じて再度開いても保持される', (tester) async {
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final moreActions = find.byKey(const Key('detailedComposer.moreActions'));
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    expect(preview, findsOneWidget);
+
+    await tester.tap(moreActions);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('detailedComposer.previewToggle')));
+    await tester.pumpAndSettle();
+    expect(preview, findsNothing);
+
+    final prefs = await SharedPreferences.getInstance();
+    final stored = jsonDecode(
+      prefs.getString('chat_settings.v1')!,
+    ) as Map<String, Object?>;
+    expect(stored['showDetailedComposerPreview'], isFalse);
+
+    await tester.tap(find.byKey(const Key('detailedComposer.close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('detailedComposer.input')), findsNothing);
+
+    await openDetailed(tester);
+    expect(preview, findsNothing);
+
+    await tester.tap(moreActions);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('detailedComposer.previewToggle')));
+    await tester.pumpAndSettle();
+    expect(preview, findsOneWidget);
+  });
+
+  testWidgets('送信中でも詳細入力の「…」からプレビューを切り替えられる', (tester) async {
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final input = find.byKey(const Key('detailedComposer.input'));
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+
+    container.read(composerUiProvider(roomKey).notifier).beginSend();
+    await tester.pump();
+
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    expect(preview, findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('detailedComposer.moreActions')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('detailedComposer.previewToggle')));
+    await tester.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+
+    container.read(composerUiProvider(roomKey).notifier).finishSend();
+    await tester.pump();
+  });
+
+  testWidgets('詳細入力のプレビューをタップしても入力欄のフォーカスが外れない', (tester) async {
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final input = find.byKey(const Key('detailedComposer.input'));
+    final tf = tester.widget<TextField>(input);
+    expect(tf.focusNode!.hasFocus, isTrue);
+
+    await tester.enterText(input, 'プレビューをタップする本文');
+    await tester.pump();
+
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    expect(preview, findsOneWidget);
+    await tester.tapAt(tester.getCenter(preview));
+    await tester.pump();
+    expect(tf.focusNode!.hasFocus, isTrue);
+  });
+
+  testWidgets('詳細入力のプレビューを長押しして選択しても入力欄のフォーカスが外れない', (tester) async {
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final input = find.byKey(const Key('detailedComposer.input'));
+    final tf = tester.widget<TextField>(input);
+    await tester.enterText(input, 'プレビューで選択する本文');
+    await tester.pump();
+    expect(tf.focusNode!.hasFocus, isTrue);
+
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    final text = find.descendant(
+      of: preview,
+      matching: find.text('プレビューで選択する本文', findRichText: true),
+    );
+    expect(text, findsOneWidget);
+
+    await tester.longPress(text);
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(tf.focusNode!.hasFocus, isTrue);
+    final selectionArea = tester.widget<SelectionArea>(
+      inDetailed(find.byType(SelectionArea)),
+    );
+    expect(selectionArea.focusNode?.canRequestFocus, isFalse);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('詳細入力のプレビューをマウスでドラッグ選択しても入力欄のフォーカスが外れない', (tester) async {
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final input = find.byKey(const Key('detailedComposer.input'));
+    final tf = tester.widget<TextField>(input);
+    await tester.enterText(input, 'マウスで選択する本文');
+    await tester.pump();
+    expect(tf.focusNode!.hasFocus, isTrue);
+
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    final text = find.descendant(
+      of: preview,
+      matching: find.text('マウスで選択する本文', findRichText: true),
+    );
+    expect(text, findsOneWidget);
+
+    final start = tester.getTopLeft(text) + const Offset(4, 8);
+    final gesture = await tester.startGesture(
+      start,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    await gesture.moveBy(const Offset(100, 0));
+    await tester.pump();
+    await gesture.up();
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(tf.focusNode!.hasFocus, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('詳細入力のプレビューにカスタム絵文字カタログが反映される', (tester) async {
+    when(() => harness.client.homeserver)
+        .thenReturn(Uri.parse('https://example.org'));
+    when(() => harness.client.accessToken).thenReturn('token');
+    final container = ProviderContainer(
+      overrides: [
+        clientProvider.overrideWithValue(harness.client),
+        emojiCatalogProvider(roomKey).overrideWithValue(customEmojiCatalog()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    await tester.enterText(
+      find.byKey(const Key('detailedComposer.input')),
+      ':wave:',
+    );
+    await tester.pump();
+
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    expect(
+      find.descendant(of: preview, matching: find.byType(CustomEmoteImage)),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+  });
+
+  testWidgets('高さが短い画面に添付を表示してもプレビューでオーバーフローしない', (tester) async {
+    tester.view.physicalSize = const Size(800, 360);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    container.read(composerUiProvider(roomKey).notifier).addPendingFiles([
+      PendingFile('note.txt', Uint8List.fromList([1])),
+    ]);
+    await tester.pump();
+    await openDetailed(tester);
+    await tester.enterText(
+      find.byKey(const Key('detailedComposer.input')),
+      '# 見出し\n\n本文',
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(
+      inDetailed(find.byKey(const Key('detailedComposer.preview'))),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('プレビュー表示中でもメンション候補一覧が潰れずに表示される', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final alice = MockUser();
+    when(() => alice.id).thenReturn(const UserId('@alice:example.org'));
+    when(() => alice.calcDisplayname()).thenReturn('Alice');
+    when(() => alice.avatarUrl).thenReturn(null);
+    final bob = MockUser();
+    when(() => bob.id).thenReturn(const UserId('@bob:example.org'));
+    when(() => bob.calcDisplayname()).thenReturn('Bob');
+    when(() => bob.avatarUrl).thenReturn(null);
+    when(() => room.getParticipants(const [Membership.join]))
+        .thenReturn([alice, bob]);
+
+    final container = createContainer();
+    await tester.pumpWidget(buildApp(container));
+    await openDetailed(tester);
+
+    final preview = inDetailed(
+      find.byKey(const Key('detailedComposer.preview')),
+    );
+    expect(preview, findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const Key('detailedComposer.input')),
+      '@',
+    );
+    await tester.pump();
+
+    final mentionList = inDetailed(find.byType(MentionList));
+    expect(mentionList, findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(mentionList).height, greaterThan(60));
+
+    // 候補表示中も入力枠とプレビューは 1:1 のまま維持される。
+    final boxRect = tester.getRect(
+      find.byKey(const Key('detailedComposer.box')),
+    );
+    final previewRect = tester.getRect(preview);
+    expect(boxRect.height, closeTo(previewRect.height, 1));
   });
 
   testWidgets('詳細入力でもメンション補完でき、本文がある状態で Esc を押すと破棄確認を表示する', (tester) async {
@@ -656,9 +1341,13 @@ void main() {
     when(() => alice.avatarUrl).thenReturn(null);
     when(() => room.getParticipants(const [Membership.join]))
         .thenReturn([alice]);
+    when(
+      () => room.unsafeGetUserFromMemoryOrFallback(
+        const UserId('@alice:example.org'),
+      ),
+    ).thenReturn(alice);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     await openDetailed(tester);
 
@@ -691,8 +1380,7 @@ void main() {
     tester,
   ) async {
     final editEvent = mockEvent(r'$edit1', '編集前の本文');
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     container.read(composerTargetProvider(roomKey).notifier).edit(editEvent);
     await tester.pump();
@@ -733,8 +1421,7 @@ void main() {
       ),
     ).thenThrow(Exception('send failed'));
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     await openDetailed(tester);
     await tester.enterText(
@@ -761,8 +1448,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetViewInsets);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     await openDetailed(tester);
 
@@ -789,8 +1475,7 @@ void main() {
       ),
     ).thenAnswer((_) async => const EventId(r'$sent'));
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     await tester.pumpWidget(buildApp(container));
     await container
         .read(chatSettingsProvider.notifier)
@@ -835,8 +1520,7 @@ void main() {
 
   testWidgets('詳細入力の画像サムネイルタップでプレビューが開き、非画像アイコンでは開かない', (tester) async {
     final handle = tester.ensureSemantics();
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     final image = previewImageFile('photo.png');
     final doc = PendingFile('doc.pdf', image.bytes);
 
@@ -899,8 +1583,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     final files = [
       previewImageFile('a.png'),
       previewImageFile('b.png'),
@@ -986,8 +1669,7 @@ void main() {
   testWidgets('プレビュー画面を開いたまま背面 Composer が破棄されると詳細画面とプレビューが安全に閉じる', (
     tester,
   ) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     final image = previewImageFile('photo.png');
 
     await tester.pumpWidget(
@@ -1025,8 +1707,7 @@ void main() {
   });
 
   testWidgets('詳細入力の添付一覧は静止画のみクロップ項目を表示し、送信中はメニューが無効化される', (tester) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     final image = previewImageFile('photo.png');
     final gif = PendingFile('anim.gif', makeGif());
     final apng = PendingFile('anim.png', makeApng());
@@ -1106,8 +1787,7 @@ void main() {
   });
 
   testWidgets('詳細入力の添付一覧のメニューから削除できる', (tester) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     final image = previewImageFile('photo.png');
     final doc = PendingFile('doc.pdf', Uint8List.fromList([1, 2, 3, 4]));
     await tester.pumpWidget(buildApp(container));
@@ -1127,8 +1807,7 @@ void main() {
   });
 
   testWidgets('詳細入力の添付一覧から切り抜き・再編集・元画像復元ができる', (tester) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     final original = previewImageFile('photo.png');
     await tester.pumpWidget(buildApp(container));
     container.read(composerUiProvider(roomKey).notifier).addPendingFiles([
@@ -1170,8 +1849,7 @@ void main() {
   });
 
   testWidgets('詳細入力でクロップダイアログ表示中に送信状態へ切り替わると pending を置き換えない', (tester) async {
-    final container = ProviderContainer();
-    addTearDown(container.dispose);
+    final container = createContainer();
     final original = previewImageFile('photo.png');
     await tester.pumpWidget(buildApp(container));
     container.read(composerUiProvider(roomKey).notifier).addPendingFiles([
@@ -1209,8 +1887,7 @@ void main() {
         AppBuiltinThemes.purple.light,
         AppBuiltinThemes.purple.dark,
       ]) {
-        final container = ProviderContainer();
-        addTearDown(container.dispose);
+        final container = createContainer();
 
         await tester.pumpWidget(
           buildComposerApp(container, room, palette: palette),

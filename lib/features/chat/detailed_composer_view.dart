@@ -23,6 +23,7 @@ import 'composer_ui_state.dart';
 import 'detailed_composer_discard_dialog.dart';
 import 'detailed_composer_frame.dart';
 import 'detailed_composer_header.dart';
+import 'detailed_composer_preview.dart';
 import 'detailed_composer_toolbar.dart';
 import 'image_crop_dialog_result.dart';
 import 'mention_list.dart';
@@ -415,53 +416,67 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(
-                        child: Container(
-                          key: const Key('detailedComposer.box'),
-                          decoration: BoxDecoration(
-                            color: colors.card,
-                            borderRadius: MvRadius.brLg,
-                            border: Border.all(
-                              color: ui.dragging
-                                  ? colors.accentBright
-                                  : colors.border,
-                              width: ui.dragging ? 1.5 : 1,
-                            ),
-                          ),
-                          child: TextField(
-                            key: const Key('detailedComposer.input'),
-                            controller: widget.controller,
-                            focusNode: _focus,
-                            enabled: widget.canSend,
-                            readOnly: ui.sending,
-                            minLines: null,
-                            maxLines: null,
-                            expands: true,
-                            textAlignVertical: TextAlignVertical.top,
-                            keyboardType: TextInputType.multiline,
-                            textInputAction: TextInputAction.newline,
-                            // モバイルのタッチでもパネル外タップでフォーカスと
-                            // IME を閉じる。
-                            onTapOutside: (_) => _focus.unfocus(),
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: colors.text,
-                              height: 1.5,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: inputHint,
-                              filled: false,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
-                              contentPadding: const EdgeInsets.fromLTRB(
-                                16,
-                                14,
-                                16,
-                                12,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: Container(
+                                key: const Key('detailedComposer.box'),
+                                decoration: BoxDecoration(
+                                  color: colors.card,
+                                  borderRadius: MvRadius.brLg,
+                                  border: Border.all(
+                                    color: ui.dragging
+                                        ? colors.accentBright
+                                        : colors.border,
+                                    width: ui.dragging ? 1.5 : 1,
+                                  ),
+                                ),
+                                child: TextField(
+                                  key: const Key('detailedComposer.input'),
+                                  controller: widget.controller,
+                                  focusNode: _focus,
+                                  enabled: widget.canSend,
+                                  readOnly: ui.sending,
+                                  minLines: null,
+                                  maxLines: null,
+                                  expands: true,
+                                  textAlignVertical: TextAlignVertical.top,
+                                  keyboardType: TextInputType.multiline,
+                                  textInputAction: TextInputAction.newline,
+                                  // モバイルのタッチでもパネル外タップで
+                                  // フォーカスと IME を閉じる。
+                                  onTapOutside: (_) => _focus.unfocus(),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: colors.text,
+                                    height: 1.5,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: inputHint,
+                                    filled: false,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    disabledBorder: InputBorder.none,
+                                    contentPadding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      14,
+                                      16,
+                                      12,
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                            if (chatSettings.showDetailedComposerPreview)
+                              Expanded(
+                                child: DetailedComposerPreview(
+                                  controller: widget.controller,
+                                  room: widget.room,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       if (ui.mentionCandidates.isNotEmpty)
@@ -483,6 +498,21 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                         onPickFiles: () => unawaited(widget.onPickFiles()),
                         onPickEmoji: () => unawaited(_pickEmoji()),
                         onInsertMention: _insertMentionTrigger,
+                        previewVisible:
+                            chatSettings.showDetailedComposerPreview,
+                        onTogglePreview: () {
+                          unawaited(
+                            ref
+                                .read(chatSettingsProvider.notifier)
+                                .change(
+                                  (s) => s.copyWith(
+                                    showDetailedComposerPreview:
+                                        !s.showDetailedComposerPreview,
+                                  ),
+                                ),
+                          );
+                          _focus.requestFocus();
+                        },
                       ),
                     ],
                   ),

@@ -2135,6 +2135,24 @@ abstract class AppLocalizations {
   /// **'スレッドへ返信'**
   String get chatDetailedComposerDestinationThread;
 
+  /// 詳細入力画面の Markdown プレビュー領域に表示する空状態の案内
+  ///
+  /// In ja, this message translates to:
+  /// **'ここに入力内容のプレビューが表示されます'**
+  String get chatDetailedComposerPreviewEmpty;
+
+  /// 詳細入力画面の「…」メニューで Markdown プレビューの表示を切り替える項目
+  ///
+  /// In ja, this message translates to:
+  /// **'プレビューを表示'**
+  String get chatDetailedComposerPreviewToggle;
+
+  /// 詳細入力画面のツールバー右端にあるその他の操作メニューのツールチップ
+  ///
+  /// In ja, this message translates to:
+  /// **'その他の操作'**
+  String get chatDetailedComposerMoreActions;
+
   /// No description provided for @chatInsertMention.
   ///
   /// In ja, this message translates to:
