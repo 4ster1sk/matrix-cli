@@ -94,7 +94,8 @@ jobs:
               --jq '[.[] | select(.isDraft == false and .isPrerelease == false)][0].tagName // empty')"
           else
             other_tag="nightly"
-            if [ -z "$(git ls-remote --tags origin refs/tags/nightly)" ]; then
+            nightly_tag_refs="$(git ls-remote --tags origin refs/tags/nightly)"
+            if [ -z "$nightly_tag_refs" ]; then
               echo "nightly タグがまだ無いため、Nightly 未公開としてリリース版のみ公開します。"
               other_tag=""
             else
