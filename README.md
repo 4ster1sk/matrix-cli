@@ -3,12 +3,32 @@
 # Sardry
 
 チャットと常設のボイスルームを備えた [Matrix](https://matrix.org) クライアントです。
-Flutter で書かれ、Linux・Windows・Android で動きます。
 
 - **スペース / サブスペース / ルーム**の構成を Matrix の用語のまま表示します。スペースのサブスペースはカテゴリになり、通常のルームはテキストルーム、通話用のルームはボイスルームとして表示します。
 - **ボイスルーム**は MatrixRTC（MSC4143）と LiveKit で動き、Element Call / Element X / Element Web と同じ通話に入れます。
 - 通話に参加していなくても、各ボイスルームにいる人がサイドバーに表示されます。
 - 見た目は浮遊カードとライムグリーンを使ったダークテーマです。
+
+## 対応プラットフォーム
+
+| プラットフォーム | 対応バージョン | アーキテクチャ | 配布形式 |
+|---|---|---|---|
+| Linux | Debian 12（bookworm）以降（glibc 2.36 以降） | x86_64 / arm64 | tar.gz / .deb |
+| Windows | Windows 10 / 11 | x86_64 | zip |
+| Android | Android 11（API 30）以降 | arm64-v8a / x86_64 | APK（F-Droid は arm64-v8a のみ） |
+
+- Linux 版は Debian 12 の環境でビルドしており、glibc 2.36 以降が必要です。`.deb` は Debian 12 以降で利用できます。
+- macOS と iOS には対応していません。
+- ビルドには Flutter 3.50.3 を使用しています（開発者向けの手順は [docs/development.md](docs/development.md)）。
+- ビルドの入手先や更新の通知は [Nightly ビルドと更新の通知](#nightly-ビルドと更新の通知) を参照してください。
+
+### プラットフォームごとの制限
+
+- **Linux / Wayland:** Push-to-Talk のグローバルホットキーは X11（XWayland 含む）でのみ使えます。Wayland ネイティブのウィンドウでは、アプリにフォーカスがある間だけ効きます。
+- **Linux / GNOME:** トレイアイコンを表示するには AppIndicator 拡張が必要です（Ubuntu には標準で入っています）。トレイがない環境でウィンドウを閉じると、アプリも終了します。
+- **Linux / キーストア:** Secret Service（GNOME Keyring / KWallet）がない環境では、トークンを OS のキーストアに保存しません。
+- **Linux / 音声:** PulseAudio または PipeWire が必要です。音声デバイスがない環境では通話に参加できず、エラーが表示されます。
+- **Android:** バックグラウンドで通話を続けるため、通話中は通知を常に表示します（フォアグラウンドサービス）。メッセージ通知はアプリが動いている間だけ届きます。プッシュ通知（UnifiedPush / FCM）には未対応です。
 
 ## 機能
 
@@ -26,21 +46,13 @@ Flutter で書かれ、Linux・Windows・Android で動きます。
 
 開発環境の準備、各プラットフォームのビルド、テストの実行方法は [docs/development.md](docs/development.md) を参照してください。
 
-## プラットフォームごとの制限
-
-- **Linux / Wayland:** Push-to-Talk のグローバルホットキーは X11（XWayland 含む）でのみ使えます。Wayland ネイティブのウィンドウでは、アプリにフォーカスがある間だけ効きます。
-- **Linux / GNOME:** トレイアイコンを表示するには AppIndicator 拡張が必要です（Ubuntu には標準で入っています）。トレイがない環境でウィンドウを閉じると、アプリも終了します。
-- **Linux / キーストア:** Secret Service（GNOME Keyring / KWallet）がない環境では、トークンを OS のキーストアに保存しません。
-- **Linux / 音声:** PulseAudio または PipeWire が必要です。音声デバイスがない環境では通話に参加できず、エラーが表示されます。
-- **Android:** バックグラウンドで通話を続けるため、通話中は通知を常に表示します（フォアグラウンドサービス）。メッセージ通知はアプリが動いている間だけ届きます。プッシュ通知（UnifiedPush / FCM）には未対応です。
-
 ## Nightly ビルドと更新の通知
 
 main の最新のコミットからビルドしたテスト版を、GitHub Releases の [`nightly`](https://github.com/shiroha-a/niboshi/releases/tag/nightly)（プレリリース）で配布しています。ダウンロードに GitHub のログインは要りません。Nightly は表示名 `Sardry Nightly`、アプリ ID `com.tomadoi.app.sardry.nightly` で、バージョンは `YYYY.MM.DD+<コミット数>` です。
 
-Android の arm64-v8a 向け Nightly は、自前の F-Droid リポジトリ `https://sardry-dev.github.io/sardry/repo` からもインストール・更新できます。F-Droid で配布するのは arm64-v8a のみで、それ以外の ABI（x86_64）は GitHub Releases の `nightly` に置かれます。設定と注意点は [docs/fdroid-repo.md](docs/fdroid-repo.md) を参照してください。
+Android の arm64-v8a 向け Nightly は、自前の F-Droid リポジトリ `https://sardry-dev.github.io/sardry/repo` からもインストール・更新できます。F-Droid で配布するのは arm64-v8a のみです。設定と注意点は [docs/fdroid-repo.md](docs/fdroid-repo.md) を参照してください。
 
-Linux 向け Nightly は、tar.gz に加えて Debian 12（bookworm）以降で使える `.deb`（amd64 / arm64）も配布しています。パッケージ名は `sardry-nightly` で、`sardry` などほかのチャンネルと並べてインストールできます。
+Linux 向け Nightly は、tar.gz に加えて `.deb`（amd64 / arm64）も配布しています。パッケージ名は `sardry-nightly` で、`sardry` などほかのチャンネルと並べてインストールできます。
 
 以前のアプリ（アプリ ID `dev.ast.matrixvoice`）からは自動更新されず、別アプリとしてインストールされます。ログイン状態や E2EE の鍵は引き継がれないため、必要なら先にバックアップし、旧アプリをアンインストールしてください。
 
