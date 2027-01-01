@@ -749,9 +749,9 @@
   "@chatThreadReplyContext": {
     "description": "メインタイムラインにインライン表示されたスレッド返信の元スレッドラベル"
   },
-  "roomSettings": "ルーム設定",
+  "roomSettings": "その他",
   "@roomSettings": {
-    "description": "ルームの設定メニューのボタン"
+    "description": "その他のメニューのボタン"
   },
   "roomLeave": "ルームから退出",
   "@roomLeave": {

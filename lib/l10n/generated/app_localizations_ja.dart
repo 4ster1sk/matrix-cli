@@ -909,7 +909,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get chatThreadReplyContext => 'スレッドの返信';
 
   @override
-  String get roomSettings => 'ルーム設定';
+  String get roomSettings => 'その他';
 
   @override
   String get roomLeave => 'ルームから退出';

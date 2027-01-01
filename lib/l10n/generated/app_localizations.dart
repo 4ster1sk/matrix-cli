@@ -1709,10 +1709,10 @@ abstract class AppLocalizations {
   /// **'スレッドの返信'**
   String get chatThreadReplyContext;
 
-  /// ルームの設定メニューのボタン
+  /// その他のメニューのボタン
   ///
   /// In ja, this message translates to:
-  /// **'ルーム設定'**
+  /// **'その他'**
   String get roomSettings;
 
   /// ルームから退出するメニュー項目

@@ -72,7 +72,7 @@ class ChatSettingsButton extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         child: SizedBox.square(
           dimension: 34,
-          child: Icon(Icons.settings_outlined, size: 18, color: colors.text),
+          child: Icon(Icons.more_horiz, size: 18, color: colors.text),
         ),
       ),
     );
