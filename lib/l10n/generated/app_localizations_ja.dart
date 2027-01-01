@@ -2023,8 +2023,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get voiceScreenShareCodecTitle => 'コーデック';
 
   @override
-  String get voiceScreenShareCodecNote =>
-      '互換性重視なら VP8 / H.264、画質重視なら VP9 がおすすめです';
+  String get voiceScreenShareCodecNote => '画質重視なら VP9、互換性重視なら H.264 がおすすめです';
 
   @override
   String get voicePttShortcut => 'PTT ショートカット';

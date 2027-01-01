@@ -153,7 +153,7 @@ class _ScreenShareQualityControlsState
   }
 }
 
-/// コーデック（VP8 / VP9 / H.264）の選択部品。
+/// コーデック（VP9 / H.264）の選択部品。
 ///
 /// テスト用キーは `'$keyPrefix.codec.<name>'`。
 class ScreenShareCodecControls extends StatelessWidget {

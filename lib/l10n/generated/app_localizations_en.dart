@@ -2131,7 +2131,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceScreenShareCodecNote =>
-      'VP8 / H.264 for compatibility, or VP9 for better image quality';
+      'VP9 for better image quality, or H.264 for compatibility';
 
   @override
   String get voicePttShortcut => 'PTT shortcut';

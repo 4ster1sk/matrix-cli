@@ -219,7 +219,7 @@ class ScreenShareFpsChips extends StatelessWidget {
   }
 }
 
-/// 画面共有のコーデック選択肢（VP8 / VP9 / H.264）のチップ一覧。
+/// 画面共有のコーデック選択肢（VP9 / H.264）のチップ一覧。
 ///
 /// ピッカーと設定画面で共用する。
 /// テスト用キーは `'$keyPrefix.codec.<name>'`。
