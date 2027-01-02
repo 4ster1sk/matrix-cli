@@ -78,9 +78,8 @@ final voiceDesktopCameraUiProvider = Provider<bool>(
 
 /// 画面共有 UI（設定・通話ボタン）を表示するプラットフォームか。
 ///
-/// 画面共有はデスクトップ専用（Linux / Windows）で、`voiceCameraUiSupportedProvider`
-/// とは対象が重ならない。ウィジェット内で `Platform` を直接見ないよう、
-/// このプロバイダー経由で判定する（テストでは override する）。
+/// 画面共有はデスクトップ専用（Linux / Windows）。ウィジェット内で
+/// `Platform` を直接見ないよう、このプロバイダー経由で判定する（テストでは override する）。
 final voiceScreenShareUiSupportedProvider = Provider<bool>(
   (_) => !kIsWeb && (Platform.isLinux || Platform.isWindows),
 );

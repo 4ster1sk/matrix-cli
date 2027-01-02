@@ -28,6 +28,7 @@ class CameraPickerController extends Notifier<CameraPickerState> {
   CameraPickerState build() {
     _controller = ref.read(voiceControllerProvider);
     ref.onDispose(() {
+      ++_loadSeq;
       ++_previewSeq;
       final track = _ownedPreview;
       _ownedPreview = null;
@@ -193,6 +194,7 @@ class CameraPickerController extends Notifier<CameraPickerState> {
 
   /// 未ハンドオフのプレビュートラックを破棄する（キャンセル・クローズ時）。
   Future<void> discardPreview() async {
+    ++_loadSeq;
     ++_previewSeq;
     final track = _ownedPreview;
     _ownedPreview = null;

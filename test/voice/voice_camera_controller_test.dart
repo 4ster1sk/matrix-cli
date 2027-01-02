@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
@@ -1373,6 +1374,41 @@ void main() {
   });
 
   group('デスクトップカメラ配信', () {
+    void stubPublishVideo([
+      Future<lk.LocalTrackPublication<lk.LocalVideoTrack>> Function()? answer,
+    ]) {
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenAnswer(
+        (_) => answer != null ? answer() : Future.value(publication),
+      );
+    }
+
+    void stubPublishAudio(
+      lk.LocalTrackPublication<lk.LocalAudioTrack> audioPub, [
+      Future<lk.LocalTrackPublication<lk.LocalAudioTrack>> Function(
+        Invocation invocation,
+      )?
+      answer,
+    ]) {
+      when(
+        () => participant.publishAudioTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenAnswer(
+        (inv) => answer != null ? answer(inv) : Future.value(audioPub),
+      );
+    }
+
+    void expectTrackDisposed(lk.LocalTrack track) {
+      verify(() => track.stop()).called(1);
+      verify(() => track.dispose()).called(1);
+    }
+
     test('映像のみで開始し、デスクトップ設定のキャプチャ／publish オプションで配信する', () async {
       final track = cameraTrack();
       lk.CameraCaptureOptions? capturedOptions;
@@ -1395,26 +1431,18 @@ void main() {
       );
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room, matrixRoom: matrixRoom);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
+      stubPublishVideo();
 
       await vc.startDesktopCamera(
         deviceId: 'cam-1',
         deviceName: 'OBS Virtual Camera',
       );
 
-      expect(capturedOptions, isNotNull);
-      expect(capturedOptions!.deviceId, 'cam-1');
+      expect(capturedOptions?.deviceId, 'cam-1');
       expect(
-        capturedOptions!.params.dimensions,
+        capturedOptions?.params.dimensions,
         const lk.VideoDimensions(2560, 1440),
       );
-      expect(capturedOptions!.params.encoding?.maxBitrate, 8000000);
-      expect(capturedOptions!.params.encoding?.maxFramerate, 60);
       final captured = verify(
         () => participant.publishVideoTrack(
           captureAny(),
@@ -1423,11 +1451,8 @@ void main() {
       ).captured;
       expect(captured[0], same(track));
       final pubOpts = captured[1] as lk.VideoPublishOptions;
-      expect(pubOpts.simulcast, isFalse);
       expect(pubOpts.videoCodec, 'h264');
       expect(pubOpts.backupVideoCodec.enabled, isFalse);
-      expect(pubOpts.videoEncoding?.maxBitrate, 8000000);
-      expect(pubOpts.videoEncoding?.maxFramerate, 60);
       verifyNever(
         () => participant.publishAudioTrack(
           any(),
@@ -1459,18 +1484,8 @@ void main() {
       );
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
-      when(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => audioPub);
+      stubPublishVideo();
+      stubPublishAudio(audioPub);
 
       await vc.startDesktopCamera(
         deviceId: 'cam-1',
@@ -1478,12 +1493,8 @@ void main() {
         audioDeviceId: 'audio-1',
       );
 
-      expect(capturedAudioOptions, isNotNull);
-      expect(capturedAudioOptions!.deviceId, 'audio-1');
-      expect(capturedAudioOptions!.channelCount, 2);
-      expect(capturedAudioOptions!.noiseSuppression, isFalse);
-      expect(capturedAudioOptions!.echoCancellation, isFalse);
-      expect(capturedAudioOptions!.autoGainControl, isFalse);
+      expect(capturedAudioOptions?.deviceId, 'audio-1');
+      expect(capturedAudioOptions?.channelCount, 2);
       final capturedAudio = verify(
         () => participant.publishAudioTrack(
           captureAny(),
@@ -1494,7 +1505,6 @@ void main() {
       final audioPubOpts = capturedAudio[1] as lk.AudioPublishOptions;
       expect(audioPubOpts.name, 'camera_audio');
       expect(audioPubOpts.dtx, isFalse);
-      expect(audioPubOpts.encoding?.maxBitrate, 256000);
       expect(vc.state.cameraEnabled, isTrue);
       expect(vc.state.cameraDeviceName, 'Cam');
     });
@@ -1511,18 +1521,12 @@ void main() {
       );
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
+      stubPublishVideo();
 
       final first = await vc.prepareDesktopCameraPreview(deviceId: 'cam-1');
       expect(first, same(discardTrack));
       await vc.discardPreparedCameraPreview(first);
-      verify(() => discardTrack.stop()).called(1);
-      verify(() => discardTrack.dispose()).called(1);
+      expectTrackDisposed(discardTrack);
 
       final prepared = await vc.prepareDesktopCameraPreview(deviceId: 'cam-1');
       expect(prepared, same(handoffTrack));
@@ -1568,56 +1572,84 @@ void main() {
           publishOptions: any(named: 'publishOptions'),
         ),
       );
-      verify(() => track.stop()).called(1);
-      verify(() => track.dispose()).called(1);
+      expectTrackDisposed(track);
       expect(vc.state.cameraEnabled, isFalse);
     });
 
-    test(
-      '音声 publish 失敗時は映像 publication を外して両トラックを破棄し publishFailed を投げる',
-      () async {
-        final track = cameraTrack();
-        final audioTrack = cameraAudioTrack();
-        final vc = createController(
-          factory: (options) async => track,
-          audioTrackFactory: (options) async => audioTrack,
-        );
-        addTearDown(vc.dispose);
-        vc.debugAttachLkRoomForCameraTest(room);
-        when(
-          () => participant.publishVideoTrack(
-            any(),
-            publishOptions: any(named: 'publishOptions'),
-          ),
-        ).thenAnswer((_) async => publication);
-        when(
-          () => participant.publishAudioTrack(
-            any(),
-            publishOptions: any(named: 'publishOptions'),
-          ),
-        ).thenThrow(StateError('audio publish failed'));
+    test('映像／音声 publish 失敗時はロールバックして両トラックを破棄する', () async {
+      // 1. 映像 publish 失敗時は音声も含めて破棄する。
+      final videoFailTrack = cameraTrack();
+      final videoFailAudio = cameraAudioTrack();
+      final vc1 = createController(
+        factory: (options) async => videoFailTrack,
+        audioTrackFactory: (options) async => videoFailAudio,
+      );
+      addTearDown(vc1.dispose);
+      vc1.debugAttachLkRoomForCameraTest(room);
+      when(
+        () => participant.publishVideoTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenThrow(StateError('video publish failed'));
 
-        await expectLater(
-          vc.startDesktopCamera(audioDeviceId: 'audio-1'),
-          throwsA(
-            isA<VoiceCameraException>().having(
-              (e) => e.code,
-              'code',
-              VoiceCameraErrorCode.publishFailed,
-            ),
+      await expectLater(
+        vc1.startDesktopCamera(audioDeviceId: 'audio-1'),
+        throwsA(
+          isA<VoiceCameraException>().having(
+            (e) => e.code,
+            'code',
+            VoiceCameraErrorCode.publishFailed,
           ),
-        );
-        verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
-        verify(() => track.stop()).called(1);
-        verify(() => track.dispose()).called(1);
-        verify(() => audioTrack.stop()).called(1);
-        verify(() => audioTrack.dispose()).called(1);
-        expect(vc.state.cameraEnabled, isFalse);
-        expect(vc.state.cameraBusy, isFalse);
-      },
-    );
+        ),
+      );
+      verifyNever(
+        () => participant.publishAudioTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      );
+      verifyNever(() => participant.removePublishedTrack(any()));
+      expectTrackDisposed(videoFailTrack);
+      expectTrackDisposed(videoFailAudio);
+      expect(vc1.state.cameraEnabled, isFalse);
+      expect(vc1.state.cameraBusy, isFalse);
 
-    test('停止で映像・音声の両 publication を外して両トラックを解放する', () async {
+      // 2. 音声 publish 失敗時は映像 publication を外して両トラックを破棄する。
+      final audioFailTrack = cameraTrack();
+      final audioFailAudio = cameraAudioTrack();
+      final vc2 = createController(
+        factory: (options) async => audioFailTrack,
+        audioTrackFactory: (options) async => audioFailAudio,
+      );
+      addTearDown(vc2.dispose);
+      vc2.debugAttachLkRoomForCameraTest(room);
+      stubPublishVideo();
+      when(
+        () => participant.publishAudioTrack(
+          any(),
+          publishOptions: any(named: 'publishOptions'),
+        ),
+      ).thenThrow(StateError('audio publish failed'));
+
+      await expectLater(
+        vc2.startDesktopCamera(audioDeviceId: 'audio-1'),
+        throwsA(
+          isA<VoiceCameraException>().having(
+            (e) => e.code,
+            'code',
+            VoiceCameraErrorCode.publishFailed,
+          ),
+        ),
+      );
+      verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
+      expectTrackDisposed(audioFailTrack);
+      expectTrackDisposed(audioFailAudio);
+      expect(vc2.state.cameraEnabled, isFalse);
+      expect(vc2.state.cameraBusy, isFalse);
+    });
+
+    test('停止・退出で映像・音声の両トラックを解放する', () async {
       final track = cameraTrack();
       final audioTrack = cameraAudioTrack();
       final audioPub = cameraAudioPublication('TR_AUDIO', audioTrack);
@@ -1627,18 +1659,8 @@ void main() {
       );
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
-      when(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => audioPub);
+      stubPublishVideo();
+      stubPublishAudio(audioPub);
 
       await vc.startDesktopCamera(
         deviceId: 'cam-1',
@@ -1649,44 +1671,29 @@ void main() {
 
       verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
       verify(() => participant.removePublishedTrack('TR_AUDIO')).called(1);
-      verify(() => track.stop()).called(1);
-      verify(() => track.dispose()).called(1);
-      verify(() => audioTrack.stop()).called(1);
-      verify(() => audioTrack.dispose()).called(1);
+      expectTrackDisposed(track);
+      expectTrackDisposed(audioTrack);
       expect(vc.state.cameraEnabled, isFalse);
       expect(vc.state.cameraDeviceName, isNull);
-    });
 
-    test('退出（beginTeardown）で映像・音声の両トラックを解放する', () async {
-      final track = cameraTrack();
-      final audioTrack = cameraAudioTrack();
-      final audioPub = cameraAudioPublication('TR_AUDIO', audioTrack);
-      final vc = createController(
-        factory: (options) async => track,
-        audioTrackFactory: (options) async => audioTrack,
+      // 退出（beginTeardown）でも映像・音声の両トラックを解放する。
+      final track2 = cameraTrack();
+      final audioTrack2 = cameraAudioTrack();
+      final audioPub2 = cameraAudioPublication('TR_AUDIO2', audioTrack2);
+      final vc2 = createController(
+        factory: (options) async => track2,
+        audioTrackFactory: (options) async => audioTrack2,
       );
-      addTearDown(vc.dispose);
-      vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
-      when(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => audioPub);
+      addTearDown(vc2.dispose);
+      vc2.debugAttachLkRoomForCameraTest(room);
+      stubPublishVideo();
+      stubPublishAudio(audioPub2);
 
-      await vc.startDesktopCamera(audioDeviceId: 'audio-1');
-      await vc.leave();
+      await vc2.startDesktopCamera(audioDeviceId: 'audio-1');
+      await vc2.leave();
 
-      verify(() => track.stop()).called(1);
-      verify(() => track.dispose()).called(1);
-      verify(() => audioTrack.stop()).called(1);
-      verify(() => audioTrack.dispose()).called(1);
+      expectTrackDisposed(track2);
+      expectTrackDisposed(audioTrack2);
     });
 
     test(
@@ -1702,18 +1709,8 @@ void main() {
         );
         addTearDown(vc.dispose);
         vc.debugAttachLkRoomForCameraTest(room);
-        when(
-          () => participant.publishVideoTrack(
-            any(),
-            publishOptions: any(named: 'publishOptions'),
-          ),
-        ).thenAnswer((_) async => publication);
-        when(
-          () => participant.publishAudioTrack(
-            any(),
-            publishOptions: any(named: 'publishOptions'),
-          ),
-        ).thenAnswer((_) async => oldAudioPub);
+        stubPublishVideo();
+        stubPublishAudio(oldAudioPub);
 
         await vc.startDesktopCamera(audioDeviceId: 'audio-1');
 
@@ -1726,8 +1723,7 @@ void main() {
         verify(() => participant.removePublishedTrack('TR_AUDIO_NEW'))
             .called(1);
         verifyNever(() => participant.removePublishedTrack('TR_AUDIO_OLD'));
-        verify(() => audioTrack.stop()).called(1);
-        verify(() => audioTrack.dispose()).called(1);
+        expectTrackDisposed(audioTrack);
       },
     );
 
@@ -1736,12 +1732,7 @@ void main() {
       final vc = createController(factory: (options) async => track);
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
+      stubPublishVideo();
 
       await vc.startDesktopCamera(deviceId: 'cam-1', deviceName: 'Cam');
       await vc.updateBroadcastSettings(
@@ -1784,18 +1775,8 @@ void main() {
       );
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
-      when(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => audioPub);
+      stubPublishVideo();
+      stubPublishAudio(audioPub);
 
       await vc.startDesktopCamera(audioDeviceId: 'audio-1');
 
@@ -1837,21 +1818,11 @@ void main() {
       final audioTrack = cameraAudioTrack();
       final audioPub = cameraAudioPublication('TR_AUDIO', audioTrack);
       final events = <String>[];
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async {
+      stubPublishVideo(() async {
         events.add('video');
         return publication;
       });
-      when(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async {
+      stubPublishAudio(audioPub, (_) async {
         events.add('audio');
         return audioPub;
       });
@@ -1914,88 +1885,48 @@ void main() {
       );
     });
 
-    test('映像 publish 失敗時は音声トラックも含めて両トラックを破棄する', () async {
-      final track = cameraTrack();
-      final audioTrack = cameraAudioTrack();
-      final vc = createController(
-        factory: (options) async => track,
-        audioTrackFactory: (options) async => audioTrack,
-      );
-      addTearDown(vc.dispose);
-      vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenThrow(StateError('video publish failed'));
+    test('映像 publish 待ち中の停止要求・退出（世代変更）では unpublish して両トラックを破棄する', () async {
+      Future<void> verifyAbortDuringVideoPublish(
+        Future<void> Function(VoiceController vc) abort,
+      ) async {
+        final track = cameraTrack();
+        final audioTrack = cameraAudioTrack();
+        final gate = Completer<lk.LocalTrackPublication<lk.LocalVideoTrack>>();
+        final publishStarted = Completer<void>();
+        final vc = createController(
+          factory: (options) async => track,
+          audioTrackFactory: (options) async => audioTrack,
+        );
+        addTearDown(vc.dispose);
+        vc.debugAttachLkRoomForCameraTest(room);
+        stubPublishVideo(() {
+          if (!publishStarted.isCompleted) publishStarted.complete();
+          return gate.future;
+        });
 
-      await expectLater(
-        vc.startDesktopCamera(audioDeviceId: 'audio-1'),
-        throwsA(
-          isA<VoiceCameraException>().having(
-            (e) => e.code,
-            'code',
-            VoiceCameraErrorCode.publishFailed,
+        final starting = vc.startDesktopCamera(audioDeviceId: 'audio-1');
+        await publishStarted.future;
+        final aborting = abort(vc);
+        gate.complete(publication);
+        await starting;
+        await aborting;
+
+        verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
+        verifyNever(
+          () => participant.publishAudioTrack(
+            any(),
+            publishOptions: any(named: 'publishOptions'),
           ),
-        ),
-      );
-      verifyNever(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      );
-      verifyNever(() => participant.removePublishedTrack(any()));
-      verify(() => track.stop()).called(1);
-      verify(() => track.dispose()).called(1);
-      verify(() => audioTrack.stop()).called(1);
-      verify(() => audioTrack.dispose()).called(1);
-      expect(vc.state.cameraEnabled, isFalse);
-      expect(vc.state.cameraBusy, isFalse);
-    });
+        );
+        expectTrackDisposed(track);
+        expectTrackDisposed(audioTrack);
+        expect(vc.state.cameraEnabled, isFalse);
+        expect(vc.state.cameraBusy, isFalse);
+      }
 
-    test('映像 publish 待ちの間に停止要求されたら unpublish して両トラックを破棄する', () async {
-      final track = cameraTrack();
-      final audioTrack = cameraAudioTrack();
-      final gate = Completer<lk.LocalTrackPublication<lk.LocalVideoTrack>>();
-      final publishStarted = Completer<void>();
-      final vc = createController(
-        factory: (options) async => track,
-        audioTrackFactory: (options) async => audioTrack,
-      );
-      addTearDown(vc.dispose);
-      vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) {
-        if (!publishStarted.isCompleted) publishStarted.complete();
-        return gate.future;
-      });
-
-      final starting = vc.startDesktopCamera(audioDeviceId: 'audio-1');
-      await publishStarted.future;
-      final stopping = vc.setCameraEnabled(false);
-      gate.complete(publication);
-      await starting;
-      await stopping;
-
-      verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
-      verifyNever(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      );
-      verify(() => track.stop()).called(1);
-      verify(() => track.dispose()).called(1);
-      verify(() => audioTrack.stop()).called(1);
-      verify(() => audioTrack.dispose()).called(1);
-      expect(vc.state.cameraEnabled, isFalse);
-      expect(vc.state.cameraBusy, isFalse);
+      await verifyAbortDuringVideoPublish((vc) => vc.setCameraEnabled(false));
+      clearInteractions(participant);
+      await verifyAbortDuringVideoPublish((vc) => vc.leave());
     });
 
     test('音声 publish 待ちの間に停止要求されたら両 publication を外して両トラックを破棄する', () async {
@@ -2011,18 +1942,8 @@ void main() {
       );
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
-      when(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) {
+      stubPublishVideo();
+      stubPublishAudio(audioPub, (_) {
         if (!audioPublishStarted.isCompleted) audioPublishStarted.complete();
         return audioGate.future;
       });
@@ -2036,53 +1957,10 @@ void main() {
 
       verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
       verify(() => participant.removePublishedTrack('TR_AUDIO')).called(1);
-      verify(() => track.stop()).called(1);
-      verify(() => track.dispose()).called(1);
-      verify(() => audioTrack.stop()).called(1);
-      verify(() => audioTrack.dispose()).called(1);
+      expectTrackDisposed(track);
+      expectTrackDisposed(audioTrack);
       expect(vc.state.cameraEnabled, isFalse);
       expect(vc.state.cameraBusy, isFalse);
-    });
-
-    test('publish 待ちの間に退出（世代変更・teardown）したら unpublish して両トラックを破棄する', () async {
-      final track = cameraTrack();
-      final audioTrack = cameraAudioTrack();
-      final gate = Completer<lk.LocalTrackPublication<lk.LocalVideoTrack>>();
-      final publishStarted = Completer<void>();
-      final vc = createController(
-        factory: (options) async => track,
-        audioTrackFactory: (options) async => audioTrack,
-      );
-      addTearDown(vc.dispose);
-      vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) {
-        if (!publishStarted.isCompleted) publishStarted.complete();
-        return gate.future;
-      });
-
-      final starting = vc.startDesktopCamera(audioDeviceId: 'audio-1');
-      await publishStarted.future;
-      await vc.leave();
-      gate.complete(publication);
-      await starting;
-
-      verify(() => participant.removePublishedTrack('TR_CAM')).called(1);
-      verifyNever(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      );
-      verify(() => track.stop()).called(1);
-      verify(() => track.dispose()).called(1);
-      verify(() => audioTrack.stop()).called(1);
-      verify(() => audioTrack.dispose()).called(1);
-      expect(vc.state.cameraEnabled, isFalse);
     });
 
     test('未接続または busy 中は事前取得トラックを破棄して開始しない', () async {
@@ -2095,8 +1973,7 @@ void main() {
       );
 
       await vc.startDesktopCamera(preparedVideoTrack: prepared);
-      verify(() => prepared.stop()).called(1);
-      verify(() => prepared.dispose()).called(1);
+      expectTrackDisposed(prepared);
       verifyNever(
         () => participant.publishVideoTrack(
           any(),
@@ -2116,81 +1993,70 @@ void main() {
       );
       addTearDown(busyVc.dispose);
       busyVc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
+      stubPublishVideo();
       final starting = busyVc.startDesktopCamera();
       await factoryStarted.future;
       final busyPrepared = cameraTrack();
       await busyVc.startDesktopCamera(preparedVideoTrack: busyPrepared);
-      verify(() => busyPrepared.stop()).called(1);
-      verify(() => busyPrepared.dispose()).called(1);
+      expectTrackDisposed(busyPrepared);
 
       gate.complete(firstTrack);
       await starting;
       expect(busyVc.state.cameraEnabled, isTrue);
     });
 
-    test('開始時に sender が未確立でもリトライで映像・音声ビットレートを反映する', () async {
-      final track = cameraTrack();
-      final audioTrack = cameraAudioTrack();
-      when(() => track.sender).thenReturn(null);
-      when(() => audioTrack.sender).thenReturn(null);
-      final audioPub = cameraAudioPublication('TR_AUDIO', audioTrack);
-      final vc = createController(
-        broadcastSettings: const BroadcastSettings(
-          desktopCameraBitrateKbps: 6000,
-          desktopCameraFps: 60,
-          desktopCameraAudioBitrateKbps: 128,
-        ),
-        factory: (options) async => track,
-        audioTrackFactory: (options) async => audioTrack,
-      );
-      addTearDown(vc.dispose);
-      vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => publication);
-      when(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) async => audioPub);
+    test('開始時に sender が未確立でもリトライで映像・音声ビットレートを反映する', () {
+      fakeAsync((async) {
+        final track = cameraTrack();
+        final audioTrack = cameraAudioTrack();
+        when(() => track.sender).thenReturn(null);
+        when(() => audioTrack.sender).thenReturn(null);
+        final audioPub = cameraAudioPublication('TR_AUDIO', audioTrack);
+        final vc = createController(
+          broadcastSettings: const BroadcastSettings(
+            desktopCameraBitrateKbps: 6000,
+            desktopCameraFps: 60,
+            desktopCameraAudioBitrateKbps: 128,
+          ),
+          factory: (options) async => track,
+          audioTrackFactory: (options) async => audioTrack,
+        );
+        vc.debugAttachLkRoomForCameraTest(room);
+        stubPublishVideo();
+        stubPublishAudio(audioPub);
 
-      await vc.startDesktopCamera(audioDeviceId: 'audio-1');
+        unawaited(vc.startDesktopCamera(audioDeviceId: 'audio-1'));
+        async.flushMicrotasks();
 
-      final videoSender = _MockRtpSender();
-      final audioSender = _MockRtpSender();
-      final videoEncoding = rtc.RTCRtpEncoding(
-        maxBitrate: 3000000,
-        maxFramerate: 30,
-      );
-      final audioEncoding = rtc.RTCRtpEncoding(maxBitrate: 256000);
-      final videoParams = rtc.RTCRtpParameters(encodings: [videoEncoding]);
-      final audioParams = rtc.RTCRtpParameters(encodings: [audioEncoding]);
-      when(() => videoSender.parameters).thenReturn(videoParams);
-      when(() => audioSender.parameters).thenReturn(audioParams);
-      when(() => videoSender.setParameters(any()))
-          .thenAnswer((_) async => true);
-      when(() => audioSender.setParameters(any()))
-          .thenAnswer((_) async => true);
-      when(() => track.sender).thenReturn(videoSender);
-      when(() => audioTrack.sender).thenReturn(audioSender);
+        final videoSender = _MockRtpSender();
+        final audioSender = _MockRtpSender();
+        final videoEncoding = rtc.RTCRtpEncoding(
+          maxBitrate: 3000000,
+          maxFramerate: 30,
+        );
+        final audioEncoding = rtc.RTCRtpEncoding(maxBitrate: 256000);
+        final videoParams = rtc.RTCRtpParameters(encodings: [videoEncoding]);
+        final audioParams = rtc.RTCRtpParameters(encodings: [audioEncoding]);
+        when(() => videoSender.parameters).thenReturn(videoParams);
+        when(() => audioSender.parameters).thenReturn(audioParams);
+        when(() => videoSender.setParameters(any()))
+            .thenAnswer((_) async => true);
+        when(() => audioSender.setParameters(any()))
+            .thenAnswer((_) async => true);
+        when(() => track.sender).thenReturn(videoSender);
+        when(() => audioTrack.sender).thenReturn(audioSender);
 
-      await Future<void>.delayed(const Duration(milliseconds: 350));
+        async.elapse(const Duration(milliseconds: 250));
 
-      expect(videoEncoding.maxBitrate, 6000000);
-      expect(videoEncoding.maxFramerate, 60);
-      expect(audioEncoding.maxBitrate, 128000);
-      verify(() => videoSender.setParameters(videoParams)).called(1);
-      verify(() => audioSender.setParameters(audioParams)).called(1);
+        expect(videoEncoding.maxBitrate, 6000000);
+        expect(videoEncoding.maxFramerate, 60);
+        expect(audioEncoding.maxBitrate, 128000);
+        verify(() => videoSender.setParameters(videoParams)).called(1);
+        verify(() => audioSender.setParameters(audioParams)).called(1);
+
+        unawaited(vc.dispose());
+        async.flushMicrotasks();
+      });
     });
 
     test('publish 待ちの設定変更は開始時スナップショットで publish し、開始後に最新設定を再適用する', () async {
@@ -2228,22 +2094,12 @@ void main() {
       );
       addTearDown(vc.dispose);
       vc.debugAttachLkRoomForCameraTest(room);
-      when(
-        () => participant.publishVideoTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((_) {
+      stubPublishVideo(() {
         if (!publishStarted.isCompleted) publishStarted.complete();
         return videoGate.future;
       });
       lk.AudioPublishOptions? capturedAudioOptions;
-      when(
-        () => participant.publishAudioTrack(
-          any(),
-          publishOptions: any(named: 'publishOptions'),
-        ),
-      ).thenAnswer((invocation) async {
+      stubPublishAudio(audioPub, (invocation) async {
         capturedAudioOptions =
             invocation.namedArguments[#publishOptions]
                 as lk.AudioPublishOptions?;

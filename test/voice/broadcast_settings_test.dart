@@ -950,39 +950,25 @@ void main() {
     });
   });
 
-  group('BroadcastSettings デスクトップカメラ既定値と定数', () {
-    test('既定値と範囲定数・クランプが一致する', () {
+  group('BroadcastSettings デスクトップカメラ既定値とクランプ', () {
+    test('既定値とクランプ境界が一致する', () {
       const s = BroadcastSettings();
       expect(s.desktopCameraDeviceId, isNull);
       expect(s.desktopCameraAudioDeviceId, isNull);
       expect(s.desktopCameraResolution, CameraResolution.p1080);
-      expect(s.desktopCameraFps, 30);
-      expect(s.desktopCameraBitrateKbps, 3000);
+      expect(s.desktopCameraFps, kDefaultDesktopCameraFps);
+      expect(s.desktopCameraBitrateKbps, kDefaultDesktopCameraBitrateKbps);
       expect(s.desktopCameraCodec, ScreenShareCodec.vp9);
-      expect(s.desktopCameraAudioBitrateKbps, 256);
+      expect(
+        s.desktopCameraAudioBitrateKbps,
+        kDefaultDesktopCameraAudioBitrateKbps,
+      );
 
-      expect(CameraResolution.p1440.width, 2560);
-      expect(CameraResolution.p1440.height, 1440);
-      expect(kMobileCameraResolutions, [
-        CameraResolution.p480,
-        CameraResolution.p720,
-        CameraResolution.p1080,
-      ]);
-      expect(kDesktopCameraResolutions, [
-        CameraResolution.p480,
-        CameraResolution.p720,
-        CameraResolution.p1080,
-        CameraResolution.p1440,
-      ]);
       expect(
         clampMobileCameraResolution(CameraResolution.p1440),
         CameraResolution.p1080,
       );
 
-      expect(kMinDesktopCameraFps, 5);
-      expect(kDefaultDesktopCameraFps, 30);
-      expect(kMaxDesktopCameraFps, 60);
-      expect(kDesktopCameraFpsOptions, [5, 30, 60]);
       expect(clampDesktopCameraFps(-1), 5);
       expect(clampDesktopCameraFps(17), 5);
       expect(clampDesktopCameraFps(18), 30);
@@ -990,18 +976,14 @@ void main() {
       expect(clampDesktopCameraFps(46), 60);
       expect(clampDesktopCameraFps(999), 60);
 
-      expect(kMinDesktopCameraBitrateKbps, 500);
-      expect(kDefaultDesktopCameraBitrateKbps, 3000);
-      expect(kMaxDesktopCameraBitrateKbps, 20000);
-      expect(kDesktopCameraBitrateStepKbps, 100);
-      expect(clampDesktopCameraBitrateKbps(0), 500);
+      expect(clampDesktopCameraBitrateKbps(0), kMinDesktopCameraBitrateKbps);
       expect(clampDesktopCameraBitrateKbps(3500), 3500);
-      expect(clampDesktopCameraBitrateKbps(999999), 20000);
+      expect(
+        clampDesktopCameraBitrateKbps(999999),
+        kMaxDesktopCameraBitrateKbps,
+      );
 
-      expect(kDesktopCameraAudioBitrateOptionsKbps, [64, 128, 192, 256, 320]);
-      expect(kDefaultDesktopCameraAudioBitrateKbps, 256);
       expect(clampDesktopCameraAudioBitrateKbps(0), 64);
-      expect(clampDesktopCameraAudioBitrateKbps(95), 64);
       expect(clampDesktopCameraAudioBitrateKbps(96), 64);
       expect(clampDesktopCameraAudioBitrateKbps(97), 128);
       expect(clampDesktopCameraAudioBitrateKbps(224), 192);

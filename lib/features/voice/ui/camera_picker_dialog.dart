@@ -6,7 +6,6 @@
 
 import 'dart:async';
 
-import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:livekit_client/livekit_client.dart' as lk;
 import 'package:material_ui/material_ui.dart';
@@ -46,28 +45,29 @@ final cameraPickerPreviewBuilderProvider =
 /// デスクトップカメラ配信の開始前ピッカーを表示する。
 ///
 /// キャンセル・バリアタップ・Esc では null を返し、プレビュートラックは破棄される。
+/// 閉鎖直後の再オープン時に旧ダイアログの逆トランジション中のコントローラーと
+/// 競合しないよう、ダイアログごとに独立した [ProviderScope] を張る。
 Future<CameraPickerResult?> showCameraPickerDialog(
   BuildContext context, {
   Widget Function(lk.LocalVideoTrack track)? previewBuilder,
 }) => showDialog<CameraPickerResult>(
   context: context,
-  builder: (_) => CameraPickerDialog(previewBuilder: previewBuilder),
+  builder: (_) => ProviderScope(
+    overrides: [
+      cameraPickerControllerProvider.overrideWith(CameraPickerController.new),
+    ],
+    child: CameraPickerDialog(previewBuilder: previewBuilder),
+  ),
 );
 
-class CameraPickerDialog extends ConsumerStatefulWidget {
+class CameraPickerDialog extends ConsumerWidget {
   const CameraPickerDialog({super.key, this.previewBuilder});
 
   /// テスト差し替え用: プレビュートラックの描画ビルダー。
   final Widget Function(lk.LocalVideoTrack track)? previewBuilder;
 
   @override
-  ConsumerState<CameraPickerDialog> createState() => _CameraPickerDialogState();
-}
-
-class _CameraPickerDialogState extends ConsumerState<CameraPickerDialog> {
-  @override
-  Widget build(BuildContext context) {
-    final previewBuilder = widget.previewBuilder;
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
     final text = context.appText;
 
@@ -114,243 +114,200 @@ class _CameraPickerDialogState extends ConsumerState<CameraPickerDialog> {
           borderRadius: MvRadius.brCard,
           side: BorderSide(color: colors.border),
         ),
-        child: Focus(
-          autofocus: true,
-          onKeyEvent: (node, event) {
-            if (event is KeyDownEvent &&
-                event.logicalKey == LogicalKeyboardKey.escape) {
-              Navigator.of(context).maybePop();
-              return KeyEventResult.handled;
-            }
-            return KeyEventResult.ignored;
-          },
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: 540, maxHeight: maxHeight),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 10, 6),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.videocam_outlined,
-                        size: 18,
-                        color: colors.accentBright,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.voiceCameraPickerTitle,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: colors.textStrong,
-                          ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: 540, maxHeight: maxHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 10, 6),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.videocam_outlined,
+                      size: 18,
+                      color: colors.accentBright,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.voiceCameraPickerTitle,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: colors.textStrong,
                         ),
                       ),
-                      IconButton(
-                        key: const Key('cameraPicker.closeButton'),
-                        tooltip: l10n.commonClose,
-                        icon: const Icon(Icons.close, size: 18),
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
-                    ],
-                  ),
+                    ),
+                    IconButton(
+                      key: const Key('cameraPicker.closeButton'),
+                      tooltip: l10n.commonClose,
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
                 ),
-                const Divider(height: 1),
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
-                    children: [
-                      ClipRRect(
-                        borderRadius: MvRadius.brLg,
-                        child: AspectRatio(
-                          aspectRatio: 16 / 9,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: colors.background,
-                              border: Border.all(color: colors.border),
-                              borderRadius: MvRadius.brLg,
-                            ),
-                            child: _buildPreview(
-                              context,
-                              devicesState: devicesState,
-                              previewState: previewState,
-                              readyTrack: readyTrack,
-                              previewBuilder: previewWidgetBuilder,
-                              onRetry: () => unawaited(controller.reload()),
-                            ),
+              ),
+              const Divider(height: 1),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+                  children: [
+                    ClipRRect(
+                      borderRadius: MvRadius.brLg,
+                      child: AspectRatio(
+                        aspectRatio: 16 / 9,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: colors.background,
+                            border: Border.all(color: colors.border),
+                            borderRadius: MvRadius.brLg,
+                          ),
+                          child: _buildPreview(
+                            context,
+                            devicesState: devicesState,
+                            previewState: previewState,
+                            readyTrack: readyTrack,
+                            previewBuilder: previewWidgetBuilder,
+                            onRetry: () => unawaited(controller.reload()),
                           ),
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: CameraVideoDeviceDropdown(
-                              title: l10n.voiceCameraDeviceTitle,
-                              devices: videoDevices,
-                              value: displayedVideo?.id,
-                              fieldKey: const Key('cameraPicker.videoDevice'),
-                              fallbackToFirstDevice: true,
-                              onChanged: devicesLoading || videoDevices.isEmpty
-                                  ? null
-                                  : controller.selectVideoDevice,
-                            ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: CameraVideoDeviceDropdown(
+                            title: l10n.voiceCameraDeviceTitle,
+                            devices: videoDevices,
+                            value: displayedVideo?.id,
+                            fieldKey: const Key('cameraPicker.videoDevice'),
+                            fallbackToFirstDevice: true,
+                            onChanged: devicesLoading || videoDevices.isEmpty
+                                ? null
+                                : controller.selectVideoDevice,
                           ),
-                          const SizedBox(width: 8),
-                          Opacity(
-                            opacity: devicesLoading ? 0.4 : 1,
-                            child: MvRoundButton(
-                              key: const Key(
-                                'cameraPicker.reloadDevicesButton',
-                              ),
-                              icon: Icons.refresh,
-                              tooltip: l10n.voiceCameraDeviceReload,
-                              onPressed: devicesLoading
-                                  ? null
-                                  : () => unawaited(controller.reload()),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: CameraAudioDeviceDropdown(
-                              title: l10n.voiceCameraAudioDeviceTitle,
-                              devices: audioDevices,
-                              value: effectiveAudioId,
-                              fieldKey: const Key('cameraPicker.audioDevice'),
-                              noneLabel: l10n.voiceCameraAudioDeviceNone,
-                              onChanged: devicesLoading
-                                  ? null
-                                  : controller.selectAudioDevice,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Opacity(
-                            opacity: devicesLoading ? 0.4 : 1,
-                            child: MvRoundButton(
-                              key: const Key(
-                                'cameraPicker.reloadAudioDevicesButton',
-                              ),
-                              icon: Icons.refresh,
-                              tooltip: l10n.voiceCameraDeviceReload,
-                              onPressed: devicesLoading
-                                  ? null
-                                  : () => unawaited(controller.reload()),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        l10n.voiceCameraAudioDeviceNote,
-                        style: TextStyle(fontSize: 11, color: colors.textMuted),
-                      ),
-                      const SizedBox(height: 12),
-                      Divider(height: 1, color: colors.border),
-                      const SizedBox(height: 14),
-                      DesktopCameraQualityControls(
-                        keyPrefix: 'cameraPicker',
-                        settings: settings,
-                        labelStyle: text.dim,
-                        sliderHeaderPadding: const EdgeInsets.symmetric(
-                          horizontal: 2,
                         ),
-                        onResolutionChanged: (resolution) =>
-                            controller.updateBroadcastSettings(
-                              (s) => s.copyWith(
-                                desktopCameraResolution: resolution,
-                              ),
-                              invalidatesPreview:
-                                  resolution !=
-                                  settings.desktopCameraResolution,
-                            ),
-                        onFpsChanged: (fps) =>
-                            controller.updateBroadcastSettings(
-                              (s) => s.copyWith(desktopCameraFps: fps),
-                              invalidatesPreview:
-                                  fps != settings.desktopCameraFps,
-                            ),
-                        onBitrateChanged: (bitrate) =>
-                            controller.updateBroadcastSettings(
-                              (s) =>
-                                  s.copyWith(desktopCameraBitrateKbps: bitrate),
-                            ),
-                      ),
-                      const SizedBox(height: 14),
-                      CameraCodecControls(
-                        keyPrefix: 'cameraPicker',
-                        value: settings.desktopCameraCodec,
-                        labelStyle: text.dim,
-                        onChanged: (codec) =>
-                            controller.updateBroadcastSettings(
-                              (s) => s.copyWith(desktopCameraCodec: codec),
-                            ),
-                      ),
-                      const SizedBox(height: 12),
-                      CameraAudioBitrateControls(
-                        keyPrefix: 'cameraPicker',
-                        value: settings.desktopCameraAudioBitrateKbps,
-                        enabled: effectiveAudioId != null,
-                        labelStyle: text.dim,
-                        onChanged: (kbps) => controller.updateBroadcastSettings(
-                          (s) =>
-                              s.copyWith(desktopCameraAudioBitrateKbps: kbps),
+                        const SizedBox(width: 8),
+                        Opacity(
+                          opacity: devicesLoading ? 0.4 : 1,
+                          child: MvRoundButton(
+                            key: const Key('cameraPicker.reloadDevicesButton'),
+                            icon: Icons.refresh,
+                            tooltip: l10n.voiceCameraDeviceReload,
+                            onPressed: devicesLoading
+                                ? null
+                                : () => unawaited(controller.reload()),
+                          ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    CameraAudioDeviceDropdown(
+                      title: l10n.voiceCameraAudioDeviceTitle,
+                      devices: audioDevices,
+                      value: effectiveAudioId,
+                      fieldKey: const Key('cameraPicker.audioDevice'),
+                      noneLabel: l10n.voiceCameraAudioDeviceNone,
+                      onChanged: devicesLoading
+                          ? null
+                          : controller.selectAudioDevice,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.voiceCameraAudioDeviceNote,
+                      style: TextStyle(fontSize: 11, color: colors.textMuted),
+                    ),
+                    const SizedBox(height: 12),
+                    Divider(height: 1, color: colors.border),
+                    const SizedBox(height: 14),
+                    DesktopCameraQualityControls(
+                      keyPrefix: 'cameraPicker',
+                      settings: settings,
+                      labelStyle: text.dim,
+                      sliderHeaderPadding: const EdgeInsets.symmetric(
+                        horizontal: 2,
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        l10n.voiceCameraAudioBitratePickerNote,
-                        style: TextStyle(fontSize: 11, color: colors.textMuted),
+                      onResolutionChanged: (resolution) =>
+                          controller.updateBroadcastSettings(
+                            (s) =>
+                                s.copyWith(desktopCameraResolution: resolution),
+                            invalidatesPreview:
+                                resolution != settings.desktopCameraResolution,
+                          ),
+                      onFpsChanged: (fps) => controller.updateBroadcastSettings(
+                        (s) => s.copyWith(desktopCameraFps: fps),
+                        invalidatesPreview: fps != settings.desktopCameraFps,
                       ),
-                    ],
-                  ),
+                      onBitrateChanged: (bitrate) =>
+                          controller.updateBroadcastSettings(
+                            (s) =>
+                                s.copyWith(desktopCameraBitrateKbps: bitrate),
+                          ),
+                    ),
+                    const SizedBox(height: 14),
+                    CameraCodecControls(
+                      keyPrefix: 'cameraPicker',
+                      value: settings.desktopCameraCodec,
+                      labelStyle: text.dim,
+                      onChanged: (codec) => controller.updateBroadcastSettings(
+                        (s) => s.copyWith(desktopCameraCodec: codec),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    CameraAudioBitrateControls(
+                      keyPrefix: 'cameraPicker',
+                      value: settings.desktopCameraAudioBitrateKbps,
+                      enabled: effectiveAudioId != null,
+                      labelStyle: text.dim,
+                      onChanged: (kbps) => controller.updateBroadcastSettings(
+                        (s) => s.copyWith(desktopCameraAudioBitrateKbps: kbps),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l10n.voiceCameraAudioBitratePickerNote,
+                      style: TextStyle(fontSize: 11, color: colors.textMuted),
+                    ),
+                  ],
                 ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      TextButton(
-                        key: const Key('cameraPicker.cancelButton'),
-                        onPressed: () {
-                          unawaited(controller.discardPreview());
-                          Navigator.of(context).pop();
-                        },
-                        child: Text(l10n.commonCancel),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton(
-                        key: const Key('cameraPicker.startButton'),
-                        onPressed: readyTrack == null || displayedVideo == null
-                            ? null
-                            : () {
-                                controller.releasePrepared(readyTrack);
-                                Navigator.of(context).pop(
-                                  CameraPickerResult(
-                                    videoDeviceId: displayedVideo.id,
-                                    videoDeviceName: displayedVideo.label,
-                                    audioDeviceId: effectiveAudioId,
-                                    preparedVideoTrack: readyTrack,
-                                  ),
-                                );
-                              },
-                        child: Text(l10n.voiceCameraPickerStartAction),
-                      ),
-                    ],
-                  ),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      key: const Key('cameraPicker.cancelButton'),
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(l10n.commonCancel),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      key: const Key('cameraPicker.startButton'),
+                      onPressed: readyTrack == null || displayedVideo == null
+                          ? null
+                          : () {
+                              controller.releasePrepared(readyTrack);
+                              Navigator.of(context).pop(
+                                CameraPickerResult(
+                                  videoDeviceId: displayedVideo.id,
+                                  videoDeviceName: displayedVideo.label,
+                                  audioDeviceId: effectiveAudioId,
+                                  preparedVideoTrack: readyTrack,
+                                ),
+                              );
+                            },
+                      child: Text(l10n.voiceCameraPickerStartAction),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),

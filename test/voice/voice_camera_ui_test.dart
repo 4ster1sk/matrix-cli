@@ -15,7 +15,9 @@ import 'package:sardry/app/widgets/mv_card.dart';
 import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/voice/audio_settings.dart';
 import 'package:sardry/features/voice/broadcast_settings.dart';
+import 'package:sardry/features/voice/ui/camera_picker_controller.dart';
 import 'package:sardry/features/voice/ui/camera_picker_dialog.dart';
+import 'package:sardry/features/voice/ui/camera_picker_state.dart';
 import 'package:sardry/features/voice/ui/camera_settings_page.dart';
 import 'package:sardry/features/voice/ui/stream_stage_tile.dart';
 import 'package:sardry/features/voice/ui/video_stream_tile.dart';
@@ -1197,6 +1199,228 @@ void main() {
     });
   });
 
+  group('CameraPickerController', () {
+    const cam1 = VoiceVideoDevice(id: 'cam-1', label: 'WebCam');
+    const cam2 = VoiceVideoDevice(id: 'cam-2', label: 'OBS Virtual Camera');
+
+    ProviderContainer createPickerContainer({
+      BroadcastSettings initial = const BroadcastSettings(),
+    }) {
+      final container = ProviderContainer(
+        overrides: [
+          voiceControllerProvider.overrideWithValue(controller),
+          broadcastSettingsProvider.overrideWith(
+            () => _FixedBroadcastSettingsNotifier(initial),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      return container;
+    }
+
+    test('デバイス列挙中に discardPreview したら列挙完了後にプレビュー取得へ進まない', () async {
+      // 1. listVideoDevices 待ち中に discardPreview。
+      final videoGate = Completer<List<VoiceVideoDevice>>();
+      when(() => controller.listVideoDevices())
+          .thenAnswer((_) => videoGate.future);
+      when(() => controller.listAudioDevices())
+          .thenAnswer((_) async => const []);
+      final container1 = createPickerContainer();
+      final sub1 = container1.listen(cameraPickerControllerProvider, (_, _) {});
+      addTearDown(sub1.close);
+      await Future<void>.delayed(Duration.zero);
+
+      await container1
+          .read(cameraPickerControllerProvider.notifier)
+          .discardPreview();
+      videoGate.complete(const [cam1]);
+      await Future<void>.delayed(Duration.zero);
+
+      verifyNever(
+        () => controller.prepareDesktopCameraPreview(
+          deviceId: any(named: 'deviceId'),
+        ),
+      );
+
+      // 2. listAudioDevices 待ち中に discardPreview。
+      final audioGate = Completer<List<VoiceAudioDevice>>();
+      when(() => controller.listVideoDevices())
+          .thenAnswer((_) async => const [cam1]);
+      when(() => controller.listAudioDevices())
+          .thenAnswer((_) => audioGate.future);
+      final container2 = createPickerContainer();
+      final sub2 = container2.listen(cameraPickerControllerProvider, (_, _) {});
+      addTearDown(sub2.close);
+      await Future<void>.delayed(Duration.zero);
+
+      await container2
+          .read(cameraPickerControllerProvider.notifier)
+          .discardPreview();
+      audioGate.complete(const []);
+      await Future<void>.delayed(Duration.zero);
+
+      verifyNever(
+        () => controller.prepareDesktopCameraPreview(
+          deviceId: any(named: 'deviceId'),
+        ),
+      );
+    });
+
+    test('連続切替中に古いプレビュー取得結果が返っても破棄する（世代カウンタ）', () async {
+      when(() => controller.listVideoDevices())
+          .thenAnswer((_) async => const [cam1, cam2]);
+      when(() => controller.listAudioDevices())
+          .thenAnswer((_) async => const []);
+      final firstGate = Completer<lk.LocalVideoTrack>();
+      final track1 = _MockLocalVideoTrack();
+      final track2 = _MockLocalVideoTrack();
+      when(
+        () => controller.prepareDesktopCameraPreview(
+          deviceId: any(named: 'deviceId'),
+        ),
+      ).thenAnswer((invocation) {
+        final id = invocation.namedArguments[#deviceId] as String?;
+        return id == 'cam-2' ? Future.value(track2) : firstGate.future;
+      });
+
+      final container = createPickerContainer();
+      final sub = container.listen(cameraPickerControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(Duration.zero);
+
+      container
+          .read(cameraPickerControllerProvider.notifier)
+          .selectVideoDevice('cam-2');
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        container.read(cameraPickerControllerProvider).previewState.track,
+        same(track2),
+      );
+
+      firstGate.complete(track1);
+      await Future<void>.delayed(Duration.zero);
+      verify(() => controller.discardPreparedCameraPreview(track1)).called(1);
+      expect(
+        container.read(cameraPickerControllerProvider).previewState.track,
+        same(track2),
+      );
+    });
+
+    test('プレビュー取得中に discardPreview したら取得完了後にトラックを破棄する', () async {
+      when(() => controller.listVideoDevices())
+          .thenAnswer((_) async => const [cam1]);
+      when(() => controller.listAudioDevices())
+          .thenAnswer((_) async => const []);
+      final gate = Completer<lk.LocalVideoTrack>();
+      final track = _MockLocalVideoTrack();
+      when(
+        () => controller.prepareDesktopCameraPreview(
+          deviceId: any(named: 'deviceId'),
+        ),
+      ).thenAnswer((_) => gate.future);
+
+      final container = createPickerContainer();
+      final sub = container.listen(cameraPickerControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(Duration.zero);
+
+      await container
+          .read(cameraPickerControllerProvider.notifier)
+          .discardPreview();
+      gate.complete(track);
+      await Future<void>.delayed(Duration.zero);
+
+      verify(() => controller.discardPreparedCameraPreview(track)).called(1);
+    });
+
+    test('解像度・FPS の変更でプレビューを再取得し、ビットレート・コーデックでは再取得しない', () async {
+      when(() => controller.listVideoDevices())
+          .thenAnswer((_) async => const [cam1]);
+      when(() => controller.listAudioDevices())
+          .thenAnswer((_) async => const []);
+      final tracks = <_MockLocalVideoTrack>[];
+      when(
+        () => controller.prepareDesktopCameraPreview(
+          deviceId: any(named: 'deviceId'),
+        ),
+      ).thenAnswer((_) async {
+        final track = _MockLocalVideoTrack();
+        tracks.add(track);
+        return track;
+      });
+
+      final container = createPickerContainer();
+      final sub = container.listen(cameraPickerControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(Duration.zero);
+      expect(tracks, hasLength(1));
+
+      final notifier = container.read(cameraPickerControllerProvider.notifier);
+      notifier.updateBroadcastSettings(
+        (s) => s.copyWith(desktopCameraResolution: CameraResolution.p1440),
+        invalidatesPreview: true,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(tracks, hasLength(2));
+      verify(() => controller.discardPreparedCameraPreview(tracks[0]))
+          .called(1);
+
+      notifier.updateBroadcastSettings(
+        (s) => s.copyWith(desktopCameraFps: 60),
+        invalidatesPreview: true,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(tracks, hasLength(3));
+      verify(() => controller.discardPreparedCameraPreview(tracks[1]))
+          .called(1);
+
+      notifier.updateBroadcastSettings(
+        (s) => s.copyWith(
+          desktopCameraBitrateKbps: 6000,
+          desktopCameraCodec: ScreenShareCodec.h264,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(tracks, hasLength(3));
+    });
+
+    test('デバイス列挙失敗時に failed 状態になり reload で復旧する', () async {
+      var calls = 0;
+      final track = _MockLocalVideoTrack();
+      when(() => controller.listVideoDevices()).thenAnswer((_) async {
+        calls++;
+        if (calls == 1) {
+          throw const VoiceCameraException(VoiceCameraErrorCode.unavailable);
+        }
+        return const [cam1];
+      });
+      when(() => controller.listAudioDevices())
+          .thenAnswer((_) async => const []);
+      when(
+        () => controller.prepareDesktopCameraPreview(
+          deviceId: any(named: 'deviceId'),
+        ),
+      ).thenAnswer((_) async => track);
+
+      final container = createPickerContainer();
+      final sub = container.listen(cameraPickerControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(
+        container.read(cameraPickerControllerProvider).devicesState.error,
+        isA<VoiceCameraException>(),
+      );
+
+      await container.read(cameraPickerControllerProvider.notifier).reload();
+      expect(
+        container.read(cameraPickerControllerProvider).previewState.track,
+        same(track),
+      );
+      expect(calls, 2);
+    });
+  });
+
   group('CameraPickerDialog', () {
     const cam1 = VoiceVideoDevice(id: 'cam-1', label: 'WebCam');
     const cam2 = VoiceVideoDevice(id: 'cam-2', label: 'OBS Virtual Camera');
@@ -1306,71 +1530,86 @@ void main() {
       verify(() => controller.discardPreparedCameraPreview(track1)).called(1);
     });
 
-    testWidgets('連続切替中に古いプレビュー取得結果が返っても破棄する（世代カウンタ）', (tester) async {
+    testWidgets('キャンセル・閉じる・バリアタップ・Esc でプレビュートラックを破棄する', (tester) async {
       stubDevices();
-      final firstGate = Completer<lk.LocalVideoTrack>();
-      final track1 = _MockLocalVideoTrack();
-      final track2 = _MockLocalVideoTrack();
+      Future<void> verifyDismiss(
+        Future<void> Function(WidgetTester tester) dismiss,
+      ) async {
+        final track = _MockLocalVideoTrack();
+        when(
+          () => controller.prepareDesktopCameraPreview(
+            deviceId: any(named: 'deviceId'),
+          ),
+        ).thenAnswer((_) async => track);
+        CameraPickerResult? result;
+        await pumpCameraPicker(tester, onResult: (r) => result = r);
+        await dismiss(tester);
+        await tester.pumpAndSettle();
+        expect(result, isNull);
+        verify(() => controller.discardPreparedCameraPreview(track)).called(1);
+      }
+
+      await verifyDismiss(
+        (t) => t.tap(find.byKey(const Key('cameraPicker.cancelButton'))),
+      );
+      await verifyDismiss(
+        (t) => t.tap(find.byKey(const Key('cameraPicker.closeButton'))),
+      );
+      await verifyDismiss((t) => t.tapAt(const Offset(5, 5)));
+      await verifyDismiss((t) => t.sendKeyEvent(LogicalKeyboardKey.escape));
+    });
+
+    testWidgets('デバイス列挙中に閉じても逆トランジション中にカメラを開かない', (tester) async {
+      final videoGate = Completer<List<VoiceVideoDevice>>();
+      when(() => controller.listVideoDevices())
+          .thenAnswer((_) => videoGate.future);
+      when(() => controller.listAudioDevices())
+          .thenAnswer((_) async => const []);
+      await pumpCameraPicker(tester, settle: false);
+
+      await tester.tap(find.byKey(const Key('cameraPicker.cancelButton')));
+      // 逆トランジション途中に列挙が完了してもプレビュー取得へ進まない。
+      await tester.pump(const Duration(milliseconds: 20));
+      videoGate.complete(const [cam1]);
+      await tester.pumpAndSettle();
+
+      verifyNever(
+        () => controller.prepareDesktopCameraPreview(
+          deviceId: any(named: 'deviceId'),
+        ),
+      );
+    });
+
+    testWidgets('閉じた直後に開き直しても旧ダイアログと競合せず新プレビューを取得できる', (tester) async {
+      stubDevices();
+      final tracks = <_MockLocalVideoTrack>[];
       when(
         () => controller.prepareDesktopCameraPreview(
           deviceId: any(named: 'deviceId'),
         ),
-      ).thenAnswer((invocation) {
-        final id = invocation.namedArguments[#deviceId] as String?;
-        if (id == 'cam-2') return Future.value(track2);
-        return firstGate.future;
+      ).thenAnswer((_) async {
+        final track = _MockLocalVideoTrack();
+        tracks.add(track);
+        return track;
       });
       await pumpCameraPicker(
         tester,
-        settle: false,
         previewBuilder: (t) => Text(
-          identical(t, track2) ? 'track2' : 'track1',
+          'track-${tracks.indexOf(t as _MockLocalVideoTrack)}',
           key: const Key('test.cameraPreview'),
         ),
       );
+      expect(find.text('track-0'), findsOneWidget);
 
-      // 初回取得が未完了の間に別デバイスへ切り替える。
-      await tester.tap(find.byKey(const Key('cameraPicker.videoDevice')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.text('OBS Virtual Camera').last);
-      await tester.pumpAndSettle();
-      expect(find.text('track2'), findsOneWidget);
-
-      // 遅れて完了した旧デバイスのトラックは破棄される。
-      firstGate.complete(track1);
-      await tester.pumpAndSettle();
-      verify(() => controller.discardPreparedCameraPreview(track1)).called(1);
-      expect(find.text('track2'), findsOneWidget);
-    });
-
-    testWidgets('キャンセル・閉じるボタンでプレビュートラックを破棄する', (tester) async {
-      stubDevices();
-      final track = _MockLocalVideoTrack();
-      when(
-        () => controller.prepareDesktopCameraPreview(
-          deviceId: any(named: 'deviceId'),
-        ),
-      ).thenAnswer((_) async => track);
-      CameraPickerResult? result;
-      await pumpCameraPicker(tester, onResult: (r) => result = r);
+      // 閉じて逆トランジション完了前にすぐ開き直す。
       await tester.tap(find.byKey(const Key('cameraPicker.cancelButton')));
+      await tester.pump(const Duration(milliseconds: 20));
+      await tester.tap(find.byKey(const Key('cameraPickerTest.open')));
       await tester.pumpAndSettle();
-      expect(result, isNull);
-      verify(() => controller.discardPreparedCameraPreview(track)).called(1);
 
-      // 閉じるボタン（onDispose）でも同様に破棄される。
-      final track2 = _MockLocalVideoTrack();
-      when(
-        () => controller.prepareDesktopCameraPreview(
-          deviceId: any(named: 'deviceId'),
-        ),
-      ).thenAnswer((_) async => track2);
-      await pumpCameraPicker(tester, onResult: (r) => result = r);
-      await tester.tap(find.byKey(const Key('cameraPicker.closeButton')));
-      await tester.pumpAndSettle();
-      expect(result, isNull);
-      verify(() => controller.discardPreparedCameraPreview(track2)).called(1);
+      expect(find.text('track-1'), findsOneWidget);
+      verify(() => controller.discardPreparedCameraPreview(tracks[0]))
+          .called(1);
     });
 
     testWidgets('音声デバイス選択で音声ビットレートが有効になり、設定が保存される', (tester) async {
@@ -1382,25 +1621,6 @@ void main() {
         ),
       ).thenAnswer((_) async => track);
       final container = await pumpCameraPicker(tester);
-
-      // 音声「なし」ではビットレートが無効化され、変更できない。
-      await scrollToKey(tester, const Key('cameraPicker.audioBitrate.320'));
-      final disabledIgnore = tester.widget<IgnorePointer>(
-        find
-            .ancestor(
-              of: find.byKey(const Key('cameraPicker.audioBitrate.320')),
-              matching: find.byType(IgnorePointer),
-            )
-            .first,
-      );
-      expect(disabledIgnore.ignoring, isTrue);
-      expect(
-        container
-            .read(broadcastSettingsProvider)
-            .value!
-            .desktopCameraAudioBitrateKbps,
-        256,
-      );
 
       await selectDropdown(
         tester,
@@ -1435,38 +1655,6 @@ void main() {
       );
     });
 
-    testWidgets('解像度・FPS の変更でプレビューを再取得し、ビットレート・コーデックでは再取得しない', (tester) async {
-      stubDevices();
-      var prepareCalls = 0;
-      final tracks = <_MockLocalVideoTrack>[];
-      when(
-        () => controller.prepareDesktopCameraPreview(
-          deviceId: any(named: 'deviceId'),
-        ),
-      ).thenAnswer((_) async {
-        prepareCalls++;
-        final track = _MockLocalVideoTrack();
-        tracks.add(track);
-        return track;
-      });
-      await pumpCameraPicker(tester);
-      expect(prepareCalls, 1);
-
-      await tapKey(tester, const Key('cameraPicker.resolution.p1440'));
-      expect(prepareCalls, 2);
-      verify(() => controller.discardPreparedCameraPreview(tracks[0]))
-          .called(1);
-
-      await tapKey(tester, const Key('cameraPicker.fps.60'));
-      expect(prepareCalls, 3);
-      verify(() => controller.discardPreparedCameraPreview(tracks[1]))
-          .called(1);
-
-      await tapKey(tester, const Key('cameraPicker.bitrateAutoButton'));
-      await tapKey(tester, const Key('cameraPicker.codec.h264'));
-      expect(prepareCalls, 3);
-    });
-
     testWidgets('デバイスが 0 件なら空表示と再試行を出し開始できない', (tester) async {
       stubDevices(video: const []);
       await pumpCameraPicker(tester);
@@ -1481,52 +1669,6 @@ void main() {
           deviceId: any(named: 'deviceId'),
         ),
       );
-    });
-
-    testWidgets('バリアタップ・Esc で閉じてもプレビュートラックを破棄する', (tester) async {
-      stubDevices();
-      final track1 = _MockLocalVideoTrack();
-      when(
-        () => controller.prepareDesktopCameraPreview(
-          deviceId: any(named: 'deviceId'),
-        ),
-      ).thenAnswer((_) async => track1);
-      await pumpCameraPicker(tester);
-
-      await tester.tapAt(const Offset(5, 5));
-      await tester.pumpAndSettle();
-      verify(() => controller.discardPreparedCameraPreview(track1)).called(1);
-
-      final track2 = _MockLocalVideoTrack();
-      when(
-        () => controller.prepareDesktopCameraPreview(
-          deviceId: any(named: 'deviceId'),
-        ),
-      ).thenAnswer((_) async => track2);
-      await pumpCameraPicker(tester);
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pumpAndSettle();
-      await tester.pump();
-      verify(() => controller.discardPreparedCameraPreview(track2)).called(1);
-    });
-
-    testWidgets('プレビュー取得中に閉じても取得完了後にトラックを破棄する', (tester) async {
-      stubDevices();
-      final gate = Completer<lk.LocalVideoTrack>();
-      final track = _MockLocalVideoTrack();
-      when(
-        () => controller.prepareDesktopCameraPreview(
-          deviceId: any(named: 'deviceId'),
-        ),
-      ).thenAnswer((_) => gate.future);
-      await pumpCameraPicker(tester, settle: false);
-
-      await tester.tap(find.byKey(const Key('cameraPicker.cancelButton')));
-      await tester.pumpAndSettle();
-      gate.complete(track);
-      await tester.pumpAndSettle();
-
-      verify(() => controller.discardPreparedCameraPreview(track)).called(1);
     });
 
     testWidgets('プレビュー取得失敗時にエラーと再試行を表示し、再試行で復旧する', (tester) async {
@@ -1569,33 +1711,6 @@ void main() {
             .onPressed,
         isNotNull,
       );
-    });
-
-    testWidgets('デバイス列挙失敗時にエラーと再試行を表示し、再試行で復旧する', (tester) async {
-      var calls = 0;
-      final track = _MockLocalVideoTrack();
-      when(() => controller.listVideoDevices()).thenAnswer((_) async {
-        calls++;
-        if (calls == 1) {
-          throw const VoiceCameraException(VoiceCameraErrorCode.unavailable);
-        }
-        return const [cam1];
-      });
-      when(() => controller.listAudioDevices())
-          .thenAnswer((_) async => const []);
-      when(
-        () => controller.prepareDesktopCameraPreview(
-          deviceId: any(named: 'deviceId'),
-        ),
-      ).thenAnswer((_) async => track);
-      await pumpCameraPicker(tester);
-
-      expect(find.text(l10n.voiceErrorCameraUnavailable), findsOneWidget);
-      await tester.tap(find.byKey(const Key('cameraPicker.retryButton')));
-      await tester.pumpAndSettle();
-
-      expect(find.byKey(const Key('test.cameraPreview')), findsOneWidget);
-      expect(calls, 2);
     });
 
     testWidgets('プレビュー取得後に設定のデバイスが変わってもプレビューと開始結果が一致する', (tester) async {

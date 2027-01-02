@@ -138,43 +138,75 @@ class CameraEncodingApplier {
     BroadcastSettings settings,
     lk.LocalVideoTrack track,
   ) async {
-    final videoReady = await _applyDesktopVideoOnce(settings, track);
+    final videoReady = await _applySenderEncoding(
+      track,
+      maxBitrate:
+          clampDesktopCameraBitrateKbps(settings.desktopCameraBitrateKbps) *
+          1000,
+      maxFramerate: clampDesktopCameraFps(settings.desktopCameraFps),
+      trackLabel: 'カメラ',
+      targetLabel: 'ビットレート・フレームレート',
+    );
     if (!videoReady) return false;
     final audio = _audioTrack();
     if (audio != null) {
-      final audioReady = await _applyDesktopAudioOnce(settings, audio);
+      final audioReady = await _applySenderEncoding(
+        audio,
+        maxBitrate:
+            clampDesktopCameraAudioBitrateKbps(
+              settings.desktopCameraAudioBitrateKbps,
+            ) *
+            1000,
+        trackLabel: 'カメラ配信音声',
+        targetLabel: 'ビットレート',
+      );
       if (!audioReady) return false;
     }
     return true;
   }
 
-  Future<bool> _applyDesktopVideoOnce(
+  /// `sender` / `encodings` が利用可能なら適用して true、未確立なら false を返す。
+  Future<bool> _applyEncodingOnce(
     BroadcastSettings settings,
     lk.LocalVideoTrack track,
-  ) async {
+  ) {
+    final quality = settings.cameraQualityFor(_networkType);
+    return _applySenderEncoding(
+      track,
+      maxBitrate: clampCameraBitrateKbps(quality.bitrateKbps) * 1000,
+      trackLabel: 'カメラ',
+      targetLabel: 'ビットレート',
+    );
+  }
+
+  Future<bool> _applySenderEncoding(
+    lk.LocalTrack track, {
+    required int maxBitrate,
+    int? maxFramerate,
+    required String trackLabel,
+    required String targetLabel,
+  }) async {
     final sender = track.sender;
     if (sender == null) {
-      log('voice').fine('カメラの sender が未確立のため、エンコーディング反映を保留します');
+      log('voice').fine('$trackLabelの sender が未確立のため、$targetLabelの反映を保留します');
       return false;
     }
     try {
       final params = sender.parameters;
       final encodings = params.encodings;
       if (encodings == null || encodings.isEmpty) {
-        log('voice').fine('カメラのエンコーディングが未確立のため、設定の即時反映を保留します');
+        log('voice').fine('$trackLabelのエンコーディングが未確立のため、$targetLabelの反映を保留します');
         return false;
       }
-      final maxBitrate =
-          clampDesktopCameraBitrateKbps(settings.desktopCameraBitrateKbps) *
-          1000;
-      final maxFramerate = clampDesktopCameraFps(settings.desktopCameraFps);
       final previous = [
         for (final e in encodings) (e.maxBitrate, e.maxFramerate),
       ];
       void rollback() {
         for (var i = 0; i < encodings.length; i++) {
           encodings[i].maxBitrate = previous[i].$1;
-          encodings[i].maxFramerate = previous[i].$2;
+          if (maxFramerate != null) {
+            encodings[i].maxFramerate = previous[i].$2;
+          }
         }
       }
 
@@ -184,7 +216,7 @@ class CameraEncodingApplier {
           encoding.maxBitrate = maxBitrate;
           changed = true;
         }
-        if (encoding.maxFramerate != maxFramerate) {
+        if (maxFramerate != null && encoding.maxFramerate != maxFramerate) {
           encoding.maxFramerate = maxFramerate;
           changed = true;
         }
@@ -194,116 +226,14 @@ class CameraEncodingApplier {
         final result = await sender.setParameters(params);
         if (!result) {
           rollback();
-          log('voice').warning('カメラのビットレート・フレームレートの反映が拒否されました');
+          log('voice').warning('$trackLabelの$targetLabelの反映が拒否されました');
         }
       } on Object catch (e) {
         rollback();
-        log('voice').warning('カメラのビットレート・フレームレートの反映に失敗しました', e);
+        log('voice').warning('$trackLabelの$targetLabelの反映に失敗しました', e);
       }
     } on Object catch (e) {
-      log('voice').warning('カメラのビットレート・フレームレートの反映に失敗しました', e);
-    }
-    return true;
-  }
-
-  Future<bool> _applyDesktopAudioOnce(
-    BroadcastSettings settings,
-    lk.LocalAudioTrack track,
-  ) async {
-    final sender = track.sender;
-    if (sender == null) {
-      log('voice').fine('カメラ配信音声の sender が未確立のため、ビットレート反映を保留します');
-      return false;
-    }
-    try {
-      final params = sender.parameters;
-      final encodings = params.encodings;
-      if (encodings == null || encodings.isEmpty) {
-        log('voice').fine('カメラ配信音声のエンコーディングが未確立のため、ビットレート反映を保留します');
-        return false;
-      }
-      final maxBitrate =
-          clampDesktopCameraAudioBitrateKbps(
-            settings.desktopCameraAudioBitrateKbps,
-          ) *
-          1000;
-      final previous = [for (final e in encodings) e.maxBitrate];
-      void rollback() {
-        for (var i = 0; i < encodings.length; i++) {
-          encodings[i].maxBitrate = previous[i];
-        }
-      }
-
-      var changed = false;
-      for (final encoding in encodings) {
-        if (encoding.maxBitrate != maxBitrate) {
-          encoding.maxBitrate = maxBitrate;
-          changed = true;
-        }
-      }
-      if (!changed) return true;
-      try {
-        final result = await sender.setParameters(params);
-        if (!result) {
-          rollback();
-          log('voice').warning('カメラ配信音声のビットレートの反映が拒否されました');
-        }
-      } on Object catch (e) {
-        rollback();
-        log('voice').warning('カメラ配信音声のビットレートの反映に失敗しました', e);
-      }
-    } on Object catch (e) {
-      log('voice').warning('カメラ配信音声のビットレートの反映に失敗しました', e);
-    }
-    return true;
-  }
-
-  /// `sender` / `encodings` が利用可能なら適用して true、未確立なら false を返す。
-  Future<bool> _applyEncodingOnce(
-    BroadcastSettings settings,
-    lk.LocalVideoTrack track,
-  ) async {
-    final sender = track.sender;
-    if (sender == null) {
-      log('voice').fine('カメラの sender が未確立のため、エンコーディング反映を保留します');
-      return false;
-    }
-    try {
-      final params = sender.parameters;
-      final encodings = params.encodings;
-      if (encodings == null || encodings.isEmpty) {
-        log('voice').fine('カメラのエンコーディングが未確立のため、設定の即時反映を保留します');
-        return false;
-      }
-      final quality = settings.cameraQualityFor(_networkType);
-      final maxBitrate = clampCameraBitrateKbps(quality.bitrateKbps) * 1000;
-      final previous = [for (final e in encodings) e.maxBitrate];
-      void rollback() {
-        for (var i = 0; i < encodings.length; i++) {
-          encodings[i].maxBitrate = previous[i];
-        }
-      }
-
-      var changed = false;
-      for (final encoding in encodings) {
-        if (encoding.maxBitrate != maxBitrate) {
-          encoding.maxBitrate = maxBitrate;
-          changed = true;
-        }
-      }
-      if (!changed) return true;
-      try {
-        final result = await sender.setParameters(params);
-        if (!result) {
-          rollback();
-          log('voice').warning('カメラのビットレートの反映が拒否されました');
-        }
-      } on Object catch (e) {
-        rollback();
-        log('voice').warning('カメラのビットレートの反映に失敗しました', e);
-      }
-    } on Object catch (e) {
-      log('voice').warning('カメラのビットレートの反映に失敗しました', e);
+      log('voice').warning('$trackLabelの$targetLabelの反映に失敗しました', e);
     }
     return true;
   }

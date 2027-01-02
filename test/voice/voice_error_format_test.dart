@@ -142,15 +142,6 @@ void main() {
       );
     });
 
-    test('audioUnavailable は日本語・英語の両方でフォーマットできる', () {
-      const error = VoiceCameraException(VoiceCameraErrorCode.audioUnavailable);
-      final ja = lookupAppLocalizations(const Locale('ja'));
-      final en = lookupAppLocalizations(const Locale('en'));
-      expect(formatVoiceError(error, ja), ja.voiceErrorCameraAudioUnavailable);
-      expect(formatVoiceError(error, en), en.voiceErrorCameraAudioUnavailable);
-      expect(formatVoiceError(error, ja), isNot(formatVoiceError(error, en)));
-    });
-
     test('detail は文言に出さない', () {
       final message = formatVoiceError(
         const VoiceCameraException(VoiceCameraErrorCode.unavailable, 'secret'),

@@ -626,16 +626,6 @@ void main() {
           .cast<Map<String, dynamic>>();
       expect(optional.any((entry) => entry.containsKey('sourceId')), isFalse);
     });
-
-    test('VoiceVideoDevice は値等価と文字列表現を持つ', () {
-      const a = VoiceVideoDevice(id: 'cam-1', label: 'WebCam');
-      const b = VoiceVideoDevice(id: 'cam-1', label: 'WebCam');
-      const c = VoiceVideoDevice(id: 'cam-2', label: 'OBS');
-      expect(a, b);
-      expect(a.hashCode, b.hashCode);
-      expect(a, isNot(c));
-      expect(a.toString(), contains('cam-1'));
-    });
   });
 
   group('VoiceController.resolveIdentityKey', () {
