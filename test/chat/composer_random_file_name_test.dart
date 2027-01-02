@@ -897,6 +897,8 @@ void main() {
         .single;
     final itemData = itemNode.getSemanticsData();
     expect(itemData.hasAction(SemanticsAction.tap), isTrue);
+    expect(itemData.role, SemanticsRole.menuItem);
+    expect(itemData.flagsCollection.isButton, isTrue);
     expect(itemData.flagsCollection.isToggled, Tristate.isFalse);
     itemNode.owner!.performAction(itemNode.id, SemanticsAction.tap);
     await tester.pumpAndSettle();
@@ -984,6 +986,68 @@ void main() {
       findsOneWidget,
     );
     await dismissMenu(tester);
+  });
+
+  testWidgets('メニューを開いた後にグローバル設定が all へ変わっても最新モードで上書きを計算する', (tester) async {
+    final container = createContainer(
+      settings: const GeneralSettings(autoResizeUploadImages: false),
+    );
+    await tester.pumpWidget(buildApp(container));
+    await attachFiles(tester, [
+      (name: 'photo.jpg', bytes: fixtureBytes('sample_exif_gps_orient6.jpg')),
+    ]);
+    await openDetailed(tester);
+    await openAttachmentMenu(tester, 0);
+
+    await container
+        .read(generalSettingsProvider.notifier)
+        .change(
+          (_) => const GeneralSettings(
+            autoResizeUploadImages: false,
+            randomFileNameMode: RandomFileNameMode.all,
+          ),
+        );
+    await tester.pumpAndSettle();
+
+    final toggle = find.byKey(
+      const Key('detailedComposer.pendingAttachment.menu.randomName.0'),
+    );
+    expect(randomNameMenuValue(tester, 0), isFalse);
+
+    // 1 回目 ON: 最新モード all の既定値 true と一致するため上書きは null。
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(
+      container
+          .read(composerUiProvider(roomKey))
+          .pending
+          .single
+          .randomizeFileNameOverride,
+      isNull,
+    );
+    expect(randomNameMenuValue(tester, 0), isTrue);
+
+    // 2 回目 OFF: 明示的な false 上書きになり、表示も OFF のまま。
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(
+      container
+          .read(composerUiProvider(roomKey))
+          .pending
+          .single
+          .randomizeFileNameOverride,
+      isFalse,
+    );
+    expect(randomNameMenuValue(tester, 0), isFalse);
+    await dismissMenu(tester);
+
+    final sentFiles = mockSendFileEvents();
+    await sendAndWait(
+      tester,
+      () => sentFiles.length == 1,
+      sendButton: find.byKey(const Key('detailedComposer.send')),
+    );
+    expect(sentFiles.single.name, 'photo.jpg');
   });
 
   testWidgets('メニューを開いたままランダム名を ON にした直後に切り抜きでき、適用後も上書きが維持される', (tester) async {

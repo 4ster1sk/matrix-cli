@@ -23,7 +23,7 @@ class DetailedComposerToolbar extends StatelessWidget {
   final VoidCallback onPickEmoji;
   final VoidCallback onInsertMention;
   final bool previewVisible;
-  final ValueChanged<bool> onTogglePreview;
+  final bool Function(bool visible) onTogglePreview;
 
   /// メニューを閉じたときに呼ばれる。
   final VoidCallback? onMenuClosed;

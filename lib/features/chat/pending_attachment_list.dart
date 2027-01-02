@@ -71,7 +71,9 @@ class PendingAttachmentList extends StatelessWidget {
   final RandomFileNameMode randomFileNameMode;
 
   /// 添付ごとのランダム名トグルが押されたときに呼ばれる。null なら表示しない。
-  final void Function(PendingFile file, bool randomize)? onToggleRandomFileName;
+  ///
+  /// 変更を受理した場合は `true`、拒否した場合は `false` を返す。
+  final bool Function(PendingFile file, bool randomize)? onToggleRandomFileName;
 
   @override
   Widget build(BuildContext context) {
@@ -228,8 +230,8 @@ class PendingAttachmentList extends StatelessWidget {
                       value: randomizeActive,
                       enabled: enabled,
                       onChanged: (randomize) {
-                        if (!enabled) return;
-                        onToggleRandomFileName(file, randomize);
+                        if (!enabled) return false;
+                        return onToggleRandomFileName(file, randomize);
                       },
                     ),
                   if (showCrop)

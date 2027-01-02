@@ -212,6 +212,11 @@ class _SardryPopupMenuActionItemState<T>
   }
 }
 
+/// トグル項目の値変更コールバック。
+///
+/// 変更を受理した場合は `true`、拒否した場合は `false` を返す。
+typedef SardryPopupMenuToggleChanged = bool Function(bool value);
+
 /// 左アイコン ＋ ラベル ＋ 右トグルの項目。
 ///
 /// [PopupMenuEntry] を直接継承し、タップしてもメニューを閉じずに切り替える。
@@ -229,7 +234,7 @@ class SardryPopupMenuToggleItem<T> extends PopupMenuEntry<T> {
   final IconData icon;
   final String label;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final SardryPopupMenuToggleChanged onChanged;
   final bool enabled;
 
   @override
@@ -258,8 +263,9 @@ class _SardryPopupMenuToggleItemState<T>
   void _handleTap() {
     if (!widget.enabled) return;
     final next = !_value;
+    final accepted = widget.onChanged(next);
+    if (!accepted || !mounted) return;
     setState(() => _value = next);
-    widget.onChanged(next);
   }
 
   @override
@@ -275,6 +281,8 @@ class _SardryPopupMenuToggleItemState<T>
         : baseLabelColor.withValues(alpha: 0.38);
 
     return Semantics(
+      role: SemanticsRole.menuItem,
+      button: true,
       label: widget.label,
       toggled: _value,
       enabled: widget.enabled,

@@ -510,6 +510,7 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                         previewVisible:
                             chatSettings.showDetailedComposerPreview,
                         onTogglePreview: (visible) {
+                          if (!mounted) return false;
                           unawaited(
                             ref
                                 .read(chatSettingsProvider.notifier)
@@ -519,6 +520,7 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                                   ),
                                 ),
                           );
+                          return true;
                         },
                         onMenuClosed: _focus.requestFocus,
                       ),
@@ -532,23 +534,27 @@ class _DetailedComposerViewState extends ConsumerState<DetailedComposerView> {
                       files: ui.pending,
                       enabled: canEdit,
                       randomFileNameMode: randomFileNameMode,
-                      onToggleRandomFileName: (file, _) {
-                        if (!mounted) return;
+                      onToggleRandomFileName: (file, randomize) {
+                        if (!mounted) return false;
                         final latest = ref.read(composerUiProvider(_key));
-                        if (latest.sending) return;
+                        if (latest.sending) return false;
                         final index = latest.pending.indexWhere(
                           (candidate) => identical(candidate.id, file.id),
                         );
-                        if (index < 0) return;
+                        if (index < 0) return false;
                         final current = latest.pending[index];
-                        _ui.setPendingRandomizeFileNameOverride(
+                        final mode =
+                            (ref.read(generalSettingsProvider).value ??
+                                    const GeneralSettings())
+                                .randomFileNameMode;
+                        final globalDefault = shouldRandomizeFileNameByMode(
+                          mode: mode,
+                          name: current.name,
+                          bytes: current.bytes,
+                        );
+                        return _ui.setPendingRandomizeFileNameOverride(
                           current,
-                          toggledRandomizeFileNameOverride(
-                            mode: randomFileNameMode,
-                            name: current.name,
-                            bytes: current.bytes,
-                            currentOverride: current.randomizeFileNameOverride,
-                          ),
+                          randomize == globalDefault ? null : randomize,
                         );
                       },
                       onRemove: _ui.removePending,

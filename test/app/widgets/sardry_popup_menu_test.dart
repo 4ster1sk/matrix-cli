@@ -202,7 +202,7 @@ void main() {
           icon: Icons.shuffle,
           label: 'ランダムなファイル名で送信',
           value: false,
-          onChanged: (_) {},
+          onChanged: (_) => true,
         ),
         SardryPopupMenuActionItem<Object?>(
           key: const Key('action'),
@@ -281,14 +281,14 @@ void main() {
           icon: Icons.forum_outlined,
           label: 'スレッドの返信をタイムラインに表示',
           value: true,
-          onChanged: (_) {},
+          onChanged: (_) => true,
         ),
         SardryPopupMenuToggleItem<Object?>(
           key: const Key('randomName'),
           icon: Icons.shuffle,
           label: 'ランダムなファイル名で送信',
           value: false,
-          onChanged: (_) {},
+          onChanged: (_) => true,
         ),
       ],
     );
@@ -319,6 +319,7 @@ void main() {
           onChanged: (next) {
             value = next;
             changes.add(next);
+            return true;
           },
         ),
         SardryPopupMenuActionItem<Object?>(
@@ -393,7 +394,10 @@ void main() {
           icon: Icons.visibility_outlined,
           label: '表示設定',
           value: false,
-          onChanged: changes.add,
+          onChanged: (next) {
+            changes.add(next);
+            return true;
+          },
         ),
       ],
     );
@@ -401,6 +405,8 @@ void main() {
     final node = find.semantics.byLabel('表示設定').evaluate().single;
     final data = node.getSemanticsData();
     expect(data.hasAction(SemanticsAction.tap), isTrue);
+    expect(data.role, SemanticsRole.menuItem);
+    expect(data.flagsCollection.isButton, isTrue);
     expect(data.flagsCollection.isToggled, Tristate.isFalse);
     node.owner!.performAction(node.id, SemanticsAction.tap);
     await tester.pumpAndSettle();
@@ -412,6 +418,53 @@ void main() {
       toggledNode.getSemanticsData().flagsCollection.isToggled,
       Tristate.isTrue,
     );
+    handle.dispose();
+  });
+
+  testWidgets('トグルの onChanged が false を返すと表示・スイッチ・Semantics が反転しない', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final changes = <bool>[];
+    await pumpMenu(
+      tester,
+      palette: AppBuiltinThemes.purple.light,
+      items: () => [
+        SardryPopupMenuToggleItem<Object?>(
+          key: const Key('toggle'),
+          icon: Icons.shuffle,
+          label: '拒否トグル',
+          value: false,
+          onChanged: (next) {
+            changes.add(next);
+            return false;
+          },
+        ),
+      ],
+    );
+
+    final toggle = find.byKey(const Key('toggle'));
+    final initialNode = find.semantics.byLabel('拒否トグル').evaluate().single;
+    expect(
+      initialNode.getSemanticsData().flagsCollection.isToggled,
+      Tristate.isFalse,
+    );
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(changes, [true]);
+    expect(
+      tester
+          .widget<SardryMenuToggleSwitch>(switchOf(const Key('toggle')))
+          .value,
+      isFalse,
+    );
+    final align = tester.widget<AnimatedAlign>(
+      find.descendant(of: toggle, matching: find.byType(AnimatedAlign)),
+    );
+    expect(align.alignment, Alignment.centerLeft);
+    final node = find.semantics.byLabel('拒否トグル').evaluate().single;
+    expect(node.getSemanticsData().flagsCollection.isToggled, Tristate.isFalse);
     handle.dispose();
   });
 
@@ -430,7 +483,10 @@ void main() {
           label: '無効トグル',
           value: false,
           enabled: false,
-          onChanged: changes.add,
+          onChanged: (next) {
+            changes.add(next);
+            return true;
+          },
         ),
         SardryPopupMenuActionItem<Object?>(
           key: const Key('action'),
@@ -490,14 +546,14 @@ void main() {
             icon: Icons.shuffle,
             label: 'OFF',
             value: false,
-            onChanged: (_) {},
+            onChanged: (_) => true,
           ),
           SardryPopupMenuToggleItem<Object?>(
             key: const Key('on'),
             icon: Icons.visibility_outlined,
             label: 'ON',
             value: true,
-            onChanged: (_) {},
+            onChanged: (_) => true,
           ),
         ],
       );
@@ -543,14 +599,14 @@ void main() {
           icon: Icons.shuffle,
           label: 'OFF',
           value: false,
-          onChanged: (_) {},
+          onChanged: (_) => true,
         ),
         SardryPopupMenuToggleItem<Object?>(
           key: const Key('on'),
           icon: Icons.shuffle,
           label: 'ON',
           value: true,
-          onChanged: (_) {},
+          onChanged: (_) => true,
         ),
         SardryPopupMenuToggleItem<Object?>(
           key: const Key('disabled'),
@@ -558,7 +614,7 @@ void main() {
           label: '無効',
           value: false,
           enabled: false,
-          onChanged: (_) {},
+          onChanged: (_) => true,
         ),
       ],
     );
@@ -589,12 +645,15 @@ void main() {
           body: StatefulBuilder(
             builder: (context, setStateFn) {
               setState = setStateFn;
-              return SardryPopupMenuToggleItem<Object?>(
-                key: const Key('toggle'),
-                icon: Icons.shuffle,
-                label: '追従トグル',
-                value: value,
-                onChanged: (_) {},
+              return Semantics(
+                role: SemanticsRole.menu,
+                child: SardryPopupMenuToggleItem<Object?>(
+                  key: const Key('toggle'),
+                  icon: Icons.shuffle,
+                  label: '追従トグル',
+                  value: value,
+                  onChanged: (_) => true,
+                ),
               );
             },
           ),
@@ -665,7 +724,7 @@ void main() {
           label: '無効トグル',
           value: false,
           enabled: false,
-          onChanged: (_) {},
+          onChanged: (_) => true,
         ),
       ],
     );

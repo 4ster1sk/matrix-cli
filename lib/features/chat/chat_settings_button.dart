@@ -50,7 +50,7 @@ class ChatSettingsButton extends ConsumerWidget {
             label: l10n.chatThreadRepliesShowInTimeline,
             value: settings.showThreadRepliesInTimeline,
             onChanged: (next) {
-              if (!context.mounted) return;
+              if (!context.mounted) return false;
               unawaited(
                 ref
                     .read(chatSettingsProvider.notifier)
@@ -58,6 +58,7 @@ class ChatSettingsButton extends ConsumerWidget {
                       (cur) => cur.copyWith(showThreadRepliesInTimeline: next),
                     ),
               );
+              return true;
             },
           ),
         if (showDisplaySettings && canLeave)
