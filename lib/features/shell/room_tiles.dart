@@ -256,33 +256,9 @@ class VoiceRoomTile extends ConsumerWidget {
     ];
 
     if (!active) return header;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 3),
-      padding: const EdgeInsets.only(bottom: 4),
-      decoration: BoxDecoration(
-        color: inThis
-            ? colors.accentSurface.withValues(alpha: 0.35)
-            : selected
-            ? colors.accentSurface.withValues(alpha: 0.2)
-            : colors.cardRaised,
-        borderRadius: MvRadius.brLg,
-        border: Border.all(
-          color: inThis
-              ? colors.accent
-              : selected
-              ? colors.accent.withValues(alpha: 0.6)
-              : colors.border,
-          width: inThis
-              ? 1.5
-              : selected
-              ? 1.2
-              : 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [header, ...list],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [header, ...list],
     );
   }
 }
