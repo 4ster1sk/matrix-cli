@@ -10,7 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
 import 'package:sardry/app/responsive.dart';
 import 'package:sardry/app/theme.dart';
-import 'package:sardry/app/widgets/mv_popup_menu.dart';
+import 'package:sardry/app/widgets/sardry_popup_menu.dart';
 import 'package:sardry/features/chat/chat_header.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
 import 'package:sardry/features/chat/chat_settings_button.dart';
@@ -266,9 +266,9 @@ void main() {
 
     await tester.tap(find.byType(ChatSettingsButton));
     await tester.pumpAndSettle();
-    final toggleItem = find.byType(MvPopupMenuToggleItem<String>);
+    final toggleItem = find.byType(SardryPopupMenuToggleItem<String>);
     expect(toggleItem, findsOneWidget);
-    expect(find.byType(MvMenuToggleSwitch), findsOneWidget);
+    expect(find.byType(SardryMenuToggleSwitch), findsOneWidget);
     expect(
       find.descendant(
         of: toggleItem,
@@ -282,14 +282,15 @@ void main() {
 
     final repliesMenuFinder = find.ancestor(
       of: find.text(l10n.chatThreadRepliesShowInTimeline),
-      matching: find.byType(MvPopupMenuToggleItem<String>),
+      matching: find.byType(SardryPopupMenuToggleItem<String>),
     );
-    MvMenuToggleSwitch toggleSwitch() => tester.widget<MvMenuToggleSwitch>(
-      find.descendant(
-        of: repliesMenuFinder,
-        matching: find.byType(MvMenuToggleSwitch),
-      ),
-    );
+    SardryMenuToggleSwitch toggleSwitch() =>
+        tester.widget<SardryMenuToggleSwitch>(
+          find.descendant(
+            of: repliesMenuFinder,
+            matching: find.byType(SardryMenuToggleSwitch),
+          ),
+        );
     expect(toggleSwitch().value, isTrue);
 
     await tester.tap(repliesMenuFinder);
@@ -315,7 +316,7 @@ void main() {
     await tester.tapAt(const Offset(2, 2));
     await tester.pumpAndSettle();
     expect(find.text(l10n.chatThreadRepliesShowInTimeline), findsNothing);
-    expect(find.byType(MvPopupMenuToggleItem<String>), findsNothing);
+    expect(find.byType(SardryPopupMenuToggleItem<String>), findsNothing);
   });
 
   group('ルームから退出', () {

@@ -8,7 +8,7 @@ import 'package:matrix/matrix.dart';
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
-import '../../app/widgets/mv_popup_menu.dart';
+import '../../app/widgets/sardry_popup_menu.dart';
 import '../spaces/room_leave_action.dart';
 import 'chat_settings.dart';
 
@@ -36,7 +36,7 @@ class ChatSettingsButton extends ConsumerWidget {
     return PopupMenuButton<String>(
       tooltip: l10n.roomSettings,
       offset: const Offset(0, 40),
-      constraints: MvPopupMenu.constraints,
+      constraints: SardryPopupMenu.constraints,
       onSelected: (value) {
         if (value == 'leave') {
           if (!context.mounted) return;
@@ -45,7 +45,7 @@ class ChatSettingsButton extends ConsumerWidget {
       },
       itemBuilder: (context) => [
         if (showDisplaySettings)
-          MvPopupMenuToggleItem<String>(
+          SardryPopupMenuToggleItem<String>(
             icon: Icons.forum_outlined,
             label: l10n.chatThreadRepliesShowInTimeline,
             value: settings.showThreadRepliesInTimeline,
@@ -61,9 +61,9 @@ class ChatSettingsButton extends ConsumerWidget {
             },
           ),
         if (showDisplaySettings && canLeave)
-          const PopupMenuDivider(height: MvPopupMenu.dividerHeight),
+          const PopupMenuDivider(height: SardryPopupMenu.dividerHeight),
         if (canLeave)
-          MvPopupMenuActionItem<String>(
+          SardryPopupMenuActionItem<String>(
             value: 'leave',
             icon: Icons.logout,
             label: l10n.roomLeave,

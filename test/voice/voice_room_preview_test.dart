@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/navigation.dart';
-import 'package:sardry/app/widgets/mv_popup_menu.dart';
+import 'package:sardry/app/widgets/sardry_popup_menu.dart';
 import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/chat_settings_button.dart';
 import 'package:sardry/features/shell/room_sidebar.dart';
@@ -641,8 +641,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(l10n.roomLeave), findsOneWidget);
       expect(find.byIcon(Icons.logout), findsOneWidget);
-      expect(find.byType(MvPopupMenuToggleItem<String>), findsNothing);
-      expect(find.byType(MvMenuToggleSwitch), findsNothing);
+      expect(find.byType(SardryPopupMenuToggleItem<String>), findsNothing);
+      expect(find.byType(SardryMenuToggleSwitch), findsNothing);
       expect(find.text(l10n.chatThreadRepliesShowInTimeline), findsNothing);
     });
 

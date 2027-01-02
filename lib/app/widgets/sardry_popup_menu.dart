@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../theme.dart';
 
 /// ポップアップメニュー項目の共通レイアウト定数。
-abstract final class MvPopupMenu {
+abstract final class SardryPopupMenu {
   /// 1 行の最小高さ。
   static const double itemHeight = 42.0;
 
@@ -33,8 +33,8 @@ abstract final class MvPopupMenu {
 }
 
 /// メニュー内に置く 36 × 20 px のコンパクトトグル。
-class MvMenuToggleSwitch extends StatelessWidget {
-  const MvMenuToggleSwitch({
+class SardryMenuToggleSwitch extends StatelessWidget {
+  const SardryMenuToggleSwitch({
     super.key,
     required this.value,
     this.enabled = true,
@@ -104,8 +104,8 @@ class MvMenuToggleSwitch extends StatelessWidget {
 /// 左アイコン ＋ ラベルの通常アクション / 危険アクション項目。
 ///
 /// タップするとメニューを閉じ、[PopupMenuItem.value] を返す。
-class MvPopupMenuActionItem<T> extends PopupMenuItem<T> {
-  MvPopupMenuActionItem({
+class SardryPopupMenuActionItem<T> extends PopupMenuItem<T> {
+  SardryPopupMenuActionItem({
     super.key,
     required super.value,
     required this.icon,
@@ -115,9 +115,9 @@ class MvPopupMenuActionItem<T> extends PopupMenuItem<T> {
     super.enabled = true,
     super.onTap,
   }) : super(
-         height: MvPopupMenu.itemHeight,
+         height: SardryPopupMenu.itemHeight,
          padding: const EdgeInsets.symmetric(
-           horizontal: MvPopupMenu.horizontalPadding,
+           horizontal: SardryPopupMenu.horizontalPadding,
          ),
          child: Builder(
            builder: (context) {
@@ -169,12 +169,12 @@ class MvPopupMenuActionItem<T> extends PopupMenuItem<T> {
   final bool danger;
 
   @override
-  PopupMenuItemState<T, MvPopupMenuActionItem<T>> createState() =>
-      _MvPopupMenuActionItemState<T>();
+  PopupMenuItemState<T, SardryPopupMenuActionItem<T>> createState() =>
+      _SardryPopupMenuActionItemState<T>();
 }
 
-class _MvPopupMenuActionItemState<T>
-    extends PopupMenuItemState<T, MvPopupMenuActionItem<T>> {
+class _SardryPopupMenuActionItemState<T>
+    extends PopupMenuItemState<T, SardryPopupMenuActionItem<T>> {
   @override
   Widget build(BuildContext context) {
     final colors = context.appColors;
@@ -186,7 +186,7 @@ class _MvPopupMenuActionItemState<T>
         button: true,
         child: Padding(
           padding: const EdgeInsets.symmetric(
-            horizontal: MvPopupMenu.hoverInset,
+            horizontal: SardryPopupMenu.hoverInset,
           ),
           child: InkWell(
             onTap: enabled ? handleTap : null,
@@ -197,7 +197,7 @@ class _MvPopupMenuActionItemState<T>
               constraints: BoxConstraints(minHeight: widget.height),
               child: Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: MvPopupMenu.itemInnerHorizontalPadding,
+                  horizontal: SardryPopupMenu.itemInnerHorizontalPadding,
                 ),
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -215,15 +215,15 @@ class _MvPopupMenuActionItemState<T>
 /// 左アイコン ＋ ラベル ＋ 右トグルの項目。
 ///
 /// [PopupMenuEntry] を直接継承し、タップしてもメニューを閉じずに切り替える。
-class MvPopupMenuToggleItem<T> extends PopupMenuEntry<T> {
-  const MvPopupMenuToggleItem({
+class SardryPopupMenuToggleItem<T> extends PopupMenuEntry<T> {
+  const SardryPopupMenuToggleItem({
     super.key,
     required this.icon,
     required this.label,
     required this.value,
     required this.onChanged,
     this.enabled = true,
-    this.height = MvPopupMenu.itemHeight,
+    this.height = SardryPopupMenu.itemHeight,
   });
 
   final IconData icon;
@@ -239,15 +239,16 @@ class MvPopupMenuToggleItem<T> extends PopupMenuEntry<T> {
   bool represents(T? value) => false;
 
   @override
-  State<MvPopupMenuToggleItem<T>> createState() =>
-      _MvPopupMenuToggleItemState<T>();
+  State<SardryPopupMenuToggleItem<T>> createState() =>
+      _SardryPopupMenuToggleItemState<T>();
 }
 
-class _MvPopupMenuToggleItemState<T> extends State<MvPopupMenuToggleItem<T>> {
+class _SardryPopupMenuToggleItemState<T>
+    extends State<SardryPopupMenuToggleItem<T>> {
   late bool _value = widget.value;
 
   @override
-  void didUpdateWidget(covariant MvPopupMenuToggleItem<T> oldWidget) {
+  void didUpdateWidget(covariant SardryPopupMenuToggleItem<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.value != _value) {
       _value = widget.value;
@@ -280,7 +281,9 @@ class _MvPopupMenuToggleItemState<T> extends State<MvPopupMenuToggleItem<T>> {
       onTap: widget.enabled ? _handleTap : null,
       excludeSemantics: true,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: MvPopupMenu.hoverInset),
+        padding: const EdgeInsets.symmetric(
+          horizontal: SardryPopupMenu.hoverInset,
+        ),
         child: InkWell(
           onTap: widget.enabled ? _handleTap : null,
           canRequestFocus: widget.enabled,
@@ -290,7 +293,7 @@ class _MvPopupMenuToggleItemState<T> extends State<MvPopupMenuToggleItem<T>> {
             constraints: BoxConstraints(minHeight: widget.height),
             child: Padding(
               padding: const EdgeInsets.symmetric(
-                horizontal: MvPopupMenu.itemInnerHorizontalPadding,
+                horizontal: SardryPopupMenu.itemInnerHorizontalPadding,
               ),
               child: Row(
                 children: [
@@ -314,7 +317,10 @@ class _MvPopupMenuToggleItemState<T> extends State<MvPopupMenuToggleItem<T>> {
                     ),
                   ),
                   const SizedBox(width: 16),
-                  MvMenuToggleSwitch(value: _value, enabled: widget.enabled),
+                  SardryMenuToggleSwitch(
+                    value: _value,
+                    enabled: widget.enabled,
+                  ),
                 ],
               ),
             ),

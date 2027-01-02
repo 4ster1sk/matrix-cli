@@ -3,7 +3,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/l10n.dart';
-import '../../app/widgets/mv_popup_menu.dart';
+import '../../app/widgets/sardry_popup_menu.dart';
 
 /// 添付・絵文字・メンション挿入と表示切り替えのツールバー。
 class DetailedComposerToolbar extends StatelessWidget {
@@ -55,10 +55,10 @@ class DetailedComposerToolbar extends StatelessWidget {
             key: const Key('detailedComposer.moreActions'),
             tooltip: l10n.chatDetailedComposerMoreActions,
             icon: const Icon(Icons.more_horiz, size: 20),
-            constraints: MvPopupMenu.constraints,
+            constraints: SardryPopupMenu.constraints,
             onCanceled: onMenuClosed,
             itemBuilder: (context) => [
-              MvPopupMenuToggleItem<Object?>(
+              SardryPopupMenuToggleItem<Object?>(
                 key: const Key('detailedComposer.previewToggle'),
                 icon: Icons.visibility_outlined,
                 label: l10n.chatDetailedComposerPreviewToggle,

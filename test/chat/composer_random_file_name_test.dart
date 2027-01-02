@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
-import 'package:sardry/app/widgets/mv_popup_menu.dart';
+import 'package:sardry/app/widgets/sardry_popup_menu.dart';
 import 'package:sardry/features/chat/attachment_preprocessor.dart';
 import 'package:sardry/features/chat/composer_ui_state.dart';
 import 'package:sardry/features/chat/emoji_packs.dart';
@@ -211,10 +211,10 @@ void main() {
     }
   }
 
-  MvPopupMenuToggleItem<dynamic> randomNameMenuItem(
+  SardryPopupMenuToggleItem<dynamic> randomNameMenuItem(
     WidgetTester tester,
     int index,
-  ) => tester.widget<MvPopupMenuToggleItem<dynamic>>(
+  ) => tester.widget<SardryPopupMenuToggleItem<dynamic>>(
     find.byKey(
       Key('detailedComposer.pendingAttachment.menu.randomName.$index'),
     ),
@@ -225,10 +225,10 @@ void main() {
       Key('detailedComposer.pendingAttachment.menu.randomName.$index'),
     );
     return tester
-        .widget<MvMenuToggleSwitch>(
+        .widget<SardryMenuToggleSwitch>(
           find.descendant(
             of: itemFinder,
-            matching: find.byType(MvMenuToggleSwitch),
+            matching: find.byType(SardryMenuToggleSwitch),
           ),
         )
         .value;

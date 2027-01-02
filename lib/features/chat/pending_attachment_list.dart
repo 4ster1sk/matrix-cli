@@ -7,7 +7,7 @@ import 'package:sardry_image_tools/sardry_image_tools.dart'
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
-import '../../app/widgets/mv_popup_menu.dart';
+import '../../app/widgets/sardry_popup_menu.dart';
 import '../settings/general_settings.dart';
 import 'pending_attachment_strip.dart';
 import 'pending_file.dart';
@@ -200,7 +200,7 @@ class PendingAttachmentList extends StatelessWidget {
                 enabled: enabled,
                 tooltip: l10n.chatPendingAttachmentMoreActions,
                 padding: EdgeInsets.zero,
-                constraints: MvPopupMenu.constraints,
+                constraints: SardryPopupMenu.constraints,
                 icon: Icon(
                   Icons.more_horiz,
                   size: 18,
@@ -219,7 +219,7 @@ class PendingAttachmentList extends StatelessWidget {
                 },
                 itemBuilder: (context) => [
                   if (onToggleRandomFileName != null)
-                    MvPopupMenuToggleItem<_PendingAttachmentMenuAction>(
+                    SardryPopupMenuToggleItem<_PendingAttachmentMenuAction>(
                       key: Key(
                         'detailedComposer.pendingAttachment.menu.randomName.$index',
                       ),
@@ -233,7 +233,7 @@ class PendingAttachmentList extends StatelessWidget {
                       },
                     ),
                   if (showCrop)
-                    MvPopupMenuActionItem<_PendingAttachmentMenuAction>(
+                    SardryPopupMenuActionItem<_PendingAttachmentMenuAction>(
                       key: Key(
                         'detailedComposer.pendingAttachment.menu.crop.$index',
                       ),
@@ -246,8 +246,10 @@ class PendingAttachmentList extends StatelessWidget {
                       enabled: enabled,
                     ),
                   if (onToggleRandomFileName != null || showCrop)
-                    const PopupMenuDivider(height: MvPopupMenu.dividerHeight),
-                  MvPopupMenuActionItem<_PendingAttachmentMenuAction>(
+                    const PopupMenuDivider(
+                      height: SardryPopupMenu.dividerHeight,
+                    ),
+                  SardryPopupMenuActionItem<_PendingAttachmentMenuAction>(
                     key: Key(
                       'detailedComposer.pendingAttachment.menu.remove.$index',
                     ),

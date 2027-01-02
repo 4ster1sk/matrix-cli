@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:matrix/matrix.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/app/theme.dart';
-import 'package:sardry/app/widgets/mv_popup_menu.dart';
+import 'package:sardry/app/widgets/sardry_popup_menu.dart';
 import 'package:sardry/core/client_manager.dart';
 import 'package:sardry/features/chat/chat_settings.dart';
 import 'package:sardry/features/chat/composer.dart';
@@ -973,14 +973,15 @@ void main() {
     final previewToggle = find.byKey(
       const Key('detailedComposer.previewToggle'),
     );
-    MvMenuToggleSwitch previewSwitch() => tester.widget<MvMenuToggleSwitch>(
-      find.descendant(
-        of: previewToggle,
-        matching: find.byType(MvMenuToggleSwitch),
-      ),
-    );
+    SardryMenuToggleSwitch previewSwitch() =>
+        tester.widget<SardryMenuToggleSwitch>(
+          find.descendant(
+            of: previewToggle,
+            matching: find.byType(SardryMenuToggleSwitch),
+          ),
+        );
     expect(
-      tester.widget<MvPopupMenuToggleItem<Object?>>(previewToggle).icon,
+      tester.widget<SardryPopupMenuToggleItem<Object?>>(previewToggle).icon,
       Icons.visibility_outlined,
     );
     expect(previewSwitch().value, isTrue);

@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sardry/app/theme.dart';
-import 'package:sardry/app/widgets/mv_popup_menu.dart';
+import 'package:sardry/app/widgets/sardry_popup_menu.dart';
 
 class _MenuHarness extends StatelessWidget {
   const _MenuHarness({
@@ -30,7 +30,7 @@ class _MenuHarness extends StatelessWidget {
             key: const Key('menuButton'),
             tooltip: 'menu',
             icon: const Icon(Icons.more_horiz),
-            constraints: MvPopupMenu.constraints,
+            constraints: SardryPopupMenu.constraints,
             onSelected: onSelected,
             itemBuilder: (context) => items(),
           ),
@@ -56,7 +56,7 @@ void main() {
 
   Finder switchOf(Key itemKey) => find.descendant(
     of: find.byKey(itemKey),
-    matching: find.byType(MvMenuToggleSwitch),
+    matching: find.byType(SardryMenuToggleSwitch),
   );
 
   Finder thumbOf(Key itemKey) => find.descendant(
@@ -77,15 +77,15 @@ void main() {
       tester,
       palette: palette,
       items: () => [
-        MvPopupMenuActionItem<Object?>(
+        SardryPopupMenuActionItem<Object?>(
           key: const Key('crop'),
           value: 'crop',
           icon: Icons.crop,
           label: '切り抜き',
           active: true,
         ),
-        const PopupMenuDivider(height: MvPopupMenu.dividerHeight),
-        MvPopupMenuActionItem<Object?>(
+        const PopupMenuDivider(height: SardryPopupMenu.dividerHeight),
+        SardryPopupMenuActionItem<Object?>(
           key: const Key('remove'),
           value: 'remove',
           icon: Icons.delete_outline,
@@ -98,14 +98,14 @@ void main() {
 
     final cropRect = tester.getRect(find.byKey(const Key('crop')));
     final removeRect = tester.getRect(find.byKey(const Key('remove')));
-    expect(cropRect.height, MvPopupMenu.itemHeight);
-    expect(removeRect.height, MvPopupMenu.itemHeight);
+    expect(cropRect.height, SardryPopupMenu.itemHeight);
+    expect(removeRect.height, SardryPopupMenu.itemHeight);
 
     final divider = tester.widget<PopupMenuDivider>(
       find.byType(PopupMenuDivider),
     );
     expect(divider.height, 12);
-    expect(divider.height, MvPopupMenu.dividerHeight);
+    expect(divider.height, SardryPopupMenu.dividerHeight);
 
     final cropIconRect = tester.getRect(
       find.descendant(
@@ -123,11 +123,11 @@ void main() {
     // アイコン自体の左端は 14px + (20 - 18) / 2 = 15px になる。
     expect(
       cropIconRect.left - cropRect.left,
-      MvPopupMenu.horizontalPadding + 1,
+      SardryPopupMenu.horizontalPadding + 1,
     );
     expect(
       removeIconRect.left - removeRect.left,
-      MvPopupMenu.horizontalPadding + 1,
+      SardryPopupMenu.horizontalPadding + 1,
     );
 
     final cropLabelRect = tester.getRect(
@@ -144,7 +144,7 @@ void main() {
     );
     expect(
       cropLabelRect.left - cropRect.left,
-      MvPopupMenu.horizontalPadding + 20 + 12,
+      SardryPopupMenu.horizontalPadding + 20 + 12,
     );
     expect(removeLabelRect.left, cropLabelRect.left);
 
@@ -187,8 +187,8 @@ void main() {
         matching: find.byType(InkWell),
       ),
     );
-    expect(inkRect.left - cropRect.left, MvPopupMenu.hoverInset);
-    expect(cropRect.right - inkRect.right, MvPopupMenu.hoverInset);
+    expect(inkRect.left - cropRect.left, SardryPopupMenu.hoverInset);
+    expect(cropRect.right - inkRect.right, SardryPopupMenu.hoverInset);
   });
 
   testWidgets('トグル項目は 42px 行・右端 36×20 トグル・左アイコン位置がアクションと一致する', (tester) async {
@@ -197,14 +197,14 @@ void main() {
       tester,
       palette: palette,
       items: () => [
-        MvPopupMenuToggleItem<Object?>(
+        SardryPopupMenuToggleItem<Object?>(
           key: const Key('toggle'),
           icon: Icons.shuffle,
           label: 'ランダムなファイル名で送信',
           value: false,
           onChanged: (_) {},
         ),
-        MvPopupMenuActionItem<Object?>(
+        SardryPopupMenuActionItem<Object?>(
           key: const Key('action'),
           value: 'crop',
           icon: Icons.crop,
@@ -216,8 +216,8 @@ void main() {
 
     final toggleRect = tester.getRect(find.byKey(const Key('toggle')));
     final actionRect = tester.getRect(find.byKey(const Key('action')));
-    expect(toggleRect.height, MvPopupMenu.itemHeight);
-    expect(actionRect.height, MvPopupMenu.itemHeight);
+    expect(toggleRect.height, SardryPopupMenu.itemHeight);
+    expect(actionRect.height, SardryPopupMenu.itemHeight);
 
     final toggleIconRect = tester.getRect(
       find.descendant(
@@ -233,7 +233,7 @@ void main() {
     );
     expect(
       toggleIconRect.left - toggleRect.left,
-      MvPopupMenu.horizontalPadding + 1,
+      SardryPopupMenu.horizontalPadding + 1,
     );
     expect(
       toggleIconRect.left - toggleRect.left,
@@ -256,7 +256,10 @@ void main() {
 
     final switchRect = tester.getRect(switchOf(const Key('toggle')));
     expect(switchRect.size, const Size(36, 20));
-    expect(toggleRect.right - switchRect.right, MvPopupMenu.horizontalPadding);
+    expect(
+      toggleRect.right - switchRect.right,
+      SardryPopupMenu.horizontalPadding,
+    );
 
     final inkRect = tester.getRect(
       find.descendant(
@@ -264,8 +267,8 @@ void main() {
         matching: find.byType(InkWell),
       ),
     );
-    expect(inkRect.left - toggleRect.left, MvPopupMenu.hoverInset);
-    expect(toggleRect.right - inkRect.right, MvPopupMenu.hoverInset);
+    expect(inkRect.left - toggleRect.left, SardryPopupMenu.hoverInset);
+    expect(toggleRect.right - inkRect.right, SardryPopupMenu.hoverInset);
   });
 
   testWidgets('長い日本語ラベルがメニュー幅 240..380 で不要に省略されない', (tester) async {
@@ -273,14 +276,14 @@ void main() {
       tester,
       palette: AppBuiltinThemes.purple.light,
       items: () => [
-        MvPopupMenuToggleItem<Object?>(
+        SardryPopupMenuToggleItem<Object?>(
           key: const Key('threads'),
           icon: Icons.forum_outlined,
           label: 'スレッドの返信をタイムラインに表示',
           value: true,
           onChanged: (_) {},
         ),
-        MvPopupMenuToggleItem<Object?>(
+        SardryPopupMenuToggleItem<Object?>(
           key: const Key('randomName'),
           icon: Icons.shuffle,
           label: 'ランダムなファイル名で送信',
@@ -308,7 +311,7 @@ void main() {
       palette: AppBuiltinThemes.purple.light,
       onSelected: selected.add,
       items: () => [
-        MvPopupMenuToggleItem<Object?>(
+        SardryPopupMenuToggleItem<Object?>(
           key: const Key('toggle'),
           icon: Icons.shuffle,
           label: 'トグル項目',
@@ -318,7 +321,7 @@ void main() {
             changes.add(next);
           },
         ),
-        MvPopupMenuActionItem<Object?>(
+        SardryPopupMenuActionItem<Object?>(
           key: const Key('action'),
           value: 'action',
           icon: Icons.crop,
@@ -329,7 +332,9 @@ void main() {
 
     final toggle = find.byKey(const Key('toggle'));
     expect(
-      tester.widget<MvMenuToggleSwitch>(switchOf(const Key('toggle'))).value,
+      tester
+          .widget<SardryMenuToggleSwitch>(switchOf(const Key('toggle')))
+          .value,
       isFalse,
     );
     final initialThumbCenter = tester.getCenter(thumbOf(const Key('toggle')));
@@ -338,7 +343,9 @@ void main() {
     await tester.pump();
     expect(changes, [true]);
     expect(
-      tester.widget<MvMenuToggleSwitch>(switchOf(const Key('toggle'))).value,
+      tester
+          .widget<SardryMenuToggleSwitch>(switchOf(const Key('toggle')))
+          .value,
       isTrue,
     );
     expect(find.text('トグル項目'), findsOneWidget);
@@ -359,7 +366,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(changes, [true, false]);
     expect(
-      tester.widget<MvMenuToggleSwitch>(switchOf(const Key('toggle'))).value,
+      tester
+          .widget<SardryMenuToggleSwitch>(switchOf(const Key('toggle')))
+          .value,
       isFalse,
     );
     expect(find.text('トグル項目'), findsOneWidget);
@@ -379,7 +388,7 @@ void main() {
       tester,
       palette: AppBuiltinThemes.purple.light,
       items: () => [
-        MvPopupMenuToggleItem<Object?>(
+        SardryPopupMenuToggleItem<Object?>(
           key: const Key('toggle'),
           icon: Icons.visibility_outlined,
           label: '表示設定',
@@ -415,7 +424,7 @@ void main() {
       palette: palette,
       onSelected: selected.add,
       items: () => [
-        MvPopupMenuToggleItem<Object?>(
+        SardryPopupMenuToggleItem<Object?>(
           key: const Key('toggle'),
           icon: Icons.shuffle,
           label: '無効トグル',
@@ -423,7 +432,7 @@ void main() {
           enabled: false,
           onChanged: changes.add,
         ),
-        MvPopupMenuActionItem<Object?>(
+        SardryPopupMenuActionItem<Object?>(
           key: const Key('action'),
           value: 'remove',
           icon: Icons.delete_outline,
@@ -476,14 +485,14 @@ void main() {
         tester,
         palette: palette,
         items: () => [
-          MvPopupMenuToggleItem<Object?>(
+          SardryPopupMenuToggleItem<Object?>(
             key: const Key('off'),
             icon: Icons.shuffle,
             label: 'OFF',
             value: false,
             onChanged: (_) {},
           ),
-          MvPopupMenuToggleItem<Object?>(
+          SardryPopupMenuToggleItem<Object?>(
             key: const Key('on'),
             icon: Icons.visibility_outlined,
             label: 'ON',
@@ -529,21 +538,21 @@ void main() {
       tester,
       palette: AppBuiltinThemes.purple.light,
       items: () => [
-        MvPopupMenuToggleItem<Object?>(
+        SardryPopupMenuToggleItem<Object?>(
           key: const Key('off'),
           icon: Icons.shuffle,
           label: 'OFF',
           value: false,
           onChanged: (_) {},
         ),
-        MvPopupMenuToggleItem<Object?>(
+        SardryPopupMenuToggleItem<Object?>(
           key: const Key('on'),
           icon: Icons.shuffle,
           label: 'ON',
           value: true,
           onChanged: (_) {},
         ),
-        MvPopupMenuToggleItem<Object?>(
+        SardryPopupMenuToggleItem<Object?>(
           key: const Key('disabled'),
           icon: Icons.shuffle,
           label: '無効',
@@ -569,7 +578,7 @@ void main() {
     }
   });
 
-  testWidgets('MvPopupMenuToggleItem は親からの value 変更に追従する', (tester) async {
+  testWidgets('SardryPopupMenuToggleItem は親からの value 変更に追従する', (tester) async {
     final palette = AppBuiltinThemes.purple.light;
     var value = false;
     late StateSetter setState;
@@ -580,7 +589,7 @@ void main() {
           body: StatefulBuilder(
             builder: (context, setStateFn) {
               setState = setStateFn;
-              return MvPopupMenuToggleItem<Object?>(
+              return SardryPopupMenuToggleItem<Object?>(
                 key: const Key('toggle'),
                 icon: Icons.shuffle,
                 label: '追従トグル',
@@ -596,7 +605,9 @@ void main() {
 
     final toggle = find.byKey(const Key('toggle'));
     expect(
-      tester.widget<MvMenuToggleSwitch>(switchOf(const Key('toggle'))).value,
+      tester
+          .widget<SardryMenuToggleSwitch>(switchOf(const Key('toggle')))
+          .value,
       isFalse,
     );
     expect(
@@ -607,7 +618,9 @@ void main() {
     setState(() => value = true);
     await tester.pump();
     expect(
-      tester.widget<MvMenuToggleSwitch>(switchOf(const Key('toggle'))).value,
+      tester
+          .widget<SardryMenuToggleSwitch>(switchOf(const Key('toggle')))
+          .value,
       isTrue,
     );
     final onLabel = tester.widget<Text>(
@@ -623,7 +636,9 @@ void main() {
     setState(() => value = false);
     await tester.pump();
     expect(
-      tester.widget<MvMenuToggleSwitch>(switchOf(const Key('toggle'))).value,
+      tester
+          .widget<SardryMenuToggleSwitch>(switchOf(const Key('toggle')))
+          .value,
       isFalse,
     );
     final offLabel = tester.widget<Text>(
@@ -644,7 +659,7 @@ void main() {
       tester,
       palette: palette,
       items: () => [
-        MvPopupMenuToggleItem<Object?>(
+        SardryPopupMenuToggleItem<Object?>(
           key: const Key('disabled'),
           icon: Icons.shuffle,
           label: '無効トグル',
