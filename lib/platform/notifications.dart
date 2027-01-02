@@ -105,6 +105,8 @@ class NotificationService {
   StreamSubscription<SyncUpdate>? _syncSub;
   bool _ready = false;
   int _backgroundSyncSuppressions = 0;
+  final _pendingCancelledRooms = <String>{};
+  bool _pendingCancelAll = false;
 
   /// 通知の共通ディスパッチャー（バックグラウンド同期からも利用する）。
   NotificationDispatcher get dispatcher => _dispatcher;
@@ -167,6 +169,7 @@ class NotificationService {
       _checkingLaunchDetails = false;
       _earlyResponsePayloads.clear();
     }
+    await _flushPendingCancellations();
     _sub = client.onNotification.stream.listen((e) => unawaited(_handle(e)));
     _syncSub = client.onSync.stream.listen((update) {
       unawaited(_cancelReadRooms(update));
@@ -255,13 +258,47 @@ class NotificationService {
     if (shown) await _notifiedStore.markNotified(event.eventId, room.id);
   }
 
+  Future<void> _flushPendingCancellations() async {
+    if (!_ready) {
+      // 初期化できなかった場合はストアを消さず、後でバックグラウンド側から
+      // キャンセルできるように保留分を破棄する。
+      _pendingCancelledRooms.clear();
+      _pendingCancelAll = false;
+      return;
+    }
+    final cancelAll = _pendingCancelAll;
+    _pendingCancelAll = false;
+    final roomIds = _pendingCancelledRooms.toList();
+    _pendingCancelledRooms.clear();
+    try {
+      if (cancelAll) {
+        await _plugin.cancelAll();
+        await _notifiedStore.clearAll();
+      }
+      for (final roomId in roomIds) {
+        await _plugin.cancel(id: stableNotificationIdForRoom(roomId));
+        await _notifiedStore.markRoomCleared(roomId);
+      }
+    } on Object catch (e, s) {
+      _log.warning('保留中の通知キャンセルに失敗しました', e, s);
+    }
+  }
+
   Future<void> cancelRoom(String roomId) async {
-    if (_ready) await _plugin.cancel(id: stableNotificationIdForRoom(roomId));
+    if (!_ready) {
+      _pendingCancelledRooms.add(roomId);
+      return;
+    }
+    await _plugin.cancel(id: stableNotificationIdForRoom(roomId));
     await _notifiedStore.markRoomCleared(roomId);
   }
 
   Future<void> cancelAll() async {
-    if (_ready) await _plugin.cancelAll();
+    if (!_ready) {
+      _pendingCancelAll = true;
+      return;
+    }
+    await _plugin.cancelAll();
     await _notifiedStore.clearAll();
   }
 

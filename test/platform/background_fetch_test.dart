@@ -93,6 +93,7 @@ class _SyncHarness {
     bool headless = false,
     bool reauthNotified = false,
     BackgroundSyncControl? control,
+    Duration timeout = const Duration(seconds: 50),
   }) => runSingleBackgroundSync(
     client: client,
     headless: headless,
@@ -102,6 +103,7 @@ class _SyncHarness {
     notifiedStore: store,
     reauthNotified: reauthNotified,
     control: control,
+    timeout: timeout,
   );
 
   void stubMainSync(Future<void> Function() body) {
@@ -487,6 +489,46 @@ void main() {
         ),
       );
     });
+
+    test('headless 経路で init が例外を投げた場合は error を返し logged_out 扱いにしない', () async {
+      final h = _SyncHarness()
+        ..prevBatch = null
+        ..loggedIn = false;
+      await h.store.markNotified('old-event', _SyncHarness.roomId);
+      h.stubHeadlessInit(() async {
+        throw StateError('init failed');
+      });
+
+      final result = await h.run(headless: true);
+
+      expect(result['status'], 'error');
+      verifyNever(() => h.dispatcher.showReauthNotification(any()));
+      expect(await h.store.containsEvent('old-event'), isTrue);
+    });
+
+    test(
+      'headless 経路で init がタイムアウトした場合は error を返し logged_out 扱いにしない',
+      () async {
+        final h = _SyncHarness()
+          ..prevBatch = null
+          ..loggedIn = false;
+        await h.store.markNotified('old-event', _SyncHarness.roomId);
+        final initCompleter = Completer<void>();
+        h.stubHeadlessInit(() => initCompleter.future);
+        when(() => h.client.abortSync()).thenAnswer((_) async {
+          if (!initCompleter.isCompleted) initCompleter.complete();
+        });
+
+        final result = await h.run(
+          headless: true,
+          timeout: const Duration(milliseconds: 20),
+        );
+
+        expect(result['status'], 'error');
+        verifyNever(() => h.dispatcher.showReauthNotification(any()));
+        expect(await h.store.containsEvent('old-event'), isTrue);
+      },
+    );
 
     test('通知投稿中に abort されたら表示済みを記録して aborted を返す', () async {
       final h = _SyncHarness();

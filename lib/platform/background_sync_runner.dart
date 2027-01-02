@@ -147,6 +147,21 @@ Future<Map<String, Object?>> runSingleBackgroundSync({
         cancelledCount: cancelledCount,
         errorMessage: reason,
       );
+  Future<Map<String, Object?>> loggedOutResult() async {
+    if (!reauthNotified) {
+      if (activeControl.isAborted) {
+        return abortedResult('aborted before reauth notification');
+      }
+      await dispatcher.showReauthNotification(l10n);
+    }
+    await notifiedStore.clearAll();
+    return buildBackgroundSyncResult(
+      status: 'logged_out',
+      durationMs: stopwatch.elapsedMilliseconds,
+      errorMessage: 'session cleared or not logged in',
+    );
+  }
+
   // headless では init() が DB から prevBatch を読み込むため、開始時点では
   // 未確定（null）として扱い、onSync / onSyncStatus で確定させる。
   bool? hadPrevBatch = client.prevBatch != null
@@ -249,19 +264,11 @@ Future<Map<String, Object?>> runSingleBackgroundSync({
       );
     }
 
-    if (sessionCleared || !client.isLogged()) {
-      if (!reauthNotified) {
-        if (activeControl.isAborted) {
-          return abortedResult('aborted before reauth notification');
-        }
-        await dispatcher.showReauthNotification(l10n);
-      }
-      await notifiedStore.clearAll();
-      return buildBackgroundSyncResult(
-        status: 'logged_out',
-        durationMs: stopwatch.elapsedMilliseconds,
-        errorMessage: 'session cleared or not logged in',
-      );
+    // headless では init() 失敗・タイムアウト時に client.isLogged() が
+    // false のままなので、セッション破棄が明示された場合だけ logged_out と
+    // みなし、それ以外の失敗は error を優先する。
+    if (sessionCleared) {
+      return await loggedOutResult();
     }
 
     if (timedOut || syncException != null) {
@@ -270,6 +277,10 @@ Future<Map<String, Object?>> runSingleBackgroundSync({
         durationMs: stopwatch.elapsedMilliseconds,
         errorMessage: syncErrorMessage,
       );
+    }
+
+    if (!client.isLogged()) {
+      return await loggedOutResult();
     }
 
     if (lastSyncStatus != SyncStatus.finished) {
