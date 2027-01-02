@@ -119,20 +119,6 @@
       }
     }
   },
-  "settingsBackgroundFetchCustomIntervalLabel": "カスタム間隔（分）",
-  "settingsBackgroundFetchCustomIntervalHint": "10〜1440",
-  "settingsBackgroundFetchApplyInterval": "適用",
-  "settingsBackgroundFetchIntervalError": "10〜1440 の整数で入力してください",
-  "settingsBackgroundFetchIntervalEstimate": "現在の設定では1日約 {count} 回確認します",
-  "@settingsBackgroundFetchIntervalEstimate": {
-    "description": "選択中の間隔での1日あたりの確認回数目安",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "settingsBackgroundFetchPresetEstimate": "目安: 10分＝1日144回 / 30分＝48回 / 60分＝24回",
   "settingsBackgroundFetchPowerSavingNote": "端末の省電力制御により、実際の確認間隔は 30〜60 分以上になることがあります",
   "settingsBackgroundFetchLastSync": "最終同期",
   "settingsBackgroundFetchNextSync": "次回予定",
@@ -153,23 +139,6 @@
   "settingsBackgroundFetchRequestIgnoreBatteryOptimizations": "バッテリー最適化から除外する",
   "settingsBackgroundFetchBatteryOptimizationIgnored": "バッテリー最適化から除外済み",
   "settingsBackgroundFetchOpenAutoStart": "端末の自動起動設定を開く",
-  "settingsBackgroundFetchStandbyExempted": "除外",
-  "settingsBackgroundFetchStandbyActive": "アクティブ",
-  "settingsBackgroundFetchStandbyWorkingSet": "Working set",
-  "settingsBackgroundFetchStandbyFrequent": "Frequent",
-  "settingsBackgroundFetchStandbyRare": "Rare",
-  "settingsBackgroundFetchStandbyRestricted": "Restricted",
-  "settingsBackgroundFetchStandbyNever": "Never",
-  "settingsBackgroundFetchStandbyUnknown": "不明",
-  "settingsBackgroundFetchDiagnostic": "現在の状態: {bucket}",
-  "@settingsBackgroundFetchDiagnostic": {
-    "description": "App Standby Bucket の診断表示",
-    "placeholders": {
-      "bucket": {
-        "type": "String"
-      }
-    }
-  },
   "settingsBackgroundFetchLoadFailed": "設定を読み込めませんでした",
   "settingsBackgroundFetchRetry": "再読み込み",
   "settingsAboutDescription": "Discord 風の Matrix クライアント（チャット・音声通話）。",

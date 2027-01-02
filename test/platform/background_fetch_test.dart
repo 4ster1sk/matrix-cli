@@ -137,32 +137,6 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('間隔・日次回数・Standby Bucket', () {
-    test('カスタム間隔は 10〜1440 の整数だけ受け付ける', () {
-      expect(parseBackgroundFetchInterval('9'), isNull);
-      expect(parseBackgroundFetchInterval('10'), 10);
-      expect(parseBackgroundFetchInterval('30'), 30);
-      expect(parseBackgroundFetchInterval('1440'), 1440);
-      expect(parseBackgroundFetchInterval('1441'), isNull);
-      expect(parseBackgroundFetchInterval('abc'), isNull);
-      expect(parseBackgroundFetchInterval(''), isNull);
-      expect(parseBackgroundFetchInterval(' 15 '), 15);
-      expect(parseBackgroundFetchInterval('-10'), isNull);
-      expect(parseBackgroundFetchInterval('10.5'), isNull);
-    });
-
-    test('1日あたりの確認回数と Standby Bucket 変換を扱う', () {
-      expect(estimatedDailyFetchCount(10), 144);
-      expect(estimatedDailyFetchCount(30), 48);
-      expect(estimatedDailyFetchCount(0), 0);
-
-      expect(standbyBucketKindFromValue(10), StandbyBucketKind.active);
-      expect(standbyBucketKindFromValue(45), StandbyBucketKind.restricted);
-      expect(standbyBucketKindFromValue(-1), StandbyBucketKind.unknown);
-      expect(standbyBucketKindFromValue(999), StandbyBucketKind.unknown);
-    });
-  });
-
   group('runSingleBackgroundSync', () {
     test('SyncStatus.finished 後にまとめて通知投稿し、通知済み記録を保存する', () async {
       final h = _SyncHarness();
@@ -546,6 +520,8 @@ void main() {
     ProviderContainer createContainer(
       FakeBackgroundFetchChannel fake, {
       Future<void> Function()? requester,
+      bool ignoringBattery = false,
+      Future<bool?> Function()? batteryOpener,
     }) {
       final container = ProviderContainer(
         overrides: [
@@ -553,26 +529,63 @@ void main() {
           backgroundFetchPermissionRequesterProvider.overrideWithValue(
             requester ?? () async {},
           ),
+          batteryOptimizationCheckerProvider.overrideWithValue(
+            () async => ignoringBattery,
+          ),
+          batteryOptimizationOpenerProvider.overrideWithValue(
+            batteryOpener ?? () async => true,
+          ),
         ],
       );
       addTearDown(container.dispose);
       return container;
     }
 
-    test('build で getStatus を読み込む', () async {
+    test('build で getStatus とバッテリー最適化状態を読み込む', () async {
       final fake = FakeBackgroundFetchChannel(
         initial: const BackgroundFetchStatus(
           enabled: true,
           intervalMinutes: 60,
         ),
       );
-      final container = createContainer(fake);
+      final container = createContainer(fake, ignoringBattery: true);
 
       final status = await container.read(backgroundFetchProvider.future);
 
       expect(status.enabled, isTrue);
       expect(status.intervalMinutes, 60);
+      expect(status.ignoringBatteryOptimizations, isTrue);
       expect(fake.getStatusCalls, 1);
+    });
+
+    test('openBatteryOptimizationSettings で戻り値の除外状態を即時反映する', () async {
+      final fake = FakeBackgroundFetchChannel(
+        initial: const BackgroundFetchStatus(enabled: true),
+      );
+      var opened = 0;
+      final container = createContainer(
+        fake,
+        ignoringBattery: false,
+        batteryOpener: () async {
+          opened++;
+          return true;
+        },
+      );
+      await container.read(backgroundFetchProvider.future);
+
+      final ok = await container
+          .read(backgroundFetchProvider.notifier)
+          .openBatteryOptimizationSettings();
+
+      expect(ok, isTrue);
+      expect(opened, 1);
+      expect(
+        container
+            .read(backgroundFetchProvider)
+            .value
+            ?.ignoringBatteryOptimizations,
+        isTrue,
+      );
     });
 
     test('ON にすると通知権限が未許可なら要求し、チャネルへ保存する', () async {
@@ -652,6 +665,8 @@ void main() {
       WidgetTester tester,
       FakeBackgroundFetchChannel fake, {
       Map<String, Object> prefs = const {},
+      bool ignoringBattery = false,
+      Future<bool?> Function()? batteryOpener,
     }) async {
       SharedPreferences.setMockInitialValues(prefs);
       await tester.pumpWidget(
@@ -660,6 +675,12 @@ void main() {
             backgroundFetchChannelProvider.overrideWithValue(fake),
             backgroundFetchPermissionRequesterProvider.overrideWithValue(
               () async {},
+            ),
+            batteryOptimizationCheckerProvider.overrideWithValue(
+              () async => ignoringBattery,
+            ),
+            batteryOptimizationOpenerProvider.overrideWithValue(
+              batteryOpener ?? () async => ignoringBattery,
             ),
           ],
           child: const MaterialApp(
@@ -675,7 +696,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('OFF 時の表示・ON 切替・プリセット選択・カスタム間隔バリデーション', (tester) async {
+    testWidgets('OFF 時の表示・ON 切替・プリセット選択', (tester) async {
       final l10n = lookupAppLocalizations(const Locale('ja'));
       final fake = FakeBackgroundFetchChannel(
         initial: const BackgroundFetchStatus(
@@ -718,30 +739,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(fake.setIntervalCalls, [60]);
-
-      await tester.enterText(
-        find.byKey(const Key('settings.backgroundFetch.customInterval')),
-        '9',
-      );
-      await tester.tap(
-        find.byKey(const Key('settings.backgroundFetch.applyInterval')),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text(l10n.settingsBackgroundFetchIntervalError),
-        findsOneWidget,
-      );
-      expect(fake.setIntervalCalls, [60]);
-
-      await tester.enterText(
-        find.byKey(const Key('settings.backgroundFetch.customInterval')),
-        '45',
-      );
-      await tester.tap(
-        find.byKey(const Key('settings.backgroundFetch.applyInterval')),
-      );
-      await tester.pumpAndSettle();
-      expect(fake.setIntervalCalls, [60, 45]);
     });
 
     testWidgets('権限未許可・バッテリー最適化未除外・連続失敗の警告と各設定導線を表示する', (tester) async {
@@ -750,11 +747,19 @@ void main() {
         initial: const BackgroundFetchStatus(
           enabled: true,
           notificationsPermissionGranted: false,
-          ignoringBatteryOptimizations: false,
           consecutiveFailures: 3,
         ),
       );
-      await pumpCard(tester, fake);
+      var batterySettingsOpened = 0;
+      await pumpCard(
+        tester,
+        fake,
+        ignoringBattery: false,
+        batteryOpener: () async {
+          batterySettingsOpened++;
+          return false;
+        },
+      );
 
       expect(
         find.byKey(const Key('settings.backgroundFetch.permissionWarning')),
@@ -772,9 +777,7 @@ void main() {
       );
       await tester.tap(
         find.byKey(
-          const Key(
-            'settings.backgroundFetch.requestIgnoreBatteryOptimizations',
-          ),
+          const Key('settings.backgroundFetch.openBatteryOptimizationSettings'),
         ),
       );
       await tester.tap(
@@ -782,20 +785,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        fake.openedSettings,
-        containsAll(['notification', 'batteryRequest', 'autoStart']),
-      );
+      expect(batterySettingsOpened, 1);
+      expect(fake.openedSettings, containsAll(['notification', 'autoStart']));
     });
 
     testWidgets('バッテリー最適化が除外済みなら案内を隠して除外済み表示にする', (tester) async {
       final fake = FakeBackgroundFetchChannel(
-        initial: const BackgroundFetchStatus(
-          enabled: true,
-          ignoringBatteryOptimizations: true,
-        ),
+        initial: const BackgroundFetchStatus(enabled: true),
       );
-      await pumpCard(tester, fake);
+      await pumpCard(tester, fake, ignoringBattery: true);
 
       expect(
         find.byKey(const Key('settings.backgroundFetch.batteryIgnored')),
@@ -803,9 +801,7 @@ void main() {
       );
       expect(
         find.byKey(
-          const Key(
-            'settings.backgroundFetch.requestIgnoreBatteryOptimizations',
-          ),
+          const Key('settings.backgroundFetch.openBatteryOptimizationSettings'),
         ),
         findsNothing,
       );

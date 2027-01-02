@@ -97,7 +97,6 @@ class PlatformIntegration extends ConsumerStatefulWidget {
     @visibleForTesting this.notifications,
     @visibleForTesting this.keepScreenOn,
     @visibleForTesting this.backgroundFetch,
-    @visibleForTesting this.now,
   });
   final Widget child;
 
@@ -121,10 +120,6 @@ class PlatformIntegration extends ConsumerStatefulWidget {
   @visibleForTesting
   final BackgroundFetchChannel? backgroundFetch;
 
-  /// テスト用に差し替える現在時刻取得。
-  @visibleForTesting
-  final DateTime Function()? now;
-
   @override
   ConsumerState<PlatformIntegration> createState() =>
       _PlatformIntegrationState();
@@ -138,8 +133,6 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration>
   KeepScreenOn? _keepScreenOn;
   BackgroundFetchChannel? _backgroundFetch;
   BackgroundSyncControl? _activeBackgroundSyncControl;
-  StreamSubscription<SyncStatusUpdate>? _syncStatusSub;
-  int _lastForegroundSyncRecordedMs = 0;
   bool _appResumed = true;
 
   /// 直近 `_onCallState` に渡した通話中ルーム名。sync tick での不要な再通知を防ぐ。
@@ -239,12 +232,6 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration>
         backgroundFetch.onAppResumed(),
         'バックグラウンド取得の前面復帰通知に失敗しました',
       );
-      _syncStatusSub = _client.onSyncStatus.stream.listen(
-        _onSyncStatus,
-        onError: (Object e, StackTrace s) {
-          log('platform').fine('同期状態ストリームの購読でエラーが発生しました: $e $s');
-        },
-      );
     }
   }
 
@@ -254,20 +241,6 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration>
       future.catchError((Object e, StackTrace s) {
         log('platform').warning(message, e, s);
       }),
-    );
-  }
-
-  void _onSyncStatus(SyncStatusUpdate update) {
-    if (update.status != SyncStatus.finished) return;
-    if (!_appResumed) return;
-    final backgroundFetch = _backgroundFetch;
-    if (backgroundFetch == null || !_client.isLogged()) return;
-    final nowMs = (widget.now?.call() ?? DateTime.now()).millisecondsSinceEpoch;
-    if (nowMs - _lastForegroundSyncRecordedMs < 60000) return;
-    _lastForegroundSyncRecordedMs = nowMs;
-    _unawaitedLogged(
-      backgroundFetch.recordForegroundSyncSuccess(timestampMs: nowMs),
-      'フォアグラウンド同期の成功記録に失敗しました',
     );
   }
 
@@ -475,8 +448,6 @@ class _PlatformIntegrationState extends ConsumerState<PlatformIntegration>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    unawaited(_syncStatusSub?.cancel());
-    _syncStatusSub = null;
     unawaited(_desktop?.dispose());
     unawaited(_android?.dispose());
     unawaited(_notifications?.dispose());

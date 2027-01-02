@@ -297,29 +297,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsBackgroundFetchCustomIntervalLabel =>
-      'Custom interval (minutes)';
-
-  @override
-  String get settingsBackgroundFetchCustomIntervalHint => '10–1440';
-
-  @override
-  String get settingsBackgroundFetchApplyInterval => 'Apply';
-
-  @override
-  String get settingsBackgroundFetchIntervalError =>
-      'Enter a whole number from 10 to 1440';
-
-  @override
-  String settingsBackgroundFetchIntervalEstimate(int count) {
-    return 'About $count checks per day with the current interval';
-  }
-
-  @override
-  String get settingsBackgroundFetchPresetEstimate =>
-      'Guide: 10 min = 144/day / 30 min = 48/day / 60 min = 24/day';
-
-  @override
   String get settingsBackgroundFetchPowerSavingNote =>
       'Device power saving may stretch the actual interval to 30–60 minutes or more';
 
@@ -363,35 +340,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsBackgroundFetchOpenAutoStart =>
       'Open device auto-start settings';
-
-  @override
-  String get settingsBackgroundFetchStandbyExempted => 'Exempted';
-
-  @override
-  String get settingsBackgroundFetchStandbyActive => 'Active';
-
-  @override
-  String get settingsBackgroundFetchStandbyWorkingSet => 'Working set';
-
-  @override
-  String get settingsBackgroundFetchStandbyFrequent => 'Frequent';
-
-  @override
-  String get settingsBackgroundFetchStandbyRare => 'Rare';
-
-  @override
-  String get settingsBackgroundFetchStandbyRestricted => 'Restricted';
-
-  @override
-  String get settingsBackgroundFetchStandbyNever => 'Never';
-
-  @override
-  String get settingsBackgroundFetchStandbyUnknown => 'Unknown';
-
-  @override
-  String settingsBackgroundFetchDiagnostic(String bucket) {
-    return 'Current state: $bucket';
-  }
 
   @override
   String get settingsBackgroundFetchLoadFailed => 'Could not load settings';

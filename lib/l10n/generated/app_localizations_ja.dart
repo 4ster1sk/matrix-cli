@@ -275,27 +275,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get settingsBackgroundFetchCustomIntervalLabel => 'カスタム間隔（分）';
-
-  @override
-  String get settingsBackgroundFetchCustomIntervalHint => '10〜1440';
-
-  @override
-  String get settingsBackgroundFetchApplyInterval => '適用';
-
-  @override
-  String get settingsBackgroundFetchIntervalError => '10〜1440 の整数で入力してください';
-
-  @override
-  String settingsBackgroundFetchIntervalEstimate(int count) {
-    return '現在の設定では1日約 $count 回確認します';
-  }
-
-  @override
-  String get settingsBackgroundFetchPresetEstimate =>
-      '目安: 10分＝1日144回 / 30分＝48回 / 60分＝24回';
-
-  @override
   String get settingsBackgroundFetchPowerSavingNote =>
       '端末の省電力制御により、実際の確認間隔は 30〜60 分以上になることがあります';
 
@@ -336,35 +315,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsBackgroundFetchOpenAutoStart => '端末の自動起動設定を開く';
-
-  @override
-  String get settingsBackgroundFetchStandbyExempted => '除外';
-
-  @override
-  String get settingsBackgroundFetchStandbyActive => 'アクティブ';
-
-  @override
-  String get settingsBackgroundFetchStandbyWorkingSet => 'Working set';
-
-  @override
-  String get settingsBackgroundFetchStandbyFrequent => 'Frequent';
-
-  @override
-  String get settingsBackgroundFetchStandbyRare => 'Rare';
-
-  @override
-  String get settingsBackgroundFetchStandbyRestricted => 'Restricted';
-
-  @override
-  String get settingsBackgroundFetchStandbyNever => 'Never';
-
-  @override
-  String get settingsBackgroundFetchStandbyUnknown => '不明';
-
-  @override
-  String settingsBackgroundFetchDiagnostic(String bucket) {
-    return '現在の状態: $bucket';
-  }
 
   @override
   String get settingsBackgroundFetchLoadFailed => '設定を読み込めませんでした';

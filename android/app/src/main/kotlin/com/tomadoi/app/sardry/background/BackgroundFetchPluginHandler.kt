@@ -105,20 +105,11 @@ class BackgroundFetchPluginHandler(
                 }
                 result.success(null)
             }
-            "recordForegroundSyncSuccess" -> {
-                val timestampMs = call.argument<Number>("timestampMs")?.toLong()
-                    ?: System.currentTimeMillis()
-                store.recordSyncResult("success", timestampMs)
-                result.success(null)
-            }
             "clearForLogout" -> {
                 BackgroundFetchAlarmScheduler.cancelAll(context)
                 store.clearSessionState()
                 result.success(null)
             }
-            "requestIgnoreBatteryOptimizations" -> result.success(
-                BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context),
-            )
             "openAutoStartSettings" -> result.success(
                 BatteryOptimizationHelper.openAutoStartSettings(context),
             )
@@ -137,9 +128,6 @@ class BackgroundFetchPluginHandler(
         "consecutiveFailures" to store.consecutiveFailures,
         "loggedIn" to store.loggedIn,
         "notificationsEnabled" to store.notificationsEnabled,
-        "ignoringBatteryOptimizations" to
-            BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context),
-        "standbyBucket" to BatteryOptimizationHelper.getStandbyBucket(context),
         "notificationsPermissionGranted" to
             BatteryOptimizationHelper.isNotificationPermissionGranted(context),
     )

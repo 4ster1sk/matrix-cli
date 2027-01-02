@@ -599,42 +599,6 @@ abstract class AppLocalizations {
   /// **'{minutes}分'**
   String settingsBackgroundFetchIntervalPreset(int minutes);
 
-  /// No description provided for @settingsBackgroundFetchCustomIntervalLabel.
-  ///
-  /// In ja, this message translates to:
-  /// **'カスタム間隔（分）'**
-  String get settingsBackgroundFetchCustomIntervalLabel;
-
-  /// No description provided for @settingsBackgroundFetchCustomIntervalHint.
-  ///
-  /// In ja, this message translates to:
-  /// **'10〜1440'**
-  String get settingsBackgroundFetchCustomIntervalHint;
-
-  /// No description provided for @settingsBackgroundFetchApplyInterval.
-  ///
-  /// In ja, this message translates to:
-  /// **'適用'**
-  String get settingsBackgroundFetchApplyInterval;
-
-  /// No description provided for @settingsBackgroundFetchIntervalError.
-  ///
-  /// In ja, this message translates to:
-  /// **'10〜1440 の整数で入力してください'**
-  String get settingsBackgroundFetchIntervalError;
-
-  /// 選択中の間隔での1日あたりの確認回数目安
-  ///
-  /// In ja, this message translates to:
-  /// **'現在の設定では1日約 {count} 回確認します'**
-  String settingsBackgroundFetchIntervalEstimate(int count);
-
-  /// No description provided for @settingsBackgroundFetchPresetEstimate.
-  ///
-  /// In ja, this message translates to:
-  /// **'目安: 10分＝1日144回 / 30分＝48回 / 60分＝24回'**
-  String get settingsBackgroundFetchPresetEstimate;
-
   /// No description provided for @settingsBackgroundFetchPowerSavingNote.
   ///
   /// In ja, this message translates to:
@@ -706,60 +670,6 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'端末の自動起動設定を開く'**
   String get settingsBackgroundFetchOpenAutoStart;
-
-  /// No description provided for @settingsBackgroundFetchStandbyExempted.
-  ///
-  /// In ja, this message translates to:
-  /// **'除外'**
-  String get settingsBackgroundFetchStandbyExempted;
-
-  /// No description provided for @settingsBackgroundFetchStandbyActive.
-  ///
-  /// In ja, this message translates to:
-  /// **'アクティブ'**
-  String get settingsBackgroundFetchStandbyActive;
-
-  /// No description provided for @settingsBackgroundFetchStandbyWorkingSet.
-  ///
-  /// In ja, this message translates to:
-  /// **'Working set'**
-  String get settingsBackgroundFetchStandbyWorkingSet;
-
-  /// No description provided for @settingsBackgroundFetchStandbyFrequent.
-  ///
-  /// In ja, this message translates to:
-  /// **'Frequent'**
-  String get settingsBackgroundFetchStandbyFrequent;
-
-  /// No description provided for @settingsBackgroundFetchStandbyRare.
-  ///
-  /// In ja, this message translates to:
-  /// **'Rare'**
-  String get settingsBackgroundFetchStandbyRare;
-
-  /// No description provided for @settingsBackgroundFetchStandbyRestricted.
-  ///
-  /// In ja, this message translates to:
-  /// **'Restricted'**
-  String get settingsBackgroundFetchStandbyRestricted;
-
-  /// No description provided for @settingsBackgroundFetchStandbyNever.
-  ///
-  /// In ja, this message translates to:
-  /// **'Never'**
-  String get settingsBackgroundFetchStandbyNever;
-
-  /// No description provided for @settingsBackgroundFetchStandbyUnknown.
-  ///
-  /// In ja, this message translates to:
-  /// **'不明'**
-  String get settingsBackgroundFetchStandbyUnknown;
-
-  /// App Standby Bucket の診断表示
-  ///
-  /// In ja, this message translates to:
-  /// **'現在の状態: {bucket}'**
-  String settingsBackgroundFetchDiagnostic(String bucket);
 
   /// No description provided for @settingsBackgroundFetchLoadFailed.
   ///

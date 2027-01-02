@@ -17,7 +17,6 @@ class FakeBackgroundFetchChannel extends BackgroundFetchChannel {
   final List<Map<String, Object?>> syncAppStateCalls = [];
   int onAppResumedCalls = 0;
   final List<bool> onAppPausedCalls = [];
-  final List<int> recordedSyncTimestamps = [];
   int clearForLogoutCalls = 0;
   final List<String> openedSettings = [];
   Object? getStatusError;
@@ -94,21 +93,10 @@ class FakeBackgroundFetchChannel extends BackgroundFetchChannel {
   }
 
   @override
-  Future<void> recordForegroundSyncSuccess({required int timestampMs}) async {
-    recordedSyncTimestamps.add(timestampMs);
-  }
-
-  @override
   Future<void> clearForLogout() async {
     clearForLogoutCalls++;
     final error = clearForLogoutError;
     if (error != null) throw error;
-  }
-
-  @override
-  Future<bool> requestIgnoreBatteryOptimizations() async {
-    openedSettings.add('batteryRequest');
-    return true;
   }
 
   @override

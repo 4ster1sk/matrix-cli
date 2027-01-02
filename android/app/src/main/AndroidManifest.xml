@@ -18,9 +18,8 @@
     <!-- 通話中のフォアグラウンドサービス（マイク） -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
-    <!-- バックグラウンド自動取得（アラーム・WorkManager・バッテリー最適化除外） -->
+    <!-- バックグラウンド自動取得（アラーム・WorkManager） -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
     <application

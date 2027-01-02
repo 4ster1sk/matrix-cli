@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'android_call_service.dart';
 import 'background_fetch_models.dart';
 
 const String backgroundFetchChannelName =
@@ -123,24 +124,9 @@ class BackgroundFetchChannel {
     await _channel.invokeMethod<void>('onAppPaused', {'inCall': inCall});
   }
 
-  Future<void> recordForegroundSyncSuccess({required int timestampMs}) async {
-    if (!_isAndroid) return;
-    await _channel.invokeMethod<void>('recordForegroundSyncSuccess', {
-      'timestampMs': timestampMs,
-    });
-  }
-
   Future<void> clearForLogout() async {
     if (!_isAndroid) return;
     await _channel.invokeMethod<void>('clearForLogout');
-  }
-
-  Future<bool> requestIgnoreBatteryOptimizations() async {
-    if (!_isAndroid) return false;
-    final result = await _channel.invokeMethod<bool>(
-      'requestIgnoreBatteryOptimizations',
-    );
-    return result ?? false;
   }
 
   Future<bool> openAutoStartSettings() async {
@@ -184,6 +170,16 @@ final backgroundFetchPermissionRequesterProvider =
       (ref) => requestAndroidNotificationPermission,
     );
 
+/// バッテリー最適化の除外状態を確認する処理（既存の [AndroidCallService] と共用）。
+final batteryOptimizationCheckerProvider = Provider<Future<bool> Function()>(
+  (ref) => AndroidCallService.isIgnoringBatteryOptimizations,
+);
+
+/// OS のバッテリー最適化設定画面を開く処理（既存の [AndroidCallService] と共用）。
+final batteryOptimizationOpenerProvider = Provider<Future<bool?> Function()>(
+  (ref) => AndroidCallService.openBatteryOptimizationSettings,
+);
+
 Future<void> requestAndroidNotificationPermission() async {
   final plugin = FlutterLocalNotificationsPlugin();
   await plugin
@@ -197,13 +193,18 @@ class BackgroundFetchController extends AsyncNotifier<BackgroundFetchStatus> {
   BackgroundFetchChannel get _channel =>
       ref.read(backgroundFetchChannelProvider);
 
+  Future<BackgroundFetchStatus> _loadStatus() async {
+    final status = await _channel.getStatus();
+    final ignoring = await ref.read(batteryOptimizationCheckerProvider)();
+    return status.copyWith(ignoringBatteryOptimizations: ignoring);
+  }
+
   @override
-  Future<BackgroundFetchStatus> build() => _channel.getStatus();
+  Future<BackgroundFetchStatus> build() => _loadStatus();
 
   Future<void> _refreshFromChannel() async {
     try {
-      final next = await _channel.getStatus();
-      state = AsyncData(next);
+      state = AsyncData(await _loadStatus());
     } on Object catch (e, s) {
       state = AsyncError(e, s);
     }
@@ -224,7 +225,11 @@ class BackgroundFetchController extends AsyncNotifier<BackgroundFetchStatus> {
         }
       }
       final next = await _channel.setEnabled(enabled);
-      state = AsyncData(next);
+      state = AsyncData(
+        next.copyWith(
+          ignoringBatteryOptimizations: current.ignoringBatteryOptimizations,
+        ),
+      );
     } on Object catch (e, s) {
       state = AsyncError(e, s);
     }
@@ -232,18 +237,32 @@ class BackgroundFetchController extends AsyncNotifier<BackgroundFetchStatus> {
 
   Future<void> setIntervalMinutes(int minutes) async {
     try {
+      final current = state.value ?? const BackgroundFetchStatus();
       final next = await _channel.setIntervalMinutes(minutes);
-      state = AsyncData(next);
+      state = AsyncData(
+        next.copyWith(
+          ignoringBatteryOptimizations: current.ignoringBatteryOptimizations,
+        ),
+      );
     } on Object catch (e, s) {
       state = AsyncError(e, s);
     }
   }
 
-  Future<bool> requestIgnoreBatteryOptimizations() async {
+  Future<bool> openBatteryOptimizationSettings() async {
     try {
-      final ok = await _channel.requestIgnoreBatteryOptimizations();
+      final ignoring = await ref.read(batteryOptimizationOpenerProvider)();
+      if (ignoring != null) {
+        final current = state.value;
+        if (current != null) {
+          state = AsyncData(
+            current.copyWith(ignoringBatteryOptimizations: ignoring),
+          );
+        }
+        return true;
+      }
       await _refreshFromChannel();
-      return ok;
+      return false;
     } on Object catch (e, s) {
       state = AsyncError(e, s);
       return false;

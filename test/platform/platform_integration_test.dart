@@ -174,7 +174,6 @@ void main() {
   late _FakeKeepScreenOn keepScreenOn;
   late StreamController<int> syncTicks;
   late StreamController<VoiceCallState> callStates;
-  late CachedStreamController<SyncStatusUpdate> syncStatusController;
   late CachedStreamController<({String roomId, StrippedStateEvent state})>
   roomStateController;
 
@@ -193,10 +192,8 @@ void main() {
     keepScreenOn = _FakeKeepScreenOn();
     syncTicks = StreamController<int>.broadcast();
     callStates = StreamController<VoiceCallState>.broadcast();
-    syncStatusController = CachedStreamController();
     roomStateController = CachedStreamController();
 
-    when(() => client.onSyncStatus).thenReturn(syncStatusController);
     when(() => room.id).thenReturn(const RoomId(roomId));
     when(() => room.getLocalizedDisplayname()).thenReturn('旧ルーム');
     when(() => client.getRoomById(any())).thenAnswer((invocation) {
@@ -210,7 +207,6 @@ void main() {
   tearDown(() async {
     await syncTicks.close();
     await callStates.close();
-    await syncStatusController.close();
     await roomStateController.close();
   });
 
@@ -218,7 +214,6 @@ void main() {
     WidgetTester tester,
     ProviderContainer container, {
     BackgroundFetchChannel? backgroundFetch,
-    DateTime Function()? now,
   }) async {
     addTearDown(container.dispose);
     await tester.pumpWidget(
@@ -230,7 +225,6 @@ void main() {
           notifications: notifications,
           keepScreenOn: keepScreenOn,
           backgroundFetch: backgroundFetch,
-          now: now,
           child: const SizedBox.shrink(),
         ),
       ),
@@ -528,80 +522,6 @@ void main() {
       await tester.pump();
 
       verify(() => client.backgroundSync = true).called(1);
-    });
-  });
-
-  group('フォアグラウンド同期成功の記録', () {
-    testWidgets('SyncStatus.finished を 1 分スロットリングして記録し、バックグラウンド中・破棄後は記録しない', (
-      tester,
-    ) async {
-      final fake = FakeBackgroundFetchChannel();
-      var current = DateTime.utc(2026, 1, 1, 12);
-      await pumpIntegration(
-        tester,
-        createBackgroundFetchContainer(fake),
-        backgroundFetch: fake,
-        now: () => current,
-      );
-      await tester.pumpAndSettle();
-
-      // syncTickProvider や finished 以外のステータスでは記録しない。
-      syncTicks.add(1);
-      syncStatusController.add(
-        const SyncStatusUpdate(SyncStatus.waitingForResponse),
-      );
-      syncStatusController.add(const SyncStatusUpdate(SyncStatus.processing));
-      await tester.pumpAndSettle();
-      expect(fake.recordedSyncTimestamps, isEmpty);
-
-      syncStatusController.add(const SyncStatusUpdate(SyncStatus.finished));
-      await tester.pumpAndSettle();
-      expect(fake.recordedSyncTimestamps, [current.millisecondsSinceEpoch]);
-
-      // 1 分未満は記録しない。
-      current = current.add(const Duration(seconds: 30));
-      syncStatusController.add(const SyncStatusUpdate(SyncStatus.finished));
-      await tester.pumpAndSettle();
-      expect(fake.recordedSyncTimestamps, hasLength(1));
-
-      // 1 分以上経過したら記録する。
-      current = current.add(const Duration(seconds: 31));
-      syncStatusController.add(const SyncStatusUpdate(SyncStatus.finished));
-      await tester.pumpAndSettle();
-      expect(fake.recordedSyncTimestamps, [
-        DateTime.utc(2026, 1, 1, 12).millisecondsSinceEpoch,
-        current.millisecondsSinceEpoch,
-      ]);
-
-      // バックグラウンド中は 1 分以上経過していても記録しない。
-      await _setAppLifecycleState(AppLifecycleState.paused);
-      await tester.pump();
-      current = current.add(const Duration(minutes: 5));
-      syncStatusController.add(const SyncStatusUpdate(SyncStatus.finished));
-      await tester.pumpAndSettle();
-      expect(fake.recordedSyncTimestamps, hasLength(2));
-
-      // 破棄後は購読が解除され記録しない。
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpAndSettle();
-      current = current.add(const Duration(minutes: 5));
-      syncStatusController.add(const SyncStatusUpdate(SyncStatus.finished));
-      await tester.pumpAndSettle();
-      expect(fake.recordedSyncTimestamps, hasLength(2));
-    });
-
-    testWidgets('未ログイン時は記録しない', (tester) async {
-      final fake = FakeBackgroundFetchChannel();
-      await pumpIntegration(
-        tester,
-        createBackgroundFetchContainer(fake, loggedIn: false),
-        backgroundFetch: fake,
-      );
-      await tester.pumpAndSettle();
-
-      syncStatusController.add(const SyncStatusUpdate(SyncStatus.finished));
-      await tester.pumpAndSettle();
-      expect(fake.recordedSyncTimestamps, isEmpty);
     });
   });
 }

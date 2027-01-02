@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
 import '../../app/widgets/mv_card.dart';
-import '../../l10n/generated/app_localizations.dart';
 import '../../platform/background_fetch_channel.dart';
 import '../../platform/background_fetch_models.dart';
 import '../../platform/notification_settings.dart';
@@ -20,92 +19,16 @@ String _formatTimestamp(int epochMs) {
       '${two(dt.hour)}:${two(dt.minute)}';
 }
 
-String _standbyBucketLabel(
-  AppLocalizations l10n,
-  StandbyBucketKind kind,
-) => switch (kind) {
-  StandbyBucketKind.exempted => l10n.settingsBackgroundFetchStandbyExempted,
-  StandbyBucketKind.active => l10n.settingsBackgroundFetchStandbyActive,
-  StandbyBucketKind.workingSet => l10n.settingsBackgroundFetchStandbyWorkingSet,
-  StandbyBucketKind.frequent => l10n.settingsBackgroundFetchStandbyFrequent,
-  StandbyBucketKind.rare => l10n.settingsBackgroundFetchStandbyRare,
-  StandbyBucketKind.restricted => l10n.settingsBackgroundFetchStandbyRestricted,
-  StandbyBucketKind.never => l10n.settingsBackgroundFetchStandbyNever,
-  StandbyBucketKind.unknown => l10n.settingsBackgroundFetchStandbyUnknown,
-};
-
-class SettingsBackgroundFetchCard extends ConsumerStatefulWidget {
+class SettingsBackgroundFetchCard extends ConsumerWidget {
   const SettingsBackgroundFetchCard({super.key});
 
   @override
-  ConsumerState<SettingsBackgroundFetchCard> createState() =>
-      _SettingsBackgroundFetchCardState();
-}
-
-class _SettingsBackgroundFetchCardState
-    extends ConsumerState<SettingsBackgroundFetchCard> {
-  late final TextEditingController _customController;
-  final FocusNode _customFocus = FocusNode();
-  int? _lastSyncedInterval;
-  bool _customError = false;
-
-  @override
-  void initState() {
-    super.initState();
-    final initial =
-        ref.read(backgroundFetchProvider).value?.intervalMinutes ??
-        defaultBackgroundFetchIntervalMinutes;
-    _lastSyncedInterval = initial;
-    _customController = TextEditingController(text: '$initial');
-  }
-
-  @override
-  void dispose() {
-    _customController.dispose();
-    _customFocus.dispose();
-    super.dispose();
-  }
-
-  void _syncCustomField(int intervalMinutes) {
-    if (_lastSyncedInterval == intervalMinutes) return;
-    _lastSyncedInterval = intervalMinutes;
-    if (!_customFocus.hasFocus) {
-      _customController.text = '$intervalMinutes';
-    }
-  }
-
-  Future<void> _applyCustomInterval() async {
-    final parsed = parseBackgroundFetchInterval(_customController.text);
-    if (parsed == null) {
-      setState(() => _customError = true);
-      return;
-    }
-    setState(() => _customError = false);
-    _lastSyncedInterval = parsed;
-    _customController.text = '$parsed';
-    await ref.read(backgroundFetchProvider.notifier).setIntervalMinutes(parsed);
-  }
-
-  Future<void> _selectPreset(int minutes) async {
-    setState(() => _customError = false);
-    _lastSyncedInterval = minutes;
-    _customController.text = '$minutes';
-    await ref
-        .read(backgroundFetchProvider.notifier)
-        .setIntervalMinutes(minutes);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.appColors;
     final text = context.appText;
     final l10n = context.l10n;
     final async = ref.watch(backgroundFetchProvider);
     final notificationsSetting = ref.watch(notificationSettingsProvider).value;
-    ref.listen(backgroundFetchProvider, (_, next) {
-      final status = next.value;
-      if (status != null) _syncCustomField(status.intervalMinutes);
-    });
 
     final status = async.value;
     if (status == null) {
@@ -143,7 +66,6 @@ class _SettingsBackgroundFetchCardState
     final notificationsEnabled =
         notificationsSetting?.enabled ?? status.notificationsEnabled;
     final controller = ref.read(backgroundFetchProvider.notifier);
-    final intervalEnabled = status.enabled;
 
     return MvCard(
       shadow: false,
@@ -242,59 +164,14 @@ class _SettingsBackgroundFetchCardState
                     l10n.settingsBackgroundFetchIntervalPreset(minutes),
                   ),
                   selected: status.intervalMinutes == minutes,
-                  onSelected: intervalEnabled
-                      ? (_) => unawaited(_selectPreset(minutes))
+                  onSelected: status.enabled
+                      ? (_) => unawaited(controller.setIntervalMinutes(minutes))
                       : null,
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TextField(
-                  key: const Key('settings.backgroundFetch.customInterval'),
-                  controller: _customController,
-                  focusNode: _customFocus,
-                  enabled: intervalEnabled,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: l10n.settingsBackgroundFetchCustomIntervalLabel,
-                    hintText: l10n.settingsBackgroundFetchCustomIntervalHint,
-                    errorText: _customError
-                        ? l10n.settingsBackgroundFetchIntervalError
-                        : null,
-                    isDense: true,
-                  ),
-                  onSubmitted: (_) => unawaited(_applyCustomInterval()),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: OutlinedButton(
-                  key: const Key('settings.backgroundFetch.applyInterval'),
-                  onPressed: intervalEnabled
-                      ? () => unawaited(_applyCustomInterval())
-                      : null,
-                  child: Text(l10n.settingsBackgroundFetchApplyInterval),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            l10n.settingsBackgroundFetchIntervalEstimate(
-              estimatedDailyFetchCount(status.intervalMinutes),
-            ),
-            key: const Key('settings.backgroundFetch.intervalEstimate'),
-            style: text.dim,
-          ),
-          const SizedBox(height: 2),
-          Text(l10n.settingsBackgroundFetchPresetEstimate, style: text.dim),
           if (!status.ignoringBatteryOptimizations) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(l10n.settingsBackgroundFetchPowerSavingNote, style: text.dim),
           ],
           const SizedBox(height: 12),
@@ -340,10 +217,10 @@ class _SettingsBackgroundFetchCardState
             const SizedBox(height: 8),
             OutlinedButton(
               key: const Key(
-                'settings.backgroundFetch.requestIgnoreBatteryOptimizations',
+                'settings.backgroundFetch.openBatteryOptimizationSettings',
               ),
               onPressed: () =>
-                  unawaited(controller.requestIgnoreBatteryOptimizations()),
+                  unawaited(controller.openBatteryOptimizationSettings()),
               child: Text(
                 l10n.settingsBackgroundFetchRequestIgnoreBatteryOptimizations,
               ),
@@ -359,17 +236,6 @@ class _SettingsBackgroundFetchCardState
             key: const Key('settings.backgroundFetch.openAutoStart'),
             onPressed: () => unawaited(controller.openAutoStartSettings()),
             child: Text(l10n.settingsBackgroundFetchOpenAutoStart),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            l10n.settingsBackgroundFetchDiagnostic(
-              _standbyBucketLabel(
-                l10n,
-                standbyBucketKindFromValue(status.standbyBucket),
-              ),
-            ),
-            key: const Key('settings.backgroundFetch.standbyBucket'),
-            style: text.dim,
           ),
         ],
       ),
