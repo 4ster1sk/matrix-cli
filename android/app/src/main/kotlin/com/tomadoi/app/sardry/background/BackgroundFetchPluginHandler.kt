@@ -1,7 +1,6 @@
 package com.tomadoi.app.sardry.background
 
 import android.content.Context
-import android.util.Log
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlinx.coroutines.CoroutineScope
@@ -12,6 +11,8 @@ import kotlinx.coroutines.launch
 class BackgroundFetchPluginHandler(
     private val context: Context,
 ) : MethodChannel.MethodCallHandler {
+    private val store = BackgroundFetchStore(context)
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "waitForBackgroundSyncIdle" -> {
@@ -28,14 +29,9 @@ class BackgroundFetchPluginHandler(
             "getStatus" -> result.success(statusSnapshot())
             "setEnabled" -> {
                 val enabled = call.argument<Boolean>("enabled") ?: false
-                val store = BackgroundFetchStore(context)
                 store.enabled = enabled
-                if (enabled) {
-                    if (store.canSchedule()) {
-                        BackgroundFetchAlarmScheduler.scheduleNext(context)
-                    } else {
-                        BackgroundFetchAlarmScheduler.cancelAll(context)
-                    }
+                if (enabled && store.canSchedule()) {
+                    BackgroundFetchAlarmScheduler.scheduleNext(context)
                 } else {
                     BackgroundFetchAlarmScheduler.cancelAll(context)
                 }
@@ -55,7 +51,6 @@ class BackgroundFetchPluginHandler(
                     )
                     return
                 }
-                val store = BackgroundFetchStore(context)
                 store.intervalMinutes = minutes
                 if (store.enabled && store.canSchedule()) {
                     BackgroundFetchAlarmScheduler.scheduleNext(context)
@@ -63,7 +58,6 @@ class BackgroundFetchPluginHandler(
                 result.success(statusSnapshot())
             }
             "syncAppState" -> {
-                val store = BackgroundFetchStore(context)
                 val loggedIn = call.argument<Boolean>("loggedIn")
                 val notificationsEnabled = call.argument<Boolean>("notificationsEnabled")
                 val inCall = call.argument<Boolean>("inCall")
@@ -97,7 +91,6 @@ class BackgroundFetchPluginHandler(
             "onAppResumed" -> {
                 BackgroundSyncCoordinator.isForeground = true
                 BackgroundFetchAlarmScheduler.cancelPendingWork(context)
-                val store = BackgroundFetchStore(context)
                 if (store.canSchedule()) {
                     BackgroundFetchAlarmScheduler.scheduleNext(context)
                 }
@@ -107,7 +100,6 @@ class BackgroundFetchPluginHandler(
                 val inCall = call.argument<Boolean>("inCall") ?: false
                 BackgroundSyncCoordinator.isForeground = false
                 BackgroundSyncCoordinator.isInCall = inCall
-                val store = BackgroundFetchStore(context)
                 if (store.canSchedule()) {
                     BackgroundFetchAlarmScheduler.scheduleNext(context)
                 }
@@ -116,19 +108,16 @@ class BackgroundFetchPluginHandler(
             "recordForegroundSyncSuccess" -> {
                 val timestampMs = call.argument<Number>("timestampMs")?.toLong()
                     ?: System.currentTimeMillis()
-                BackgroundFetchStore(context).recordSyncResult("success", timestampMs)
+                store.recordSyncResult("success", timestampMs)
                 result.success(null)
             }
             "clearForLogout" -> {
                 BackgroundFetchAlarmScheduler.cancelAll(context)
-                BackgroundFetchStore(context).clearSessionState()
+                store.clearSessionState()
                 result.success(null)
             }
             "requestIgnoreBatteryOptimizations" -> result.success(
                 BatteryOptimizationHelper.requestIgnoreBatteryOptimizations(context),
-            )
-            "openBatteryOptimizationSettings" -> result.success(
-                BatteryOptimizationHelper.openBatteryOptimizationSettings(context),
             )
             "openAutoStartSettings" -> result.success(
                 BatteryOptimizationHelper.openAutoStartSettings(context),
@@ -140,21 +129,18 @@ class BackgroundFetchPluginHandler(
         }
     }
 
-    private fun statusSnapshot(): Map<String, Any?> {
-        val store = BackgroundFetchStore(context)
-        return mapOf(
-            "enabled" to store.enabled,
-            "intervalMinutes" to store.intervalMinutes,
-            "nextScheduledAtMs" to store.nextScheduledAtMs,
-            "lastSyncAtMs" to store.lastSyncAtMs,
-            "consecutiveFailures" to store.consecutiveFailures,
-            "loggedIn" to store.loggedIn,
-            "notificationsEnabled" to store.notificationsEnabled,
-            "ignoringBatteryOptimizations" to
-                BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context),
-            "standbyBucket" to BatteryOptimizationHelper.getStandbyBucket(context),
-            "notificationsPermissionGranted" to
-                BatteryOptimizationHelper.isNotificationPermissionGranted(context),
-        )
-    }
+    private fun statusSnapshot(): Map<String, Any?> = mapOf(
+        "enabled" to store.enabled,
+        "intervalMinutes" to store.intervalMinutes,
+        "nextScheduledAtMs" to store.nextScheduledAtMs,
+        "lastSyncAtMs" to store.lastSyncAtMs,
+        "consecutiveFailures" to store.consecutiveFailures,
+        "loggedIn" to store.loggedIn,
+        "notificationsEnabled" to store.notificationsEnabled,
+        "ignoringBatteryOptimizations" to
+            BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context),
+        "standbyBucket" to BatteryOptimizationHelper.getStandbyBucket(context),
+        "notificationsPermissionGranted" to
+            BatteryOptimizationHelper.isNotificationPermissionGranted(context),
+    )
 }

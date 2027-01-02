@@ -274,10 +274,11 @@ class NotificationService {
       if (cancelAll) {
         await _plugin.cancelAll();
         await _notifiedStore.clearAll();
-      }
-      for (final roomId in roomIds) {
-        await _plugin.cancel(id: stableNotificationIdForRoom(roomId));
-        await _notifiedStore.markRoomCleared(roomId);
+      } else {
+        for (final roomId in roomIds) {
+          await _plugin.cancel(id: stableNotificationIdForRoom(roomId));
+          await _notifiedStore.markRoomCleared(roomId);
+        }
       }
     } on Object catch (e, s) {
       _log.warning('保留中の通知キャンセルに失敗しました', e, s);

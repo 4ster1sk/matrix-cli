@@ -6,7 +6,7 @@
 
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show Locale, PlatformDispatcher;
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:matrix/matrix.dart';
@@ -22,13 +22,10 @@ final _log = log('notifications');
 /// 再ログインを促す通知の固定 ID。
 const int reauthNotificationId = 4203;
 
-/// Android 11 の同期フォアグラウンドサービス通知の固定 ID（Kotlin 側と共有）。
-const int backgroundSyncNotificationId = 4202;
-
 /// ルーム ID から決定的な通知 ID を計算する。
 ///
 /// Dart の `String.hashCode` はプロセス起動をまたいで一致する保証がないため、
-/// FNV-1a 32bit を使う。予約 ID（[backgroundSyncNotificationId] /
+/// FNV-1a 32bit を使う。予約 ID（Kotlin 側 FGS の 4202 や
 /// [reauthNotificationId] など）と衝突しないよう 10000 以上の範囲へ寄せる。
 int stableNotificationIdForRoom(String roomId) {
   var hash = 0x811c9dc5;
@@ -296,39 +293,9 @@ class NotificationDispatcher {
   }
 }
 
-/// SharedPreferences から通知設定を読み込む（headless 用）。
-Future<NotificationSettings> loadNotificationSettingsFromPrefs() async {
-  try {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-    final raw = prefs.getString('notification_settings.v1');
-    if (raw == null) return const NotificationSettings();
-    final decoded = jsonDecode(raw);
-    if (decoded is! Map) return const NotificationSettings();
-    return NotificationSettings.fromJson(decoded.cast<String, Object?>());
-  } on Object catch (e, s) {
-    _log.warning('通知設定を読み込めませんでした', e, s);
-    return const NotificationSettings();
-  }
-}
-
 /// SharedPreferences の言語設定と OS ロケールから [AppLocalizations] を解決する。
 Future<AppLocalizations> loadAppLocalizationsFromPrefs() async {
-  Locale? selected;
-  try {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.reload();
-    final raw = prefs.getString('locale_settings.v1');
-    if (raw != null) {
-      final decoded = jsonDecode(raw);
-      if (decoded is Map) {
-        selected = LocaleSettings.fromJson(decoded.cast<String, Object?>())
-            .locale;
-      }
-    }
-  } on Object catch (e, s) {
-    _log.warning('言語設定を読み込めませんでした', e, s);
-  }
+  final selected = (await loadLocaleSettings(reload: true)).locale;
   final locale = resolveEffectiveLocale(
     selected,
     PlatformDispatcher.instance.locales,

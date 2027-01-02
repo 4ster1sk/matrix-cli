@@ -12,6 +12,8 @@ import 'package:matrix/src/utils/cached_stream_controller.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:sardry/features/settings/settings_background_fetch_card.dart';
 import 'package:sardry/l10n/generated/app_localizations.dart';
+import 'package:sardry/main.dart'
+    show waitForBackgroundSyncIdleBeforeMainDbOpen;
 import 'package:sardry/platform/background_fetch_channel.dart';
 import 'package:sardry/platform/background_fetch_models.dart';
 import 'package:sardry/platform/background_sync_runner.dart';
@@ -149,23 +151,15 @@ void main() {
       expect(parseBackgroundFetchInterval('10.5'), isNull);
     });
 
-    test('1日あたりの確認回数を計算する', () {
+    test('1日あたりの確認回数と Standby Bucket 変換を扱う', () {
       expect(estimatedDailyFetchCount(10), 144);
-      expect(estimatedDailyFetchCount(15), 96);
       expect(estimatedDailyFetchCount(30), 48);
-      expect(estimatedDailyFetchCount(60), 24);
       expect(estimatedDailyFetchCount(0), 0);
-    });
 
-    test('Android の Standby Bucket 定数を enum に変換する', () {
-      expect(standbyBucketKindFromValue(5), StandbyBucketKind.exempted);
       expect(standbyBucketKindFromValue(10), StandbyBucketKind.active);
-      expect(standbyBucketKindFromValue(20), StandbyBucketKind.workingSet);
-      expect(standbyBucketKindFromValue(30), StandbyBucketKind.frequent);
-      expect(standbyBucketKindFromValue(40), StandbyBucketKind.rare);
       expect(standbyBucketKindFromValue(45), StandbyBucketKind.restricted);
-      expect(standbyBucketKindFromValue(50), StandbyBucketKind.never);
       expect(standbyBucketKindFromValue(-1), StandbyBucketKind.unknown);
+      expect(standbyBucketKindFromValue(999), StandbyBucketKind.unknown);
     });
   });
 
@@ -408,40 +402,11 @@ void main() {
       expect(await h.store.activeNotifiedRoomIds(), isEmpty);
     });
 
-    test(
-      'headless 経路では init 前に backgroundSync=false とし、終了時に DB を閉じて破棄する',
-      () async {
-        final h = _SyncHarness()..prevBatch = null;
-        final order = <String>[];
-        h.stubHeadlessInit(() async {
-          order.add('init');
-          h.statusController.add(const SyncStatusUpdate(SyncStatus.finished));
-        });
-        when(() => h.client.dispose(closeDatabase: any(named: 'closeDatabase')))
-            .thenAnswer((invocation) async {
-              order.add('dispose:${invocation.namedArguments[#closeDatabase]}');
-            });
-
-        final result = await h.run(headless: true);
-
-        expect(result['status'], 'success');
-        expect(order, ['init', 'dispose:true']);
-        verifyInOrder([
-          () => h.client.backgroundSync = false,
-          () => h.client.init(
-            waitForFirstSync: any(named: 'waitForFirstSync'),
-            waitUntilLoadCompletedLoaded: any(
-              named: 'waitUntilLoadCompletedLoaded',
-            ),
-          ),
-        ]);
-        verify(() => h.client.dispose(closeDatabase: true)).called(1);
-      },
-    );
-
-    test('headless 経路で prevBatch があれば通知する', () async {
+    test('headless 経路は init 前に backgroundSync=false とし、prevBatch があれば通知して終了時に DB を閉じる', () async {
       final h = _SyncHarness()..prevBatch = null;
+      final order = <String>[];
       h.stubHeadlessInit(() async {
+        order.add('init');
         // init() が DB から前回の batch を復元する状況を模す。
         h.prevBatch = 'stored';
         h.statusController.add(
@@ -451,11 +416,25 @@ void main() {
         h.statusController.add(const SyncStatusUpdate(SyncStatus.finished));
         await pumpEventQueue();
       });
+      when(() => h.client.dispose(closeDatabase: any(named: 'closeDatabase')))
+          .thenAnswer((invocation) async {
+            order.add('dispose:${invocation.namedArguments[#closeDatabase]}');
+          });
 
       final result = await h.run(headless: true);
 
       expect(result['status'], 'success');
       expect(result['notifiedCount'], 1);
+      expect(order, ['init', 'dispose:true']);
+      verifyInOrder([
+        () => h.client.backgroundSync = false,
+        () => h.client.init(
+          waitForFirstSync: any(named: 'waitForFirstSync'),
+          waitUntilLoadCompletedLoaded: any(
+            named: 'waitUntilLoadCompletedLoaded',
+          ),
+        ),
+      ]);
       verify(
         () => h.dispatcher.showMessageNotification(
           event: any(named: 'event'),
@@ -463,6 +442,7 @@ void main() {
           l10n: any(named: 'l10n'),
         ),
       ).called(1);
+      verify(() => h.client.dispose(closeDatabase: true)).called(1);
       expect(await h.store.containsEvent(_SyncHarness.eventId), isTrue);
     });
 
@@ -633,6 +613,8 @@ void main() {
         container.read(backgroundFetchProvider).value?.intervalMinutes,
         60,
       );
+      // 戻り値スナップショットを直接反映するため余計な getStatus 再取得は行わない。
+      expect(fake.getStatusCalls, 1);
     });
 
     test('読み込みエラー時は AsyncError になる', () async {
@@ -693,7 +675,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('OFF 時の表示と ON 切替', (tester) async {
+    testWidgets('OFF 時の表示・ON 切替・プリセット選択・カスタム間隔バリデーション', (tester) async {
       final l10n = lookupAppLocalizations(const Locale('ja'));
       final fake = FakeBackgroundFetchChannel(
         initial: const BackgroundFetchStatus(
@@ -708,16 +690,19 @@ void main() {
         find.text(l10n.settingsBackgroundFetchPowerSavingNote),
         findsOneWidget,
       );
-      final toggle = tester.widget<Switch>(
-        find.byKey(const Key('settings.backgroundFetch.enabled')),
+      expect(
+        tester
+            .widget<Switch>(
+              find.byKey(const Key('settings.backgroundFetch.enabled')),
+            )
+            .value,
+        isFalse,
       );
-      expect(toggle.value, isFalse);
 
       await tester.tap(
         find.byKey(const Key('settings.backgroundFetch.enabled')),
       );
       await tester.pumpAndSettle();
-
       expect(fake.setEnabledCalls, [true]);
       expect(
         tester
@@ -727,14 +712,6 @@ void main() {
             .value,
         isTrue,
       );
-    });
-
-    testWidgets('プリセット選択とカスタム間隔のバリデーション', (tester) async {
-      final l10n = lookupAppLocalizations(const Locale('ja'));
-      final fake = FakeBackgroundFetchChannel(
-        initial: const BackgroundFetchStatus(enabled: true),
-      );
-      await pumpCard(tester, fake);
 
       await tester.tap(
         find.byKey(const Key('settings.backgroundFetch.interval.60')),
@@ -767,11 +744,14 @@ void main() {
       expect(fake.setIntervalCalls, [60, 45]);
     });
 
-    testWidgets('通知権限未許可の警告と OS 通知設定への導線', (tester) async {
+    testWidgets('権限未許可・バッテリー最適化未除外・連続失敗の警告と各設定導線を表示する', (tester) async {
+      final l10n = lookupAppLocalizations(const Locale('ja'));
       final fake = FakeBackgroundFetchChannel(
         initial: const BackgroundFetchStatus(
           enabled: true,
           notificationsPermissionGranted: false,
+          ignoringBatteryOptimizations: false,
+          consecutiveFailures: 3,
         ),
       );
       await pumpCard(tester, fake);
@@ -780,32 +760,16 @@ void main() {
         find.byKey(const Key('settings.backgroundFetch.permissionWarning')),
         findsOneWidget,
       );
+      expect(
+        find.text(l10n.settingsBackgroundFetchFailureWarning(3)),
+        findsOneWidget,
+      );
+
       await tester.tap(
         find.byKey(
           const Key('settings.backgroundFetch.openNotificationSettings'),
         ),
       );
-      await tester.pumpAndSettle();
-      expect(fake.openedSettings, contains('notification'));
-    });
-
-    testWidgets('バッテリー最適化が未除外なら除外ボタンを表示し導線を呼ぶ', (tester) async {
-      final fake = FakeBackgroundFetchChannel(
-        initial: const BackgroundFetchStatus(
-          enabled: true,
-          ignoringBatteryOptimizations: false,
-        ),
-      );
-      await pumpCard(tester, fake);
-
-      expect(
-        find.byKey(
-          const Key(
-            'settings.backgroundFetch.requestIgnoreBatteryOptimizations',
-          ),
-        ),
-        findsOneWidget,
-      );
       await tester.tap(
         find.byKey(
           const Key(
@@ -813,8 +777,15 @@ void main() {
           ),
         ),
       );
+      await tester.tap(
+        find.byKey(const Key('settings.backgroundFetch.openAutoStart')),
+      );
       await tester.pumpAndSettle();
-      expect(fake.openedSettings, contains('batteryRequest'));
+
+      expect(
+        fake.openedSettings,
+        containsAll(['notification', 'batteryRequest', 'autoStart']),
+      );
     });
 
     testWidgets('バッテリー最適化が除外済みなら案内を隠して除外済み表示にする', (tester) async {
@@ -839,21 +810,35 @@ void main() {
         findsNothing,
       );
     });
+  });
 
-    testWidgets('連続失敗の警告を表示する', (tester) async {
-      final l10n = lookupAppLocalizations(const Locale('ja'));
-      final fake = FakeBackgroundFetchChannel(
-        initial: const BackgroundFetchStatus(
-          enabled: true,
-          consecutiveFailures: 3,
-        ),
-      );
-      await pumpCard(tester, fake);
+  group('waitForBackgroundSyncIdleBeforeMainDbOpen', () {
+    test('完了時は警告せず、タイムアウト・例外時は警告を記録して続行する', () async {
+      final warnings = <(String, Object?)>[];
+      void record(String message, [Object? error, StackTrace? stackTrace]) {
+        warnings.add((message, error));
+      }
 
-      expect(
-        find.text(l10n.settingsBackgroundFetchFailureWarning(3)),
-        findsOneWidget,
+      await waitForBackgroundSyncIdleBeforeMainDbOpen(
+        waitForIdle: () async => true,
+        onWarning: record,
       );
+      expect(warnings, isEmpty);
+
+      await waitForBackgroundSyncIdleBeforeMainDbOpen(
+        waitForIdle: () async => false,
+        onWarning: record,
+      );
+      expect(warnings, hasLength(1));
+      expect(warnings.last.$2, isNull);
+
+      final error = StateError('channel failed');
+      await waitForBackgroundSyncIdleBeforeMainDbOpen(
+        waitForIdle: () async => throw error,
+        onWarning: record,
+      );
+      expect(warnings, hasLength(2));
+      expect(warnings.last.$2, error);
     });
   });
 

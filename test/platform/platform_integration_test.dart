@@ -439,146 +439,71 @@ void main() {
     );
   });
 
+  ProviderContainer createBackgroundFetchContainer(
+    FakeBackgroundFetchChannel fake, {
+    bool loggedIn = true,
+  }) {
+    when(() => client.isLogged()).thenReturn(loggedIn);
+    when(() => client.abortSync()).thenAnswer((_) async {});
+    return ProviderContainer(
+      overrides: [
+        clientProvider.overrideWithValue(client),
+        voiceControllerProvider.overrideWithValue(voiceController),
+        loginStateProvider.overrideWithValue(
+          AsyncData(loggedIn ? LoginState.loggedIn : LoginState.loggedOut),
+        ),
+        syncTickProvider.overrideWith((ref) => syncTicks.stream),
+        voiceCallStateProvider.overrideWith((ref) => callStates.stream),
+        backgroundFetchChannelProvider.overrideWithValue(fake),
+      ],
+    );
+  }
+
   group('バックグラウンド自動取得のライフサイクル配線', () {
-    testWidgets('paused（非通話）で backgroundSync を止め onAppPaused(false) を呼ぶ', (
+    testWidgets('paused（非通話）で backgroundSync を止め、resumed で再開する', (
       tester,
     ) async {
       final fake = FakeBackgroundFetchChannel();
-      when(() => client.isLogged()).thenReturn(true);
-      when(() => client.abortSync()).thenAnswer((_) async {});
-      final container = ProviderContainer(
-        overrides: [
-          clientProvider.overrideWithValue(client),
-          voiceControllerProvider.overrideWithValue(voiceController),
-          loginStateProvider.overrideWithValue(
-            const AsyncData(LoginState.loggedIn),
-          ),
-          syncTickProvider.overrideWith((ref) => syncTicks.stream),
-          voiceCallStateProvider.overrideWith((ref) => callStates.stream),
-          backgroundFetchChannelProvider.overrideWithValue(fake),
-        ],
+      await pumpIntegration(
+        tester,
+        createBackgroundFetchContainer(fake),
+        backgroundFetch: fake,
       );
-      await pumpIntegration(tester, container, backgroundFetch: fake);
-      await tester.pumpAndSettle();
-
-      await _setAppLifecycleState(AppLifecycleState.paused);
-      await tester.pump();
-
-      expect(fake.onAppPausedCalls, [false]);
-      verify(() => client.backgroundSync = false).called(1);
-      verify(() => client.abortSync()).called(1);
-    });
-
-    testWidgets('paused（通話中）は backgroundSync を継続し onAppPaused(true) を呼ぶ', (
-      tester,
-    ) async {
-      final fake = FakeBackgroundFetchChannel();
-      when(() => client.isLogged()).thenReturn(true);
-      when(() => client.abortSync()).thenAnswer((_) async {});
-      when(() => voiceController.state).thenReturn(connectedCall);
-      final container = ProviderContainer(
-        overrides: [
-          clientProvider.overrideWithValue(client),
-          voiceControllerProvider.overrideWithValue(voiceController),
-          loginStateProvider.overrideWithValue(
-            const AsyncData(LoginState.loggedIn),
-          ),
-          syncTickProvider.overrideWith((ref) => syncTicks.stream),
-          voiceCallStateProvider.overrideWith((ref) => callStates.stream),
-          backgroundFetchChannelProvider.overrideWithValue(fake),
-        ],
-      );
-      await pumpIntegration(tester, container, backgroundFetch: fake);
-      await tester.pumpAndSettle();
-
-      await _setAppLifecycleState(AppLifecycleState.paused);
-      await tester.pump();
-
-      expect(fake.onAppPausedCalls, [true]);
-      verifyNever(() => client.backgroundSync = false);
-      verifyNever(() => client.abortSync());
-    });
-
-    testWidgets('未ログインでも resumed で backgroundSync を true に戻す', (tester) async {
-      final fake = FakeBackgroundFetchChannel();
-      when(() => client.isLogged()).thenReturn(false);
-      final container = ProviderContainer(
-        overrides: [
-          clientProvider.overrideWithValue(client),
-          voiceControllerProvider.overrideWithValue(voiceController),
-          loginStateProvider.overrideWithValue(
-            const AsyncData(LoginState.loggedOut),
-          ),
-          syncTickProvider.overrideWith((ref) => syncTicks.stream),
-          voiceCallStateProvider.overrideWith((ref) => callStates.stream),
-          backgroundFetchChannelProvider.overrideWithValue(fake),
-        ],
-      );
-      await pumpIntegration(tester, container, backgroundFetch: fake);
-      await tester.pumpAndSettle();
-
-      await _setAppLifecycleState(AppLifecycleState.resumed);
-      await tester.pump();
-
-      verify(() => client.backgroundSync = true).called(1);
-    });
-
-    testWidgets('resumed で onAppResumed を呼び backgroundSync を再開する', (
-      tester,
-    ) async {
-      final fake = FakeBackgroundFetchChannel();
-      when(() => client.isLogged()).thenReturn(true);
-      when(() => client.abortSync()).thenAnswer((_) async {});
-      final container = ProviderContainer(
-        overrides: [
-          clientProvider.overrideWithValue(client),
-          voiceControllerProvider.overrideWithValue(voiceController),
-          loginStateProvider.overrideWithValue(
-            const AsyncData(LoginState.loggedIn),
-          ),
-          syncTickProvider.overrideWith((ref) => syncTicks.stream),
-          voiceCallStateProvider.overrideWith((ref) => callStates.stream),
-          backgroundFetchChannelProvider.overrideWithValue(fake),
-        ],
-      );
-      await pumpIntegration(tester, container, backgroundFetch: fake);
       await tester.pumpAndSettle();
       expect(fake.onAppResumedCalls, 1);
 
       await _setAppLifecycleState(AppLifecycleState.paused);
       await tester.pump();
+      expect(fake.onAppPausedCalls, [false]);
+      verify(() => client.backgroundSync = false).called(1);
+      verify(() => client.abortSync()).called(1);
+
       await _setAppLifecycleState(AppLifecycleState.resumed);
       await tester.pump();
-
       expect(fake.onAppResumedCalls, 2);
       verify(() => client.backgroundSync = true).called(1);
     });
 
-    testWidgets('バックグラウンド中に通話が終了したら long-poll を止める', (tester) async {
+    testWidgets('paused（通話中）は backgroundSync を継続し、バックグラウンドで通話終了したら止める', (
+      tester,
+    ) async {
       final fake = FakeBackgroundFetchChannel();
-      when(() => client.isLogged()).thenReturn(true);
-      when(() => client.abortSync()).thenAnswer((_) async {});
       when(() => voiceController.state).thenReturn(connectedCall);
-      final container = ProviderContainer(
-        overrides: [
-          clientProvider.overrideWithValue(client),
-          voiceControllerProvider.overrideWithValue(voiceController),
-          loginStateProvider.overrideWithValue(
-            const AsyncData(LoginState.loggedIn),
-          ),
-          syncTickProvider.overrideWith((ref) => syncTicks.stream),
-          voiceCallStateProvider.overrideWith((ref) => callStates.stream),
-          backgroundFetchChannelProvider.overrideWithValue(fake),
-        ],
+      await pumpIntegration(
+        tester,
+        createBackgroundFetchContainer(fake),
+        backgroundFetch: fake,
       );
-      await pumpIntegration(tester, container, backgroundFetch: fake);
       await tester.pumpAndSettle();
 
       callStates.add(connectedCall);
       await tester.pumpAndSettle();
       await _setAppLifecycleState(AppLifecycleState.paused);
       await tester.pump();
+
       expect(fake.onAppPausedCalls, [true]);
+      verifyNever(() => client.backgroundSync = false);
+      verifyNever(() => client.abortSync());
       clearInteractions(client);
 
       when(() => voiceController.state).thenReturn(const VoiceCallState());
@@ -589,38 +514,39 @@ void main() {
       verify(() => client.backgroundSync = false).called(1);
       verify(() => client.abortSync()).called(1);
     });
+
+    testWidgets('未ログインでも resumed で backgroundSync を true に戻す', (tester) async {
+      final fake = FakeBackgroundFetchChannel();
+      await pumpIntegration(
+        tester,
+        createBackgroundFetchContainer(fake, loggedIn: false),
+        backgroundFetch: fake,
+      );
+      await tester.pumpAndSettle();
+
+      await _setAppLifecycleState(AppLifecycleState.resumed);
+      await tester.pump();
+
+      verify(() => client.backgroundSync = true).called(1);
+    });
   });
 
   group('フォアグラウンド同期成功の記録', () {
-    testWidgets('SyncStatus.finished でのみ記録し 1 分間スロットリングする', (tester) async {
+    testWidgets('SyncStatus.finished を 1 分スロットリングして記録し、バックグラウンド中・破棄後は記録しない', (
+      tester,
+    ) async {
       final fake = FakeBackgroundFetchChannel();
       var current = DateTime.utc(2026, 1, 1, 12);
-      when(() => client.isLogged()).thenReturn(true);
-      final container = ProviderContainer(
-        overrides: [
-          clientProvider.overrideWithValue(client),
-          voiceControllerProvider.overrideWithValue(voiceController),
-          loginStateProvider.overrideWithValue(
-            const AsyncData(LoginState.loggedIn),
-          ),
-          syncTickProvider.overrideWith((ref) => syncTicks.stream),
-          voiceCallStateProvider.overrideWith((ref) => callStates.stream),
-          backgroundFetchChannelProvider.overrideWithValue(fake),
-        ],
-      );
       await pumpIntegration(
         tester,
-        container,
+        createBackgroundFetchContainer(fake),
         backgroundFetch: fake,
         now: () => current,
       );
       await tester.pumpAndSettle();
 
-      // syncTickProvider の変化だけでは記録しない。
+      // syncTickProvider や finished 以外のステータスでは記録しない。
       syncTicks.add(1);
-      await tester.pumpAndSettle();
-      expect(fake.recordedSyncTimestamps, isEmpty);
-
       syncStatusController.add(
         const SyncStatusUpdate(SyncStatus.waitingForResponse),
       );
@@ -647,6 +573,14 @@ void main() {
         current.millisecondsSinceEpoch,
       ]);
 
+      // バックグラウンド中は 1 分以上経過していても記録しない。
+      await _setAppLifecycleState(AppLifecycleState.paused);
+      await tester.pump();
+      current = current.add(const Duration(minutes: 5));
+      syncStatusController.add(const SyncStatusUpdate(SyncStatus.finished));
+      await tester.pumpAndSettle();
+      expect(fake.recordedSyncTimestamps, hasLength(2));
+
       // 破棄後は購読が解除され記録しない。
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
@@ -658,48 +592,13 @@ void main() {
 
     testWidgets('未ログイン時は記録しない', (tester) async {
       final fake = FakeBackgroundFetchChannel();
-      when(() => client.isLogged()).thenReturn(false);
-      final container = ProviderContainer(
-        overrides: [
-          clientProvider.overrideWithValue(client),
-          voiceControllerProvider.overrideWithValue(voiceController),
-          loginStateProvider.overrideWithValue(
-            const AsyncData(LoginState.loggedOut),
-          ),
-          syncTickProvider.overrideWith((ref) => syncTicks.stream),
-          voiceCallStateProvider.overrideWith((ref) => callStates.stream),
-          backgroundFetchChannelProvider.overrideWithValue(fake),
-        ],
+      await pumpIntegration(
+        tester,
+        createBackgroundFetchContainer(fake, loggedIn: false),
+        backgroundFetch: fake,
       );
-      await pumpIntegration(tester, container, backgroundFetch: fake);
       await tester.pumpAndSettle();
 
-      syncStatusController.add(const SyncStatusUpdate(SyncStatus.finished));
-      await tester.pumpAndSettle();
-      expect(fake.recordedSyncTimestamps, isEmpty);
-    });
-
-    testWidgets('バックグラウンド中は finished でも記録しない', (tester) async {
-      final fake = FakeBackgroundFetchChannel();
-      when(() => client.isLogged()).thenReturn(true);
-      when(() => client.abortSync()).thenAnswer((_) async {});
-      final container = ProviderContainer(
-        overrides: [
-          clientProvider.overrideWithValue(client),
-          voiceControllerProvider.overrideWithValue(voiceController),
-          loginStateProvider.overrideWithValue(
-            const AsyncData(LoginState.loggedIn),
-          ),
-          syncTickProvider.overrideWith((ref) => syncTicks.stream),
-          voiceCallStateProvider.overrideWith((ref) => callStates.stream),
-          backgroundFetchChannelProvider.overrideWithValue(fake),
-        ],
-      );
-      await pumpIntegration(tester, container, backgroundFetch: fake);
-      await tester.pumpAndSettle();
-
-      await _setAppLifecycleState(AppLifecycleState.paused);
-      await tester.pump();
       syncStatusController.add(const SyncStatusUpdate(SyncStatus.finished));
       await tester.pumpAndSettle();
       expect(fake.recordedSyncTimestamps, isEmpty);

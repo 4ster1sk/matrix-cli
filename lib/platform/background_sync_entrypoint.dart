@@ -11,6 +11,7 @@ import '../core/logging.dart';
 import 'background_fetch_channel.dart';
 import 'background_sync_runner.dart';
 import 'notification_common.dart';
+import 'notification_settings.dart';
 
 final _log = log('background-sync');
 
@@ -70,7 +71,7 @@ Future<Map<String, Object?>> _runHeadlessSync({
     if (_abortRequested || control.isAborted) {
       return _abortedResult(stopwatch, 'aborted before headless sync start');
     }
-    final settings = await loadNotificationSettingsFromPrefs();
+    final settings = await loadNotificationSettings(reload: true);
     final l10n = await loadAppLocalizationsFromPrefs();
     final dispatcher = NotificationDispatcher();
     await dispatcher.initializeForHeadless();

@@ -112,12 +112,6 @@ class FakeBackgroundFetchChannel extends BackgroundFetchChannel {
   }
 
   @override
-  Future<bool> openBatteryOptimizationSettings() async {
-    openedSettings.add('batterySettings');
-    return true;
-  }
-
-  @override
   Future<bool> openAutoStartSettings() async {
     openedSettings.add('autoStart');
     return true;

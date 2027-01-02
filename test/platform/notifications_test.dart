@@ -470,9 +470,8 @@ void main() {
     test('stableNotificationIdForRoom は決定的な正の 31bit ID を返し予約 ID と衝突しない', () {
       final a = stableNotificationIdForRoom('!a:example.org');
       expect(a, stableNotificationIdForRoom('!a:example.org'));
-      expect(a, greaterThan(0));
+      expect(a, greaterThanOrEqualTo(10000));
       expect(a & 0x80000000, 0);
-      expect(a, isNot(backgroundSyncNotificationId));
       expect(a, isNot(reauthNotificationId));
 
       final ids = {
@@ -569,29 +568,57 @@ void main() {
   });
 
   group('NotificationService の重複防止と既読キャンセル', () {
-    test('beginBackgroundSync 中は onNotification を処理しない', () async {
+    ({
+      _MockPlugin plugin,
+      _MockClient client,
+      CachedStreamController<Event> notifications,
+      CachedStreamController<SyncUpdate> sync,
+      NotifiedEventStore store,
+      NotificationService service,
+    })
+    createEnv({Object? initializeError}) {
       SharedPreferences.setMockInitialValues({});
-      final plugin = _fakePlugin();
+      final store = NotifiedEventStore();
+      final plugin = _fakePlugin()..initializeError = initializeError;
+      when(() => plugin.cancel(id: any(named: 'id'))).thenAnswer((_) async {});
+      when(() => plugin.cancelAll()).thenAnswer((_) async {});
       final client = _MockClient();
       final notifications = CachedStreamController<Event>();
       final sync = CachedStreamController<SyncUpdate>();
       when(() => client.onNotification).thenReturn(notifications);
       when(() => client.onSync).thenReturn(sync);
+      addTearDown(() async {
+        await notifications.close();
+        await sync.close();
+      });
       final service = _createService(
         client: client,
         plugin: plugin,
         opened: [],
+        notifiedStore: store,
       );
-      await service.start();
+      return (
+        plugin: plugin,
+        client: client,
+        notifications: notifications,
+        sync: sync,
+        store: store,
+        service: service,
+      );
+    }
 
-      service.beginBackgroundSync();
+    test('beginBackgroundSync 中は onNotification を処理しない', () async {
+      final env = createEnv();
+      await env.service.start();
+
+      env.service.beginBackgroundSync();
       final event = _MockEvent();
       when(() => event.eventId).thenReturn(const EventId(r'$suppressed'));
-      notifications.add(event);
+      env.notifications.add(event);
       await pumpEventQueue();
 
       verifyNever(
-        () => plugin.show(
+        () => env.plugin.show(
           id: any(named: 'id'),
           title: any(named: 'title'),
           body: any(named: 'body'),
@@ -599,36 +626,21 @@ void main() {
           payload: any(named: 'payload'),
         ),
       );
-
-      service.endBackgroundSync();
-      await notifications.close();
-      await sync.close();
+      env.service.endBackgroundSync();
     });
 
     test('通知済みイベントは再通知しない', () async {
-      SharedPreferences.setMockInitialValues({});
-      final store = NotifiedEventStore();
-      await store.markNotified(r'$evt', '!room:example.org');
-      final plugin = _fakePlugin();
-      final client = _MockClient();
-      final notifications = CachedStreamController<Event>();
-      final sync = CachedStreamController<SyncUpdate>();
-      when(() => client.onNotification).thenReturn(notifications);
-      when(() => client.onSync).thenReturn(sync);
-      final service = _createService(
-        client: client,
-        plugin: plugin,
-        opened: [],
-      );
-      await service.start();
+      final env = createEnv();
+      await env.store.markNotified(r'$evt', '!room:example.org');
+      await env.service.start();
 
       final event = _MockEvent();
       when(() => event.eventId).thenReturn(const EventId(r'$evt'));
-      notifications.add(event);
+      env.notifications.add(event);
       await pumpEventQueue();
 
       verifyNever(
-        () => plugin.show(
+        () => env.plugin.show(
           id: any(named: 'id'),
           title: any(named: 'title'),
           body: any(named: 'body'),
@@ -636,157 +648,71 @@ void main() {
           payload: any(named: 'payload'),
         ),
       );
-      await notifications.close();
-      await sync.close();
     });
 
-    test('start 前の cancelRoom は保留され、start 後に通知キャンセルと記録クリアを行う', () async {
-      SharedPreferences.setMockInitialValues({});
-      final store = NotifiedEventStore();
-      await store.markNotified(r'$old', '!room:example.org');
-      final plugin = _fakePlugin();
-      when(() => plugin.cancel(id: any(named: 'id'))).thenAnswer((_) async {});
-      final client = _MockClient();
-      final notifications = CachedStreamController<Event>();
-      final sync = CachedStreamController<SyncUpdate>();
-      when(() => client.onNotification).thenReturn(notifications);
-      when(() => client.onSync).thenReturn(sync);
-      final service = _createService(
-        client: client,
-        plugin: plugin,
-        opened: [],
-        notifiedStore: store,
-      );
-
-      await service.cancelRoom('!room:example.org');
+    test('start 前の cancelRoom / cancelAll は保留され、start 成功後に反映される', () async {
+      final roomEnv = createEnv();
+      await roomEnv.store.markNotified(r'$old', '!room:example.org');
+      await roomEnv.service.cancelRoom('!room:example.org');
 
       expect(
-        await store.activeNotifiedRoomIds(),
+        await roomEnv.store.activeNotifiedRoomIds(),
         contains('!room:example.org'),
       );
-      verifyNever(() => plugin.cancel(id: any(named: 'id')));
+      verifyNever(() => roomEnv.plugin.cancel(id: any(named: 'id')));
 
-      await service.start();
-
+      await roomEnv.service.start();
       verify(
-        () =>
-            plugin.cancel(id: stableNotificationIdForRoom('!room:example.org')),
+        () => roomEnv.plugin.cancel(
+          id: stableNotificationIdForRoom('!room:example.org'),
+        ),
       ).called(1);
-      expect(await store.activeNotifiedRoomIds(), isEmpty);
-      await notifications.close();
-      await sync.close();
+      expect(await roomEnv.store.activeNotifiedRoomIds(), isEmpty);
+
+      final allEnv = createEnv();
+      await allEnv.store.markNotified(r'$old', '!room:example.org');
+      await allEnv.service.cancelRoom('!room:example.org');
+      await allEnv.service.cancelAll();
+
+      expect(await allEnv.store.containsEvent(r'$old'), isTrue);
+      verifyNever(() => allEnv.plugin.cancelAll());
+
+      await allEnv.service.start();
+      verify(() => allEnv.plugin.cancelAll()).called(1);
+      verifyNever(() => allEnv.plugin.cancel(id: any(named: 'id')));
+      expect(await allEnv.store.containsEvent(r'$old'), isFalse);
     });
 
-    test('start の初期化に失敗した場合、保留中の cancelRoom は破棄されストアをクリアしない', () async {
-      SharedPreferences.setMockInitialValues({});
-      final store = NotifiedEventStore();
-      await store.markNotified(r'$old', '!room:example.org');
-      final plugin = _fakePlugin()..initializeError = StateError('no daemon');
-      when(() => plugin.cancel(id: any(named: 'id'))).thenAnswer((_) async {});
-      final client = _MockClient();
-      final notifications = CachedStreamController<Event>();
-      final sync = CachedStreamController<SyncUpdate>();
-      when(() => client.onNotification).thenReturn(notifications);
-      when(() => client.onSync).thenReturn(sync);
-      final service = _createService(
-        client: client,
-        plugin: plugin,
-        opened: [],
-        notifiedStore: store,
-      );
+    test('start の初期化に失敗した場合、保留中の cancelRoom / cancelAll はストアを消さない', () async {
+      final roomEnv = createEnv(initializeError: StateError('no daemon'));
+      await roomEnv.store.markNotified(r'$old', '!room:example.org');
+      await roomEnv.service.cancelRoom('!room:example.org');
+      await roomEnv.service.start();
 
-      await service.cancelRoom('!room:example.org');
-      await service.start();
-
-      verifyNever(() => plugin.cancel(id: any(named: 'id')));
+      verifyNever(() => roomEnv.plugin.cancel(id: any(named: 'id')));
       expect(
-        await store.activeNotifiedRoomIds(),
+        await roomEnv.store.activeNotifiedRoomIds(),
         contains('!room:example.org'),
       );
-      await notifications.close();
-      await sync.close();
-    });
 
-    test('start 前の cancelAll は保留され、start 後に通知と記録をすべてクリアする', () async {
-      SharedPreferences.setMockInitialValues({});
-      final store = NotifiedEventStore();
-      await store.markNotified(r'$old', '!room:example.org');
-      final plugin = _fakePlugin();
-      when(() => plugin.cancelAll()).thenAnswer((_) async {});
-      final client = _MockClient();
-      final notifications = CachedStreamController<Event>();
-      final sync = CachedStreamController<SyncUpdate>();
-      when(() => client.onNotification).thenReturn(notifications);
-      when(() => client.onSync).thenReturn(sync);
-      final service = _createService(
-        client: client,
-        plugin: plugin,
-        opened: [],
-        notifiedStore: store,
-      );
+      final allEnv = createEnv(initializeError: StateError('no daemon'));
+      await allEnv.store.markNotified(r'$old', '!room:example.org');
+      await allEnv.service.cancelAll();
+      await allEnv.service.start();
 
-      await service.cancelAll();
-
-      expect(await store.containsEvent(r'$old'), isTrue);
-      verifyNever(() => plugin.cancelAll());
-
-      await service.start();
-
-      verify(() => plugin.cancelAll()).called(1);
-      expect(await store.containsEvent(r'$old'), isFalse);
-      await notifications.close();
-      await sync.close();
-    });
-
-    test('start の初期化に失敗した場合、保留中の cancelAll はストアをクリアしない', () async {
-      SharedPreferences.setMockInitialValues({});
-      final store = NotifiedEventStore();
-      await store.markNotified(r'$old', '!room:example.org');
-      final plugin = _fakePlugin()..initializeError = StateError('no daemon');
-      when(() => plugin.cancelAll()).thenAnswer((_) async {});
-      final client = _MockClient();
-      final notifications = CachedStreamController<Event>();
-      final sync = CachedStreamController<SyncUpdate>();
-      when(() => client.onNotification).thenReturn(notifications);
-      when(() => client.onSync).thenReturn(sync);
-      final service = _createService(
-        client: client,
-        plugin: plugin,
-        opened: [],
-        notifiedStore: store,
-      );
-
-      await service.cancelAll();
-      await service.start();
-
-      verifyNever(() => plugin.cancelAll());
-      expect(await store.containsEvent(r'$old'), isTrue);
-      await notifications.close();
-      await sync.close();
+      verifyNever(() => allEnv.plugin.cancelAll());
+      expect(await allEnv.store.containsEvent(r'$old'), isTrue);
     });
 
     test('他端末既読の sync で該当ルームの通知をキャンセルする', () async {
-      SharedPreferences.setMockInitialValues({});
-      final store = NotifiedEventStore();
-      await store.markNotified(r'$old', '!room:example.org');
-      final plugin = _fakePlugin();
-      when(() => plugin.cancel(id: any(named: 'id'))).thenAnswer((_) async {});
-      final client = _MockClient();
-      final notifications = CachedStreamController<Event>();
-      final sync = CachedStreamController<SyncUpdate>();
-      when(() => client.onNotification).thenReturn(notifications);
-      when(() => client.onSync).thenReturn(sync);
+      final env = createEnv();
+      await env.store.markNotified(r'$old', '!room:example.org');
       final room = _MockRoom();
       when(() => room.notificationCount).thenReturn(0);
-      when(() => client.getRoomById(any())).thenReturn(room);
-      final service = _createService(
-        client: client,
-        plugin: plugin,
-        opened: [],
-      );
-      await service.start();
+      when(() => env.client.getRoomById(any())).thenReturn(room);
+      await env.service.start();
 
-      sync.add(
+      env.sync.add(
         SyncUpdate(
           nextBatch: 'next',
           rooms: RoomsUpdate(join: {'!room:example.org': JoinedRoomUpdate()}),
@@ -795,12 +721,11 @@ void main() {
       await pumpEventQueue();
 
       verify(
-        () =>
-            plugin.cancel(id: stableNotificationIdForRoom('!room:example.org')),
+        () => env.plugin.cancel(
+          id: stableNotificationIdForRoom('!room:example.org'),
+        ),
       ).called(1);
-      expect(await store.activeNotifiedRoomIds(), isEmpty);
-      await notifications.close();
-      await sync.close();
+      expect(await env.store.activeNotifiedRoomIds(), isEmpty);
     });
   });
 }

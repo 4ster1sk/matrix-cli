@@ -35,8 +35,6 @@ class BackgroundFetchChannel {
   final MethodChannel _channel;
   final bool _isAndroid;
 
-  bool get isSupported => _isAndroid;
-
   /// Kotlin からメインエンジンへ呼ばれるハンドラを登録する。
   void setMainSyncHandlers({
     required BackgroundSyncRunnerCallback onRunBackgroundSync,
@@ -145,14 +143,6 @@ class BackgroundFetchChannel {
     return result ?? false;
   }
 
-  Future<bool> openBatteryOptimizationSettings() async {
-    if (!_isAndroid) return false;
-    final result = await _channel.invokeMethod<bool>(
-      'openBatteryOptimizationSettings',
-    );
-    return result ?? false;
-  }
-
   Future<bool> openAutoStartSettings() async {
     if (!_isAndroid) return false;
     final result = await _channel.invokeMethod<bool>('openAutoStartSettings');
@@ -233,8 +223,8 @@ class BackgroundFetchController extends AsyncNotifier<BackgroundFetchStatus> {
           debugPrint('通知権限の要求に失敗しました: $e $s');
         }
       }
-      await _channel.setEnabled(enabled);
-      await _refreshFromChannel();
+      final next = await _channel.setEnabled(enabled);
+      state = AsyncData(next);
     } on Object catch (e, s) {
       state = AsyncError(e, s);
     }
@@ -242,8 +232,8 @@ class BackgroundFetchController extends AsyncNotifier<BackgroundFetchStatus> {
 
   Future<void> setIntervalMinutes(int minutes) async {
     try {
-      await _channel.setIntervalMinutes(minutes);
-      await _refreshFromChannel();
+      final next = await _channel.setIntervalMinutes(minutes);
+      state = AsyncData(next);
     } on Object catch (e, s) {
       state = AsyncError(e, s);
     }

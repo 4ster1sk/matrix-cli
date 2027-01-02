@@ -307,9 +307,6 @@ Future<Map<String, Object?>> runSingleBackgroundSync({
           roomIsOpenAndFocused: false,
         );
         if (!notify) continue;
-        if (activeControl.isAborted) {
-          return abortedResult('aborted before checking notified event');
-        }
         if (await notifiedStore.containsEvent(event.eventId)) continue;
         if (activeControl.isAborted) {
           return abortedResult('aborted before showing notification');
@@ -346,9 +343,6 @@ Future<Map<String, Object?>> runSingleBackgroundSync({
       if (!activeRooms.contains(roomId)) continue;
       final room = client.getRoomById(RoomId(roomId));
       if (room?.notificationCount == 0) {
-        if (activeControl.isAborted) {
-          return abortedResult('aborted before cancelling read room');
-        }
         await dispatcher.cancelRoom(roomId);
         await notifiedStore.markRoomCleared(roomId);
         activeRooms.remove(roomId);

@@ -53,7 +53,7 @@ object BatteryOptimizationHelper {
         return openBatteryOptimizationSettings(context)
     }
 
-    fun openBatteryOptimizationSettings(context: Context): Boolean =
+    private fun openBatteryOptimizationSettings(context: Context): Boolean =
         launch(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
 
     fun openNotificationSettings(context: Context): Boolean {
