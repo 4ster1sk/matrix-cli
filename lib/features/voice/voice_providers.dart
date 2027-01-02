@@ -59,7 +59,21 @@ final voiceSettingsAndroidProvider = Provider<bool>(
 /// ウィジェット内で `Platform.isAndroid` / `Platform.isIOS` を直接見ると
 /// テストできないため、このプロバイダー経由で判定する（テストでは override する）。
 final voiceCameraUiSupportedProvider = Provider<bool>(
-  (_) => !kIsWeb && (Platform.isAndroid || Platform.isIOS),
+  (_) =>
+      !kIsWeb &&
+      (Platform.isAndroid ||
+          Platform.isIOS ||
+          Platform.isLinux ||
+          Platform.isWindows),
+);
+
+/// デスクトップ向けカメラ配信 UI（デバイス選択・ピッカー）を表示するか。
+///
+/// Linux / Windows のみ true。Android / iOS は従来のモバイル UI を維持する。
+/// ウィジェット内で `Platform` を直接見ず、このプロバイダー経由で判定する
+/// （テストでは override する）。
+final voiceDesktopCameraUiProvider = Provider<bool>(
+  (_) => !kIsWeb && (Platform.isLinux || Platform.isWindows),
 );
 
 /// 画面共有 UI（設定・通話ボタン）を表示するプラットフォームか。

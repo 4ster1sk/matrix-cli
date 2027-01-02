@@ -14,7 +14,9 @@ import 'voice_camera_network_monitor.dart';
 
 /// カメラ配信の回線種別を監視し、回線や設定の変化に応じて送信ビットレートを反映する。
 ///
-/// フレームレートは 30fps 固定のため配信中には変更しない。
+/// モバイルカメラではフレームレートは 30fps 固定のため配信中には変更しない。
+/// デスクトップカメラでは回線監視を使わず、映像ビットレート・FPS と
+/// カメラ配信音声のビットレートを即時反映する。
 ///
 /// 状態は `VoiceCameraController` からコールバックで毎回参照し、キャッシュしない。
 class CameraEncodingApplier {
@@ -22,16 +24,22 @@ class CameraEncodingApplier {
     CameraNetworkMonitor? networkMonitor,
     required BroadcastSettings Function() broadcastSettings,
     required lk.LocalVideoTrack? Function() track,
+    lk.LocalAudioTrack? Function()? audioTrack,
     required int Function() generation,
   }) : _networkMonitor = networkMonitor ?? DefaultCameraNetworkMonitor(),
        _broadcastSettings = broadcastSettings,
        _track = track,
+       _audioTrack = audioTrack ?? (() => null),
        _generation = generation;
 
   final CameraNetworkMonitor _networkMonitor;
   final BroadcastSettings Function() _broadcastSettings;
   final lk.LocalVideoTrack? Function() _track;
+  final lk.LocalAudioTrack? Function() _audioTrack;
   final int Function() _generation;
+
+  /// デスクトップカメラ配信中か（回線監視を使わずデスクトップ設定を反映する）。
+  bool _desktop = false;
 
   /// カメラ配信に適用中の回線種別。
   CameraNetworkType _networkType = CameraNetworkType.wifi;
@@ -57,16 +65,36 @@ class CameraEncodingApplier {
   /// カメラ配信に適用中の回線種別。
   CameraNetworkType get networkType => _networkType;
 
-  /// 配信開始時に初期回線を設定し、監視と開始直後の回線再確認を始める。
+  /// モバイルカメラ配信開始時に初期回線を設定し、監視と開始直後の回線再確認を始める。
   void start(CameraNetworkType network, int gen, lk.LocalVideoTrack track) {
+    _desktop = false;
     _networkType = network;
+    _cancelEncodingRetry();
     _startNetworkMonitor(gen, track);
     // 開始待ち（権限ダイアログ〜publish）の間に回線が切り替わっていた場合に追従する。
     unawaited(_reconcileNetworkAfterStart(gen, track));
   }
 
+  /// デスクトップカメラ配信開始時に、回線監視なしで設定反映を開始する。
+  ///
+  /// 開始時点の設定で映像・音声の送信エンコーディングを適用し、sender が
+  /// 未確立ならリトライして確立後に反映する。
+  void startDesktop(
+    int gen,
+    lk.LocalVideoTrack track, {
+    lk.LocalAudioTrack? audioTrack,
+  }) {
+    _desktop = true;
+    _cancelNetworkMonitor();
+    _cancelEncodingRetry();
+    if (gen != _generation() || !identical(_track(), track)) return;
+    if (!identical(_audioTrack(), audioTrack)) return;
+    unawaited(applyEncoding(_broadcastSettings()));
+  }
+
   /// 監視購読とリトライタイマーを止める（停止・退出時）。
   void cancel() {
+    _desktop = false;
     _cancelNetworkMonitor();
     _cancelEncodingRetry();
   }
@@ -89,7 +117,9 @@ class CameraEncodingApplier {
           _cancelEncodingRetry();
           return;
         }
-        final ready = await _applyEncodingOnce(_broadcastSettings(), track);
+        final ready = _desktop
+            ? await _applyDesktopEncodingOnce(_broadcastSettings(), track)
+            : await _applyEncodingOnce(_broadcastSettings(), track);
         if (ready) {
           _cancelEncodingRetry();
         } else if (identical(_track(), track)) {
@@ -99,6 +129,133 @@ class CameraEncodingApplier {
     } finally {
       _applyingEncoding = false;
     }
+  }
+
+  /// デスクトップカメラの映像（ビットレート・FPS）と音声ビットレートを適用する。
+  ///
+  /// いずれかの sender が未確立なら false を返してリトライさせる。
+  Future<bool> _applyDesktopEncodingOnce(
+    BroadcastSettings settings,
+    lk.LocalVideoTrack track,
+  ) async {
+    final videoReady = await _applyDesktopVideoOnce(settings, track);
+    if (!videoReady) return false;
+    final audio = _audioTrack();
+    if (audio != null) {
+      final audioReady = await _applyDesktopAudioOnce(settings, audio);
+      if (!audioReady) return false;
+    }
+    return true;
+  }
+
+  Future<bool> _applyDesktopVideoOnce(
+    BroadcastSettings settings,
+    lk.LocalVideoTrack track,
+  ) async {
+    final sender = track.sender;
+    if (sender == null) {
+      log('voice').fine('カメラの sender が未確立のため、エンコーディング反映を保留します');
+      return false;
+    }
+    try {
+      final params = sender.parameters;
+      final encodings = params.encodings;
+      if (encodings == null || encodings.isEmpty) {
+        log('voice').fine('カメラのエンコーディングが未確立のため、設定の即時反映を保留します');
+        return false;
+      }
+      final maxBitrate =
+          clampDesktopCameraBitrateKbps(settings.desktopCameraBitrateKbps) *
+          1000;
+      final maxFramerate = clampDesktopCameraFps(settings.desktopCameraFps);
+      final previous = [
+        for (final e in encodings) (e.maxBitrate, e.maxFramerate),
+      ];
+      void rollback() {
+        for (var i = 0; i < encodings.length; i++) {
+          encodings[i].maxBitrate = previous[i].$1;
+          encodings[i].maxFramerate = previous[i].$2;
+        }
+      }
+
+      var changed = false;
+      for (final encoding in encodings) {
+        if (encoding.maxBitrate != maxBitrate) {
+          encoding.maxBitrate = maxBitrate;
+          changed = true;
+        }
+        if (encoding.maxFramerate != maxFramerate) {
+          encoding.maxFramerate = maxFramerate;
+          changed = true;
+        }
+      }
+      if (!changed) return true;
+      try {
+        final result = await sender.setParameters(params);
+        if (!result) {
+          rollback();
+          log('voice').warning('カメラのビットレート・フレームレートの反映が拒否されました');
+        }
+      } on Object catch (e) {
+        rollback();
+        log('voice').warning('カメラのビットレート・フレームレートの反映に失敗しました', e);
+      }
+    } on Object catch (e) {
+      log('voice').warning('カメラのビットレート・フレームレートの反映に失敗しました', e);
+    }
+    return true;
+  }
+
+  Future<bool> _applyDesktopAudioOnce(
+    BroadcastSettings settings,
+    lk.LocalAudioTrack track,
+  ) async {
+    final sender = track.sender;
+    if (sender == null) {
+      log('voice').fine('カメラ配信音声の sender が未確立のため、ビットレート反映を保留します');
+      return false;
+    }
+    try {
+      final params = sender.parameters;
+      final encodings = params.encodings;
+      if (encodings == null || encodings.isEmpty) {
+        log('voice').fine('カメラ配信音声のエンコーディングが未確立のため、ビットレート反映を保留します');
+        return false;
+      }
+      final maxBitrate =
+          clampDesktopCameraAudioBitrateKbps(
+            settings.desktopCameraAudioBitrateKbps,
+          ) *
+          1000;
+      final previous = [for (final e in encodings) e.maxBitrate];
+      void rollback() {
+        for (var i = 0; i < encodings.length; i++) {
+          encodings[i].maxBitrate = previous[i];
+        }
+      }
+
+      var changed = false;
+      for (final encoding in encodings) {
+        if (encoding.maxBitrate != maxBitrate) {
+          encoding.maxBitrate = maxBitrate;
+          changed = true;
+        }
+      }
+      if (!changed) return true;
+      try {
+        final result = await sender.setParameters(params);
+        if (!result) {
+          rollback();
+          log('voice').warning('カメラ配信音声のビットレートの反映が拒否されました');
+        }
+      } on Object catch (e) {
+        rollback();
+        log('voice').warning('カメラ配信音声のビットレートの反映に失敗しました', e);
+      }
+    } on Object catch (e) {
+      log('voice').warning('カメラ配信音声のビットレートの反映に失敗しました', e);
+    }
+    return true;
   }
 
   /// `sender` / `encodings` が利用可能なら適用して true、未確立なら false を返す。

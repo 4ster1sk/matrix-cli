@@ -110,7 +110,7 @@ void main() {
   });
 
   group('formatVoiceError カメラ', () {
-    test('5 種類のカメラエラーを文言へ変換する', () {
+    test('6 種類のカメラエラーを文言へ変換する', () {
       String format(VoiceCameraErrorCode code) => formatVoiceError(
         VoiceCameraException(code, StateError('detail')),
         l10n,
@@ -129,6 +129,10 @@ void main() {
         l10n.voiceErrorCameraUnavailable,
       );
       expect(
+        format(VoiceCameraErrorCode.audioUnavailable),
+        l10n.voiceErrorCameraAudioUnavailable,
+      );
+      expect(
         format(VoiceCameraErrorCode.publishFailed),
         l10n.voiceErrorCameraPublishFailed,
       );
@@ -136,6 +140,15 @@ void main() {
         format(VoiceCameraErrorCode.switchFailed),
         l10n.voiceErrorCameraSwitchFailed,
       );
+    });
+
+    test('audioUnavailable は日本語・英語の両方でフォーマットできる', () {
+      const error = VoiceCameraException(VoiceCameraErrorCode.audioUnavailable);
+      final ja = lookupAppLocalizations(const Locale('ja'));
+      final en = lookupAppLocalizations(const Locale('en'));
+      expect(formatVoiceError(error, ja), ja.voiceErrorCameraAudioUnavailable);
+      expect(formatVoiceError(error, en), en.voiceErrorCameraAudioUnavailable);
+      expect(formatVoiceError(error, ja), isNot(formatVoiceError(error, en)));
     });
 
     test('detail は文言に出さない', () {
