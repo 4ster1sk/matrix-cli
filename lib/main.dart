@@ -16,7 +16,12 @@ import 'core/crash_log_config.dart';
 import 'core/crash_log_settings.dart';
 import 'core/logging.dart';
 import 'features/update/build_info.dart';
+import 'platform/background_fetch_channel.dart';
 import 'platform/platform_init.dart';
+
+// headless FlutterEngine から DartEntrypoint で起動するエントリポイントを
+// AOT スナップショットに含める（Kotlin 側はこのライブラリ URI を参照する）。
+export 'platform/background_sync_entrypoint.dart' show backgroundSyncMain;
 
 Future<void> main() async {
   await runWithCrashLogging(() async {
@@ -32,6 +37,15 @@ Future<void> main() async {
     }
 
     await initPlatformBeforeRun();
+    // headless 巡回中の DB 競合を避けるため、DB を開く前に排他完了を待つ。
+    // チャネル呼び出しに失敗しても起動は妨げない。
+    if (Platform.isAndroid) {
+      try {
+        await BackgroundFetchChannel.instance.waitForBackgroundSyncIdle();
+      } on Object catch (e, s) {
+        log('platform').warning('バックグラウンド同期の完了待ちに失敗したため続行します', e, s);
+      }
+    }
     final manager = await ClientManager.create();
     CrashLogSanitizer.instance.registerSecretProvider(
       () => [manager.client.accessToken],

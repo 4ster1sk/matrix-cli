@@ -557,6 +557,222 @@ abstract class AppLocalizations {
   /// **'表示中のルームにフォーカスがあるときは通知しません。'**
   String get settingsNotificationsFocusedNote;
 
+  /// No description provided for @settingsBackgroundFetchTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'バックグラウンドで自動取得'**
+  String get settingsBackgroundFetchTitle;
+
+  /// バックグラウンド自動取得の補足説明
+  ///
+  /// In ja, this message translates to:
+  /// **'{minutes}分ごとに新着を確認します。電池を消費します。いつでもオフに戻せます。'**
+  String settingsBackgroundFetchDescription(int minutes);
+
+  /// No description provided for @settingsBackgroundFetchNotificationsOff.
+  ///
+  /// In ja, this message translates to:
+  /// **'通知がオフのため自動取得は停止中です'**
+  String get settingsBackgroundFetchNotificationsOff;
+
+  /// No description provided for @settingsBackgroundFetchPermissionWarning.
+  ///
+  /// In ja, this message translates to:
+  /// **'通知が許可されていないため新着を表示できません'**
+  String get settingsBackgroundFetchPermissionWarning;
+
+  /// No description provided for @settingsBackgroundFetchOpenNotificationSettings.
+  ///
+  /// In ja, this message translates to:
+  /// **'通知設定を開く'**
+  String get settingsBackgroundFetchOpenNotificationSettings;
+
+  /// No description provided for @settingsBackgroundFetchIntervalTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'確認間隔'**
+  String get settingsBackgroundFetchIntervalTitle;
+
+  /// 巡回間隔のプリセットボタンのラベル
+  ///
+  /// In ja, this message translates to:
+  /// **'{minutes}分'**
+  String settingsBackgroundFetchIntervalPreset(int minutes);
+
+  /// No description provided for @settingsBackgroundFetchCustomIntervalLabel.
+  ///
+  /// In ja, this message translates to:
+  /// **'カスタム間隔（分）'**
+  String get settingsBackgroundFetchCustomIntervalLabel;
+
+  /// No description provided for @settingsBackgroundFetchCustomIntervalHint.
+  ///
+  /// In ja, this message translates to:
+  /// **'10〜1440'**
+  String get settingsBackgroundFetchCustomIntervalHint;
+
+  /// No description provided for @settingsBackgroundFetchApplyInterval.
+  ///
+  /// In ja, this message translates to:
+  /// **'適用'**
+  String get settingsBackgroundFetchApplyInterval;
+
+  /// No description provided for @settingsBackgroundFetchIntervalError.
+  ///
+  /// In ja, this message translates to:
+  /// **'10〜1440 の整数で入力してください'**
+  String get settingsBackgroundFetchIntervalError;
+
+  /// 選択中の間隔での1日あたりの確認回数目安
+  ///
+  /// In ja, this message translates to:
+  /// **'現在の設定では1日約 {count} 回確認します'**
+  String settingsBackgroundFetchIntervalEstimate(int count);
+
+  /// No description provided for @settingsBackgroundFetchPresetEstimate.
+  ///
+  /// In ja, this message translates to:
+  /// **'目安: 10分＝1日144回 / 30分＝48回 / 60分＝24回'**
+  String get settingsBackgroundFetchPresetEstimate;
+
+  /// No description provided for @settingsBackgroundFetchPowerSavingNote.
+  ///
+  /// In ja, this message translates to:
+  /// **'端末の省電力制御により、実際の確認間隔は 30〜60 分以上になることがあります'**
+  String get settingsBackgroundFetchPowerSavingNote;
+
+  /// No description provided for @settingsBackgroundFetchLastSync.
+  ///
+  /// In ja, this message translates to:
+  /// **'最終同期'**
+  String get settingsBackgroundFetchLastSync;
+
+  /// No description provided for @settingsBackgroundFetchNextSync.
+  ///
+  /// In ja, this message translates to:
+  /// **'次回予定'**
+  String get settingsBackgroundFetchNextSync;
+
+  /// No description provided for @settingsBackgroundFetchNextOff.
+  ///
+  /// In ja, this message translates to:
+  /// **'自動取得はオフです'**
+  String get settingsBackgroundFetchNextOff;
+
+  /// No description provided for @settingsBackgroundFetchNextPausedNotifications.
+  ///
+  /// In ja, this message translates to:
+  /// **'通知がオフのため停止中'**
+  String get settingsBackgroundFetchNextPausedNotifications;
+
+  /// No description provided for @settingsBackgroundFetchNoValue.
+  ///
+  /// In ja, this message translates to:
+  /// **'—'**
+  String get settingsBackgroundFetchNoValue;
+
+  /// 連続失敗回数の警告
+  ///
+  /// In ja, this message translates to:
+  /// **'最近の自動取得が失敗しています（連続 {count} 回）'**
+  String settingsBackgroundFetchFailureWarning(int count);
+
+  /// No description provided for @settingsBackgroundFetchBatteryOptimizationTitle.
+  ///
+  /// In ja, this message translates to:
+  /// **'バッテリー最適化'**
+  String get settingsBackgroundFetchBatteryOptimizationTitle;
+
+  /// No description provided for @settingsBackgroundFetchBatteryOptimizationBody.
+  ///
+  /// In ja, this message translates to:
+  /// **'バッテリー最適化から除外すると、省電力制御による遅延を抑えられます'**
+  String get settingsBackgroundFetchBatteryOptimizationBody;
+
+  /// No description provided for @settingsBackgroundFetchRequestIgnoreBatteryOptimizations.
+  ///
+  /// In ja, this message translates to:
+  /// **'バッテリー最適化から除外する'**
+  String get settingsBackgroundFetchRequestIgnoreBatteryOptimizations;
+
+  /// No description provided for @settingsBackgroundFetchBatteryOptimizationIgnored.
+  ///
+  /// In ja, this message translates to:
+  /// **'バッテリー最適化から除外済み'**
+  String get settingsBackgroundFetchBatteryOptimizationIgnored;
+
+  /// No description provided for @settingsBackgroundFetchOpenAutoStart.
+  ///
+  /// In ja, this message translates to:
+  /// **'端末の自動起動設定を開く'**
+  String get settingsBackgroundFetchOpenAutoStart;
+
+  /// No description provided for @settingsBackgroundFetchStandbyExempted.
+  ///
+  /// In ja, this message translates to:
+  /// **'除外'**
+  String get settingsBackgroundFetchStandbyExempted;
+
+  /// No description provided for @settingsBackgroundFetchStandbyActive.
+  ///
+  /// In ja, this message translates to:
+  /// **'アクティブ'**
+  String get settingsBackgroundFetchStandbyActive;
+
+  /// No description provided for @settingsBackgroundFetchStandbyWorkingSet.
+  ///
+  /// In ja, this message translates to:
+  /// **'Working set'**
+  String get settingsBackgroundFetchStandbyWorkingSet;
+
+  /// No description provided for @settingsBackgroundFetchStandbyFrequent.
+  ///
+  /// In ja, this message translates to:
+  /// **'Frequent'**
+  String get settingsBackgroundFetchStandbyFrequent;
+
+  /// No description provided for @settingsBackgroundFetchStandbyRare.
+  ///
+  /// In ja, this message translates to:
+  /// **'Rare'**
+  String get settingsBackgroundFetchStandbyRare;
+
+  /// No description provided for @settingsBackgroundFetchStandbyRestricted.
+  ///
+  /// In ja, this message translates to:
+  /// **'Restricted'**
+  String get settingsBackgroundFetchStandbyRestricted;
+
+  /// No description provided for @settingsBackgroundFetchStandbyNever.
+  ///
+  /// In ja, this message translates to:
+  /// **'Never'**
+  String get settingsBackgroundFetchStandbyNever;
+
+  /// No description provided for @settingsBackgroundFetchStandbyUnknown.
+  ///
+  /// In ja, this message translates to:
+  /// **'不明'**
+  String get settingsBackgroundFetchStandbyUnknown;
+
+  /// App Standby Bucket の診断表示
+  ///
+  /// In ja, this message translates to:
+  /// **'現在の状態: {bucket}'**
+  String settingsBackgroundFetchDiagnostic(String bucket);
+
+  /// No description provided for @settingsBackgroundFetchLoadFailed.
+  ///
+  /// In ja, this message translates to:
+  /// **'設定を読み込めませんでした'**
+  String get settingsBackgroundFetchLoadFailed;
+
+  /// No description provided for @settingsBackgroundFetchRetry.
+  ///
+  /// In ja, this message translates to:
+  /// **'再読み込み'**
+  String get settingsBackgroundFetchRetry;
+
   /// No description provided for @settingsAboutDescription.
   ///
   /// In ja, this message translates to:
@@ -3826,6 +4042,18 @@ abstract class AppLocalizations {
   /// In ja, this message translates to:
   /// **'メッセージ'**
   String get notificationChannelMessages;
+
+  /// セッション失効時の再ログイン通知タイトル
+  ///
+  /// In ja, this message translates to:
+  /// **'再ログインが必要です'**
+  String get notificationReauthTitle;
+
+  /// セッション失効時の再ログイン通知本文
+  ///
+  /// In ja, this message translates to:
+  /// **'セッションの有効期限が切れました。アプリを開いてログインし直してください。'**
+  String get notificationReauthBody;
 
   /// グループの通知タイトル
   ///
