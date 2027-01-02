@@ -8,6 +8,7 @@ import 'package:matrix/matrix.dart';
 
 import '../../app/l10n.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/mv_popup_menu.dart';
 import '../spaces/room_leave_action.dart';
 import 'chat_settings.dart';
 
@@ -35,35 +36,38 @@ class ChatSettingsButton extends ConsumerWidget {
     return PopupMenuButton<String>(
       tooltip: l10n.roomSettings,
       offset: const Offset(0, 40),
+      constraints: MvPopupMenu.constraints,
       onSelected: (value) {
-        if (value == 'toggle-thread-replies') {
-          unawaited(
-            ref
-                .read(chatSettingsProvider.notifier)
-                .change(
-                  (cur) => cur.copyWith(
-                    showThreadRepliesInTimeline:
-                        !cur.showThreadRepliesInTimeline,
-                  ),
-                ),
-          );
-        } else if (value == 'leave') {
+        if (value == 'leave') {
           if (!context.mounted) return;
           unawaited(confirmAndLeaveRoom(context, ref, room));
         }
       },
       itemBuilder: (context) => [
         if (showDisplaySettings)
-          CheckedPopupMenuItem<String>(
-            value: 'toggle-thread-replies',
-            checked: settings.showThreadRepliesInTimeline,
-            child: Text(l10n.chatThreadRepliesShowInTimeline),
+          MvPopupMenuToggleItem<String>(
+            icon: Icons.forum_outlined,
+            label: l10n.chatThreadRepliesShowInTimeline,
+            value: settings.showThreadRepliesInTimeline,
+            onChanged: (next) {
+              if (!context.mounted) return;
+              unawaited(
+                ref
+                    .read(chatSettingsProvider.notifier)
+                    .change(
+                      (cur) => cur.copyWith(showThreadRepliesInTimeline: next),
+                    ),
+              );
+            },
           ),
-        if (showDisplaySettings && canLeave) const PopupMenuDivider(),
+        if (showDisplaySettings && canLeave)
+          const PopupMenuDivider(height: MvPopupMenu.dividerHeight),
         if (canLeave)
-          PopupMenuItem<String>(
+          MvPopupMenuActionItem<String>(
             value: 'leave',
-            child: Text(l10n.roomLeave, style: TextStyle(color: colors.danger)),
+            icon: Icons.logout,
+            label: l10n.roomLeave,
+            danger: true,
           ),
       ],
       child: Material(
